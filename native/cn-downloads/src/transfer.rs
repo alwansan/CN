@@ -111,13 +111,10 @@ impl Transport {
             (_, Err(error)) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
             _ => 0,
         };
-        let mut response = self.request(&request, offset, cancel).await?;
-        let offset = if response.status() == StatusCode::RANGE_NOT_SATISFIABLE && offset > 0 {
-            response = self.request(&request, 0, cancel).await?;
-            0
-        } else {
-            offset
-        };
+        let (mut response, mut offset) = self.request(&request, offset, cancel).await?;
+        if response.status() == StatusCode::RANGE_NOT_SATISFIABLE && offset > 0 {
+            (response, offset) = self.request(&request, 0, cancel).await?;
+        }
         let validator = response.headers().get(ETAG)
             .and_then(|value| value.to_str().ok())
             .and_then(Validator::from_etag);
@@ -180,9 +177,9 @@ impl Transport {
     async fn request(
         &self,
         request: &TransferRequest<'_>,
-        offset: u64,
+        mut offset: u64,
         cancel: &CancellationToken,
-    ) -> Result<Response, TransferError> {
+    ) -> Result<(Response, u64), TransferError> {
         let mut url = request.url.clone();
         let mut headers = request.headers.clone();
         headers.remove(RANGE);
@@ -206,7 +203,7 @@ impl Transport {
                 response = builder.send() => response.map_err(network_error)?,
             };
             if !matches!(response.status().as_u16(), 301 | 302 | 303 | 307 | 308) {
-                return Ok(response);
+                return Ok((response, offset));
             }
             let location = response.headers().get(LOCATION)
                 .and_then(|value| value.to_str().ok())
@@ -219,6 +216,11 @@ impl Transport {
             if next.origin() != url.origin() {
                 // Provider-supplied credential headers must not flow to a new origin.
                 headers.clear();
+                offset = 0;
+            } else if next.path() != url.path() {
+                // A strong ETag scopes to one resource. A different redirect
+                // path can use the same ETag for unrelated bytes.
+                offset = 0;
             }
             url = next;
         }
