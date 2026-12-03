@@ -2,7 +2,7 @@ use crate::mux::Ffmpeg;
 use crate::pipeline::{Limits, Pipeline, PipelineError};
 use crate::transfer::{TransferError, TransferEvent, TransferRequest, Transport, Validator};
 use jni::JNIEnv;
-use jni::objects::{JObject, JString, JValue};
+use jni::objects::{JByteArray, JObject, JString, JValue};
 use jni::sys::{jint, jlong, jstring};
 use reqwest::Url;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
@@ -234,4 +234,23 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
         Ok(Ok(())) => 0,
         _ => -1,
     }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer_decodeCpNative(
+    env: JNIEnv<'_>,
+    _: JObject<'_>,
+    archive: JByteArray<'_>,
+) -> jstring {
+    let Ok(length) = env.get_array_length(&archive) else { return std::ptr::null_mut() };
+    if !(44..=64 * 1024 * 1024 + 44).contains(&length) {
+        return std::ptr::null_mut();
+    }
+    let Some(reply) = env.convert_byte_array(archive).ok()
+        .and_then(|bytes| crate::cp::LegacyLibrary::decode(&bytes).ok())
+        .and_then(|data| serde_json::to_string(&data).ok())
+    else {
+        return std::ptr::null_mut();
+    };
+    env.new_string(reply).map(JString::into_raw).unwrap_or(std::ptr::null_mut())
 }

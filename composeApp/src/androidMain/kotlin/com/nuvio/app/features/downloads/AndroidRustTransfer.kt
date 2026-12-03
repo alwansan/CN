@@ -211,6 +211,10 @@ internal object AndroidRustTransfer {
         fun muxStarted() = onMux()
     }
 
+    fun decodeCpArchive(bytes: ByteArray): String? =
+        if (available) decodeCpNative(bytes) else null
+
+    private external fun decodeCpNative(archive: ByteArray): String?
     private external fun setLimitsNative(video: Int, mux: Int)
     private external fun pipelineNative(
         operation: Long, directory: String, libraryDirectory: String, plan: String, callbacks: Events,

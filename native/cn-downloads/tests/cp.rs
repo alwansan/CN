@@ -14,22 +14,40 @@ fn fixture(path: &str) -> Vec<u8> {
     let mut payload = Vec::new();
     payload.extend(150_i64.to_be_bytes());
     number(&mut payload, -1);
-    number(&mut payload, 1);
+    number(&mut payload, 2);
     text(&mut payload, "local");
     text(&mut payload, "CinemanaDownloadItem");
     let fields = [
         ("id", "19"), ("rootEpisode", "7"), ("title", "عمل"),
         ("season", "2"), ("episodeNumber", "4"), ("qualityName", "720p"), ("path", path),
     ];
-    number(&mut payload, fields.len().try_into().unwrap());
+    number(&mut payload, fields.len() as i32 + 1);
     for (key, _) in fields {
         text(&mut payload, key);
     }
+    text(&mut payload, "downloadTaskId");
     number(&mut payload, 1);
     for (_, value) in fields {
         payload.push(3);
         text(&mut payload, value);
     }
+    payload.push(6);
+    number(&mut payload, -19);
+    text(&mut payload, "downloads");
+    text(&mut payload, "Downloads");
+    number(&mut payload, 5);
+    for col in ["external_id", "task_id", "path", "status", "size_bytes"] { text(&mut payload, col); }
+    number(&mut payload, 1);
+    payload.push(3);
+    text(&mut payload, "19");
+    payload.push(6);
+    number(&mut payload, -19);
+    payload.push(3);
+    text(&mut payload, path);
+    payload.push(6);
+    number(&mut payload, -3);
+    payload.push(6);
+    number(&mut payload, 123_456);
     number(&mut payload, 1);
     text(&mut payload, "ca1_continue106");
     number(&mut payload, 1);
@@ -51,6 +69,7 @@ fn reads_cp_inventory_and_watch_position_without_loading_the_parcel() {
     let result = LegacyLibrary::decode(&archive).unwrap();
     assert_eq!(result.episodes[0].work_id, "7");
     assert_eq!(result.episodes[0].episode_id, "19");
+    assert_eq!(result.episodes[0].size_bytes, Some(123_456));
     assert_eq!(result.episodes[0].relative_mkv, "عمل/Season 2/test.mkv");
     assert_eq!(result.history[0].position_ms, 600);
     assert_eq!(result.history[0].entry_id, "19");

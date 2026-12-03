@@ -1,4 +1,4 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::str;
@@ -15,13 +15,13 @@ pub struct LegacyArchiveError;
 
 /// Parsed candidate metadata only. Check the CP identity proof and actual media
 /// before importing it. This reader never returns raw preference, URL, or Parcel data.
-#[derive(Debug, Default, Eq, PartialEq)]
+#[derive(Debug, Default, Eq, PartialEq, Serialize)]
 pub struct LegacyLibrary {
     pub episodes: Vec<LegacyEpisode>,
     pub history: Vec<LegacyWatch>,
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Debug, Eq, PartialEq, Serialize)]
 pub struct LegacyEpisode {
     pub work_id: String,
     pub episode_id: String,
@@ -31,9 +31,10 @@ pub struct LegacyEpisode {
     pub quality: String,
     pub relative_mkv: String,
     pub transfer_id: Option<i32>,
+    pub size_bytes: Option<u64>,
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Debug, Eq, PartialEq, Serialize)]
 pub struct LegacyWatch {
     pub entry_id: String,
     pub position_ms: u64,
@@ -72,6 +73,7 @@ impl LegacyLibrary {
             return Err(LegacyArchiveError);
         }
         let mut result = Self::default();
+        let mut receipts = BTreeMap::new();
         let mut seen = BTreeSet::new();
         for _ in 0..data.count(8)? {
             let group = data.text(128)?;
@@ -91,13 +93,26 @@ impl LegacyLibrary {
                 let mut row = BTreeMap::new();
                 for &column in &columns {
                     let value = data.value()?;
-                    if (group, name) == ("local", "CinemanaDownloadItem") {
+                    if matches!((group, name), ("local", "CinemanaDownloadItem") | ("downloads", "Downloads")) {
                         row.insert(column, value);
                     }
                 }
                 if let Some(episode) = read_episode(&row) {
                     result.episodes.push(episode);
                 }
+                if (group, name) == ("downloads", "Downloads")
+                    && let Some((key, bytes)) = read_receipt(&row)
+                {
+                    receipts.entry(key).and_modify(|previous| *previous = None).or_insert(Some(bytes));
+                }
+            }
+        }
+
+        for episode in &mut result.episodes {
+            if let Some(id) = episode.transfer_id {
+                episode.size_bytes = receipts.get(&(
+                    episode.episode_id.clone(), id, episode.relative_mkv.clone(),
+                )).copied().flatten();
             }
         }
 
@@ -136,6 +151,19 @@ fn known_table(group: &str, name: &str) -> bool {
         ))
 }
 
+fn read_receipt(row: &BTreeMap<&str, Value<'_>>) -> Option<((String, i32, String), u64)> {
+    let Value::Text(id) = row.get("external_id")? else { return None };
+    let Value::Number(task) = row.get("task_id")? else { return None };
+    let Value::Text(path) = row.get("path")? else { return None };
+    let Value::Number(-3) = row.get("status")? else { return None };
+    let Value::Number(bytes) = row.get("size_bytes")? else { return None };
+    if *bytes <= 1024 {
+        return None;
+    }
+    let key = (valid_id(id)?.to_owned(), i32::try_from(*task).ok()?, relative_mkv(path)?);
+    Some((key, u64::try_from(*bytes).ok()?))
+}
+
 fn read_episode(row: &BTreeMap<&str, Value<'_>>) -> Option<LegacyEpisode> {
     let text = |name| match row.get(name)? {
         Value::Text(value) => Some(*value),
@@ -154,6 +182,7 @@ fn read_episode(row: &BTreeMap<&str, Value<'_>>) -> Option<LegacyEpisode> {
         episode_number: text("episodeNumber").and_then(|value| value.parse().ok()),
         quality: valid_id(text("qualityName")?)?.to_owned(),
         relative_mkv: relative_mkv(text("path")?)?,
+        size_bytes: None,
         transfer_id: row.get("downloadTaskId").and_then(|value| match value {
             Value::Number(value) => i32::try_from(*value).ok(),
             _ => None,

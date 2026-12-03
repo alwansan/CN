@@ -76,7 +76,7 @@ jobs:
           cp native/cn-downloads/target/aarch64-linux-android/release/libcn_downloads.so "$library"
           "$toolchain/llvm-strip" --strip-unneeded "$library"
           symbols=$("$toolchain/llvm-nm" -D --defined-only "$library")
-          for method in createNative executeNative cancelNative releaseNative pipelineNative setLimitsNative discardPipelineNative; do
+          for method in createNative executeNative cancelNative releaseNative pipelineNative setLimitsNative discardPipelineNative decodeCpNative; do
             grep -Fq "Java_com_nuvio_app_features_downloads_AndroidRustTransfer_$method" <<< "$symbols"
           done
 
