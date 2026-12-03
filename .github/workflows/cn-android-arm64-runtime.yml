@@ -53,7 +53,8 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 18
     env:
-      ANDROID_IMAGE: redroid/redroid@sha256:b21c57533662275928832602f7c09b83cb198aa9b271135ae49d978857d6795f
+      # GitHub's ARM64 runners may not execute AArch32 Android init binaries.
+      ANDROID_IMAGE: redroid/redroid@sha256:dc2024a999dd0acb1112a23cddc9537ec8cb60a0dbe5a87ce9fbd75a2f5e94d2
     steps:
       - name: Select the signed ARM64 build
         id: build
