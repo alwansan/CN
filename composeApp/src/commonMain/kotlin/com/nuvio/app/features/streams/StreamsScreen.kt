@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -578,9 +579,14 @@ private fun MovieHeroBlock(
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = if (title.any(Char::isWhitespace)) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 20.dp),
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = 17.sp,
+                    maxFontSize = 28.sp,
+                    stepSize = 1.sp,
+                ),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             )
         }
     }

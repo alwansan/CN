@@ -41,6 +41,8 @@ import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.auth.AuthScreen
 import com.nuvio.app.features.membership.MemberAccessRepository
+import com.nuvio.app.core.ui.FontScaleRegion
+import com.nuvio.app.core.ui.FontArea
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileEditScreen
@@ -474,12 +476,14 @@ internal fun AppGate(
                     PlatformBackHandler(enabled = gateScreen == AppGateScreen.ProfileEdit.name) {
                         gateScreen = AppGateScreen.ProfileSelection.name
                     }
-                    ProfileEditScreen(
+                    FontScaleRegion(FontArea.PROFILES) {
+                        ProfileEditScreen(
                         profile = editingProfile,
                         onBack = { gateScreen = AppGateScreen.ProfileSelection.name },
                         onSaved = { gateScreen = AppGateScreen.ProfileSelection.name },
                         modifier = Modifier.fillMaxSize(),
                     )
+                    }
                 }
                 AppGateScreen.Main.name -> {
                     if (renderMainContent) {
@@ -555,7 +559,8 @@ internal fun AppGate(
                 ) {
                     onBack?.invoke()
                 }
-                ProfileSelectionScreen(
+                FontScaleRegion(FontArea.PROFILES) {
+                    ProfileSelectionScreen(
                     onProfileSelected = { profile ->
                         if (
                             !profileSelectionLoading &&
@@ -581,6 +586,7 @@ internal fun AppGate(
                     activeProfileIndex = if (autoSkipProfileSelection) null else profileState.activeProfile?.profileIndex,
                     modifier = Modifier.fillMaxSize(),
                 )
+                }
             }
         }
     }

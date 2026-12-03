@@ -11,6 +11,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import nuvio.composeapp.generated.resources.Res
@@ -205,6 +207,16 @@ fun NuvioScreenHeader(
                         style = MaterialTheme.typography.displayLarge,
                         color = tokens.colors.textPrimary,
                         textAlign = TextAlign.Start,
+                        // Keep short Arabic labels on one line instead of leaving a single glyph below.
+                        // Long multi-word titles may wrap into two *full-width* lines when needed.
+                        maxLines = if (currentTitle.any(Char::isWhitespace)) 2 else 1,
+                        softWrap = true,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = 18.sp,
+                            maxFontSize = MaterialTheme.typography.displayLarge.fontSize,
+                            stepSize = 1.sp,
+                        ),
                     )
                 }
             }

@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +33,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -90,6 +93,7 @@ fun ProfileEditScreen(
     val canChooseBackground = !isNew && memberAccess.entitlements.includes(CosmeticEntitlement.PROFILE_BACKGROUNDS)
 
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
+    val avatarError by AvatarRepository.loadError.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         AvatarRepository.refreshAvatars()
     }
@@ -222,6 +226,25 @@ fun ProfileEditScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
+                    if (avatarError != null) {
+                        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                        val message = when (avatarError) {
+                            AvatarLoadProblem.MISSING_BACKEND -> if (rtl)
+                                "إعدادات خادم حساب Nuvio مفقودة من هذه النسخة. يجب ضبط عنوان الخادم ومفتاح الاتصال العام عند البناء."
+                            else "Nuvio account server configuration is missing from this build. Configure the backend URL and public key when building."
+                            else -> if (rtl)
+                                "تعذّر تحميل الصور الرمزية. تحقق من الاتصال بالخادم، ثم أعد المحاولة."
+                            else "Couldn't load avatars. Check the server connection and retry."
+                        }
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        TextButton(onClick = { scope.launch { AvatarRepository.refreshAvatars(force = true) } }) {
+                            Text(if (rtl) "إعادة المحاولة" else "Retry avatars")
+                        }
+                    }
                     AvatarPicker(
                         avatars = avatars,
                         selectedAvatarId = selectedAvatarId.takeIf { customAvatarUrl == null },

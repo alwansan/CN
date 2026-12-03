@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.nuvio.app.core.ui.DisintegrationRequest
+import com.nuvio.app.core.ui.FontArea
+import com.nuvio.app.core.ui.FontScaleRegion
 import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
@@ -113,7 +115,8 @@ internal fun AppTabHost(
         when (tab) {
             AppScreenTab.Home -> {
                 key(state.homeContentGeneration) {
-                    HomeScreen(
+                    FontScaleRegion(FontArea.HOME) {
+                        HomeScreen(
                         modifier = Modifier.fillMaxSize(),
                         animateCollectionGifs = state.animateHomeCollectionGifs,
                         scrollToTopRequests = requests.homeScrollToTopRequests,
@@ -126,11 +129,13 @@ internal fun AppTabHost(
                         onFolderClick = actions.onFolderClick,
                         onFirstCatalogRendered = actions.onInitialHomeContentRendered,
                     )
+                    }
                 }
             }
 
             AppScreenTab.Search -> {
-                SearchScreen(
+                FontScaleRegion(FontArea.SEARCH) {
+                    SearchScreen(
                     modifier = Modifier.fillMaxSize(),
                     listState = state.searchListState,
                     onPosterClick = actions.onPosterClick,
@@ -138,10 +143,12 @@ internal fun AppTabHost(
                     searchFocusRequestCount = state.searchFocusRequestCount,
                     scrollToTopRequests = requests.searchScrollToTopRequests,
                 )
+                }
             }
 
             AppScreenTab.Library -> {
-                LibraryScreen(
+                FontScaleRegion(FontArea.LIBRARY) {
+                    LibraryScreen(
                     modifier = Modifier.fillMaxSize(),
                     scrollToTopRequests = requests.libraryScrollToTopRequests,
                     onPosterClick = actions.onLibraryPosterClick,
@@ -155,10 +162,12 @@ internal fun AppTabHost(
                     onDownloadsClick = actions.onDownloadsClick,
                     disintegrationRequest = state.libraryDisintegrationRequest,
                 )
+                }
             }
 
             AppScreenTab.Settings -> {
-                SettingsScreen(
+                FontScaleRegion(FontArea.SETTINGS) {
+                    SettingsScreen(
                     modifier = Modifier.fillMaxSize(),
                     rootActionRequests = requests.settingsRootActionRequests,
                     requestedPageName = state.requestedSettingsPageName,
@@ -180,6 +189,7 @@ internal fun AppTabHost(
                     onCollectionsClick = actions.onCollectionsSettingsClick,
                     onWatchPartyClick = actions.onWatchPartySettingsClick,
                 )
+                }
             }
         }
     }

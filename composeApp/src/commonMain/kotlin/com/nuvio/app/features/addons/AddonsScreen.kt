@@ -271,6 +271,8 @@ private fun InstalledAddonRow(
     compact: Boolean = false,
 ) {
     val uriHandler = LocalUriHandler.current
+    var builtinSettingsOpen by remember { mutableStateOf(false) }
+    if (builtinSettingsOpen) com.nuvio.app.features.cinemana.CinemanaBuiltinSettingsDialog { builtinSettingsOpen = false }
     var confirmDeletion by rememberSaveable(addon.manifestUrl) { mutableStateOf(false) }
     val behaviorHints = addon.manifest?.behaviorHints
     val showConfigureAction = behaviorHints?.configurable == true || behaviorHints?.configurationRequired == true
@@ -292,7 +294,11 @@ private fun InstalledAddonRow(
         onConfigureClick = if (showConfigureAction && !configureUrl.isNullOrBlank()) {
             {
                 runCatching {
-                    uriHandler.openUri(configureUrl)
+                    if (addon.manifestUrl == com.nuvio.app.features.cinemana.CINEMANA_MANIFEST) {
+                        builtinSettingsOpen = true
+                    } else {
+                        uriHandler.openUri(configureUrl)
+                    }
                 }
             }
         } else {

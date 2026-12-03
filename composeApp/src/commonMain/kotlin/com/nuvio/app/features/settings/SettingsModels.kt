@@ -141,6 +141,11 @@ internal enum class SettingsPage(
         category = SettingsCategory.Look,
         parentPage = Root,
     ),
+    FontSizes(
+        titleRes = Res.string.compose_settings_page_font_size,
+        category = SettingsCategory.General,
+        parentPage = Appearance,
+    ),
     Streams(
         titleRes = Res.string.compose_settings_page_streams,
         category = SettingsCategory.Look,

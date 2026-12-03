@@ -1,4 +1,4 @@
-name: CN Android baseline
+name: CN Android ARM64
 
 on:
   push:
@@ -18,8 +18,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  full-debug:
-    name: Build and verify fullDebug APK
+  arm64:
+    name: Build and verify ARM64 Release APK
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -46,32 +46,51 @@ jobs:
       - name: Prepare local runtime configuration
         run: touch local.properties
 
-      - name: Build fullDebug APK
-        run: ./gradlew :androidApp:assembleFullDebug -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
+      - name: Verify embedded Cinemana source and routes
+        run: |
+          generated=$(mktemp)
+          python3 scripts/cinemana/bundle.py --source vendor/c2-cinemana/src --output "$generated"
+          cmp "$generated" composeApp/src/androidMain/assets/cinemana/bundle.js
+          cmp vendor/c2-cinemana/public/logo.png composeApp/src/androidMain/assets/cinemana/logo.png
+          node --test vendor/c2-cinemana/test/*.test.js scripts/cinemana/test-embedded.mjs
+
+      - name: Build Release APK for ARM64
+        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -PcnArm64Only=true -PcnTestSigning=true --stacktrace
 
       - name: Verify APK and record its source
         shell: bash
         run: |
-          apk=androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
+          apk=$(find androidApp/build/outputs/apk/full/release -name "*arm64-v8a*.apk" -type f -print -quit)
           test -s "$apk"
           unzip -tq "$apk"
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
           test -x "$apksigner"
           "$apksigner" verify "$apk"
+          python3 - "$apk" <<'PYAPK'
+          import sys
+          from zipfile import ZipFile
+          with ZipFile(sys.argv[1]) as archive:
+              names = archive.namelist()
+              abis = {name.split('/')[1] for name in names if name.startswith('lib/') and name.endswith('.so')}
+              assert abis == {'arm64-v8a'}, abis
+              assert 'assets/cinemana/bundle.js' in names
+              assert 'assets/cinemana/logo.png' in names
+              print('Verified native ABI:', ', '.join(sorted(abis)))
+          PYAPK
           mkdir cn-android-artifacts
-          cp "$apk" cn-android-artifacts/CN_Nuvio_Baseline_fullDebug.apk
+          cp "$apk" cn-android-artifacts/CN_Cinemana_arm64.apk
           (
             cd cn-android-artifacts
-            sha256sum CN_Nuvio_Baseline_fullDebug.apk > SHA256SUMS.txt
-            printf 'CN source commit: %s\nNuvio baseline commit: %s\n' \
-              "$GITHUB_SHA" "$CN_NUVIO_BASELINE" > SOURCE.txt
+            sha256sum CN_Cinemana_arm64.apk > SHA256SUMS.txt
+            printf 'CN source commit: %s\nNuvio baseline commit: %s\nC2 source commit: %s\n' \
+              "$GITHUB_SHA" "$CN_NUVIO_BASELINE" "$(cat ../vendor/c2-cinemana/UPSTREAM_COMMIT)" > SOURCE.txt
           )
           cat cn-android-artifacts/SOURCE.txt cn-android-artifacts/SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK and provenance
         uses: actions/upload-artifact@v7
         with:
-          name: CN_Nuvio_Baseline_fullDebug
+          name: CN_Cinemana_ARM64
           path: cn-android-artifacts/
           if-no-files-found: error
           retention-days: 14

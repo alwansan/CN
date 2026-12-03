@@ -683,6 +683,7 @@ private fun MobileSettingsScreen(
                 SettingsPage.Streams -> streamsSettingsContent(
                     isTablet = false,
                 )
+                SettingsPage.FontSizes -> fontSizeSettingsContent(isTablet = false)
                 SettingsPage.Appearance -> appearanceSettingsContent(
                     isTablet = false,
                     selectedTheme = selectedTheme,
@@ -704,6 +705,7 @@ private fun MobileSettingsScreen(
                     onCollectionsClick = onCollectionsClick,
                     onContinueWatchingClick = onContinueWatchingClick,
                     onPosterCustomizationClick = { onPageChange(SettingsPage.PosterCustomization) },
+                    onFontSizeClick = { onPageChange(SettingsPage.FontSizes) },
                 )
                 SettingsPage.About -> aboutSettingsContent(
                     isTablet = false,
@@ -1100,6 +1102,7 @@ private fun TabletSettingsScreen(
                     SettingsPage.Streams -> streamsSettingsContent(
                         isTablet = true,
                     )
+                    SettingsPage.FontSizes -> fontSizeSettingsContent(isTablet = true)
                     SettingsPage.Appearance -> appearanceSettingsContent(
                         isTablet = true,
                         selectedTheme = selectedTheme,
@@ -1121,6 +1124,7 @@ private fun TabletSettingsScreen(
                         onCollectionsClick = onCollectionsClick,
                         onContinueWatchingClick = { openInlinePage(SettingsPage.ContinueWatching) },
                         onPosterCustomizationClick = { openInlinePage(SettingsPage.PosterCustomization) },
+                        onFontSizeClick = { openInlinePage(SettingsPage.FontSizes) },
                     )
                     SettingsPage.About -> aboutSettingsContent(
                         isTablet = true,

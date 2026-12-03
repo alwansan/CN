@@ -12,6 +12,8 @@ import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.collection.FolderDetailRepository
 import com.nuvio.app.features.collection.FolderDetailScreen
 import com.nuvio.app.features.home.HomeCatalogSection
+import com.nuvio.app.core.ui.FontScaleRegion
+import com.nuvio.app.core.ui.FontArea
 import com.nuvio.app.features.settings.SettingsScreen
 import com.nuvio.app.navigation.AppRoute
 import com.nuvio.app.navigation.CollectionEditorPageRoute
@@ -46,7 +48,8 @@ internal fun SettingsRootDestination(
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
     val watchPartyTitle = stringResource(Res.string.party_title)
-    SettingsScreen(
+    FontScaleRegion(FontArea.SETTINGS) {
+        SettingsScreen(
         modifier = Modifier.fillMaxSize(),
         initialPageName = route.pageName,
         rootActionsEnabled = false,
@@ -64,6 +67,7 @@ internal fun SettingsRootDestination(
         onCheckForUpdatesClick = onCheckForUpdates,
         onTestUpdateBannerClick = onTestUpdateBanner,
     )
+    }
 }
 
 @Composable

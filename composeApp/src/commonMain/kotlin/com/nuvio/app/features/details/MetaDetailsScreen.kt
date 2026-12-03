@@ -115,6 +115,7 @@ import com.nuvio.app.features.details.components.DetailProductionSection
 import com.nuvio.app.features.details.components.DetailSeriesContent
 import com.nuvio.app.features.details.components.DetailSeriesListEpisode
 import com.nuvio.app.features.details.components.DetailSeriesListHeader
+import com.nuvio.app.features.details.components.EpisodeLookup
 import com.nuvio.app.features.details.components.DetailTrailersSection
 import com.nuvio.app.features.details.components.EpisodeWatchedActionSheet
 import com.nuvio.app.features.details.components.RatingSheet
@@ -2136,6 +2137,9 @@ private fun LazyListScope.configuredMetaSectionItems(
                     onSeasonSelect = onEpisodeListSeasonSelect,
                     onSeasonLongPress = onSeasonLongPress,
                 )
+                if (settings.episodeShowAllEnabled && episodes.size > 4) {
+                    EpisodeLookup(episodes, onEpisodeClick)
+                }
             }
         }
         itemsIndexed(
@@ -2433,6 +2437,7 @@ private fun ConfiguredMetaSections(
                         preferredSeasonNumber = preferredEpisodeSeasonNumber,
                         preferredEpisodeNumber = preferredEpisodeNumber,
                         episodeCardStyle = settings.episodeCardStyle,
+                        episodeShowAllEnabled = settings.episodeShowAllEnabled,
                         progressByVideoId = progressByVideoId,
                         watchedKeys = watchedKeys,
                         episodeRatings = episodeImdbRatings,

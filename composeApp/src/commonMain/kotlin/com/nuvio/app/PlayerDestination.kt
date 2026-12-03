@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.nuvio.app.core.ui.FontArea
+import com.nuvio.app.core.ui.FontScaleRegion
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.party.PartyMedia
 import com.nuvio.app.features.player.ExternalPlayerIntentResult
@@ -41,7 +43,8 @@ internal fun PlayerDestination(
     LaunchedEffect(launch.videoId) {
         launch.videoId?.let { ResumePromptRepository.markPlayerEntered(it) }
     }
-    PlayerScreen(
+    FontScaleRegion(FontArea.PLAYER) {
+        PlayerScreen(
         profileId = launch.profileId,
         title = launch.title,
         sourceUrl = launch.sourceUrl,
@@ -135,4 +138,5 @@ internal fun PlayerDestination(
         onOpenPartyMedia = onOpenPartyMedia,
         modifier = Modifier.fillMaxSize(),
     )
+    }
 }
