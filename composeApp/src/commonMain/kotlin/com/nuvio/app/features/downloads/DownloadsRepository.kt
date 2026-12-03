@@ -190,11 +190,14 @@ object DownloadsRepository {
                 if (same.status == DownloadStatus.Downloading || same.isPlayable) {
                     return DownloadEnqueueResult.AlreadySaved
                 }
+                val updatedTracks = stream.externalSubtitles.associateBy { it.providerTrackId }
                 mutateItem(same.id) {
                     it.copy(
                         sourceUrl = sourceUrl,
                         sourceHeaders = sanitizeRequestHeaders(stream.behaviorHints.proxyHeaders?.request),
-                        sourceSubtitles = stream.externalSubtitles,
+                        sourceSubtitles = it.sourceSubtitles.map { previous ->
+                            updatedTracks[previous.providerTrackId] ?: previous
+                        },
                     )
                 }
                 resumeDownload(same.id)

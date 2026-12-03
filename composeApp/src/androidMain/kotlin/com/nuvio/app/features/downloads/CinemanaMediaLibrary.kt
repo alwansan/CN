@@ -181,11 +181,23 @@ internal object CinemanaMediaLibrary {
                     ?: throw IOException("Library index verification failed")
                 if (saved.record != record || saved.uri != finalUri) throw IOException("Library index verification failed")
                 paths[finalUri.toString()] = saved
+                runCatching { copyDiagnostics(context, selected) }
                 finalUri.toString()
             } catch (error: Exception) {
                 runCatching { DocumentsContract.deleteDocument(selected.resolver, entry) }
                 throw error
             }
+        }
+    }
+
+    private fun copyDiagnostics(context: Context, selected: CinemanaDocuments) {
+        val source = File(context.filesDir, "Cinemana/work/log/cn-downloads.log")
+        if (!source.isFile || source.length() !in 1L..131_072L) return
+        val log = selected.folder(listOf("work", "log"), create = true)
+        val target = selected.find(log, "cn-downloads.log")?.uri
+            ?: selected.createFile(log, "text/plain", "cn-downloads.log")
+        selected.resolver.openOutputStream(target, "wt")?.use { output ->
+            source.inputStream().use { it.copyTo(output) }
         }
     }
 

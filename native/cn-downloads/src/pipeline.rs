@@ -2,6 +2,7 @@ use crate::lane::{Lane, Permit};
 use crate::layout::Layout;
 use crate::mux::{Ffmpeg, MuxError, Sidecar};
 use crate::publish::{PublishError, link_verified, proof};
+use crate::trace::Trace;
 use crate::transfer::{TransferError, TransferEvent, TransferRequest, Transport, Validator};
 use crate::{DownloadSpec, Identity, Journal, JournalError, Lease, Receipt, Stage, Task};
 use futures_util::future::join_all;
@@ -105,6 +106,7 @@ pub struct Finished {
 pub struct Pipeline {
     root: PathBuf,
     journal: Mutex<Journal>,
+    trace: Trace,
     active: Mutex<BTreeSet<String>>,
     video: Arc<Lane>,
     subtitle: Arc<Lane>,
@@ -138,6 +140,7 @@ impl Pipeline {
         let journal = Journal::open(root.join("work/data/cnm_recovery"))?;
         let limits = Limits::default();
         Ok(Self {
+            trace: Trace::new(&root),
             root, journal: Mutex::new(journal), active: Mutex::new(BTreeSet::new()),
             video: Lane::new(limits.video), subtitle: Lane::new(6), mux: Lane::new(limits.mux),
         })
@@ -204,6 +207,7 @@ impl Pipeline {
         let final_path = self.root.join(&final_relative);
         fs::create_dir_all(final_path.parent().ok_or(PipelineError::InvalidPlan)?)?;
         if let Some(done) = self.recover_output(&token, Task::Mux, &work.join("mux.mkv.part"), &final_path, cancel)? {
+            self.trace.write(&token, Task::Mux, "recovered");
             return Ok(Finished { path: final_path, relative_path: final_relative, receipt: done });
         }
 
@@ -283,17 +287,27 @@ impl Pipeline {
         let result = async {
             let scope = validator_scope(&source.url);
             let validator = load_validator(&checkpoint, &scope)?;
-            transport.fetch_bounded(
-                TransferRequest { url: source.url.clone(), headers: &source.headers, partial: &stage, validator: validator.as_ref() },
-                cancel,
-                matches!(task, Task::Subtitle(_)).then_some(SUBTITLE_BYTES),
-                |event| {
-                    if let TransferEvent::Headers { validator, .. } = &event {
-                        save_validator(&checkpoint, &scope, validator.as_ref())?;
-                    }
-                    report(event)
-                },
-            ).await?;
+            let mut record = |event| {
+                if let TransferEvent::Headers { validator, .. } = &event {
+                    save_validator(&checkpoint, &scope, validator.as_ref())?;
+                }
+                report(event)
+            };
+            let limit = matches!(task, Task::Subtitle(_)).then_some(SUBTITLE_BYTES);
+            let mut request = TransferRequest {
+                url: source.url.clone(), headers: &source.headers, partial: &stage,
+                validator: validator.as_ref(),
+            };
+            let result = transport.fetch_bounded(
+                TransferRequest { url: request.url.clone(), ..request },
+                cancel, limit, &mut record,
+            ).await;
+            if matches!(result, Err(TransferError::InvalidRange)) && validator.is_some() {
+                request.validator = None;
+                transport.fetch_bounded(request, cancel, limit, &mut record).await?;
+            } else {
+                result?;
+            }
             self.finish(&lease, &stage, path, cancel)
         }.await;
         let result = self.end(&lease, result)?;
@@ -364,7 +378,10 @@ impl Pipeline {
         if journal.job(token).and_then(|job| job.stage(task)) == Some(&Stage::Failed) {
             journal.retry(token, task)?;
         }
-        Ok(Next::Run(journal.claim_phase(token, task)?))
+        let lease = journal.claim_phase(token, task)?;
+        drop(journal);
+        self.trace.write(token, task, "started");
+        Ok(Next::Run(lease))
     }
 
     fn finish(
@@ -376,11 +393,13 @@ impl Pipeline {
         link_verified(stage, output, &receipt, Some(&receipt))?;
         self.journal()?.acknowledge(lease, &receipt)?;
         let _ = remove_if_exists(stage);
+        self.trace.write(&lease.token, lease.task, "committed");
         Ok(receipt)
     }
 
     fn end(&self, lease: &Lease, result: Result<Receipt, PipelineError>) -> Result<Receipt, PipelineError> {
         if result.is_err() {
+            self.trace.write(&lease.token, lease.task, "interrupted");
             let mut journal = self.journal()?;
             if journal.job(&lease.token).and_then(|job| job.stage(lease.task)) == Some(&Stage::Running { attempt: lease.attempt }) {
                 if matches!(result, Err(PipelineError::Cancelled | PipelineError::Transfer(TransferError::Cancelled) | PipelineError::Mux(MuxError::Cancelled))) {
