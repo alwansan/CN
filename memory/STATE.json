@@ -128,10 +128,11 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "08aad91c77e08ca35bf9370462bb10c45b242bcb",
-      "run_id": 47178334359,
+      "source_sha": "d0d496dbdbc1a1b10cc5f8814bbde6efbf2444d3",
+      "run_id": 47178975345,
       "status": "pending",
-      "reschedule_interrupted_cinemana": true
+      "reschedule_interrupted_cinemana": true,
+      "recovery_on_android_start": true
     }
   }
 }
