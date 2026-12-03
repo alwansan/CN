@@ -119,7 +119,7 @@ internal object CinemanaCpImport {
                 var remaining = limit
                 while (remaining > 0) {
                     val length = input.read(buffer, 0, minOf(buffer.size, remaining))
-                    if (length < 0) return output.toByteArray()
+                    if (length < 0) return@use output.toByteArray()
                     output.write(buffer, 0, length)
                     remaining -= length
                 }
