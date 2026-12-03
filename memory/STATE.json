@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "local_account_avatar_fix_and_rust_download_design",
+  "phase": "local_account_apk_ready_rust_core_and_transport_preview",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق من بناء الحساب المحلي ثم نفّذ عقد محرك Rust وراجعه في GitHub Actions قبل ربط النقل والتخزين وMKV بواجهات Android.",
+  "next_step": "جرّب الحساب على هاتف ARM64. تحقّق من حزمة تجربة النقل Rust، ثم اربط سجل Rust بمالك جدولة Android وصلاحية مجلد Cinemana واستيراد بيانات CP، وفعّل إعدادات تزامن الفيديو وMKV والدمج والاسترداد واختبرها على الهاتف.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -83,10 +83,41 @@
   "local_profile_fix": {
     "source_sha": "1a9e128f0fd15a74150df74e0bb7311f48167dd5",
     "run_id": 47172454502,
-    "status": "in_progress_at_plan_commit"
+    "status": "built_awaiting_device_validation",
+    "build": {
+      "status": "success",
+      "variant": "fullRelease",
+      "abi": "arm64-v8a",
+      "source_sha": "ca9f2826fa4e9c471decc2670c00bac5d516cbe9",
+      "run_id": 47173844154,
+      "job_id": 144494358415,
+      "artifact_id": 15761100836,
+      "apk_file": "CN_Cinemana_arm64.apk",
+      "artifact_zip_bytes": 61840185,
+      "apk_signature_verified": true,
+      "apk_integrity_verified": true,
+      "artifact_expires_at": "2026-12-17T18:38:03Z",
+      "device_test": null
+    }
   },
   "download_engine_design": {
     "path": "docs/RUST_DOWNLOADS_PLAN_AR.md",
-    "cp_reference_sha": "c68c0d80722765409f8544d499938a656217967b"
+    "cp_reference_sha": "c68c0d80722765409f8544d499938a656217967b",
+    "host_validation": {
+      "source_sha": "5b3b0086dd03a46a9858f1672098cddb37f3aba6",
+      "run_id": 47175843007,
+      "status": "success",
+      "checks": [
+        "cargo test --all-targets --features android-jni",
+        "cargo clippy --all-targets --features android-jni -- -D warnings",
+        "Linux FFmpeg MKV stream/attachment and decode fixture",
+        "Linux JVM native streaming/range and callback/cancellation fixture"
+      ]
+    },
+    "android_preview": {
+      "source_sha": "5b3b0086dd03a46a9858f1672098cddb37f3aba6",
+      "run_id": 47175843094,
+      "status": "in_progress"
+    }
   }
 }
