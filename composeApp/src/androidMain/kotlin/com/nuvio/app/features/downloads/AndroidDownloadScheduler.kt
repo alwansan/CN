@@ -17,6 +17,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -170,7 +171,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
             val partial = when {
                 destination.isFile -> destination
                 // UIDT jobs with a system-assigned Network must use its SocketFactory and DNS.
-                network == null && transfer.item.providerAddonId == "org.alwan.cinemana" &&
+                network == null && transfer.item.providerAddonId == CINEMANA_STREAM_ADDON_ID &&
                     AndroidRustTransfer.available -> AndroidRustTransfer.download(
                     transfer.item, directory, transfer.validator, headersReceived, progressReceived,
                 )
