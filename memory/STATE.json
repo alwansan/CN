@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_details_arm64_verified_pending_physical_phone",
+  "phase": "cinemana_arm64_restore_verified_pending_physical_phone",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -27,7 +27,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-03_cinemana-details-batch.md",
+  "latest_session": "memory/sessions/2026-12-04_cinemana-saf-reinstall.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "استعمل أحدث APK ARM64 رقم 15771534916. تحقق على هاتف يملك وصول سينمانا من منح مجلد/رفضه، استعادة SAF وأكمل المشاهدة بعد إعادة التثبيت، وسلاسة التحميل والدمج. فحوص CI على حزمة الواجهة نفسها ناجحة.",
+  "next_step": "جرّب APK رقم 15777275409 على هاتف ARM64 متصل بشبكة سينمانا، مع ملفات CP الأصلية وقياس السلاسة. ثبت على Android 15 المستضاف إلغاء/منح SAF والنشر وإعادة التثبيت واستعادة ملف CN وملف CP و46 ثانية من تقدم المشاهدة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,31 +128,31 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "df50669933a98fdee527161da8655278b208a67c",
-      "run_id": 47197686010,
+      "source_sha": "7c2ab76cfaaa070f926fddd061f2e6b43095633a",
+      "run_id": 47207159700,
       "status": "success"
     },
-    "android_host_test_run": 47194899665,
+    "android_host_test_run": 47207159725,
     "android_verified_apk": {
       "status": "success",
-      "source_sha": "df50669933a98fdee527161da8655278b208a67c",
-      "run_id": 47197686010,
-      "job_id": 144580262730,
-      "artifact_id": 15771534916,
+      "source_sha": "7c2ab76cfaaa070f926fddd061f2e6b43095633a",
+      "run_id": 47207159700,
+      "job_id": 144614723216,
+      "artifact_id": 15777275409,
       "file": "CN_Cinemana_arm64.apk",
-      "apk_sha256": "55fac47992b8f9328b1e70b5744243e68b7f39c256b4ea08cf6d7b0e82565e48",
-      "artifact_zip_bytes": 67968807,
-      "artifact_zip_sha256": "182cf97f7ff87b866dddbefab2a4e643d9426e5fae9dc5cafbc0341631802336",
+      "apk_sha256": "f62f23d17d3c235292a39f118e496a476bacdf7cb66b4d083015ac69f956e209",
+      "artifact_zip_bytes": 67975327,
+      "artifact_zip_sha256": "abe0bf5a4fba6ef840e789ea986d1690414dbb9cb66467de139691fadb1502b4",
       "apk_signature_verified": true,
       "apk_integrity_verified": true,
       "abi": "arm64-v8a",
-      "artifact_expires_at": "2026-12-17T20:51:53Z"
+      "artifact_expires_at": "2026-12-17T21:44:03Z"
     },
     "android_runtime_smoke": {
-      "source_run_id": 47197686010,
-      "source_artifact_id": 15771534916,
-      "run_id": 47200587837,
-      "job_id": 144590895192,
+      "source_run_id": 47207159700,
+      "source_artifact_id": 15777275409,
+      "run_id": 47209890807,
+      "job_id": 144624253896,
       "android_version": 15,
       "abi": "arm64-v8a",
       "environment": "container_on_github_arm64",
@@ -164,10 +164,10 @@
       ]
     },
     "android_runtime_resume": {
-      "run_id": 47200587837,
-      "job_id": 144590895192,
-      "source_run_id": 47197686010,
-      "source_artifact_id": 15771534916,
+      "run_id": 47209890807,
+      "job_id": 144624253896,
+      "source_run_id": 47207159700,
+      "source_artifact_id": 15777275409,
       "android_version": 15,
       "abi": "arm64-v8a",
       "status": "success",
@@ -179,11 +179,11 @@
       "recovered_mux_without_redownload": true
     },
     "android_details_tests": {
-      "source_sha": "71c97afd5b64791b73d6904de2729733021a3440",
-      "run_id": 47194899665,
-      "job_id": 144570340287,
-      "artifact_id": 15770752569,
-      "passed": 50,
+      "source_sha": "7c2ab76cfaaa070f926fddd061f2e6b43095633a",
+      "run_id": 47207159725,
+      "job_id": 144614579220,
+      "artifact_id": 15776886189,
+      "passed": 53,
       "failed": 0,
       "skipped": 0
     },
@@ -194,6 +194,17 @@
       "completed_transfer_receipts": 105,
       "matching_unique_path_proofs": 105,
       "media_file_verification": "pending_on_device"
+    },
+    "android_saf_reinstall": {
+      "run_id": 47209890807,
+      "job_id": 144624253896,
+      "status": "success",
+      "fixture": "synthetic media and Portable123 CP archive",
+      "picker_cancel_left_folder_untouched": true,
+      "cn_media_recovered": true,
+      "cp_previous_archive_recovered": true,
+      "cp_without_path_proof_rejected": true,
+      "cp_watch_position_ms": 46000
     }
   }
 }
