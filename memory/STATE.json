@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق من فحوص تفاصيل الحلقات وبناء ARM64 على SHA الواجهة، ثم نفّذ فحص Android ARM64 على نفس حزمة الواجهة. يلزم هاتف على شبكة سينمانا لإثبات الأذونات وإعادة التثبيت مع أرشيف CP فعلي والسلاسة.",
+  "next_step": "انتظر بناء حزمة الواجهة ثم شغّل فحص Android ARM64 على حزمة البناء ذاتها. اختبارات المضيف (50/50) وفحص Rust لأرشيف CP (105/105) نجحا. التحقق من المكتبة وقياس الجهاز الفعلي يتطلبان هاتفًا متصلًا بشبكة المستخدم.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,8 +128,8 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "71c97afd5b64791b73d6904de2729733021a3440",
-      "run_id": 47194899873,
+      "source_sha": "df50669933a98fdee527161da8655278b208a67c",
+      "run_id": 47197686010,
       "status": "in_progress"
     },
     "android_host_test_run": 47194899665,
@@ -144,7 +144,8 @@
       "apk_signature_verified": true,
       "apk_integrity_verified": true,
       "file": "CN_Cinemana_arm64.apk",
-      "artifact_expires_at": "2026-12-17T20:15:09Z"
+      "artifact_expires_at": "2026-12-17T20:15:09Z",
+      "apk_sha256": "a0bbc8dee090a5b9fa901fa95542029d4ffea3c4d63eecd1f6453c9b8487471b"
     },
     "android_runtime_smoke": {
       "source_run_id": 47185427219,
@@ -171,7 +172,25 @@
       "retained_partial_bytes": 720896,
       "http_range_start": 720896,
       "verified_mkv_bytes": 10813,
-      "recovered_mux_without_redownload": true
+      "recovered_mux_without_redownload": true,
+      "latest_image_run_id": 47196557670
+    },
+    "android_details_tests": {
+      "source_sha": "71c97afd5b64791b73d6904de2729733021a3440",
+      "run_id": 47194899665,
+      "job_id": 144570340287,
+      "artifact_id": 15770752569,
+      "passed": 50,
+      "failed": 0,
+      "skipped": 0
+    },
+    "cp_reference_verification": {
+      "workflow_run_id": 47197471191,
+      "job_id": 144579498865,
+      "archive_commit": "9abb911ac52a369312d7665b0c4c6eac7f71e104",
+      "completed_transfer_receipts": 105,
+      "matching_unique_path_proofs": 105,
+      "media_file_verification": "pending_on_device"
     }
   }
 }
