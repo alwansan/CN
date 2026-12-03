@@ -82,4 +82,4 @@ jobs:
               println!("CP Portable123: {paired} media identities match completed transfer receipts");
           }
           RUST
-          cargo test --locked --test cp_reference_archive -- --nocapture
+          cargo test --test cp_reference_archive -- --nocapture
