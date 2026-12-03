@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_integration_ready",
+  "phase": "cinemana_port_android_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -27,9 +27,20 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-03_nuvio-baseline.md",
+  "latest_session": "memory/sessions/2026-12-03_cinemana-c2-port.md",
   "validation": {
     "cn_android_build": {
+      "status": "in_progress",
+      "variant": "fullRelease",
+      "abi": "arm64-v8a",
+      "source_sha": "4e9ca622068f2a822464f867bb8da6a99c630ca3",
+      "run_id": 47153486170,
+      "artifact_id": null
+    },
+    "cn_android_device_test": null,
+    "reference_p11_1_build_run": 38238264886,
+    "reference_p11_1_build_job": 114774211522,
+    "nuvio_baseline_build": {
       "status": "success",
       "variant": "fullDebug",
       "source_sha": "4b0e23882fbd74981183cf3d18abd0db6bea1bf5",
@@ -43,10 +54,21 @@
       "artifact_expires_at": "2026-12-17T16:06:40Z",
       "artifact_zip_digest": "sha256:fca11afc7ea0bc407bb5720042fb22e6c82b8abdc7c269f7a806f0d67c4e75d2"
     },
-    "cn_android_device_test": null,
-    "reference_p11_1_build_run": 38238264886,
-    "reference_p11_1_build_job": 114774211522
+    "baseline_apk_size": {
+      "apk_bytes": 251592242,
+      "non_arm64_native_bytes": 145078718
+    }
   },
-  "next_step": "راجع نقاط تسجيل مزوّد سينمانا ومسارات الكتالوج والتفاصيل والحلقات والجودات والترجمات، ثم نفّذ التكامل على مراحل وفق توجيه المالك وفحوص عينات محكومة.",
-  "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef"
+  "next_step": "تحقق من APK المصغّر وفحص ABI والتوقيع. بعد ذلك اختبر الحساب المحلي والبحث وكتالوج سينمانا والتشغيل على Android. تطوير التنزيل وMKV مؤجل إلى Rust.",
+  "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
+  "cinemana_provider": {
+    "repository": "alwansan/C2",
+    "branch": "main",
+    "embedded_revision": "fc5722c39ea5a5e4bcd144db1ecaaa0d42a46671",
+    "sync_interval_hours": 6,
+    "sync_workflow_commit": "9f7065ee47a047975cd0ad287f1885b539fd7b8d",
+    "initial_sync_run": 47152934326,
+    "initial_sync_result": "already_current",
+    "node_contract_tests": 47
+  }
 }
