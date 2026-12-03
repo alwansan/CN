@@ -208,10 +208,16 @@ impl Pipeline {
         let final_relative = Layout::new(&spec).final_mkv();
         let final_path = self.root.join(&final_relative);
         fs::create_dir_all(final_path.parent().ok_or(PipelineError::InvalidPlan)?)?;
-        if let Some(done) = self.recover_output(&token, Task::Mux, &work.join("mux.mkv.part"), &final_path, cancel)? {
-            self.trace.write(&token, Task::Mux, "recovered");
-            let _ = fs::remove_dir_all(&work);
-            return Ok(Finished { path: final_path, relative_path: final_relative, receipt: done });
+        let awaiting_publish = self.journal()?.job(&token).is_some_and(|job| {
+            matches!(job.stage(Task::Mux), Some(Stage::Prepared { .. } | Stage::Done { .. }))
+        });
+        if awaiting_publish {
+            let _permit = self.permit(Task::Mux, cancel).await?;
+            if let Some(done) = self.recover_output(&token, Task::Mux, &work.join("mux.mkv.part"), &final_path, cancel)? {
+                self.trace.write(&token, Task::Mux, "recovered");
+                let _ = fs::remove_dir_all(&work);
+                return Ok(Finished { path: final_path, relative_path: final_relative, receipt: done });
+            }
         }
 
         let transport = Transport::new()?;
@@ -364,6 +370,12 @@ impl Pipeline {
                     Err(PublishError::Io(error)) if error.kind() == io::ErrorKind::NotFound => {
                         self.journal()?.requeue_prepared(&lease)?;
                     }
+                    Err(PublishError::InvalidProof) => {
+                        // The destination was absent and the private stage no longer
+                        // matches its proof. Discard that stage, retain verified inputs.
+                        remove_if_exists(stage)?;
+                        self.journal()?.requeue_prepared(&lease)?;
+                    }
                     Err(error) => return Err(error.into()),
                 }
             }
@@ -504,5 +516,39 @@ fn remove_if_exists(path: &Path) -> io::Result<()> {
     match fs::remove_file(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         result => result,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{DownloadSpec, Identity};
+
+    #[test]
+    fn damaged_prepared_stage_is_requeued_without_removing_the_source() {
+        let root = tempfile::tempdir().unwrap();
+        let pipeline = Pipeline::open(root.path().to_path_buf()).unwrap();
+        let spec = DownloadSpec {
+            identity: Identity {
+                provider: "cinemana".into(), work: "work".into(), video: "episode".into(), variant: "720p".into(),
+            },
+            title: "Example".into(), season: Some(1), episode: Some(1),
+            subtitles: Vec::new(), export_mkv: true,
+        };
+        let stage = root.path().join("video.part");
+        let destination = root.path().join("video.input");
+        let unrelated = root.path().join("existing.mkv");
+        fs::write(&stage, b"stage original").unwrap();
+        fs::write(&unrelated, b"unrelated").unwrap();
+        let token = pipeline.journal().unwrap().enqueue(spec).unwrap();
+        let lease = pipeline.journal().unwrap().claim_phase(&token, Task::Video).unwrap();
+        pipeline.journal().unwrap().prepare(&lease, proof(&stage).unwrap()).unwrap();
+        fs::write(&stage, b"damaged stage").unwrap();
+        let restored = pipeline.recover_output(&token, Task::Video, &stage, &destination, &CancellationToken::new()).unwrap();
+        assert!(restored.is_none());
+        assert!(!stage.exists());
+        assert_eq!(fs::read(unrelated).unwrap(), b"unrelated");
+        let journal = pipeline.journal().unwrap();
+        assert_eq!(journal.job(&token).unwrap().stage(Task::Video), Some(&Stage::Pending));
     }
 }
