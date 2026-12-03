@@ -3,7 +3,9 @@ name: CN Android ARM64 runtime availability
 on:
   push:
     branches: [integration/nuvio-initial]
-    paths: [".github/workflows/cn-android-arm64-runtime.yml"]
+    paths:
+      - .github/workflows/cn-android-arm64-runtime.yml
+      - .github/scripts/cn-android-resume.py
   workflow_dispatch:
     inputs:
       artifact_run_id:

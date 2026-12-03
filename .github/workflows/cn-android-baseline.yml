@@ -12,6 +12,7 @@ on:
       - .github/workflows/cn-rust-downloads.yml
       - .github/workflows/cn-android-download-tests.yml
       - .github/workflows/cn-android-arm64-runtime.yml
+      - .github/scripts/cn-android-resume.py
       - 'composeApp/src/androidHostTest/**'
       - 'composeApp/src/commonTest/**'
 

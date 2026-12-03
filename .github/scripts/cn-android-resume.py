@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from urllib.parse import unquote, urlparse
 
 PACKAGE = "com.nuvio.cn"
 DATA = f"/data/user/0/{PACKAGE}"
@@ -102,14 +103,28 @@ def prepare_media(path):
     return path.read_bytes()
 
 
+def write_private_json(directory, path, data):
+    owner = shell(f"stat -c %u {DATA}")
+    assert owner.isdecimal(), owner
+    local = directory / "device-record.json"
+    local.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    remote_tmp = "/data/local/tmp/cn-fixture-record.json"
+    destination = shlex.quote(path)
+    parent = shlex.quote(str(pathlib.PurePosixPath(path).parent))
+    adb("push", str(local), remote_tmp)
+    shell(
+        f"mkdir -p {parent} && cp {remote_tmp} {destination} && "
+        f"chown {owner}:{owner} {parent} {destination} && "
+        f"chmod 600 {destination} && restorecon -RF {parent} && rm {remote_tmp}"
+    )
+
+
 def seed_task(directory, port):
     if shell("id -u") != "0":
         adb("root")
         adb("wait-for-device")
     assert shell("id -u") == "0", "Fixture seeding requires a disposable Android runtime with root adb"
     shell(f"am force-stop {PACKAGE}")
-    owner = shell(f"stat -c %u {DATA}")
-    assert owner.isdecimal(), owner
     relative = hashlib.sha256(MOVIE_NAME.encode()).hexdigest() + ".json"
     record = f"{DATA}/files/download-transfers/{relative}"
     task = {
@@ -142,17 +157,7 @@ def seed_task(directory, port):
         "jobId": 8137,
         "generation": "8b7aa193-f6ec-4eab-8960-07dc02d60716",
     }
-    fixture = directory / relative
-    fixture.write_text(json.dumps(task, ensure_ascii=False), encoding="utf-8")
-    temporary = f"/data/local/tmp/{relative}"
-    adb("push", str(fixture), temporary)
-    shell(
-        f"mkdir -p {DATA}/files/download-transfers && "
-        f"cp {temporary} {record} && "
-        f"chown -R {owner}:{owner} {DATA}/files/download-transfers && "
-        f"chmod 600 {record} && restorecon -RF {DATA}/files/download-transfers && "
-        f"rm {temporary}"
-    )
+    write_private_json(directory, record, task)
     return record
 
 
@@ -196,18 +201,12 @@ def test_resume(server, directory):
     ))
     assert offset == retained, (offset, retained)
 
-    def complete():
-        item = json.loads(shell(f"cat {record}"))["item"]
-        if item["status"] == "Failed":
-            raise AssertionError(f"Transfer failed: {item.get('errorMessage')}")
-        return item if item["status"] == "Completed" else None
-
-    item = wait_for("the APK to publish the remuxed MKV", complete)
+    item = wait_for("the APK to publish the remuxed MKV", lambda: completed(record))
     uri = item["localFileUri"]
     assert uri.startswith("file:"), uri
-    from urllib.parse import unquote, urlparse
     file = unquote(urlparse(uri).path)
-    assert file.startswith(f"{DATA}/files/Cinemana/") and file.endswith(".mkv"), uri
+    root = shell(f"readlink -f {DATA}/files/Cinemana")
+    assert root and pathlib.PurePosixPath(file).is_relative_to(root) and file.endswith(".mkv"), uri
     output = directory / "result.mkv"
     adb("pull", file, str(output))
     streams = json.loads(run(
@@ -216,7 +215,41 @@ def test_resume(server, directory):
     assert {stream["codec_type"] for stream in streams} == {"video", "audio", "subtitle"}
     assert next(stream for stream in streams if stream["codec_type"] == "subtitle")["tags"]["language"] == "ara"
     print(f"Android ARM64 published and verified {output.stat().st_size} bytes of MKV", flush=True)
+    recover_mkv_checkpoint(server, directory, record, item, output)
     adb("reverse", "--remove", f"tcp:{port}")
+
+
+def completed(record):
+    item = json.loads(shell(f"cat {record}"))["item"]
+    if item["status"] == "Failed":
+        raise AssertionError(f"Transfer failed: {item.get('errorMessage')}")
+    return item if item["status"] == "Completed" else None
+
+
+def recover_mkv_checkpoint(server, directory, record, item, output):
+    # Simulate the durable state after publication but before the native journal
+    # and Android acknowledge it. The MP4 source and temporary MKV are gone.
+    shell(f"am force-stop {PACKAGE}")
+    root = f"{DATA}/files/Cinemana/work/data/cnm_recovery"
+    capsule, = shell(f"find {root} -maxdepth 1 -name '*.json' -type f").splitlines()
+    capsule_arg = shlex.quote(capsule)
+    journal = json.loads(shell(f"cat {capsule_arg}"))
+    receipt = journal["mux"]["Done"]["receipt"]
+    assert receipt["sha256"] == hashlib.sha256(output.read_bytes()).hexdigest()
+    journal["mux"] = {"Prepared": {"attempt": journal["next_attempt"] - 1, "receipt": receipt}}
+    write_private_json(directory, capsule, journal)
+    transfer = json.loads(shell(f"cat {record}"))
+    transfer["item"].update(status="Downloading", localFileUri=None, downloadedBytes=0)
+    write_private_json(directory, record, transfer)
+
+    requests_before = tuple(server.offsets)
+    launch()
+    recovered = wait_for("recovery adopts the existing MKV", lambda: completed(record))
+    assert recovered["localFileUri"] == item["localFileUri"]
+    saved = json.loads(shell(f"cat {capsule_arg}"))
+    assert saved["mux"] == {"Done": {"receipt": receipt}}
+    assert tuple(server.offsets) == requests_before, "Recovery needlessly downloaded the video again"
+    print("Android ARM64 committed an interrupted MKV publication without re-downloading", flush=True)
 
 
 def main():
