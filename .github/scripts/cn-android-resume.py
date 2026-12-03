@@ -420,11 +420,13 @@ def verify_saf_restore(directory, output, apk):
     assert "android-arm64-resume-fixture" not in shell(f"cat {downloads} 2>/dev/null || true")
     pick_cinemana_folder()
 
-    def restored_downloads():
+    def downloads_with(identity):
         payload = shell(f"cat {downloads} 2>/dev/null || true")
-        return payload if all(expected in payload for expected in ("android-arm64-resume-fixture", "alwan.cinemana:800101")) else None
+        return payload if identity in payload else None
 
-    restored = wait_for("portable CN and CP downloads after reinstall", restored_downloads)
+    wait_for("portable CN download after reinstall", lambda: downloads_with("android-arm64-resume-fixture"))
+    print("Reinstalled APK restored the CN media record with the new SAF grant", flush=True)
+    restored = wait_for("CP download from the previous valid archive", lambda: downloads_with("alwan.cinemana:800101"))
     assert "alwan.cinemana:800102" not in restored, "CP file without a proof was imported"
     assert "content://" in restored, "Restored downloads did not retain a SAF URI"
     wait_for("watch progress attached to the verified CP episode", lambda: shell(
