@@ -33,3 +33,11 @@ jobs:
       - name: Lint native downloads
         working-directory: native/cn-downloads
         run: cargo clippy --all-targets --features android-jni -- -D warnings
+
+      - name: Test JVM calls through the native transfer bridge
+        working-directory: native/cn-downloads
+        run: |
+          cargo build --features android-jni
+          classes=$(mktemp -d)
+          javac --add-modules jdk.httpserver -d "$classes" tests/jni/AndroidRustTransfer.java
+          java --add-modules jdk.httpserver -Djava.library.path="$PWD/target/debug" -cp "$classes" com.nuvio.app.features.downloads.AndroidRustTransfer

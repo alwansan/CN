@@ -8,24 +8,27 @@ use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
-use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{LazyLock, Mutex};
 use tokio_util::sync::CancellationToken;
 
-static OPERATIONS: LazyLock<Mutex<HashMap<jlong, CancellationToken>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
-static NEXT_ID: AtomicI64 = AtomicI64::new(1);
+#[derive(Default)]
+struct Operations {
+    last_id: jlong,
+    active: HashMap<jlong, CancellationToken>,
+}
+
+static OPERATIONS: LazyLock<Mutex<Operations>> =
+    LazyLock::new(|| Mutex::new(Operations::default()));
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer_createNative(
     _: JNIEnv<'_>,
     _: JObject<'_>,
 ) -> jlong {
-    let Ok(id) = NEXT_ID.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1)) else {
-        return 0;
-    };
     let Ok(mut operations) = OPERATIONS.lock() else { return 0 };
-    operations.insert(id, CancellationToken::new());
+    let Some(id) = operations.last_id.checked_add(1) else { return 0 };
+    operations.last_id = id;
+    operations.active.insert(id, CancellationToken::new());
     id
 }
 
@@ -36,7 +39,7 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
     id: jlong,
 ) {
     if let Ok(operations) = OPERATIONS.lock()
-        && let Some(operation) = operations.get(&id)
+        && let Some(operation) = operations.active.get(&id)
     {
         operation.cancel();
     }
@@ -49,7 +52,7 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
     id: jlong,
 ) {
     if let Ok(mut operations) = OPERATIONS.lock() {
-        operations.remove(&id);
+        operations.active.remove(&id);
     }
 }
 
@@ -68,7 +71,7 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
         let cancel = OPERATIONS
             .lock()
             .ok()
-            .and_then(|operations| operations.get(&id).cloned())
+            .and_then(|operations| operations.active.get(&id).cloned())
             .ok_or(TransferError::Cancelled)?;
         let url = read_string(&mut env, &url)?.parse::<Url>().map_err(|_| TransferError::InvalidUrl)?;
         let raw = read_string(&mut env, &headers)?;
