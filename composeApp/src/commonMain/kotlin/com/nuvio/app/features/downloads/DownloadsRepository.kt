@@ -41,10 +41,17 @@ object DownloadsRepository {
         if (items.isEmpty()) return
         ensureLoaded()
         val existing = _uiState.value.items
+        val restored = items.associateBy(DownloadItem::id)
         val currentIds = existing.mapTo(hashSetOf(), DownloadItem::id)
-        val restored = items.filter { it.id !in currentIds }
-        if (restored.isNotEmpty()) {
-            publish((existing + restored).sortedByDescending(DownloadItem::createdAtEpochMs))
+        val refreshed = existing.map { current ->
+            val candidate = restored[current.id]
+            if (candidate != null && current.status == DownloadStatus.Completed &&
+                current.cinemanaOutput != null && current.videoId == candidate.videoId &&
+                current.cinemanaVariantKey == candidate.cinemanaVariantKey
+            ) candidate else current
+        } + items.filter { it.id !in currentIds }
+        if (refreshed != existing) {
+            publish(refreshed.sortedByDescending(DownloadItem::createdAtEpochMs))
             persist()
         }
     }

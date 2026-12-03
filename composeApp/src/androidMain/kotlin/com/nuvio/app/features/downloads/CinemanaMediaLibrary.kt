@@ -165,7 +165,7 @@ internal object CinemanaMediaLibrary {
                 item = item.copy(
                     sourceUrl = "", sourceHeaders = emptyMap(), sourceResponseHeaders = emptyMap(),
                     sourceSubtitles = emptyList(), subtitleRequests = emptyList(), localFileUri = null,
-                    logo = null, poster = null, background = null, episodeThumbnail = null,
+                    logo = null, poster = null, background = null, episodeThumbnail = null, cinemanaOutput = null,
                     status = DownloadStatus.Completed, downloadedBytes = output.receipt.bytes,
                     totalBytes = output.receipt.bytes, errorMessage = null,
                 ),
@@ -178,7 +178,8 @@ internal object CinemanaMediaLibrary {
                 if (encoded.size > INDEX_LIMIT) throw IOException("Cinemana record is too large")
                 checkNotNull(selected.resolver.openOutputStream(entry, "wt")).use { it.write(encoded) }
                 val saved = read(selected, entry, verifyBytes = false)
-                if (saved?.record != record || saved.uri != finalUri) throw IOException("Library index verification failed")
+                    ?: throw IOException("Library index verification failed")
+                if (saved.record != record || saved.uri != finalUri) throw IOException("Library index verification failed")
                 paths[finalUri.toString()] = saved
                 finalUri.toString()
             } catch (error: Exception) {
@@ -195,8 +196,8 @@ internal object CinemanaMediaLibrary {
             // The record is the portable visibility boundary. Remove the video first so a
             // dead process cannot make a deleted download reappear at the next import.
             if (!DocumentsContract.deleteDocument(resolver, index.uri)) return false
-            DocumentsContract.deleteDocument(resolver, index.recordUri)
             paths.remove(value)
+            runCatching { DocumentsContract.deleteDocument(resolver, index.recordUri) }
             true
         }.getOrDefault(false)
     }

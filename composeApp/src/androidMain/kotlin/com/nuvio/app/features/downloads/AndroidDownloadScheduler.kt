@@ -67,6 +67,35 @@ internal class AndroidDownloadScheduler(val context: Context) {
         return store.get(item.fileName) ?: transfer
     }
 
+    suspend fun publishPrivateCinemana(profile: Int): List<DownloadItem> {
+        val migrated = mutableListOf<DownloadItem>()
+        for (transfer in store.transfers.value.values) {
+            val item = transfer.item
+            val saved = item.cinemanaOutput ?: continue
+            val uri = item.localFileUri ?: continue
+            if (item.status != DownloadStatus.Completed || item.cinemanaProfile != profile || !uri.startsWith("file:")) continue
+            lock(item.fileName).withLock {
+                if (store.get(item.fileName) != transfer) return@withLock
+                val output = AndroidRustTransfer.PipelineOutput(
+                    File(java.net.URI(uri)).path, saved.relativePath,
+                    AndroidRustTransfer.PipelineReceipt(saved.bytes, saved.sha256),
+                )
+                val shared = try {
+                    CinemanaMediaLibrary.publish(context, item, output)
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    null
+                } ?: return@withLock
+                val updated = store.update(item.fileName, transfer.generation) { current ->
+                    current.copy(item = current.item.copy(localFileUri = shared, cinemanaOutput = null))
+                } ?: return@withLock
+                runCatching { AndroidRustTransfer.discardCinemana(context, item) }
+                migrated.add(updated.item)
+            }
+        }
+        return migrated
+    }
+
     fun recoverInterruptedCinemana() {
         if (Build.VERSION.SDK_INT < 34) return
         cleanupScope.launch {
@@ -190,14 +219,31 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     updateActive(transfer) { it.copy(item = previous) }
                     return@withLock false
                 }
-                val output = AndroidRustTransfer.runCinemana(context, transfer.item) { bytes, total ->
+                val report: (Long, Long?) -> Unit = { bytes, total ->
                     updateActive(transfer) {
                         it.copy(item = it.item.copy(downloadedBytes = bytes, totalBytes = total))
                     }?.let(onProgress)
                 }
+                val output = try {
+                    AndroidRustTransfer.runCinemana(context, transfer.item, report)
+                } catch (failure: DownloadHttpException) {
+                    if (failure.statusCode !in setOf(401, 403, 404, 410)) throw failure
+                    val refreshed = refreshCinemanaDownloadSource(transfer.item) ?: throw failure
+                    if (!isActive(transfer)) return@withLock false
+                    updateActive(transfer) { current ->
+                        current.copy(item = current.item.copy(
+                            sourceUrl = refreshed.sourceUrl,
+                            sourceHeaders = refreshed.sourceHeaders,
+                            sourceSubtitles = refreshed.sourceSubtitles,
+                        ))
+                    }
+                    AndroidRustTransfer.runCinemana(context, refreshed, report)
+                }
                 currentCoroutineContext().ensureActive()
                 if (!isActive(transfer)) return@withLock false
-                val shared = CinemanaMediaLibrary.publish(context, transfer.item, output)
+                val shared = withContext(Dispatchers.IO) {
+                    CinemanaMediaLibrary.publish(context, transfer.item, output)
+                }
                 val completed = updateActive(transfer) { current ->
                     current.copy(item = current.item.copy(
                         status = DownloadStatus.Completed,
@@ -211,7 +257,9 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     ))
                 }
                 if (completed?.item?.status == DownloadStatus.Completed && shared != null) {
-                    runCatching { AndroidRustTransfer.discardCinemana(context, transfer.item) }
+                    withContext(Dispatchers.IO) {
+                        runCatching { AndroidRustTransfer.discardCinemana(context, transfer.item) }
+                    }
                 }
                 return@withLock false
             }

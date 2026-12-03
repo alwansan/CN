@@ -37,7 +37,9 @@ internal actual object DownloadsPlatformDownloader {
     }
 
     internal suspend fun refreshCinemanaLibrary(context: Context, verifyBytes: Boolean = false) {
+        val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
         val items = withContext(Dispatchers.IO) {
+            if (verifyBytes) downloadScheduler?.publishPrivateCinemana(profile)
             runCatching { CinemanaMediaLibrary.restore(context, verifyBytes) }
                 .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                 .getOrDefault(emptyList())

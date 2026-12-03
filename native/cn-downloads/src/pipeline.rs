@@ -282,14 +282,15 @@ impl Pipeline {
             Next::Run(lease) => lease,
         };
         let result = async {
-            let validator = load_validator(&checkpoint)?;
+            let scope = validator_scope(&source.url);
+            let validator = load_validator(&checkpoint, &scope)?;
             transport.fetch_bounded(
                 TransferRequest { url: source.url.clone(), headers: &source.headers, partial: &stage, validator: validator.as_ref() },
                 cancel,
                 matches!(task, Task::Subtitle(_)).then_some(SUBTITLE_BYTES),
                 |event| {
                     if let TransferEvent::Headers { validator, .. } = &event {
-                        save_validator(&checkpoint, validator.as_ref())?;
+                        save_validator(&checkpoint, &scope, validator.as_ref())?;
                     }
                     report(event)
                 },
@@ -450,19 +451,36 @@ fn check_cancelled(cancel: &CancellationToken) -> Result<(), PipelineError> {
     if cancel.is_cancelled() { Err(PipelineError::Cancelled) } else { Ok(()) }
 }
 
-fn load_validator(path: &Path) -> io::Result<Option<Validator>> {
+fn validator_scope(url: &Url) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    hash.update(url.origin().ascii_serialization().as_bytes());
+    hash.update(b"\0");
+    hash.update(url.path().as_bytes());
+    format!("{:x}", hash.finalize())
+}
+
+fn load_validator(path: &Path, scope: &str) -> io::Result<Option<Validator>> {
     match fs::metadata(path) {
-        Ok(metadata) if metadata.len() <= 4096 => Ok(Validator::from_etag(&fs::read_to_string(path)?)),
+        Ok(metadata) if metadata.len() <= 4096 => {
+            let stored = fs::read_to_string(path)?;
+            Ok(stored.split_once('\n')
+                .filter(|(saved_scope, _)| *saved_scope == scope)
+                .and_then(|(_, etag)| Validator::from_etag(etag)))
+        }
         Ok(_) => Ok(None),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
 }
 
-fn save_validator(path: &Path, validator: Option<&Validator>) -> io::Result<()> {
+fn save_validator(path: &Path, scope: &str, validator: Option<&Validator>) -> io::Result<()> {
     let parent = path.parent().ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
     let mut temp = NamedTempFile::new_in(parent)?;
-    temp.write_all(validator.map(Validator::as_str).unwrap_or("").as_bytes())?;
+    if let Some(validator) = validator {
+        writeln!(temp, "{scope}")?;
+        temp.write_all(validator.as_str().as_bytes())?;
+    }
     temp.as_file().sync_all()?;
     temp.persist(path).map_err(|error| error.error)?;
     File::open(parent)?.sync_all()
