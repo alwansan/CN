@@ -200,6 +200,9 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
         }
         Err(_) => serde_json::json!({ "code": -1 }),
     };
+    if env.exception_check().unwrap_or(true) {
+        return std::ptr::null_mut();
+    }
     env.new_string(reply.to_string()).map(JString::into_raw).unwrap_or(std::ptr::null_mut())
 }
 

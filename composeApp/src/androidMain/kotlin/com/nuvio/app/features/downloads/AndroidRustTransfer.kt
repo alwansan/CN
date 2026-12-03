@@ -106,7 +106,11 @@ internal object AndroidRustTransfer {
             ),
             video = Source(item.sourceUrl, item.sourceHeaders),
             subtitles = tracks.map { (_, subtitle) ->
-                SubtitleInput(Source(subtitle.url, subtitle.headers.orEmpty()), subtitle.format())
+                SubtitleInput(
+                    Source(subtitle.url, subtitle.headers.orEmpty()),
+                    subtitle.format(),
+                    subtitle.name,
+                )
             },
         )
     }
@@ -141,7 +145,7 @@ internal object AndroidRustTransfer {
     private data class Track(val provider: String, val track: String, val language: String)
 
     @Serializable
-    private data class SubtitleInput(val source: Source, val format: String)
+    private data class SubtitleInput(val source: Source, val format: String, val label: String?)
 
     @Serializable
     private data class Source(val url: String, val headers: Map<String, String>)

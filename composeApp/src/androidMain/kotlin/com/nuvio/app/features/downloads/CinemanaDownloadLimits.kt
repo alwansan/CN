@@ -2,7 +2,11 @@ package com.nuvio.app.features.downloads
 
 import android.content.Context
 import android.content.SharedPreferences
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.asStateFlow
 
 internal object CinemanaDownloadLimits {
@@ -19,7 +23,9 @@ internal object CinemanaDownloadLimits {
         prefs = settings
         val saved = Values(settings.getInt("video", 2).coerceIn(1, 6), settings.getInt("mkv", 3).coerceIn(1, 4))
         current.value = saved
-        AndroidRustTransfer.setLimits(saved.video, saved.mkv)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            values.collect { value -> AndroidRustTransfer.setLimits(value.video, value.mkv) }
+        }
     }
 
     @Synchronized
@@ -28,6 +34,5 @@ internal object CinemanaDownloadLimits {
         if (value == current.value) return
         prefs?.edit()?.putInt("video", value.video)?.putInt("mkv", value.mkv)?.apply()
         current.value = value
-        AndroidRustTransfer.setLimits(value.video, value.mkv)
     }
 }

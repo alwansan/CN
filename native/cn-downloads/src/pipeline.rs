@@ -74,6 +74,8 @@ pub struct Input {
 pub struct SubtitleInput {
     pub source: Source,
     pub format: SubtitleFormat,
+    #[serde(default)]
+    pub label: Option<String>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -241,10 +243,12 @@ impl Pipeline {
         };
         network.await?;
 
-        let parts = subtitle_paths.iter().zip(&spec.subtitles).map(|(file, track)| Sidecar {
-            file,
-            language: &track.language,
-        }).collect::<Vec<_>>();
+        let parts = subtitle_paths.iter().zip(&spec.subtitles).zip(&subtitles)
+            .map(|((file, track), input)| Sidecar {
+                file,
+                language: &track.language,
+                label: input.label.as_deref(),
+            }).collect::<Vec<_>>();
         let stage = work.join("mux.mkv.part");
         let _permit = self.permit(Task::Mux, cancel).await?;
         let done = match self.begin(&token, Task::Mux, &stage, &final_path, cancel)? {
@@ -422,6 +426,7 @@ struct TransportInputs {
 struct HttpSubtitle {
     request: HttpSource,
     format: SubtitleFormat,
+    label: Option<String>,
 }
 
 struct HttpSource {
@@ -450,6 +455,7 @@ impl TryFrom<Input> for TransportInputs {
         let subtitles = input.subtitles.into_iter().map(|sub| Ok(HttpSubtitle {
             request: sub.source.try_into()?,
             format: sub.format,
+            label: sub.label,
         })).collect::<Result<Vec<_>, PipelineError>>()?;
         Ok(Self { spec: input.spec, video: input.video.try_into()?, subtitles })
     }

@@ -24,6 +24,7 @@ pub struct Sidecar<'a> {
     pub file: &'a Path,
     /// ISO 639-2 code, e.g. "ara". Pass "und" for unknown.
     pub language: &'a str,
+    pub label: Option<&'a str>,
 }
 
 pub struct Ffmpeg {
@@ -109,7 +110,13 @@ impl Ffmpeg {
         }
         command.args(["-map", "0:s?", "-map", "0:t?", "-map_metadata", "0", "-map_chapters", "0", "-c", "copy"]);
         for (index, subtitle) in subtitles.iter().enumerate() {
-            command.args([&format!("-metadata:s:s:{index}"), &format!("language={}", subtitle.language)]);
+            let selector = format!("-metadata:s:s:{index}");
+            command.args([&selector, &format!("language={}", subtitle.language)]);
+            if let Some(label) = subtitle.label
+                && !label.trim().is_empty() && label.len() <= 512 && !label.chars().any(char::is_control)
+            {
+                command.args([&selector, &format!("title={label}")]);
+            }
         }
         for (index, stream) in source.streams.iter().filter(|s| s.codec_type == "subtitle").enumerate() {
             if stream.codec_name.as_deref() == Some("mov_text") {
@@ -187,7 +194,7 @@ fn terminate_with_parent(command: &mut Command) {
     // returns errors constructed from an OS code.
     unsafe {
         command.pre_exec(move || {
-            if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL as libc::c_ulong, 0_u64, 0_u64, 0_u64) == -1 {
+            if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL as libc::c_ulong, 0 as libc::c_ulong, 0 as libc::c_ulong, 0 as libc::c_ulong) == -1 {
                 return Err(io::Error::last_os_error());
             }
             if libc::getppid() != parent {
