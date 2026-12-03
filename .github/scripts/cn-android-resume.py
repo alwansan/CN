@@ -368,7 +368,10 @@ def write_cp_fixture(directory, output, shared):
         })
         prefs += text(str(800100 + episode)) + value(watch)
     payload = struct.pack(">qi", int(time.time() * 1000), 1) + number(2) + items + transfers + prefs
-    archive.write_bytes(b"CNM{" + number(1) + number(len(payload)) + hashlib.sha256(payload).digest() + payload)
+    encoded = b"CNM{" + number(1) + number(len(payload)) + hashlib.sha256(payload).digest() + payload
+    archive.write_bytes(encoded)
+    adb("push", str(archive), f"{shared}/work/data/{archive.name}.previous")
+    archive.write_bytes(encoded[:-4])
     adb("push", str(archive), f"{shared}/work/data/{archive.name}")
 
 

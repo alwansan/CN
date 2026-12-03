@@ -97,11 +97,12 @@ open class MainActivity : AppCompatActivity() {
             var restoring = true
             splash.setKeepOnScreenCondition { restoring }
             lifecycleScope.launch {
-                withContext(Dispatchers.IO) {
+                val restoredAccount = withContext(Dispatchers.IO) {
                     runCatching { LocalProfileFiles.applyPending(applicationContext) }
                         .onFailure { android.util.Log.w("CNProfileFiles", "Unable to apply staged local profile archive") }
+                        .isSuccess
                 }
-                startApplication()
+                startApplication(restoredAccount)
                 restoring = false
             }
         } else {
@@ -109,7 +110,7 @@ open class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun startApplication() {
+    private fun startApplication(restoredAccount: Boolean = false) {
         ThemeSettingsStorage.initialize(applicationContext)
         AppIconPlatform.initialize(applicationContext)
         SentrySettingsStorage.initialize(applicationContext)
@@ -181,6 +182,7 @@ open class MainActivity : AppCompatActivity() {
         handleIncomingAppIntent(intent)
 
         setContent {
+            DownloadsPlatformDownloader.RestoreCinemanaDownloads(verifyBytes = restoredAccount)
             App()
         }
     }

@@ -25,8 +25,8 @@ internal object CinemanaCpImport {
 
     suspend fun read(context: Context, storage: CinemanaDocuments, profile: Int): Imported {
         val data = storage.folder(listOf("work", "data"), create = false)
-        val library = decode(storage, data, "library.v1.bin") ?: return Imported(emptyList(), emptyList())
-        val watch = decode(storage, data, "watch.v1.bin")
+        val library = decodeLatestValid(storage, data, "library.v1.bin") ?: return Imported(emptyList(), emptyList())
+        val watch = decodeLatestValid(storage, data, "watch.v1.bin")
         val proofFolder = storage.folder(listOf("work", "data", "mkv-proofs"), create = false)
         val proofs = storage.children(proofFolder)
             .filter { it.name.matches(Regex("[a-zA-Z0-9]{10,64}\\.path")) }
@@ -104,6 +104,9 @@ internal object CinemanaCpImport {
             cinemanaVariantKey = "cp:$stable",
         )
     }
+
+    private fun decodeLatestValid(storage: CinemanaDocuments, dir: Uri, name: String): Archive? =
+        decode(storage, dir, name) ?: decode(storage, dir, "$name.previous")
 
     private fun decode(storage: CinemanaDocuments, dir: Uri, name: String): Archive? {
         val file = storage.find(dir, name) ?: return null

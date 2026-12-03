@@ -7,7 +7,6 @@ import android.provider.DocumentsContract
 import com.nuvio.app.core.storage.CinemanaDocuments
 import com.nuvio.app.core.storage.LocalProfileFolder
 import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
-import com.nuvio.app.features.profiles.ProfileRepository
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -64,7 +63,7 @@ internal object CinemanaMediaLibrary {
         }
     }
 
-    suspend fun restore(context: Context, verifyBytes: Boolean = false): List<DownloadItem> =
+    suspend fun restore(context: Context, profile: Int, verifyBytes: Boolean): List<DownloadItem> =
         withContext(Dispatchers.IO) {
             val selected = storage(context) ?: return@withContext emptyList()
             val folder = try {
@@ -76,7 +75,7 @@ internal object CinemanaMediaLibrary {
             buildList {
                 for (entry in entries) {
                     ensureActive()
-                    val indexed = read(selected, entry.uri, verifyBytes) ?: continue
+                    val indexed = read(selected, entry.uri, verifyBytes, profile) ?: continue
                     if (entry.name != nameFor(indexed.record.item.id)) continue
                     paths[indexed.uri.toString()] = indexed
                     add(indexed.record.item.copy(localFileUri = indexed.uri.toString()))
@@ -214,12 +213,12 @@ internal object CinemanaMediaLibrary {
         }.getOrDefault(false)
     }
 
-    fun restoreIntoProfile(items: List<DownloadItem>) {
-        val profile = ProfileRepository.activeProfileId
-        DownloadsRepository.mergePortableDownloads(items.filter { it.cinemanaProfile == profile })
-    }
-
-    private fun read(documents: CinemanaDocuments, recordUri: Uri, verifyBytes: Boolean): IndexedMedia? = try {
+    private fun read(
+        documents: CinemanaDocuments,
+        recordUri: Uri,
+        verifyBytes: Boolean,
+        profile: Int? = null,
+    ): IndexedMedia? = try {
         val record = documents.resolver.openInputStream(recordUri)?.use {
             val bytes = it.readNBytesCompat(INDEX_LIMIT + 1)
             if (bytes.size > INDEX_LIMIT) throw IOException("Cinemana record exceeds the limit")
@@ -228,7 +227,8 @@ internal object CinemanaMediaLibrary {
         val item = record.item
         if (record.schema != 1 || item.providerAddonId != CINEMANA_STREAM_ADDON_ID ||
             !item.videoId.startsWith("alwan.cinemana:") || !item.parentMetaId.startsWith("alwan.cinemana:") ||
-            item.cinemanaProfile == null || item.cinemanaVariantKey.isNullOrBlank() ||
+            item.cinemanaProfile == null || (profile != null && item.cinemanaProfile != profile) ||
+            item.cinemanaVariantKey.isNullOrBlank() ||
             item.sourceUrl.isNotBlank() || item.sourceHeaders.isNotEmpty() || item.sourceResponseHeaders.isNotEmpty() ||
             item.subtitleRequests.isNotEmpty() || item.sourceSubtitles.isNotEmpty() ||
             item.localFileUri != null || item.status != DownloadStatus.Completed ||

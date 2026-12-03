@@ -36,7 +36,6 @@ import org.jetbrains.compose.resources.stringResource
 internal actual fun CinemanaDownloadControls() {
     if (!AndroidRustTransfer.available) return
     val chooseFolder = rememberCinemanaFolderPicker()
-    DownloadsPlatformDownloader.RestoreCinemanaDownloads()
     val limits by CinemanaDownloadLimits.values.collectAsStateWithLifecycle()
     SettingsSection(title = stringResource(Res.string.cn_download_controls), isTablet = false) {
         SettingsGroup(isTablet = false) {
@@ -103,7 +102,7 @@ private fun rememberCinemanaFolderPicker(): (() -> Unit) -> Unit {
             scope.launch {
                 try {
                     CinemanaMediaLibrary.select(context, uri)
-                    DownloadsPlatformDownloader.refreshCinemanaLibrary(context, verifyBytes = true)
+                    DownloadsPlatformDownloader.refreshCinemanaLibrary(context, verifyBytes = true, importCp = true)
                     NuvioToastController.show(selected)
                     onGranted?.invoke()
                 } catch (error: Exception) {

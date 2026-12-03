@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.profiles.ProfileRepository
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,31 +32,37 @@ internal actual object DownloadsPlatformDownloader {
     }
 
     @Composable
-    internal fun RestoreCinemanaDownloads() {
+    internal fun RestoreCinemanaDownloads(verifyBytes: Boolean) {
         val context = appContext ?: return
-        val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
-        LaunchedEffect(profile) {
-            refreshCinemanaLibrary(context)
+        val profiles by ProfileRepository.state.collectAsStateWithLifecycle()
+        val profile = profiles.activeProfile?.profileIndex ?: return
+        LaunchedEffect(profile, verifyBytes) {
+            refreshCinemanaLibrary(context, verifyBytes = verifyBytes)
         }
     }
 
-    internal suspend fun refreshCinemanaLibrary(context: Context, verifyBytes: Boolean = false) {
-        val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+    internal suspend fun refreshCinemanaLibrary(
+        context: Context,
+        verifyBytes: Boolean,
+        importCp: Boolean = false,
+    ) {
+        val profile = ProfileRepository.activeProfileId
         val items = withContext(Dispatchers.IO) {
-            if (verifyBytes) downloadScheduler?.publishPrivateCinemana(profile)
-            runCatching { CinemanaMediaLibrary.restore(context, verifyBytes) }
+            if (importCp) downloadScheduler?.publishPrivateCinemana(profile)
+            runCatching { CinemanaMediaLibrary.restore(context, profile, verifyBytes) }
                 .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                 .getOrDefault(emptyList())
         }
-        CinemanaMediaLibrary.restoreIntoProfile(items)
-        if (verifyBytes) {
+        if (profile != ProfileRepository.activeProfileId) return
+        DownloadsRepository.mergePortableDownloads(items)
+        if (importCp) {
             val legacy = withContext(Dispatchers.IO) {
                 val selected = CinemanaMediaLibrary.storage(context) ?: return@withContext null
                 runCatching { CinemanaCpImport.read(context, selected, profile) }
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                     .getOrNull()
             }
-            if (legacy != null && profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) {
+            if (legacy != null && profile == ProfileRepository.activeProfileId) {
                 DownloadsRepository.mergePortableDownloads(legacy.downloads)
                 WatchProgressRepository.applyExternalProgress(legacy.progress)
             }
