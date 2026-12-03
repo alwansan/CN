@@ -1,0 +1,70 @@
+name: CN Android baseline
+
+on:
+  push:
+    branches: [integration/nuvio-initial]
+    paths-ignore:
+      - AGENTS.md
+      - README.md
+      - 'docs/**'
+      - 'memory/**'
+      - 'prompt/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cn-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  full-debug:
+    name: Build and verify fullDebug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CN_NUVIO_BASELINE: 228e1fab929194ae7f3df5273165d080ca9115ee
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build fullDebug APK
+        run: ./gradlew :androidApp:assembleFullDebug -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
+
+      - name: Verify APK and record its source
+        shell: bash
+        run: |
+          apk=androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
+          test -s "$apk"
+          unzip -tq "$apk"
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          test -x "$apksigner"
+          "$apksigner" verify "$apk"
+          mkdir cn-android-artifacts
+          cp "$apk" cn-android-artifacts/CN_Nuvio_Baseline_fullDebug.apk
+          (
+            cd cn-android-artifacts
+            sha256sum CN_Nuvio_Baseline_fullDebug.apk > SHA256SUMS.txt
+            printf 'CN source commit: %s\nNuvio baseline commit: %s\n' \
+              "$GITHUB_SHA" "$CN_NUVIO_BASELINE" > SOURCE.txt
+          )
+          cat cn-android-artifacts/SOURCE.txt cn-android-artifacts/SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK and provenance
+        uses: actions/upload-artifact@v7
+        with:
+          name: CN_Nuvio_Baseline_fullDebug
+          path: cn-android-artifacts/
+          if-no-files-found: error
+          retention-days: 14
