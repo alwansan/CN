@@ -129,9 +129,10 @@ impl Journal {
         let occupied = self
             .jobs
             .values()
-            .flat_map(|job| job.tasks().filter_map(move |task| Some((task, job.stage(task)?))))
-            .filter(|(task, stage)| {
-                queue.includes(*task) && matches!(stage, Stage::Running { .. } | Stage::Prepared { .. })
+            .flat_map(|job| job.tasks().filter_map(move |task| Some((task, job.intent, job.stage(task)?))))
+            .filter(|(task, intent, stage)| {
+                queue.includes(*task) && (matches!(stage, Stage::Running { .. })
+                    || (*intent == Intent::Run && matches!(stage, Stage::Prepared { .. })))
             })
             .count();
         if occupied >= limit {
@@ -212,14 +213,6 @@ impl Journal {
             return Err(JournalError::StaleLease);
         }
         job.intent = intent;
-        if intent == Intent::Cancelled {
-            for task in job.tasks() {
-                let stage = job.stage_mut(task).expect("task from this job");
-                if !matches!(stage, Stage::Done { .. }) {
-                    *stage = Stage::Pending;
-                }
-            }
-        }
         self.save(token, job)
     }
 

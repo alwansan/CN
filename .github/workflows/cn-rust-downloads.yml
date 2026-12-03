@@ -19,8 +19,12 @@ jobs:
         working-directory: native/cn-downloads
     steps:
       - uses: actions/checkout@v6
-      - name: Check FFmpeg fixture tools
+        with:
+          persist-credentials: false
+      - name: Install FFmpeg fixture tools
         run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends ffmpeg
           ffmpeg -version
           ffprobe -version
       - name: Test native downloads

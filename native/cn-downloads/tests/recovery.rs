@@ -98,3 +98,29 @@ fn pause_and_cancel_prevent_late_publication() {
     assert_eq!(reopened.job(&token).unwrap().intent, Intent::Cancelled);
     assert!(reopened.claim(Queue::Video, 1).unwrap().is_none());
 }
+
+#[test]
+fn cancelled_running_worker_occupies_slot_until_it_stops_writing() {
+    let dir = tempdir().unwrap();
+    let mut journal = Journal::open(dir.path()).unwrap();
+    let first = journal.enqueue(episode("e2")).unwrap();
+    let second = journal.enqueue(episode("e3")).unwrap();
+    let video = journal.claim(Queue::Video, 1).unwrap().unwrap();
+    journal.set_intent(&first, Intent::Cancelled).unwrap();
+    assert!(journal.prepare(&video, receipt()).is_err());
+    assert!(journal.claim(Queue::Video, 1).unwrap().is_none());
+    journal.stop(&video).unwrap();
+    assert_eq!(journal.claim(Queue::Video, 1).unwrap().unwrap().token, second);
+}
+
+#[test]
+fn a_paused_prepared_result_does_not_block_another_video() {
+    let dir = tempdir().unwrap();
+    let mut journal = Journal::open(dir.path()).unwrap();
+    let first = journal.enqueue(episode("e2")).unwrap();
+    let second = journal.enqueue(episode("e3")).unwrap();
+    let video = journal.claim(Queue::Video, 1).unwrap().unwrap();
+    journal.prepare(&video, receipt()).unwrap();
+    journal.set_intent(&first, Intent::Paused).unwrap();
+    assert_eq!(journal.claim(Queue::Video, 1).unwrap().unwrap().token, second);
+}
