@@ -82,21 +82,29 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y --no-install-recommends adb
           sudo modprobe binder_linux devices=binder,hwbinder,vndbinder
-          docker run -d --name cn-android-arm64 --privileged \
-            -p 127.0.0.1:5555:5555 "$ANDROID_IMAGE" \
-            androidboot.use_memfd=true androidboot.redroid_gpu_mode=guest
           adb start-server
-          timeout 180 bash -c '
-            until adb connect 127.0.0.1:5555 >/dev/null 2>&1 &&
-                adb -s 127.0.0.1:5555 shell getprop sys.boot_completed | grep -qx 1
-            do
-              if test "$(docker inspect -f "{{.State.Running}}" cn-android-arm64)" != true; then
-                docker inspect -f "state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}" cn-android-arm64
-                exit 1
-              fi
-              sleep 3
-            done
-          '
+          for attempt in 1 2 3; do
+            echo "Starting a clean ARM64 Android container (attempt $attempt)"
+            docker run -d --name cn-android-arm64 --privileged \
+              -p 127.0.0.1:5555:5555 "$ANDROID_IMAGE" \
+              androidboot.use_memfd=true androidboot.redroid_gpu_mode=guest
+            if timeout 120 bash -c '
+              until adb connect 127.0.0.1:5555 >/dev/null 2>&1 &&
+                  adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | grep -qx 1
+              do
+                test "$(docker inspect -f "{{.State.Running}}" cn-android-arm64)" = true || exit 1
+                sleep 3
+              done
+            '; then
+              exit 0
+            fi
+            docker inspect -f "state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}" cn-android-arm64
+            if test "$attempt" = 3; then
+              exit 1
+            fi
+            adb disconnect 127.0.0.1:5555
+            docker rm -fv cn-android-arm64
+          done
       - name: Verify the signed APK launches and relaunches under Android ARM64
         shell: bash
         run: |
