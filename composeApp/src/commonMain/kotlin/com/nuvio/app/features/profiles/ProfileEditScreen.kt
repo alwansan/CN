@@ -33,8 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -44,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioScreen
@@ -73,7 +72,9 @@ fun ProfileEditScreen(
             profileState.profiles.find { it.profileIndex == snapshot.profileIndex } ?: snapshot
         }
     }
-    val fallbackColorHex = currentProfile?.avatarColorHex ?: PROFILE_COLORS.first()
+    var fallbackColorHex by rememberSaveable {
+        mutableStateOf(currentProfile?.avatarColorHex ?: PROFILE_COLORS.first())
+    }
 
     var name by rememberSaveable { mutableStateOf(currentProfile?.name ?: "") }
     var selectedAvatarId by rememberSaveable { mutableStateOf(currentProfile?.avatarId) }
@@ -92,16 +93,18 @@ fun ProfileEditScreen(
     val backgroundCatalog by ProfileBackgroundRepository.catalog.collectAsStateWithLifecycle()
     val canChooseBackground = !isNew && memberAccess.entitlements.includes(CosmeticEntitlement.PROFILE_BACKGROUNDS)
 
+    val configuration by ServerConfigurationRepository.active.collectAsStateWithLifecycle()
+    val useLocalColors = !configuration.hasAccountBackend
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
     val avatarError by AvatarRepository.loadError.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) {
-        AvatarRepository.refreshAvatars()
+    LaunchedEffect(configuration) {
+        if (!useLocalColors) AvatarRepository.refreshAvatars()
     }
     LaunchedEffect(canChooseBackground) {
         if (canChooseBackground) ProfileBackgroundRepository.preloadLandscapeImages()
     }
-    LaunchedEffect(isNew, avatars, selectedAvatarId, avatarUrl) {
-        if (isNew && avatarUrl.isBlank() && selectedAvatarId == null && avatars.isNotEmpty()) {
+    LaunchedEffect(isNew, useLocalColors, avatars, selectedAvatarId, avatarUrl) {
+        if (isNew && !useLocalColors && avatarUrl.isBlank() && selectedAvatarId == null && avatars.isNotEmpty()) {
             selectedAvatarId = avatars.first().id
         }
     }
@@ -111,7 +114,7 @@ fun ProfileEditScreen(
     val selectedAvatarItem = remember(selectedAvatarId, avatars) {
         selectedAvatarId?.let { id -> avatars.find { it.id == id } }
     }
-    val visibleAvatarItem = if (customAvatarUrl == null) selectedAvatarItem else null
+    val visibleAvatarItem = selectedAvatarItem.takeIf { customAvatarUrl == null && !useLocalColors }
     val previewAccent = remember(visibleAvatarItem, fallbackColorHex) {
         parseHexColor(visibleAvatarItem?.bgColor ?: fallbackColorHex)
     }
@@ -139,7 +142,7 @@ fun ProfileEditScreen(
                 selectedAvatar = visibleAvatarItem,
                 customAvatarUrl = customAvatarUrl,
                 accentColor = previewAccent,
-                hasAvatarChoices = avatars.isNotEmpty(),
+                hasAvatarChoices = useLocalColors || avatars.isNotEmpty(),
             )
         }
 
@@ -152,7 +155,10 @@ fun ProfileEditScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = stringResource(Res.string.profile_custom_avatar_url_description),
+                        text = stringResource(
+                            if (useLocalColors) Res.string.cn_profile_local_avatar_url_description
+                            else Res.string.profile_custom_avatar_url_description,
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -211,48 +217,58 @@ fun ProfileEditScreen(
             NuvioSurfaceCard {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(
-                        text = stringResource(Res.string.profile_choose_avatar),
+                        text = stringResource(
+                            if (useLocalColors) Res.string.cn_profile_avatar_color else Res.string.profile_choose_avatar,
+                        ),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Text(
-                        text = selectedAvatarItem?.displayName
-                            ?: if (avatars.isEmpty()) {
-                                stringResource(Res.string.profile_loading_avatars)
-                            } else {
-                                stringResource(Res.string.profile_select_avatar)
+                    if (useLocalColors) {
+                        AvatarPicker(
+                            avatars = PROFILE_COLORS.mapIndexed { index, color ->
+                                AvatarCatalogItem(
+                                    id = color,
+                                    displayName = stringResource(Res.string.cn_profile_avatar_color_option, index + 1),
+                                    bgColor = color,
+                                )
                             },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    if (avatarError != null) {
-                        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-                        val message = when (avatarError) {
-                            AvatarLoadProblem.MISSING_BACKEND -> if (rtl)
-                                "إعدادات خادم حساب Nuvio مفقودة من هذه النسخة. يجب ضبط عنوان الخادم ومفتاح الاتصال العام عند البناء."
-                            else "Nuvio account server configuration is missing from this build. Configure the backend URL and public key when building."
-                            else -> if (rtl)
-                                "تعذّر تحميل الصور الرمزية. تحقق من الاتصال بالخادم، ثم أعد المحاولة."
-                            else "Couldn't load avatars. Check the server connection and retry."
-                        }
-                        Text(
-                            text = message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
+                            selectedAvatarId = fallbackColorHex.takeIf { avatarUrl.isBlank() },
+                            onAvatarSelected = { color ->
+                                avatarUrl = ""
+                                selectedAvatarId = null
+                                fallbackColorHex = color.id
+                            },
                         )
-                        TextButton(onClick = { scope.launch { AvatarRepository.refreshAvatars(force = true) } }) {
-                            Text(if (rtl) "إعادة المحاولة" else "Retry avatars")
+                    } else {
+                        if (avatarError != null) {
+                            Text(
+                                text = stringResource(Res.string.cn_profile_avatars_request_failed),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            TextButton(onClick = { scope.launch { AvatarRepository.refreshAvatars(force = true) } }) {
+                                Text(stringResource(Res.string.cn_profile_avatars_retry))
+                            }
+                        } else {
+                            Text(
+                                text = selectedAvatarItem?.displayName
+                                    ?: stringResource(
+                                        if (avatars.isEmpty()) Res.string.profile_loading_avatars
+                                        else Res.string.profile_select_avatar,
+                                    ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
+                        AvatarPicker(
+                            avatars = avatars,
+                            selectedAvatarId = selectedAvatarId.takeIf { customAvatarUrl == null },
+                            onAvatarSelected = { avatar ->
+                                avatarUrl = ""
+                                selectedAvatarId = avatar.id
+                            },
+                        )
                     }
-                    AvatarPicker(
-                        avatars = avatars,
-                        selectedAvatarId = selectedAvatarId.takeIf { customAvatarUrl == null },
-                        onAvatarSelected = { avatar ->
-                            avatarUrl = ""
-                            selectedAvatarId = avatar.id
-                        },
-                    )
                 }
             }
         }

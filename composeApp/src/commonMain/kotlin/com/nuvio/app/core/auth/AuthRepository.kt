@@ -58,7 +58,7 @@ object AuthRepository {
         }
 
         val backend = ServerConfigurationRepository.active.value
-        if (backend.backendUrl.isBlank() || backend.publishableKey.isBlank()) {
+        if (!backend.hasAccountBackend) {
             if (savedAnonId == null) signInAnonymously()
             return
         }

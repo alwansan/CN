@@ -59,7 +59,7 @@ internal fun availableAvatarCatalog(
     hasMemberAccess: Boolean,
 ): List<AvatarCatalogItem> = standardCatalog + if (hasMemberAccess) memberCatalog else emptyList()
 
-internal enum class AvatarLoadProblem { MISSING_BACKEND, REQUEST_FAILED }
+internal enum class AvatarLoadProblem { REQUEST_FAILED }
 
 object AvatarRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -101,6 +101,7 @@ object AvatarRepository {
     }
 
     suspend fun fetchAvatars() {
+        if (!ServerConfigurationRepository.active.value.hasAccountBackend) return
         hydrateFromCacheIfNeeded()
         ensureMemberAccessObserver()
         if (standardLoaded && standardCatalog.isNotEmpty()) {
@@ -111,6 +112,7 @@ object AvatarRepository {
     }
 
     suspend fun refreshAvatars(force: Boolean = false) {
+        if (!ServerConfigurationRepository.active.value.hasAccountBackend) return
         hydrateFromCacheIfNeeded()
         ensureMemberAccessObserver()
         if (force || isRefreshDue(lastStandardRefresh)) {
@@ -170,13 +172,9 @@ object AvatarRepository {
 
     private suspend fun fetchStandardCatalog() {
         if (standardFetchInFlight) return
-        val backend = ServerConfigurationRepository.active.value
-        if (backend.backendUrl.isBlank() || backend.publishableKey.isBlank()) {
-            _loadError.value = AvatarLoadProblem.MISSING_BACKEND
-            log.w { "Avatar catalog unavailable: no Nuvio backend configuration in build" }
-            return
-        }
+        if (!ServerConfigurationRepository.active.value.hasAccountBackend) return
         standardFetchInFlight = true
+        _loadError.value = null
         try {
             val result = SupabaseProvider.client.postgrest.rpc("get_avatar_catalog")
             val items = result.decodeList<AvatarCatalogItem>()
