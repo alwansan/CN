@@ -37,6 +37,18 @@ object DownloadsRepository {
         loadFromDisk()
     }
 
+    internal fun mergePortableDownloads(items: List<DownloadItem>) {
+        if (items.isEmpty()) return
+        ensureLoaded()
+        val existing = _uiState.value.items
+        val currentIds = existing.mapTo(hashSetOf(), DownloadItem::id)
+        val restored = items.filter { it.id !in currentIds }
+        if (restored.isNotEmpty()) {
+            publish((existing + restored).sortedByDescending(DownloadItem::createdAtEpochMs))
+            persist()
+        }
+    }
+
     fun markCompletedSeen() {
         _hasUnseenCompleted.value = false
     }

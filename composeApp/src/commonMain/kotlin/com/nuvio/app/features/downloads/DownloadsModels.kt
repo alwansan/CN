@@ -54,6 +54,7 @@ data class DownloadItem(
     val updatedAtEpochMs: Long,
     val cinemanaVariantKey: String? = null,
     val cinemanaProfile: Int? = null,
+    val cinemanaOutput: CinemanaSavedOutput? = null,
 ) {
     val isEpisode: Boolean
         get() = seasonNumber != null && episodeNumber != null
@@ -79,6 +80,9 @@ data class DownloadItem(
             "${parentMetaId.trim()}|movie"
         }
 }
+
+@Serializable
+data class CinemanaSavedOutput(val relativePath: String, val bytes: Long, val sha256: String)
 
 data class DownloadsUiState(
     val items: List<DownloadItem> = emptyList(),

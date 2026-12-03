@@ -158,7 +158,7 @@ actual fun PlatformPlayerSurface(
         playbackMediaItemFromUrl(sourceUrl, sanitizePlaybackResponseHeaders(sourceResponseHeaders), normalizeStreamType(streamType))
             .localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8
     }
-    val requestedEngine = if (clearKeysNeedExoPlayer) {
+    val requestedEngine = if (clearKeysNeedExoPlayer || sourceUrl.startsWith("content://", ignoreCase = true)) {
         AndroidPlaybackEngine.ExoPlayer
     } else {
         playbackEngine ?: playerSettings.androidPlaybackEngine

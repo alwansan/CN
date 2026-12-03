@@ -6,4 +6,8 @@
     <string name="cn_download_video_limit_description">Video slots do not limit the subtitle queue.</string>
     <string name="cn_download_mkv_limit">Simultaneous MKV conversions</string>
     <string name="cn_download_mkv_limit_description">The conversion limit applies to new conversions; work already running continues.</string>
+    <string name="cn_download_pick_folder">Choose Cinemana folder</string>
+    <string name="cn_download_pick_folder_description">Save MKV files and restore the download library from the selected folder.</string>
+    <string name="cn_download_folder_selected">Cinemana folder selected.</string>
+    <string name="cn_download_folder_unavailable">Could not open the selected Cinemana folder.</string>
 </resources>

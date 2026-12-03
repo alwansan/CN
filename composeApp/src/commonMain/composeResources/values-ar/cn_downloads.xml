@@ -6,4 +6,8 @@
     <string name="cn_download_video_limit_description">طابور الترجمات مستقل عن حد الفيديو.</string>
     <string name="cn_download_mkv_limit">عدد تحويلات MKV المتزامنة</string>
     <string name="cn_download_mkv_limit_description">يطبق الحد على التحويلات الجديدة؛ يستمر العمل الجاري.</string>
+    <string name="cn_download_pick_folder">اختيار مجلد سينمانا</string>
+    <string name="cn_download_pick_folder_description">احفظ فيديوهات MKV واستعد مكتبة التحميلات من المجلد المختار.</string>
+    <string name="cn_download_folder_selected">تم اختيار مجلد سينمانا.</string>
+    <string name="cn_download_folder_unavailable">تعذّر فتح مجلد سينمانا المختار.</string>
 </resources>

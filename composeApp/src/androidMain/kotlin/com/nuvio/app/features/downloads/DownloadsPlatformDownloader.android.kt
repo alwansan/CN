@@ -2,10 +2,13 @@ package com.nuvio.app.features.downloads
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collect
@@ -22,6 +25,24 @@ internal actual object DownloadsPlatformDownloader {
     fun initialize(context: Context) {
         CinemanaDownloadLimits.initialize(context.applicationContext)
         scheduler(context).recoverInterruptedCinemana()
+    }
+
+    @Composable
+    internal fun RestoreCinemanaDownloads() {
+        val context = appContext ?: return
+        val profile = com.nuvio.app.features.profiles.ProfileRepository.activeProfileId
+        LaunchedEffect(profile) {
+            refreshCinemanaLibrary(context)
+        }
+    }
+
+    internal suspend fun refreshCinemanaLibrary(context: Context, verifyBytes: Boolean = false) {
+        val items = withContext(Dispatchers.IO) {
+            runCatching { CinemanaMediaLibrary.restore(context, verifyBytes) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                .getOrDefault(emptyList())
+        }
+        CinemanaMediaLibrary.restoreIntoProfile(items)
     }
 
     @Synchronized
@@ -72,6 +93,11 @@ internal actual object DownloadsPlatformDownloader {
 
     actual fun removeFile(localFileUri: String?): Boolean {
         if (localFileUri.isNullOrBlank()) return false
+        if (localFileUri.startsWith("content://")) {
+            val context = appContext ?: return false
+            observerScope.launch(Dispatchers.IO) { CinemanaMediaLibrary.delete(context, localFileUri) }
+            return true
+        }
         val file = localFileUri.toLocalFileOrNull() ?: return false
         return runCatching { file.delete() }.getOrDefault(false)
     }
@@ -83,6 +109,9 @@ internal actual object DownloadsPlatformDownloader {
     }
 
     actual fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String): String? {
+        if (localFileUri?.startsWith("content://") == true) {
+            return appContext?.let { CinemanaMediaLibrary.playableUri(it, localFileUri) }
+        }
         localFileUri
             ?.toLocalFileOrNull()
             ?.takeIf { it.exists() }

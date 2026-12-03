@@ -185,20 +185,33 @@ internal class AndroidDownloadScheduler(val context: Context) {
         } else downloadHttpClient
         try {
             if (network == null && AndroidRustTransfer.supportsPipeline(context, transfer.item)) {
+                val previous = CinemanaMediaLibrary.previous(context, transfer.item)
+                if (previous != null) {
+                    updateActive(transfer) { it.copy(item = previous) }
+                    return@withLock false
+                }
                 val output = AndroidRustTransfer.runCinemana(context, transfer.item) { bytes, total ->
                     updateActive(transfer) {
                         it.copy(item = it.item.copy(downloadedBytes = bytes, totalBytes = total))
                     }?.let(onProgress)
                 }
                 currentCoroutineContext().ensureActive()
-                updateActive(transfer) { current ->
+                if (!isActive(transfer)) return@withLock false
+                val shared = CinemanaMediaLibrary.publish(context, transfer.item, output)
+                val completed = updateActive(transfer) { current ->
                     current.copy(item = current.item.copy(
                         status = DownloadStatus.Completed,
-                        localFileUri = File(output.path).toURI().toString(),
+                        localFileUri = shared ?: File(output.path).toURI().toString(),
                         downloadedBytes = output.receipt.bytes,
                         totalBytes = output.receipt.bytes,
                         errorMessage = null,
+                        cinemanaOutput = if (shared == null) CinemanaSavedOutput(
+                            output.relativePath, output.receipt.bytes, output.receipt.sha256,
+                        ) else null,
                     ))
+                }
+                if (completed?.item?.status == DownloadStatus.Completed && shared != null) {
+                    runCatching { AndroidRustTransfer.discardCinemana(context, transfer.item) }
                 }
                 return@withLock false
             }
