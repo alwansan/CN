@@ -9,13 +9,15 @@ on:
       - 'docs/**'
       - 'memory/**'
       - 'prompt/**'
+      - 'native/cn-downloads/**'
+      - .github/workflows/cn-rust-downloads.yml
 
 permissions:
   contents: read
 
 concurrency:
   group: cn-android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   arm64:
