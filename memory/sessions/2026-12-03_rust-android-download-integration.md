@@ -10,3 +10,6 @@
 
 - بعد فحوص الاسترداد أضيف حفظ أسماء الترجمات (مثال «عربية محسنة») كما هي داخل MKV، وحد مشترك للتحويل والاسترداد. [Rust على 793803a](https://github.com/alwansan/CN/actions/runs/47186652924) ناجح. أحدث `881d36cf` يمنع تمرير بيانات الاعتماد وIf-Range عند تحويل الرابط إلى مورد مختلف. [بناء أحدث APK](https://github.com/alwansan/CN/actions/runs/47186951961) قيد الانتظار.
 - محاولة Android host الأولى [47186449856](https://github.com/alwansan/CN/actions/runs/47186449856) لم تحل Compose Gradle Plugin 1.13.0؛ أُعيد التشغيل على نفس Kotlin لمعرفة نتيجة الترجمة والاختبارات.
+
+- نجح [47186952367](https://github.com/alwansan/CN/actions/runs/47186952367) على `881d36cf`: 20 حالة Rust، وفحص Clippy، واختبار JNI من JVM. من النتائج: عدم إعادة تنزيل الفيديو بسبب ترجمة فاشلة، إصلاح مؤقت تالف، إعادة اعتماد حالة MKV بعد فتح سجل جديد، وعدم إرسال Range وبيانات الاعتماد إلى origin مختلف.
+- طابق قارئ CP مخطط `DownloadsDatabase_Impl$a.smali` الحي: المفتاح `task_id + external_id` والأعمدة `path` و`size_bytes` و`status`. الاستيراد لا يعتمد على اسم الملف وحده.

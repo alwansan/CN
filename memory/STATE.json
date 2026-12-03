@@ -109,15 +109,16 @@
     "path": "docs/RUST_DOWNLOADS_PLAN_AR.md",
     "cp_reference_sha": "c68c0d80722765409f8544d499938a656217967b",
     "host_validation": {
-      "source_sha": "793803a524d8584edb4065f5000be71bcd704d8b",
+      "source_sha": "881d36cfd4b767adeb381458036b2855d76d424c",
       "status": "success",
-      "run_id": 47186652924,
+      "run_id": 47186952367,
+      "job_id": 144541464446,
+      "rust_tests": 20,
       "checks": [
-        "Rust queue and transport suite",
-        "MKV stream and display label preservation",
-        "CP Work Data parser",
-        "Broken stage recovery",
-        "Clippy and JVM/JNI bridge"
+        "cargo test --all-targets --features android-jni",
+        "cargo clippy --all-targets --features android-jni -- -D warnings",
+        "JVM calls into the native transfer bridge",
+        "FFmpeg checks for video, audio, original and added subtitle streams and attachment"
       ]
     },
     "android_preview": {
