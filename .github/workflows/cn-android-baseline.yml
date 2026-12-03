@@ -9,6 +9,7 @@ on:
       - 'docs/**'
       - 'memory/**'
       - 'prompt/**'
+      - .github/workflows/cn-android-baseline.yml
       - .github/workflows/cn-rust-downloads.yml
       - .github/workflows/cn-android-download-tests.yml
       - .github/workflows/cn-android-arm64-runtime.yml
@@ -17,12 +18,17 @@ on:
       - 'composeApp/src/commonTest/**'
 
   workflow_dispatch:
+    inputs:
+      fast_test:
+        description: Assemble a signed ARM64 trial APK without R8 or resource shrinking
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: cn-arm64-release-${{ github.ref }}
+  group: cn-arm64-${{ inputs.fast_test && 'trial' || 'release' }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -95,7 +101,15 @@ jobs:
         run: bash native/cn-downloads/build-ffmpeg-android.sh "$ANDROID_HOME/ndk/$CN_NDK_VERSION" "$RUNNER_TEMP/cn-rust-jni/arm64-v8a"
 
       - name: Build Release APK for ARM64
-        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -PcnArm64Only=true -PcnTestSigning=true -PcnRustNativeDir="$RUNNER_TEMP/cn-rust-jni" --stacktrace
+        env:
+          CN_FAST_TEST: ${{ inputs.fast_test }}
+        shell: bash
+        run: |
+          options=()
+          if [[ "$CN_FAST_TEST" == true ]]; then
+            options+=(-PreleaseMinifyEnabled=false)
+          fi
+          ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -PcnArm64Only=true -PcnTestSigning=true -PcnRustNativeDir="$RUNNER_TEMP/cn-rust-jni" "${options[@]}" --stacktrace
 
       - name: Verify APK and record its source
         shell: bash
