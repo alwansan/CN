@@ -143,6 +143,7 @@ fun DownloadsScreen(
 
         val showId = selectedShowId
         if (showId == null) {
+            item(key = "cinemana-limits") { CinemanaDownloadControls() }
             downloadsRootContent(
                 items = uiState.items,
                 speeds = speeds,

@@ -20,6 +20,7 @@ internal actual object DownloadsPlatformDownloader {
     private val observerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     fun initialize(context: Context) {
+        CinemanaDownloadLimits.initialize(context.applicationContext)
         scheduler(context).recoverInterruptedCinemana()
     }
 

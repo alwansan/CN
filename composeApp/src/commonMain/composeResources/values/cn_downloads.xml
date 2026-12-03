@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="cn_download_already_saved">This quality is already in Downloads.</string>
+    <string name="cn_download_controls">Cinemana download settings</string>
+    <string name="cn_download_video_limit">Simultaneous video downloads</string>
+    <string name="cn_download_video_limit_description">Video slots do not limit the subtitle queue.</string>
+    <string name="cn_download_mkv_limit">Simultaneous MKV conversions</string>
+    <string name="cn_download_mkv_limit_description">The conversion limit applies to new conversions; work already running continues.</string>
 </resources>

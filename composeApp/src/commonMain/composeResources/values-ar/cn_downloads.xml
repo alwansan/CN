@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="cn_download_already_saved">هذه الجودة موجودة بالفعل في التحميلات.</string>
+    <string name="cn_download_controls">إعدادات تنزيل سينمانا</string>
+    <string name="cn_download_video_limit">عدد تحميلات الفيديو المتزامنة</string>
+    <string name="cn_download_video_limit_description">طابور الترجمات مستقل عن حد الفيديو.</string>
+    <string name="cn_download_mkv_limit">عدد تحويلات MKV المتزامنة</string>
+    <string name="cn_download_mkv_limit_description">يطبق الحد على التحويلات الجديدة؛ يستمر العمل الجاري.</string>
 </resources>
