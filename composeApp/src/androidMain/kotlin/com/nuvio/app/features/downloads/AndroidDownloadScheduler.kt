@@ -224,8 +224,12 @@ internal class AndroidDownloadScheduler(val context: Context) {
                         it.copy(item = it.item.copy(downloadedBytes = bytes, totalBytes = total))
                     }?.let(onProgress)
                 }
+                val onMux: () -> Unit = {
+                    updateActive(transfer) { it.copy(item = it.item.copy(cinemanaConverting = true)) }?.let(onProgress)
+                }
+                updateActive(transfer) { it.copy(item = it.item.copy(cinemanaConverting = false)) }
                 val output = try {
-                    AndroidRustTransfer.runCinemana(context, transfer.item, report)
+                    AndroidRustTransfer.runCinemana(context, transfer.item, report, onMux)
                 } catch (failure: DownloadHttpException) {
                     if (failure.statusCode !in setOf(401, 403, 404, 410)) throw failure
                     val refreshed = refreshCinemanaDownloadSource(transfer.item) ?: throw failure
@@ -237,7 +241,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                             sourceSubtitles = refreshed.sourceSubtitles,
                         ))
                     }
-                    AndroidRustTransfer.runCinemana(context, refreshed, report)
+                    AndroidRustTransfer.runCinemana(context, refreshed, report, onMux)
                 }
                 currentCoroutineContext().ensureActive()
                 if (!isActive(transfer)) return@withLock false
@@ -251,6 +255,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                         downloadedBytes = output.receipt.bytes,
                         totalBytes = output.receipt.bytes,
                         errorMessage = null,
+                        cinemanaConverting = false,
                         cinemanaOutput = if (shared == null) CinemanaSavedOutput(
                             output.relativePath, output.receipt.bytes, output.receipt.sha256,
                         ) else null,

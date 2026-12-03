@@ -43,6 +43,7 @@ internal object AndroidRustTransfer {
         context: Context,
         item: DownloadItem,
         progress: (Long, Long?) -> Unit,
+        onMux: () -> Unit,
     ): PipelineOutput = withOperation { operation ->
         val input = pipelineInput(item)
         val reply = pipelineJson.decodeFromString<PipelineReply>(
@@ -51,7 +52,7 @@ internal object AndroidRustTransfer {
                 root(context).path,
                 context.applicationInfo.nativeLibraryDir,
                 pipelineJson.encodeToString(input),
-                Events({ _, _ -> }, progress),
+                Events({ _, _ -> }, progress, onMux),
             ) ?: throw IOException("Cinemana download engine returned no result"),
         )
         when (reply.code) {
@@ -203,10 +204,11 @@ internal object AndroidRustTransfer {
     private class Events(
         private val onHeaders: (Long?, String?) -> Unit,
         private val onProgress: (Long, Long?) -> Unit,
+        private val onMux: () -> Unit = {},
     ) {
         fun headers(total: Long, validator: String?) = onHeaders(total.takeIf { it >= 0L }, validator)
         fun progress(bytes: Long, total: Long) = onProgress(bytes, total.takeIf { it >= 0L })
-        fun muxStarted() = Unit
+        fun muxStarted() = onMux()
     }
 
     private external fun setLimitsNative(video: Int, mux: Int)

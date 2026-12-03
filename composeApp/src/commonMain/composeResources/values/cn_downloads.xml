@@ -10,4 +10,5 @@
     <string name="cn_download_pick_folder_description">Save MKV files and restore the download library from the selected folder.</string>
     <string name="cn_download_folder_selected">Cinemana folder selected.</string>
     <string name="cn_download_folder_unavailable">Could not open the selected Cinemana folder.</string>
+    <string name="cn_download_converting">Preparing MKV…</string>
 </resources>

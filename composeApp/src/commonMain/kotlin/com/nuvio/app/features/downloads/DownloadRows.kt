@@ -36,6 +36,7 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.core.ui.themePalette
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.cn_download_converting
 import nuvio.composeapp.generated.resources.action_resume
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.compose_action_pause
@@ -321,6 +322,9 @@ private fun StatusText(
 
 @Composable
 private fun activeStatusText(item: DownloadItem, speedBytesPerSecond: Long?): String {
+    if (item.status == DownloadStatus.Downloading && item.cinemanaConverting) {
+        return stringResource(Res.string.cn_download_converting)
+    }
     val total = item.totalBytes?.takeIf { it > 0L }
     val transferred = if (total != null) {
         "${formatBytes(item.downloadedBytes)} / ${formatBytes(total)}"

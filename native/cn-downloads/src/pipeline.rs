@@ -212,18 +212,17 @@ impl Pipeline {
         let subtitle_paths = subtitles.iter().enumerate().map(|(index, sub)| {
             work.join(format!("subtitle-{index}.{}", sub.format.extension()))
         }).collect::<Vec<_>>();
-        let group = cancel.child_token();
         let network = async {
             let subtitle_jobs = subtitles.iter().zip(&subtitle_paths).enumerate().map(|(i, (sub, path))| {
-                stop_on_error(&group, self.transfer_phase(
-                    &token, Task::Subtitle(i), &sub.request, path, &transport, &group, |_| Ok(()),
-                ))
+                self.transfer_phase(
+                    &token, Task::Subtitle(i), &sub.request, path, &transport, cancel, |_| Ok(()),
+                )
             });
             let (subtitle_results, video_result) = tokio::join!(
                 join_all(subtitle_jobs),
-                stop_on_error(&group, self.transfer_phase(
-                    &token, Task::Video, &video, &video_path, &transport, &group, on_video,
-                )),
+                self.transfer_phase(
+                    &token, Task::Video, &video, &video_path, &transport, cancel, on_video,
+                ),
             );
             let mut cancelled = false;
             for result in std::iter::once(video_result).chain(subtitle_results) {
@@ -393,16 +392,6 @@ impl Pipeline {
         }
         result
     }
-}
-
-async fn stop_on_error<T>(
-    group: &CancellationToken, phase: impl Future<Output = Result<T, PipelineError>>,
-) -> Result<T, PipelineError> {
-    let result = phase.await;
-    if result.is_err() {
-        group.cancel();
-    }
-    result
 }
 
 struct TransportInputs {

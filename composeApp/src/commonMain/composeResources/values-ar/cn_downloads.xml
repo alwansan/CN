@@ -10,4 +10,5 @@
     <string name="cn_download_pick_folder_description">احفظ فيديوهات MKV واستعد مكتبة التحميلات من المجلد المختار.</string>
     <string name="cn_download_folder_selected">تم اختيار مجلد سينمانا.</string>
     <string name="cn_download_folder_unavailable">تعذّر فتح مجلد سينمانا المختار.</string>
+    <string name="cn_download_converting">جارٍ تجهيز MKV…</string>
 </resources>
