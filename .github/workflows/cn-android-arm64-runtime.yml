@@ -9,8 +9,7 @@ on:
       artifact_run_id:
         description: Successful CN Android ARM64 build run ID
         type: string
-        required: true
-        default: '47185427219'
+        required: false
 
 permissions:
   contents: read
@@ -52,14 +51,27 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 18
     env:
-      CN_ARTIFACT_RUN: ${{ inputs.artifact_run_id || '47185427219' }}
       ANDROID_IMAGE: redroid/redroid@sha256:b21c57533662275928832602f7c09b83cb198aa9b271135ae49d978857d6795f
     steps:
+      - name: Select the signed ARM64 build
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN: ${{ inputs.artifact_run_id }}
+        run: |
+          id="$REQUESTED_RUN"
+          if test -z "$id"; then
+            id=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/cn-android-baseline.yml/runs" \
+              -f branch="$GITHUB_REF_NAME" -f status=success -F per_page=1 --jq '.workflow_runs[0].id')
+          fi
+          [[ "$id" =~ ^[0-9]+$ ]]
+          echo "run-id=$id" >> "$GITHUB_OUTPUT"
+
       - name: Download the signed ARM64 APK from the verified build
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: CN_Cinemana_ARM64
-          run-id: ${{ env.CN_ARTIFACT_RUN }}
+          run-id: ${{ steps.build.outputs.run-id }}
           github-token: ${{ github.token }}
           path: apk
       - name: Launch Android 15 on the ARM64 runner
@@ -70,14 +82,14 @@ jobs:
           sudo modprobe binder_linux devices=binder,hwbinder,vndbinder
           docker run -d --name cn-android-arm64 --privileged \
             -p 127.0.0.1:5555:5555 "$ANDROID_IMAGE" \
-            androidboot.redroid_gpu_mode=guest
+            androidboot.use_memfd=true androidboot.redroid_gpu_mode=guest
           adb start-server
           timeout 180 bash -c '
             until adb connect 127.0.0.1:5555 >/dev/null 2>&1 &&
                 adb -s 127.0.0.1:5555 shell getprop sys.boot_completed | grep -qx 1
             do
               if test "$(docker inspect -f "{{.State.Running}}" cn-android-arm64)" != true; then
-                docker logs cn-android-arm64
+                docker inspect -f "state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}" cn-android-arm64
                 exit 1
               fi
               sleep 3
@@ -109,7 +121,12 @@ jobs:
           done
       - name: Capture boot diagnostics if the runner cannot host Android
         if: failure()
-        run: docker logs --tail 80 cn-android-arm64
+        run: |
+          if docker inspect cn-android-arm64 > /dev/null 2>&1; then
+            docker inspect -f "state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}" cn-android-arm64
+            docker logs --tail 80 cn-android-arm64
+          fi
+          sudo dmesg | grep -Ei 'binder|ashmem|memfd|redroid|init:|selinux' | tail -n 100 || true
       - name: Stop disposable Android container
         if: always()
         run: |

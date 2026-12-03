@@ -10,6 +10,10 @@ on:
       - 'memory/**'
       - 'prompt/**'
       - .github/workflows/cn-rust-downloads.yml
+      - .github/workflows/cn-android-download-tests.yml
+      - .github/workflows/cn-android-arm64-runtime.yml
+      - 'composeApp/src/androidHostTest/**'
+      - 'composeApp/src/commonTest/**'
 
 permissions:
   contents: read
