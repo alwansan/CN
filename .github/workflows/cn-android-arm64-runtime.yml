@@ -1,0 +1,41 @@
+name: CN Android ARM64 runtime availability
+
+on:
+  push:
+    branches: [integration/nuvio-initial]
+    paths: [".github/workflows/cn-android-arm64-runtime.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: Check for an ARM64 Android runtime on the hosted runner
+        shell: bash
+        run: |
+          test "$(uname -m)" = aarch64
+          printf 'GitHub runner kernel: %s\n' "$(uname -sr)"
+          if test -c /dev/kvm; then
+            ls -l /dev/kvm
+            if test -r /dev/kvm && test -w /dev/kvm; then
+              echo "ARM64 KVM is available."
+            else
+              echo "ARM64 KVM is present but the runner user does not have access."
+            fi
+          else
+            echo "ARM64 KVM is not exposed to this runner."
+          fi
+          if modinfo binder_linux > /dev/null 2>&1 || test -d /sys/module/binder_linux; then
+            echo "Android binder is built in or a module is installed."
+          else
+            echo "The running kernel does not expose an installed Android binder module."
+          fi
+          if command -v adb >/dev/null; then
+            adb devices -l
+          else
+            echo "adb is not preinstalled; no device connection is configured by this workflow."
+          fi
