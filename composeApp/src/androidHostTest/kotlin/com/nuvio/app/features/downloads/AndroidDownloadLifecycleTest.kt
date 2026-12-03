@@ -62,6 +62,38 @@ class AndroidDownloadLifecycleTest {
     }
 
     @Test
+    fun portableImportRebindsAnExistingDownloadAfterTheFolderGrantChanges() {
+        val current = downloadItem().copy(
+            status = DownloadStatus.Completed,
+            localFileUri = "content://documents/tree/parent/document/episode",
+            providerAddonId = CINEMANA_STREAM_ADDON_ID,
+            cinemanaProfile = 1,
+            cinemanaVariantKey = "variant",
+            episodeThumbnail = "https://example.com/fixture.png",
+        )
+        val regranted = current.copy(
+            localFileUri = "content://documents/tree/cinemana/document/episode",
+            episodeThumbnail = null,
+            downloadedBytes = 5000,
+            totalBytes = 5000,
+        )
+        DownloadsRepository.clearLocalState()
+        try {
+            DownloadsRepository.mergePortableDownloads(listOf(current))
+            DownloadsRepository.mergePortableDownloads(listOf(regranted.copy(cinemanaProfile = 2)))
+            assertEquals(current, DownloadsRepository.uiState.value.items.single())
+
+            DownloadsRepository.mergePortableDownloads(listOf(regranted))
+            val restored = DownloadsRepository.uiState.value.items.single()
+            assertEquals(regranted.localFileUri, restored.localFileUri)
+            assertEquals(regranted.totalBytes, restored.totalBytes)
+            assertEquals(current.episodeThumbnail, restored.episodeThumbnail)
+        } finally {
+            DownloadsRepository.clearLocalState()
+        }
+    }
+
+    @Test
     fun missingSystemJobIsPausedInsteadOfSilentlyRescheduling() {
         val scheduler = AndroidDownloadScheduler(RuntimeEnvironment.getApplication())
         val transfer = scheduler.store.begin(downloadItem().copy(fileName = "stopped.mkv"))

@@ -56,9 +56,17 @@ object DownloadsRepository {
         val refreshed = existing.map { current ->
             val candidate = restored[current.id]
             if (candidate != null && current.status == DownloadStatus.Completed &&
-                current.cinemanaOutput != null && current.videoId == candidate.videoId &&
-                current.cinemanaVariantKey == candidate.cinemanaVariantKey
-            ) candidate else current
+                candidate.status == DownloadStatus.Completed && current.videoId == candidate.videoId &&
+                current.parentMetaId == candidate.parentMetaId && current.cinemanaProfile == candidate.cinemanaProfile &&
+                current.cinemanaVariantKey != null && current.cinemanaVariantKey == candidate.cinemanaVariantKey
+            ) {
+                current.copy(
+                    localFileUri = candidate.localFileUri,
+                    cinemanaOutput = null,
+                    downloadedBytes = candidate.downloadedBytes,
+                    totalBytes = candidate.totalBytes,
+                )
+            } else current
         } + items.filter { it.id !in currentIds }
         if (refreshed != existing) {
             publish(refreshed.sortedByDescending(DownloadItem::createdAtEpochMs))
