@@ -1,0 +1,25 @@
+name: CN Rust Downloads
+
+on:
+  push:
+    branches: [integration/nuvio-initial]
+    paths:
+      - 'native/cn-downloads/**'
+      - .github/workflows/cn-rust-downloads.yml
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: native/cn-downloads
+    steps:
+      - uses: actions/checkout@v6
+      - name: Test native download journal
+        run: cargo test --all-targets
+      - name: Check native download journal
+        run: cargo clippy --all-targets -- -D warnings
