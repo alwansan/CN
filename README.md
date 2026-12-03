@@ -4,7 +4,7 @@
 
 فرع العمل `integration/nuvio-initial` يبدأ من وثائق CN في `main` ويضم شيفرة NuvioMobile من `cmp-rewrite`. سجل الدفعة يثبت الاستيراد وفحوص Android. تُنفّذ ميزات سينمانا على دفعات حسب توجيه المالك.
 
-[بناء Cinemana ARM64](https://github.com/alwansan/CN/actions/runs/47153486170) · [الاستضافة ومزامنة C2](docs/C2_SYNC_AR.md) · [رخصة Nuvio](LICENSE)
+[تحميل حزمة Cinemana ARM64](https://github.com/alwansan/CN/actions/runs/47153486170/artifacts/15750513033) · [بناء Cinemana ARM64](https://github.com/alwansan/CN/actions/runs/47153486170) · [الاستضافة ومزامنة C2](docs/C2_SYNC_AR.md) · [رخصة Nuvio](LICENSE)
 
 | الوثيقة | الغرض |
 | --- | --- |

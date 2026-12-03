@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_port_android_validation",
+  "phase": "cinemana_arm64_ready_for_device_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -30,12 +30,19 @@
   "latest_session": "memory/sessions/2026-12-03_cinemana-c2-port.md",
   "validation": {
     "cn_android_build": {
-      "status": "in_progress",
+      "status": "success",
       "variant": "fullRelease",
       "abi": "arm64-v8a",
       "source_sha": "4e9ca622068f2a822464f867bb8da6a99c630ca3",
       "run_id": 47153486170,
-      "artifact_id": null
+      "artifact_id": 15750513033,
+      "job_id": 144421048679,
+      "apk_file": "CN_Cinemana_arm64.apk",
+      "apk_bytes": 68699682,
+      "apk_sha256": "5c79e7ebfa96c3fa66ed2b93751922aa547a9f7260cb3fb8d07fbe71615171c7",
+      "apk_signature_verified": true,
+      "apk_integrity_verified": true,
+      "artifact_expires_at": "2026-12-17T16:55:01Z"
     },
     "cn_android_device_test": null,
     "reference_p11_1_build_run": 38238264886,
@@ -57,9 +64,10 @@
     "baseline_apk_size": {
       "apk_bytes": 251592242,
       "non_arm64_native_bytes": 145078718
-    }
+    },
+    "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق من APK المصغّر وفحص ABI والتوقيع. بعد ذلك اختبر الحساب المحلي والبحث وكتالوج سينمانا والتشغيل على Android. تطوير التنزيل وMKV مؤجل إلى Rust.",
+  "next_step": "تحقق على هاتف Android من سلاسة البحث والتنقل والحساب المحلي واستيراد ملفات P11.1 وفتح كتالوج سينمانا وتشغيله. ابدأ تطوير محرك التنزيل وMKV بـRust عند اعتماد نطاقه.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -69,6 +77,7 @@
     "sync_workflow_commit": "9f7065ee47a047975cd0ad287f1885b539fd7b8d",
     "initial_sync_run": 47152934326,
     "initial_sync_result": "already_current",
-    "node_contract_tests": 47
+    "node_contract_tests": 47,
+    "pin_path": "vendor/c2-cinemana/UPSTREAM_COMMIT"
   }
 }
