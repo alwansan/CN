@@ -114,7 +114,12 @@ internal actual object DownloadsPlatformDownloader {
             if (DownloadsRepository.uiState.value.items.any { it.id.startsWith("cp-") && it.localFileUri == localFileUri }) {
                 return CinemanaCpImport.hide(context, localFileUri)
             }
-            observerScope.launch(Dispatchers.IO) { CinemanaMediaLibrary.delete(context, localFileUri) }
+            observerScope.launch(Dispatchers.IO) {
+                if (!CinemanaMediaLibrary.delete(context, localFileUri)) {
+                    CinemanaMediaLibrary.restore(context)
+                    CinemanaMediaLibrary.delete(context, localFileUri)
+                }
+            }
             return true
         }
         val file = localFileUri.toLocalFileOrNull() ?: return false

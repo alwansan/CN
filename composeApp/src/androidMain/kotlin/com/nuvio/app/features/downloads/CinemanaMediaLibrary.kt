@@ -45,7 +45,7 @@ internal object CinemanaMediaLibrary {
     fun playableUri(context: Context, value: String): String? {
         val uri = Uri.parse(value)
         val tree = tree(context) ?: return null
-        if (!granted(context, tree) || uri.authority != tree.authority) return null
+        if (!granted(context, tree) || uri.authority != tree.authority || !DocumentsContract.isDocumentUri(context, uri)) return null
         return runCatching {
             value.takeIf { DocumentsContract.getTreeDocumentId(uri) == DocumentsContract.getTreeDocumentId(tree) }
         }.getOrNull()

@@ -98,7 +98,7 @@ internal object CinemanaCpImport {
             videoId = "alwan.cinemana:${source.episodeId}", title = source.title,
             seasonNumber = source.season, episodeNumber = source.episodeNumber,
             streamTitle = source.quality, providerName = "Cinemana", providerAddonId = CINEMANA_STREAM_ADDON_ID,
-            sourceUrl = "", localFileUri = media.uri.toString(), fileName = parts.last(),
+            sourceUrl = "", localFileUri = media.uri.toString(), fileName = "cp-$stable.mkv",
             status = DownloadStatus.Completed, downloadedBytes = bytes, totalBytes = bytes,
             createdAtEpochMs = 0L, updatedAtEpochMs = 0L, cinemanaProfile = profile,
             cinemanaVariantKey = "cp:$stable",

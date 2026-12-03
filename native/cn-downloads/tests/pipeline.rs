@@ -11,6 +11,15 @@ use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
 async fn stages_network_inputs_publishes_mkv_and_reuses_the_receipt_after_restart() {
+    run_case(false).await;
+}
+
+#[tokio::test]
+async fn failed_subtitle_does_not_interrupt_video_and_restart_only_retries_that_track() {
+    run_case(true).await;
+}
+
+async fn run_case(fail_subtitle_once: bool) {
     let sandbox = tempdir().unwrap();
     let movie = sandbox.path().join("fixture.mp4");
     let library = sandbox.path().join("Cinemana");
@@ -27,6 +36,7 @@ async fn stages_network_inputs_publishes_mkv_and_reuses_the_receipt_after_restar
     let done = Arc::new(AtomicBool::new(false));
     let stopping = Arc::clone(&done);
     let server = thread::spawn(move || {
+        let mut failure = fail_subtitle_once;
         while !stopping.load(Ordering::Relaxed) {
             let Ok((mut socket, _)) = listener.accept() else {
                 thread::sleep(Duration::from_millis(5));
@@ -44,7 +54,12 @@ async fn stages_network_inputs_publishes_mkv_and_reuses_the_receipt_after_restar
             let body = if target == "/clip" { &bytes[..] } else {
                 b"1\n00:00:00,000 --> 00:00:00,700\nOffline subtitle\n"
             };
-            collected.lock().unwrap().push(target);
+            collected.lock().unwrap().push(target.clone());
+            if target == "/sub" && failure {
+                failure = false;
+                socket.write_all(b"HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+                continue;
+            }
             write!(socket, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).unwrap();
             socket.write_all(body).unwrap();
         }
@@ -61,8 +76,16 @@ async fn stages_network_inputs_publishes_mkv_and_reuses_the_receipt_after_restar
         })).unwrap()
     };
     let tools = Ffmpeg::new("ffmpeg", "ffprobe");
+    if fail_subtitle_once {
+        let pipeline = Pipeline::open(library.clone()).unwrap();
+        assert!(pipeline.run(input(), &tools, &CancellationToken::new(), |_| Ok(()), || panic!("mux too early")).await.is_err());
+        drop(pipeline);
+    }
     let pipeline = Pipeline::open(library.clone()).unwrap();
-    let completed = pipeline.run(input(), &tools, &CancellationToken::new(), |_| Ok(()), || Ok(())).await.unwrap();
+    let completed = pipeline.run(input(), &tools, &CancellationToken::new(), |_| {
+        assert!(!fail_subtitle_once, "the finished video must not download again");
+        Ok(())
+    }, || Ok(())).await.unwrap();
     assert!(completed.path.is_file());
     assert!(completed.relative_path.starts_with("Fixture Series/Season 2"));
 
@@ -76,5 +99,5 @@ async fn stages_network_inputs_publishes_mkv_and_reuses_the_receipt_after_restar
     assert_eq!(completed.path, recovered.path);
     let mut got = requests.lock().unwrap().clone();
     got.sort();
-    assert_eq!(got, ["/clip", "/sub"]);
+    assert_eq!(got, if fail_subtitle_once { vec!["/clip", "/sub", "/sub"] } else { vec!["/clip", "/sub"] });
 }

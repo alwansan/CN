@@ -8,6 +8,7 @@ import android.net.Network
 import android.os.Build
 import android.os.PersistableBundle
 import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.work.BackoffPolicy
@@ -219,10 +220,15 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     updateActive(transfer) { it.copy(item = previous) }
                     return@withLock false
                 }
+                var lastReportAt = 0L
                 val report: (Long, Long?) -> Unit = { bytes, total ->
-                    updateActive(transfer) {
-                        it.copy(item = it.item.copy(downloadedBytes = bytes, totalBytes = total))
-                    }?.let(onProgress)
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastReportAt >= 800L || bytes == total) {
+                        lastReportAt = now
+                        updateActive(transfer) {
+                            it.copy(item = it.item.copy(downloadedBytes = bytes, totalBytes = total))
+                        }?.let(onProgress)
+                    }
                 }
                 val onMux: () -> Unit = {
                     updateActive(transfer) { it.copy(item = it.item.copy(cinemanaConverting = true)) }?.let(onProgress)
@@ -245,8 +251,12 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 }
                 currentCoroutineContext().ensureActive()
                 if (!isActive(transfer)) return@withLock false
-                val shared = withContext(Dispatchers.IO) {
+                val shared = try {
                     CinemanaMediaLibrary.publish(context, transfer.item, output)
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    Log.w("CNDownloads", "Cinemana folder unavailable; keeping the verified MKV in app storage")
+                    null
                 }
                 val completed = updateActive(transfer) { current ->
                     current.copy(item = current.item.copy(
