@@ -55,16 +55,19 @@ jobs:
     timeout-minutes: 12
     steps:
       - name: Checkout source
-        uses: actions/checkout@v6
+        run: |
+          git init
+          git fetch --depth=1 --no-tags --no-recurse-submodules "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Verify the native parser on published CP library metadata
         working-directory: native/cn-downloads
         run: |
           fixture=$(mktemp)
           test_file=tests/cp_reference_archive.rs
           trap 'rm -f "$fixture" "$test_file"' EXIT
-          curl --fail --silent --show-error --retry 2 --max-time 60 \\
-            https://raw.githubusercontent.com/alwansan/CL/9abb911ac52a369312d7665b0c4c6eac7f71e104/data/library.v1.bin \\
-            --output "$fixture"
+          fixture_url=https://raw.githubusercontent.com/alwansan/CL/9abb911ac52a369312d7665b0c4c6eac7f71e104/data/library.v1.bin
+          curl --fail --silent --show-error --retry 2 --max-time 60 --output "$fixture" "$fixture_url"
           export CN_CP_REFERENCE_FIXTURE="$fixture"
           cat >"$test_file" <<'RUST'
           #[test]
