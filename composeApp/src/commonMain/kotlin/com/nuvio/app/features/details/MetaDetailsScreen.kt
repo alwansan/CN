@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.PlaylistAddCheckCircle
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -117,6 +118,13 @@ import com.nuvio.app.features.details.components.DetailSeriesListEpisode
 import com.nuvio.app.features.details.components.DetailSeriesListHeader
 import com.nuvio.app.features.details.components.EPISODE_PREVIEW_COUNT
 import com.nuvio.app.features.details.components.EpisodeLookup
+import com.nuvio.app.features.cinemana.CinemanaBatchDownloadSheet
+import com.nuvio.app.features.cinemana.CinemanaSingleDownloadSheet
+import com.nuvio.app.features.cinemana.cinemanaDownloadEpisodes
+import com.nuvio.app.features.cinemana.supportsCinemanaDownload
+import com.nuvio.app.features.downloads.rememberCinemanaDownloadAccess
+import nuvio.composeapp.generated.resources.cn_download_movie
+import nuvio.composeapp.generated.resources.cn_download_batch
 import com.nuvio.app.features.details.components.DetailTrailersSection
 import com.nuvio.app.features.details.components.EpisodeWatchedActionSheet
 import com.nuvio.app.features.details.components.RatingSheet
@@ -688,6 +696,29 @@ fun MetaDetailsScreen(
                     seriesActionVideo?.id?.takeIf { it.isNotBlank() } ?: action.videoId
                 }
                 val hasEpisodes = meta.videos.any { it.season != null || it.episode != null }
+                val downloadAccess = if (meta.supportsCinemanaDownload()) rememberCinemanaDownloadAccess() else null
+                val downloadableEpisodes = remember(meta.videos, downloadAccess != null) {
+                    if (downloadAccess != null && meta.type == "series") meta.cinemanaDownloadEpisodes() else emptyList()
+                }
+                var showDownloadSheet by rememberSaveable(meta.id) { mutableStateOf(false) }
+                var selectedDownloadEpisodeId by rememberSaveable(meta.id) { mutableStateOf<String?>(null) }
+                val downloadEpisode: ((MetaVideo) -> Unit)? = if (downloadableEpisodes.isNotEmpty()) {
+                    { episode ->
+                        if (episode.supportsCinemanaDownload()) {
+                            selectedDownloadEpisodeId = episode.id
+                            showDownloadSheet = true
+                        }
+                    }
+                } else null
+                if (showDownloadSheet && downloadAccess != null) {
+                    val episode = downloadableEpisodes.firstOrNull { it.id == selectedDownloadEpisodeId }
+                    val dismiss = { showDownloadSheet = false }
+                    if (episode != null || meta.type == "movie") {
+                        CinemanaSingleDownloadSheet(meta, episode, downloadAccess, dismiss)
+                    } else if (downloadableEpisodes.isNotEmpty()) {
+                        CinemanaBatchDownloadSheet(meta, downloadableEpisodes, downloadAccess, dismiss)
+                    }
+                }
                 val episodeListGroupedEpisodes = remember(
                     meta.videos,
                     meta.type,
@@ -1229,6 +1260,25 @@ fun MetaDetailsScreen(
                                         }
                                     }
 
+                                    if (downloadAccess != null && (meta.type == "movie" || downloadableEpisodes.isNotEmpty())) {
+                                        item(key = "cinemana-download") {
+                                            DetailSectionContainer(
+                                                horizontalPadding = contentHorizontalPadding,
+                                                contentMaxWidth = if (isTablet && !useTabletLayout) contentMaxWidth else Dp.Unspecified,
+                                            ) {
+                                                NuvioPrimaryButton(
+                                                    text = stringResource(
+                                                        if (meta.type == "movie") Res.string.cn_download_movie else Res.string.cn_download_batch,
+                                                    ),
+                                                    onClick = {
+                                                        selectedDownloadEpisodeId = null
+                                                        showDownloadSheet = true
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+
                                     configuredMetaSectionItems(
                                         settings = if (useTabletLayout) {
                                             metaScreenSettingsUiState.copy(
@@ -1315,7 +1365,7 @@ fun MetaDetailsScreen(
                                             selectedEpisodeZoomAnchor = PosterZoomAnchorHolder.consume()
                                             selectedEpisodeForActions = video
                                         },
-                                        onEpisodeDownload = null,
+                                        onEpisodeDownload = downloadEpisode,
                                         onSeasonLongPress = { season -> selectedSeasonForActions = season },
                                         onOpenMeta = onOpenMeta,
                                         onCastClick = onCastClick,

@@ -12,4 +12,23 @@
     <string name="cn_download_folder_unavailable">Could not open the selected Cinemana folder.</string>
     <string name="cn_download_converting">Preparing MKV…</string>
     <string name="cn_download_episode">Download episode</string>
+    <string name="cn_download_movie">Download movie</string>
+    <string name="cn_download_batch">Download episodes</string>
+    <string name="cn_download_access_hint">For the first download, choose the Cinemana folder or its parent in the Android file picker.</string>
+    <string name="cn_download_no_qualities">No downloadable qualities were found.</string>
+    <string name="cn_download_start">Start download</string>
+    <string name="cn_download_all_seasons">All seasons</string>
+    <string name="cn_download_season">Season %1$d</string>
+    <string name="cn_download_quality_hint">Choose a maximum quality for the batch or override it for each episode.</string>
+    <string name="cn_download_best_quality">Best available</string>
+    <string name="cn_download_select_shown">Select shown</string>
+    <string name="cn_download_clear_selection">Clear selection</string>
+    <string name="cn_download_episode_range">Episode range (e.g. 3–8)</string>
+    <string name="cn_download_include_range">Add range</string>
+    <string name="cn_download_exclude_range">Remove range</string>
+    <string name="cn_download_preparing">Checking episode links: %1$d of %2$d</string>
+    <string name="cn_download_batch_result">Queued %1$d · Already saved %2$d · Failed %3$d</string>
+    <string name="cn_download_retry_failed">Retry failed episodes</string>
+    <string name="cn_download_batch_busy">Another download batch is being prepared.</string>
+    <string name="cn_download_start_count">Download selected (%1$d)</string>
 </resources>
