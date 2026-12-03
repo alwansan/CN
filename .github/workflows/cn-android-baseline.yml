@@ -26,9 +26,13 @@ jobs:
       CN_NUVIO_BASELINE: 228e1fab929194ae7f3df5273165d080ca9115ee
     steps:
       - name: Checkout source
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: false
+        shell: bash
+        run: |
+          # The public branch can be fetched without credentials or submodule traversal.
+          git init
+          git fetch --depth=1 --no-tags --no-recurse-submodules "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
       - name: Set up Java
         uses: actions/setup-java@v5
