@@ -7,3 +7,4 @@ pub use model::{DownloadSpec, Identity, Intent, Job, Lease, Queue, Receipt, Stag
 pub mod transfer;
 pub mod layout;
 pub mod mux;
+pub mod portable;
