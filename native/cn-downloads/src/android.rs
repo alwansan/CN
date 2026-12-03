@@ -1,14 +1,16 @@
+use crate::mux::Ffmpeg;
+use crate::pipeline::{Limits, Pipeline, PipelineError};
 use crate::transfer::{TransferError, TransferEvent, TransferRequest, Transport, Validator};
 use jni::JNIEnv;
 use jni::objects::{JObject, JString, JValue};
-use jni::sys::{jint, jlong};
+use jni::sys::{jint, jlong, jstring};
 use reqwest::Url;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::Path;
-use std::sync::{LazyLock, Mutex};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock, Mutex};
 use tokio_util::sync::CancellationToken;
 
 #[derive(Default)]
@@ -68,11 +70,7 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
     events: JObject<'_>,
 ) -> jint {
     let result = catch_unwind(AssertUnwindSafe(|| -> Result<(), TransferError> {
-        let cancel = OPERATIONS
-            .lock()
-            .ok()
-            .and_then(|operations| operations.active.get(&id).cloned())
-            .ok_or(TransferError::Cancelled)?;
+        let cancel = operation(id).ok_or(TransferError::Cancelled)?;
         let url = read_string(&mut env, &url)?.parse::<Url>().map_err(|_| TransferError::InvalidUrl)?;
         let raw = read_string(&mut env, &headers)?;
         let mut headers = HeaderMap::new();
@@ -130,4 +128,92 @@ fn report(env: &mut JNIEnv<'_>, events: &JObject<'_>, event: TransferEvent) -> i
         }
     };
     result.map(|_| ()).map_err(|_| io::Error::other("Android transfer callback failed"))
+}
+
+static PIPELINES: LazyLock<Mutex<HashMap<PathBuf, Arc<Pipeline>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static LIMITS: Mutex<Limits> = Mutex::new(Limits { video: 2, mux: 3 });
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer_setLimitsNative(
+    _: JNIEnv<'_>,
+    _: JObject<'_>,
+    video: jint,
+    mux: jint,
+) {
+    let limits = Limits { video: video.max(1) as usize, mux: mux.max(1) as usize };
+    if let Ok(mut current) = LIMITS.lock() {
+        *current = limits;
+    }
+    if let Ok(pipelines) = PIPELINES.lock() {
+        for pipeline in pipelines.values() {
+            pipeline.set_limits(limits);
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer_pipelineNative(
+    mut env: JNIEnv<'_>,
+    _: JObject<'_>,
+    id: jlong,
+    directory: JString<'_>,
+    library_directory: JString<'_>,
+    plan: JString<'_>,
+    events: JObject<'_>,
+) -> jstring {
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let cancel = operation(id).ok_or(PipelineError::Cancelled)?;
+        let root = PathBuf::from(read_string(&mut env, &directory)?);
+        let library_dir = PathBuf::from(read_string(&mut env, &library_directory)?);
+        let input = serde_json::from_str(&read_string(&mut env, &plan)?)
+            .map_err(|_| PipelineError::InvalidPlan)?;
+        let ffmpeg = Ffmpeg::new(library_dir.join("libcn_ffmpeg.so"), library_dir.join("libcn_ffprobe.so"));
+        let pipeline = pipeline(root)?;
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        // Both callbacks run on the attached JNI thread. A pending Java
+        // exception is propagated unchanged when the native method returns.
+        let env = std::cell::RefCell::new(&mut env);
+        runtime.block_on(pipeline.run(
+            input, &ffmpeg, &cancel,
+            |event| report(&mut env.borrow_mut(), &events, event),
+            || {
+                env.borrow_mut().call_method(&events, "muxStarted", "()V", &[])
+                    .map(|_| ())
+                    .map_err(|_| io::Error::other("Android mux callback failed"))
+            },
+        ))
+    }));
+    let reply = match result {
+        Ok(Ok(output)) => serde_json::json!({ "code": 0, "output": output }),
+        Ok(Err(error)) => {
+            let code = match &error {
+                PipelineError::Transfer(TransferError::Http(status)) => i32::from(status.as_u16()),
+                PipelineError::Cancelled
+                    | PipelineError::Transfer(TransferError::Cancelled)
+                    | PipelineError::Mux(crate::mux::MuxError::Cancelled) => -2,
+                PipelineError::InvalidPlan => -4,
+                PipelineError::Mux(_) => -5,
+                _ => -1,
+            };
+            serde_json::json!({ "code": code })
+        }
+        Err(_) => serde_json::json!({ "code": -1 }),
+    };
+    env.new_string(reply.to_string()).map(JString::into_raw).unwrap_or(std::ptr::null_mut())
+}
+
+fn operation(id: jlong) -> Option<CancellationToken> {
+    OPERATIONS.lock().ok().and_then(|operations| operations.active.get(&id).cloned())
+}
+
+fn pipeline(path: PathBuf) -> Result<Arc<Pipeline>, PipelineError> {
+    let mut pipelines = PIPELINES.lock().map_err(|_| PipelineError::State)?;
+    if let Some(pipeline) = pipelines.get(&path) {
+        return Ok(Arc::clone(pipeline));
+    }
+    let pipeline = Arc::new(Pipeline::open(path.clone())?);
+    pipeline.set_limits(*LIMITS.lock().map_err(|_| PipelineError::State)?);
+    pipelines.insert(path, Arc::clone(&pipeline));
+    Ok(pipeline)
 }

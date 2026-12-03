@@ -1,0 +1,80 @@
+use cn_downloads::mux::Ffmpeg;
+use cn_downloads::pipeline::{Input, Pipeline};
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::process::Command;
+use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
+use std::thread;
+use std::time::Duration;
+use tempfile::tempdir;
+use tokio_util::sync::CancellationToken;
+
+#[tokio::test]
+async fn stages_network_inputs_publishes_mkv_and_reuses_the_receipt_after_restart() {
+    let sandbox = tempdir().unwrap();
+    let movie = sandbox.path().join("fixture.mp4");
+    let library = sandbox.path().join("Cinemana");
+    assert!(Command::new("ffmpeg").args([
+        "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:r=10",
+        "-f", "lavfi", "-i", "sine=frequency=330", "-t", "1", "-c:v", "mpeg4", "-c:a", "aac",
+    ]).arg(&movie).status().unwrap().success());
+    let bytes = std::fs::read(movie).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let collected = Arc::clone(&requests);
+    let done = Arc::new(AtomicBool::new(false));
+    let stopping = Arc::clone(&done);
+    let server = thread::spawn(move || {
+        while !stopping.load(Ordering::Relaxed) {
+            let Ok((mut socket, _)) = listener.accept() else {
+                thread::sleep(Duration::from_millis(5));
+                continue;
+            };
+            socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let mut reader = BufReader::new(&mut socket);
+            let mut request = String::new();
+            reader.read_line(&mut request).unwrap();
+            loop {
+                let mut line = String::new();
+                if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" { break; }
+            }
+            let target = request.split_whitespace().nth(1).unwrap().to_owned();
+            let body = if target == "/clip" { &bytes[..] } else {
+                b"1\n00:00:00,000 --> 00:00:00,700\nOffline subtitle\n"
+            };
+            collected.lock().unwrap().push(target);
+            write!(socket, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).unwrap();
+            socket.write_all(body).unwrap();
+        }
+    });
+    let input = || -> Input {
+        serde_json::from_value(serde_json::json!({
+            "spec": {
+                "identity": { "provider": "cinemana", "work": "work", "video": "episode", "variant": "720p" },
+                "title": "Work", "season": 2, "episode": 3, "export_mkv": true,
+                "subtitles": [{ "provider": "cinemana", "track": "s1", "language": "ara" }]
+            },
+            "video": { "url": format!("{base}/clip") },
+            "subtitles": [{ "source": { "url": format!("{base}/sub") }, "format": "srt" }]
+        })).unwrap()
+    };
+    let tools = Ffmpeg::new("ffmpeg", "ffprobe");
+    let pipeline = Pipeline::open(library.clone()).unwrap();
+    let completed = pipeline.run(input(), &tools, &CancellationToken::new(), |_| Ok(()), || Ok(())).await.unwrap();
+    assert!(completed.path.is_file());
+    assert!(completed.relative_path.starts_with("Work/Season 2"));
+
+    drop(pipeline);
+    let pipeline = Pipeline::open(library).unwrap();
+    let recovered = pipeline.run(input(), &tools, &CancellationToken::new(), |_| panic!("video re-run"),
+        || panic!("mux re-run")).await.unwrap();
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
+    assert_eq!(completed.receipt, recovered.receipt);
+    assert_eq!(completed.path, recovered.path);
+    let mut got = requests.lock().unwrap().clone();
+    got.sort();
+    assert_eq!(got, ["/clip", "/sub"]);
+}
