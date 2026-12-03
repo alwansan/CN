@@ -143,8 +143,8 @@ internal enum class SettingsPage(
     ),
     FontSizes(
         titleRes = Res.string.compose_settings_page_font_size,
-        category = SettingsCategory.General,
-        parentPage = Appearance,
+        category = SettingsCategory.Look,
+        parentPage = Layout,
     ),
     Streams(
         titleRes = Res.string.compose_settings_page_streams,
@@ -274,6 +274,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.Playback -> Icons.Rounded.PlayArrow
         SettingsPage.Appearance -> Icons.Default.Palette
         SettingsPage.Layout -> Icons.Default.GridView
+        SettingsPage.FontSizes -> Icons.Default.Description
         SettingsPage.About -> Icons.Default.Info
         SettingsPage.Streams -> Icons.AutoMirrored.Filled.ViewList
         SettingsPage.Advanced -> Icons.Default.Build

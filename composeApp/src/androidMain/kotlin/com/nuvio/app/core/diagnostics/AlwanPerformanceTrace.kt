@@ -1,7 +1,7 @@
 package com.nuvio.app.core.diagnostics
 
 import android.os.SystemClock
-import com.nuvio.app.core.storage.AlwanStorage
+import com.nuvio.app.core.storage.AlwanSearchPreferences
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -21,8 +21,8 @@ internal object AlwanPerformanceTrace {
         val safeName = operation.filter { it.isLetterOrDigit() || it in "_-." }.take(48)
         scope.launch {
             runCatching {
-                if (!AlwanStorage.allowed()) return@runCatching
-                val directory = AlwanStorage.logs.apply { mkdirs() }
+                val directory = AlwanSearchPreferences.applicationContext.filesDir
+                    .resolve("cn-diagnostics").apply { mkdirs() }
                 val file = File(directory, "performance.log")
                 if (file.length() > 1024 * 1024) {
                     val rotated = File(directory, "performance.previous.log")
