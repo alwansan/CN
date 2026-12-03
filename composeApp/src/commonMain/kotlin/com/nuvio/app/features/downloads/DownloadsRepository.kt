@@ -37,6 +37,16 @@ object DownloadsRepository {
         loadFromDisk()
     }
 
+    internal fun updateCinemanaDownloadPresentation(item: DownloadItem) {
+        if (item.cinemanaVariantKey == null) return
+        mutateItem(item.id) { current ->
+            current.copy(
+                cinemanaConverting = item.cinemanaConverting,
+                cinemanaOutput = item.cinemanaOutput,
+            )
+        }
+    }
+
     internal fun mergePortableDownloads(items: List<DownloadItem>) {
         if (items.isEmpty()) return
         ensureLoaded()

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.takeWhile
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import java.io.File
 import java.net.URI
 
@@ -45,6 +46,18 @@ internal actual object DownloadsPlatformDownloader {
                 .getOrDefault(emptyList())
         }
         CinemanaMediaLibrary.restoreIntoProfile(items)
+        if (verifyBytes) {
+            val legacy = withContext(Dispatchers.IO) {
+                val selected = CinemanaMediaLibrary.storage(context) ?: return@withContext null
+                runCatching { CinemanaCpImport.read(context, selected, profile) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                    .getOrNull()
+            }
+            if (legacy != null && profile == com.nuvio.app.features.profiles.ProfileRepository.activeProfileId) {
+                DownloadsRepository.mergePortableDownloads(legacy.downloads)
+                WatchProgressRepository.applyExternalProgress(legacy.progress)
+            }
+        }
     }
 
     @Synchronized
@@ -74,6 +87,7 @@ internal actual object DownloadsPlatformDownloader {
                 .takeWhile { current ->
                     if (current == null || current.generation != transfer.generation) return@takeWhile false
                     val item = current.item
+                    DownloadsRepository.updateCinemanaDownloadPresentation(item)
                     when (item.status) {
                         DownloadStatus.Downloading -> onProgress(item.downloadedBytes, item.totalBytes)
                         DownloadStatus.Completed -> onSuccess(checkNotNull(item.localFileUri), item.totalBytes)
@@ -97,6 +111,9 @@ internal actual object DownloadsPlatformDownloader {
         if (localFileUri.isNullOrBlank()) return false
         if (localFileUri.startsWith("content://")) {
             val context = appContext ?: return false
+            if (DownloadsRepository.uiState.value.items.any { it.id.startsWith("cp-") && it.localFileUri == localFileUri }) {
+                return CinemanaCpImport.hide(context, localFileUri)
+            }
             observerScope.launch(Dispatchers.IO) { CinemanaMediaLibrary.delete(context, localFileUri) }
             return true
         }
