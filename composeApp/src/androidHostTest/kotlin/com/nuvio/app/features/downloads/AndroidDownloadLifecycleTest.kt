@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import android.app.job.JobInfo
+import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
 import org.robolectric.RuntimeEnvironment
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -65,6 +66,23 @@ class AndroidDownloadLifecycleTest {
         val scheduler = AndroidDownloadScheduler(RuntimeEnvironment.getApplication())
         val transfer = scheduler.store.begin(downloadItem().copy(fileName = "stopped.mkv"))
 
+        assertEquals(DownloadStatus.Paused, scheduler.restore(transfer.item).status)
+    }
+
+    @Test
+    fun missingCinemanaSystemJobKeepsTheOriginalGenerationForRecovery() {
+        val scheduler = AndroidDownloadScheduler(RuntimeEnvironment.getApplication())
+        val transfer = scheduler.store.begin(downloadItem().copy(
+            fileName = "cinemana-interrupted.mp4",
+            providerAddonId = CINEMANA_STREAM_ADDON_ID,
+        ))
+
+        assertEquals(DownloadStatus.Downloading, scheduler.restore(transfer.item).status)
+        assertEquals(transfer.generation, scheduler.store.get(transfer.item.fileName)?.generation)
+
+        scheduler.store.update(transfer.item.fileName, transfer.generation) {
+            it.copy(item = it.item.copy(status = DownloadStatus.Paused))
+        }
         assertEquals(DownloadStatus.Paused, scheduler.restore(transfer.item).status)
     }
 

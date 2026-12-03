@@ -45,9 +45,16 @@ internal class AndroidDownloadScheduler(val context: Context) {
         val previous = store.get(item.fileName)
         val transfer = store.begin(item)
         val existing = previous?.generation == transfer.generation
-        if (existing && Build.VERSION.SDK_INT >= 34) return transfer
         try {
-            if (Build.VERSION.SDK_INT >= 34) {
+            val recoveringCinemana = if (existing && Build.VERSION.SDK_INT >= 34) {
+                if (item.providerAddonId != CINEMANA_STREAM_ADDON_ID ||
+                    jobScheduler().getPendingJob(transfer.jobId) != null
+                ) return transfer
+                // A force stop may remove the UIDT job. On reopening, keep the
+                // original generation and recover through a unique network-constrained worker.
+                true
+            } else false
+            if (Build.VERSION.SDK_INT >= 34 && !recoveringCinemana) {
                 check(jobScheduler().schedule(buildJob(transfer)) == JobScheduler.RESULT_SUCCESS) {
                     "Android could not start the download. Open the app and try again."
                 }
@@ -99,6 +106,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 item.copy(status = DownloadStatus.Paused, errorMessage = null)
             } else item
         if (transfer.item.status == DownloadStatus.Downloading && Build.VERSION.SDK_INT >= 34 &&
+            transfer.item.providerAddonId != CINEMANA_STREAM_ADDON_ID &&
             jobScheduler().getPendingJob(transfer.jobId) == null) {
             pause(item.fileName)
             transfer = store.get(item.fileName) ?: transfer
@@ -133,7 +141,9 @@ internal class AndroidDownloadScheduler(val context: Context) {
 
     private fun cancelScheduled(transfer: AndroidDownloadTransfer) {
         if (Build.VERSION.SDK_INT >= 34) jobScheduler().cancel(transfer.jobId)
-        else WorkManager.getInstance(context).cancelUniqueWork(workName(transfer))
+        if (Build.VERSION.SDK_INT < 34 || transfer.item.providerAddonId == CINEMANA_STREAM_ADDON_ID) {
+            WorkManager.getInstance(context).cancelUniqueWork(workName(transfer))
+        }
     }
 
     suspend fun execute(
