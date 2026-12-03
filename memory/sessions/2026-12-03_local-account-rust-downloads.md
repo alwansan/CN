@@ -1,0 +1,4 @@
+# الحساب المحلي وتصميم محرك Rust | 3 ديسمبر 2026، بغداد
+
+- فرع `integration/nuvio-initial` بدأ من `a28677354e349b53215b48504b56aafb5d8fed16`. صورة المالك أظهرت وضعاً محلياً مع رسالة خطأ كتالوج Nuvio الخالي من إعدادات الخادم. الإصلاح [1a9e128f](https://github.com/alwansan/CN/commit/1a9e128f0fd15a74150df74e0bb7311f48167dd5) يعرض ألوان الملف الشخصي محلياً ويحتفظ بخيار الرابط المخصص. مواضع Nuvio المعاد استخدامها: `features/profiles/ProfileEditScreen.kt` و`AvatarPicker.kt`. نتيجة الهاتف غير مثبتة؛ [بناء الحساب](https://github.com/alwansan/CN/actions/runs/47172454502) كان جارياً عند تسجيل هذه الدفعة.
+- [خطة Rust](../../docs/RUST_DOWNLOADS_PLAN_AR.md) تعتمد CP عند `c68c0d80722765409f8544d499938a656217967b` بعد فحص الكود المرجعي للعقد والتخزين وMKV، وتقرير P11.1 المرفق للدمج. الاختبارات والبناء تتم في GitHub.

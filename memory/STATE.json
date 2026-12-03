@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_arm64_ready_for_device_validation",
+  "phase": "local_account_avatar_fix_and_rust_download_design",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -27,7 +27,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-03_cinemana-c2-port.md",
+  "latest_session": "memory/sessions/2026-12-03_local-account-rust-downloads.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق على هاتف Android من سلاسة البحث والتنقل والحساب المحلي واستيراد ملفات P11.1 وفتح كتالوج سينمانا وتشغيله. ابدأ تطوير محرك التنزيل وMKV بـRust عند اعتماد نطاقه.",
+  "next_step": "تحقق من بناء الحساب المحلي ثم نفّذ عقد محرك Rust وراجعه في GitHub Actions قبل ربط النقل والتخزين وMKV بواجهات Android.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -79,5 +79,14 @@
     "initial_sync_result": "already_current",
     "node_contract_tests": 47,
     "pin_path": "vendor/c2-cinemana/UPSTREAM_COMMIT"
+  },
+  "local_profile_fix": {
+    "source_sha": "1a9e128f0fd15a74150df74e0bb7311f48167dd5",
+    "run_id": 47172454502,
+    "status": "in_progress_at_plan_commit"
+  },
+  "download_engine_design": {
+    "path": "docs/RUST_DOWNLOADS_PLAN_AR.md",
+    "cp_reference_sha": "c68c0d80722765409f8544d499938a656217967b"
   }
 }
