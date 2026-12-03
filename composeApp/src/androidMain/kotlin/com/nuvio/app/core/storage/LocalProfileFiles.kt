@@ -15,7 +15,7 @@ import org.xmlpull.v1.XmlPullParser
 
 /** Portable local profile files. SAF keeps access limited to the file the user picks. */
 internal object LocalProfileFiles {
-    private val names = setOf(
+    val preferenceNames = setOf(
         "alwan_layout", "episode_shuffle", "nuvio_auth", "nuvio_avatar_cache",
         "nuvio_collection_mobile_settings", "nuvio_collections", "nuvio_home_catalog_settings",
         "nuvio_library", "nuvio_library_display_settings", "nuvio_meta_screen_settings",
@@ -60,7 +60,7 @@ internal object LocalProfileFiles {
 
     fun export(context: Context, uri: Uri) {
         val directory = File(context.applicationInfo.dataDir, "shared_prefs")
-        val entries = names.mapNotNull { name ->
+        val entries = preferenceNames.mapNotNull { name ->
             val source = File(directory, "$name.xml")
             if (!source.isFile) null else {
                 require(source.length() <= maxEntryBytes)
@@ -71,6 +71,10 @@ internal object LocalProfileFiles {
         requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use {
             writeArchive(it, entries)
         }
+    }
+
+    fun verify(context: Context, uri: Uri) {
+        requireNotNull(context.contentResolver.openInputStream(uri)).use(::readArchive)
     }
 
     @Synchronized
@@ -99,7 +103,7 @@ internal object LocalProfileFiles {
                 val entry = zip.nextEntry ?: break
                 require(++count <= 2048)
                 val name = entry.name.removePrefix("shared_prefs/").removeSuffix(".xml")
-                val selected = !entry.isDirectory && entry.name == "shared_prefs/$name.xml" && name in names
+                val selected = !entry.isDirectory && entry.name == "shared_prefs/$name.xml" && name in preferenceNames
                 val output = if (selected) ByteArrayOutputStream() else null
                 while (true) {
                     val size = zip.read(buffer)

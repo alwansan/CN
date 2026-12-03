@@ -9,9 +9,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.nuvio.app.core.storage.LocalProfileFiles
+import com.nuvio.app.core.storage.LocalProfileFolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -22,6 +24,11 @@ import nuvio.composeapp.generated.resources.cn_local_files_exported
 import nuvio.composeapp.generated.resources.cn_local_files_import
 import nuvio.composeapp.generated.resources.cn_local_files_imported
 import nuvio.composeapp.generated.resources.cn_local_files_title
+import nuvio.composeapp.generated.resources.cn_profile_folder_backup
+import nuvio.composeapp.generated.resources.cn_profile_folder_backup_description
+import nuvio.composeapp.generated.resources.cn_profile_folder_restore
+import nuvio.composeapp.generated.resources.cn_profile_folder_restore_description
+import nuvio.composeapp.generated.resources.cn_profile_folder_saved
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -52,6 +59,21 @@ internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
         }
     }
 
+    var restoreFolder by rememberSaveable { mutableStateOf(false) }
+    val selectFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            val restore = restoreFolder
+            result = withContext(Dispatchers.IO) {
+                runCatching { LocalProfileFolder.attach(context, uri, restore) }.fold(
+                    onSuccess = { if (restore) Res.string.cn_local_files_imported else Res.string.cn_profile_folder_saved },
+                    onFailure = { Res.string.cn_local_files_error },
+                )
+            }
+            busy = false
+        }
+    }
+
     SettingsSection(title = stringResource(Res.string.cn_local_files_title), isTablet = isTablet) {
         SettingsGroup(isTablet = isTablet) {
             SettingsNavigationRow(
@@ -68,6 +90,28 @@ internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
                 enabled = !busy,
                 isTablet = isTablet,
                 onClick = { importFile.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")) },
+            )
+            SettingsGroupDivider(isTablet = isTablet)
+            SettingsNavigationRow(
+                title = stringResource(Res.string.cn_profile_folder_backup),
+                description = stringResource(Res.string.cn_profile_folder_backup_description),
+                enabled = !busy,
+                isTablet = isTablet,
+                onClick = {
+                    restoreFolder = false
+                    selectFolder.launch(null)
+                },
+            )
+            SettingsGroupDivider(isTablet = isTablet)
+            SettingsNavigationRow(
+                title = stringResource(Res.string.cn_profile_folder_restore),
+                description = stringResource(Res.string.cn_profile_folder_restore_description),
+                enabled = !busy,
+                isTablet = isTablet,
+                onClick = {
+                    restoreFolder = true
+                    selectFolder.launch(null)
+                },
             )
         }
         result?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }

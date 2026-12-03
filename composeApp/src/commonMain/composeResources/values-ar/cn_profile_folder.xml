@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cn_profile_folder_backup">نسخ الحساب إلى مجلد</string>
+    <string name="cn_profile_folder_backup_description">اختر مجلد Cinemana أو المجلد الذي يحتويه لحفظ ملفاتك الشخصية وأكمل المشاهدة.</string>
+    <string name="cn_profile_folder_restore">استعادة الحساب من المجلد</string>
+    <string name="cn_profile_folder_restore_description">اختر مجلد Cinemana نفسه لاستعادة نسخة الحساب السابقة.</string>
+    <string name="cn_profile_folder_saved">تم حفظ مجلد النسخ التلقائي للحساب.</string>
+</resources>

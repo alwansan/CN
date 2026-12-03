@@ -19,6 +19,7 @@ import com.nuvio.app.core.deeplink.handleAppUrl
 import com.nuvio.app.core.storage.PlatformLocalAccountDataCleaner
 import com.nuvio.app.core.storage.AlwanSearchPreferences
 import com.nuvio.app.core.storage.LocalProfileFiles
+import com.nuvio.app.core.storage.LocalProfileFolder
 import com.nuvio.app.core.sync.SyncClientIdentityStorage
 import com.nuvio.app.features.addons.AddonHttpClientProvider
 import com.nuvio.app.features.addons.AddonStorage
@@ -122,6 +123,7 @@ open class MainActivity : AppCompatActivity() {
         AlwanSearchPreferences.restore(applicationContext)
         AddonStorage.initialize(applicationContext)
         AuthStorage.initialize(applicationContext)
+        LocalProfileFolder.initialize(applicationContext)
         ServerConfigurationStorage.initialize(applicationContext)
         LibraryStorage.initialize(applicationContext)
         WatchedStorage.initialize(applicationContext)
