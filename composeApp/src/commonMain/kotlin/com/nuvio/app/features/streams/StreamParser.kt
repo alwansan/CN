@@ -61,6 +61,8 @@ object StreamParser {
                 fileMustInclude = obj.string("fileMustInclude"),
                 externalSubtitles = if (addonId == CINEMANA_STREAM_ADDON_ID) obj.cinemanaSubtitles() else emptyList(),
                 cinemanaVariantKey = if (addonId == CINEMANA_STREAM_ADDON_ID) obj.cinemanaVariant(hintsObj) else null,
+                cinemanaHeight = obj.objectValue("cinemana")?.int("height")
+                    ?.takeIf { addonId == CINEMANA_STREAM_ADDON_ID && it > 0 },
                 behaviorHints = StreamBehaviorHints(
                     bingeGroup = hintsObj?.string("bingeGroup"),
                     notWebReady = (hintsObj?.boolean("notWebReady") ?: false) || proxyHeaders != null,
