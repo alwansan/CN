@@ -330,10 +330,10 @@ def cancel_folder_picker():
 
 def pick_cinemana_folder():
     open_folder_picker()
-    tap_node("Show roots", "Open navigation drawer")
-    model = shell("getprop ro.product.model")
-    tap_node(model or "redroid", "Internal storage", "Internal shared storage")
-    tap_node("Documents")
+    # The hosted tablet picker opens on internal storage. If it kept the last
+    # folder, its breadcrumb already contains Cinemana.
+    if not any(node.get("text") == "Cinemana" for node in hierarchy().iter("node")):
+        tap_node("Documents")
     tap_node("Cinemana")
     tap_node("Use this folder", "USE THIS FOLDER")
     tap_node("Allow", "ALLOW")
