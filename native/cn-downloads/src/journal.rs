@@ -158,6 +158,19 @@ impl Journal {
         Ok(Some(lease))
     }
 
+    pub(crate) fn forget(&mut self, token: &str) -> Result<()> {
+        self.check_health()?;
+        if self.jobs.contains_key(token) {
+            fs::remove_file(self.root.join(format!("{token}.json")))?;
+            if let Err(error) = self.directory.sync_all() {
+                self.healthy = false;
+                return Err(error.into());
+            }
+            self.jobs.remove(token);
+        }
+        Ok(())
+    }
+
     pub(crate) fn claim_phase(&mut self, token: &str, task: Task) -> Result<Lease> {
         let mut job = self.jobs.get(token).cloned().ok_or(JournalError::UnknownTask)?;
         if !job.ready(task) {

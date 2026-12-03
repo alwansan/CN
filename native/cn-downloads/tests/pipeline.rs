@@ -53,7 +53,7 @@ async fn stages_network_inputs_publishes_mkv_and_reuses_the_receipt_after_restar
         serde_json::from_value(serde_json::json!({
             "spec": {
                 "identity": { "provider": "cinemana", "work": "work", "video": "episode", "variant": "720p" },
-                "title": "Work", "season": 2, "episode": 3, "export_mkv": true,
+                "title": "Fixture Series", "season": 2, "episode": 3, "export_mkv": true,
                 "subtitles": [{ "provider": "cinemana", "track": "s1", "language": "ara" }]
             },
             "video": { "url": format!("{base}/clip") },
@@ -64,7 +64,7 @@ async fn stages_network_inputs_publishes_mkv_and_reuses_the_receipt_after_restar
     let pipeline = Pipeline::open(library.clone()).unwrap();
     let completed = pipeline.run(input(), &tools, &CancellationToken::new(), |_| Ok(()), || Ok(())).await.unwrap();
     assert!(completed.path.is_file());
-    assert!(completed.relative_path.starts_with("Work/Season 2"));
+    assert!(completed.relative_path.starts_with("Fixture Series/Season 2"));
 
     drop(pipeline);
     let pipeline = Pipeline::open(library).unwrap();

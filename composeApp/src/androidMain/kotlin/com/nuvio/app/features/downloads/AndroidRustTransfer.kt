@@ -1,6 +1,9 @@
 package com.nuvio.app.features.downloads
 
+import android.content.Context
 import androidx.annotation.Keep
+import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
+import com.nuvio.app.features.streams.StreamSubtitle
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -9,6 +12,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -24,36 +29,167 @@ internal object AndroidRustTransfer {
         }
     }
 
+    fun supportsPipeline(context: Context, item: DownloadItem): Boolean =
+        item.providerAddonId == CINEMANA_STREAM_ADDON_ID && !item.cinemanaVariantKey.isNullOrBlank() &&
+            item.cinemanaProfile != null && available &&
+            File(context.applicationInfo.nativeLibraryDir, "libcn_ffmpeg.so").canExecute() &&
+            File(context.applicationInfo.nativeLibraryDir, "libcn_ffprobe.so").canExecute()
+
+    fun setLimits(video: Int, mux: Int) {
+        if (available) setLimitsNative(video, mux)
+    }
+
+    suspend fun runCinemana(
+        context: Context,
+        item: DownloadItem,
+        progress: (Long, Long?) -> Unit,
+    ): PipelineOutput = withOperation { operation ->
+        val input = pipelineInput(item)
+        val reply = pipelineJson.decodeFromString<PipelineReply>(
+            pipelineNative(
+                operation,
+                root(context).path,
+                context.applicationInfo.nativeLibraryDir,
+                pipelineJson.encodeToString(input),
+                Events({ _, _ -> }, progress),
+            ) ?: throw IOException("Cinemana download engine returned no result"),
+        )
+        when (reply.code) {
+            0 -> checkNotNull(reply.output) { "Missing Cinemana output" }
+            -2 -> throw CancellationException("Download cancelled")
+            -4 -> throw IllegalArgumentException("Invalid Cinemana media or subtitle plan")
+            -5 -> throw IOException("MKV conversion failed; source video retained for retry")
+            in 400..599 -> throw DownloadHttpException(reply.code)
+            else -> throw IOException("Cinemana media preparation failed")
+        }
+    }
+
+    fun discardCinemana(context: Context, item: DownloadItem) {
+        if (!supportsPipeline(context, item)) return
+        check(discardPipelineNative(root(context).path, pipelineJson.encodeToString(identity(item))) == 0) {
+            "Cinemana storage cleanup failed"
+        }
+    }
+
+    private fun root(context: Context): File = File(context.filesDir, "Cinemana")
+
+    private fun identity(item: DownloadItem): Identity {
+        val work = item.parentMetaId
+        val video = item.videoId
+        require(work.startsWith("alwan.cinemana:") && video.startsWith("alwan.cinemana:"))
+        return Identity(
+            provider = "cinemana",
+            work = work,
+            video = video,
+            variant = "profile:${checkNotNull(item.cinemanaProfile)}:${checkNotNull(item.cinemanaVariantKey)}",
+        )
+    }
+
+    private fun pipelineInput(item: DownloadItem): PipelineInput {
+        val tracks = item.sourceSubtitles.mapNotNull { subtitle ->
+            subtitle.providerTrackId?.let { it to subtitle }
+        }.distinctBy { it.first }.sortedBy { it.first }.take(128)
+        return PipelineInput(
+            spec = Spec(
+                identity = identity(item),
+                title = item.title,
+                season = item.seasonNumber?.takeIf { it >= 0 },
+                episode = item.episodeNumber?.takeIf { it >= 0 },
+                subtitles = tracks.map { (id, subtitle) ->
+                    Track(
+                        provider = "cinemana",
+                        track = id,
+                        language = subtitle.containerLanguage?.takeIf { it.matches(languageCode) } ?: "und",
+                    )
+                },
+            ),
+            video = Source(item.sourceUrl, item.sourceHeaders),
+            subtitles = tracks.map { (_, subtitle) ->
+                SubtitleInput(Source(subtitle.url, subtitle.headers.orEmpty()), subtitle.format())
+            },
+        )
+    }
+
+    private fun StreamSubtitle.format(): String {
+        val declared = subtitleFormat?.trim()?.trimStart('.')?.lowercase()
+        val suffix = android.net.Uri.parse(url).lastPathSegment?.substringAfterLast('.', "")?.lowercase()
+        return (declared?.takeIf { it in formats } ?: suffix?.takeIf { it in formats }) ?: "srt"
+    }
+
+    private val formats = setOf("srt", "ass", "ssa", "vtt")
+    private val languageCode = Regex("[a-z]{3}")
+    private val pipelineJson = Json { encodeDefaults = true }
+
+    @Serializable
+    private data class PipelineInput(val spec: Spec, val video: Source, val subtitles: List<SubtitleInput>)
+
+    @Serializable
+    private data class Spec(
+        val identity: Identity,
+        val title: String,
+        val season: Int?,
+        val episode: Int?,
+        val subtitles: List<Track>,
+        @SerialName("export_mkv") val exportMkv: Boolean = true,
+    )
+
+    @Serializable
+    internal data class Identity(val provider: String, val work: String, val video: String, val variant: String)
+
+    @Serializable
+    private data class Track(val provider: String, val track: String, val language: String)
+
+    @Serializable
+    private data class SubtitleInput(val source: Source, val format: String)
+
+    @Serializable
+    private data class Source(val url: String, val headers: Map<String, String>)
+
+    @Serializable
+    internal data class PipelineReceipt(val bytes: Long, val sha256: String)
+
+    @Serializable
+    internal data class PipelineOutput(
+        val path: String,
+        @SerialName("relative_path") val relativePath: String,
+        val receipt: PipelineReceipt,
+    )
+
+    @Serializable
+    private data class PipelineReply(val code: Int, val output: PipelineOutput? = null)
+
     suspend fun download(
         item: DownloadItem,
         directory: File,
         validator: String?,
         onHeaders: (Long?, String?) -> Unit,
         onProgress: (Long, Long?) -> Unit,
-    ): File = coroutineScope {
+    ): File = withOperation { operation ->
         require(item.fileName.isNotBlank() && File(item.fileName).name == item.fileName)
+        val partial = File(directory, "${item.fileName}.part")
+        check(directory.isDirectory || directory.mkdirs()) { "Cannot create downloads directory" }
+        val status = executeNative(
+            operation,
+            item.sourceUrl,
+            Json.encodeToString(item.sourceHeaders),
+            partial.path,
+            validator.orEmpty(),
+            Events(onHeaders, onProgress),
+        )
+        when (status) {
+            0 -> partial
+            -2 -> throw CancellationException("Download cancelled")
+            -3 -> throw IOException("Invalid or incomplete download response")
+            -4 -> throw IllegalArgumentException("Invalid download source")
+            in 400..599 -> throw DownloadHttpException(status)
+            else -> throw IOException("Native download failed")
+        }
+    }
+
+    private suspend fun <T> withOperation(action: (Long) -> T): T = coroutineScope {
         val operation = createNative()
         check(operation != 0L) { "Could not create native download" }
-        val partial = File(directory, "${item.fileName}.part")
-        val transfer = async(Dispatchers.IO) {
-            check(directory.isDirectory || directory.mkdirs()) { "Cannot create downloads directory" }
-            val status = executeNative(
-                operation,
-                item.sourceUrl,
-                Json.encodeToString(item.sourceHeaders),
-                partial.path,
-                validator.orEmpty(),
-                Events(onHeaders, onProgress),
-            )
-            when (status) {
-                0 -> partial
-                -2 -> throw CancellationException("Download cancelled")
-                -3 -> throw IOException("Invalid or incomplete download response")
-                -4 -> throw IllegalArgumentException("Invalid download source")
-                in 400..599 -> throw DownloadHttpException(status)
-                else -> throw IOException("Native download failed")
-            }
-        }
+        val transfer = async(Dispatchers.IO) { action(operation) }
         try {
             transfer.await()
         } finally {
@@ -70,8 +206,14 @@ internal object AndroidRustTransfer {
     ) {
         fun headers(total: Long, validator: String?) = onHeaders(total.takeIf { it >= 0L }, validator)
         fun progress(bytes: Long, total: Long) = onProgress(bytes, total.takeIf { it >= 0L })
+        fun muxStarted() = Unit
     }
 
+    private external fun setLimitsNative(video: Int, mux: Int)
+    private external fun pipelineNative(
+        operation: Long, directory: String, libraryDirectory: String, plan: String, callbacks: Events,
+    ): String?
+    private external fun discardPipelineNative(directory: String, identity: String): Int
     private external fun createNative(): Long
     private external fun cancelNative(operation: Long)
     private external fun releaseNative(operation: Long)

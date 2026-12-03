@@ -217,3 +217,21 @@ fn pipeline(path: PathBuf) -> Result<Arc<Pipeline>, PipelineError> {
     pipelines.insert(path, Arc::clone(&pipeline));
     Ok(pipeline)
 }
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer_discardPipelineNative(
+    mut env: JNIEnv<'_>,
+    _: JObject<'_>,
+    directory: JString<'_>,
+    identity: JString<'_>,
+) -> jint {
+    match catch_unwind(AssertUnwindSafe(|| -> Result<(), PipelineError> {
+        let root = PathBuf::from(read_string(&mut env, &directory)?);
+        let key = serde_json::from_str(&read_string(&mut env, &identity)?)
+            .map_err(|_| PipelineError::InvalidPlan)?;
+        pipeline(root)?.discard(&key)
+    })) {
+        Ok(Ok(())) => 0,
+        _ => -1,
+    }
+}

@@ -54,7 +54,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 // original generation and recover through a unique network-constrained worker.
                 true
             } else false
-            if (Build.VERSION.SDK_INT >= 34 && !recoveringCinemana) {
+            if (Build.VERSION.SDK_INT >= 34 && !recoveringCinemana && !AndroidRustTransfer.supportsPipeline(context, item)) {
                 check(jobScheduler().schedule(buildJob(transfer)) == JobScheduler.RESULT_SUCCESS) {
                     "Android could not start the download. Open the app and try again."
                 }
@@ -153,6 +153,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
         cleanupScope.launch {
             lock(fileName).withLock {
                 if (store.get(fileName) == null) {
+                    if (transfer != null) runCatching { AndroidRustTransfer.discardCinemana(context, transfer.item) }
                     File(directory, "$fileName.part").delete()
                     DownloadSubtitleStorage(File(directory, fileName).toURI().toString()).remove()
                 }
@@ -183,6 +184,24 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 .build()
         } else downloadHttpClient
         try {
+            if (network == null && AndroidRustTransfer.supportsPipeline(context, transfer.item)) {
+                val output = AndroidRustTransfer.runCinemana(context, transfer.item) { bytes, total ->
+                    updateActive(transfer) {
+                        it.copy(item = it.item.copy(downloadedBytes = bytes, totalBytes = total))
+                    }?.let(onProgress)
+                }
+                currentCoroutineContext().ensureActive()
+                updateActive(transfer) { current ->
+                    current.copy(item = current.item.copy(
+                        status = DownloadStatus.Completed,
+                        localFileUri = File(output.path).toURI().toString(),
+                        downloadedBytes = output.receipt.bytes,
+                        totalBytes = output.receipt.bytes,
+                        errorMessage = null,
+                    ))
+                }
+                return@withLock false
+            }
             DownloadSubtitles.prepare(transfer.item, destination.toURI().toString())
             currentCoroutineContext().ensureActive()
             if (!isActive(transfer)) return@withLock false

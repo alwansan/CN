@@ -3,7 +3,7 @@ use crate::layout::Layout;
 use crate::mux::{Ffmpeg, MuxError, Sidecar};
 use crate::publish::{PublishError, link_verified, proof};
 use crate::transfer::{TransferError, TransferEvent, TransferRequest, Transport, Validator};
-use crate::{DownloadSpec, Journal, JournalError, Lease, Receipt, Stage, Task};
+use crate::{DownloadSpec, Identity, Journal, JournalError, Lease, Receipt, Stage, Task};
 use futures_util::future::join_all;
 use reqwest::Url;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
@@ -146,6 +146,28 @@ impl Pipeline {
     pub fn set_limits(&self, limits: Limits) {
         self.video.set_limit(limits.video.clamp(1, 6));
         self.mux.set_limit(limits.mux.clamp(1, 4));
+    }
+
+    /// Drop only the exact private files belonging to this identity.
+    pub fn discard(&self, identity: &Identity) -> Result<(), PipelineError> {
+        let token = identity.token();
+        let _running = self.start(&token)?;
+        let spec = self.journal()?.job(&token).map(|job| job.spec.clone());
+        let Some(spec) = spec else { return Ok(()) };
+        let layout = Layout::new(&spec);
+        if identity != &spec.identity {
+            return Err(PipelineError::InvalidPlan);
+        }
+        remove_if_exists(&self.root.join(layout.final_mkv()))?;
+        let work = self.root.join(layout.partial(Task::Video));
+        let work = work.parent().ok_or(PipelineError::InvalidPlan)?;
+        match fs::remove_dir_all(work) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+        self.journal()?.forget(&token)?;
+        Ok(())
     }
 
     pub async fn run(
