@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -58,6 +59,8 @@ object StreamParser {
                 nzbUrl = nzbUrl,
                 nzbServers = obj.stringList("servers"),
                 fileMustInclude = obj.string("fileMustInclude"),
+                externalSubtitles = if (addonId == CINEMANA_STREAM_ADDON_ID) obj.cinemanaSubtitles() else emptyList(),
+                cinemanaVariantKey = if (addonId == CINEMANA_STREAM_ADDON_ID) obj.cinemanaVariant(hintsObj) else null,
                 behaviorHints = StreamBehaviorHints(
                     bingeGroup = hintsObj?.string("bingeGroup"),
                     notWebReady = (hintsObj?.boolean("notWebReady") ?: false) || proxyHeaders != null,
@@ -70,6 +73,37 @@ object StreamParser {
             )
         }
     }
+
+    private fun JsonObject.cinemanaVariant(hints: JsonObject?): String? {
+        val data = objectValue("cinemana") ?: return null
+        val fields = listOf(
+            data.string("id"), data.string("resolution"), data.string("container"),
+            data.string("name"), data.string("transcoddedFileName") ?: hints?.string("filename"),
+        )
+        if (fields.all { it.isNullOrBlank() }) return null
+        return fields.joinToString("") { value ->
+            val part = value.orEmpty()
+            "${part.length}:$part"
+        }.takeIf { it.length <= 768 }
+    }
+
+    private fun JsonObject.cinemanaSubtitles(): List<StreamSubtitle> =
+        (get("subtitles") as? JsonArray).orEmpty().mapNotNull { element ->
+            val row = element as? JsonObject ?: return@mapNotNull null
+            val url = (row["url"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+            if (!url.startsWith("https://", true) && !url.startsWith("http://", true)) return@mapNotNull null
+            val id = (row["id"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            val source = row.objectValue("cinemana")
+            StreamSubtitle(
+                url = url,
+                language = row.string("lang").orEmpty().ifBlank { "und" },
+                name = row.string("label") ?: row.string("name"),
+                providerTrackId = id,
+                containerLanguage = source?.string("language"),
+                subtitleFormat = source?.string("extension"),
+            )
+        }.distinctBy(StreamSubtitle::providerTrackId)
 
     private fun JsonObject.string(name: String): String? =
         this[name]?.jsonPrimitive?.contentOrNull

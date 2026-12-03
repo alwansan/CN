@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.player.SubtitleRequestExtras
 import com.nuvio.app.features.player.addonSubtitleRequests
 import com.nuvio.app.features.streams.StreamItem
@@ -146,7 +148,31 @@ object DownloadsRepository {
 
         var replacedExisting = false
         val currentItems = _uiState.value.items.toMutableList()
-        val existing = currentItems.firstOrNull { it.logicalContentKey == logicalKey }
+        val cinemanaVariant = stream.cinemanaVariantKey.takeIf { stream.addonId == CINEMANA_STREAM_ADDON_ID }
+        val cinemanaProfile = ProfileRepository.activeProfileId.takeIf { cinemanaVariant != null }
+        val existing = if (cinemanaVariant == null) {
+            currentItems.firstOrNull { it.logicalContentKey == logicalKey }
+        } else {
+            val same = currentItems.firstOrNull {
+                it.videoId == videoId && it.parentMetaId == parentMetaId &&
+                    it.cinemanaVariantKey == cinemanaVariant && it.cinemanaProfile == cinemanaProfile
+            }
+            if (same != null) {
+                if (same.status == DownloadStatus.Downloading || same.isPlayable) {
+                    return DownloadEnqueueResult.AlreadySaved
+                }
+                mutateItem(same.id) {
+                    it.copy(
+                        sourceUrl = sourceUrl,
+                        sourceHeaders = sanitizeRequestHeaders(stream.behaviorHints.proxyHeaders?.request),
+                        sourceSubtitles = stream.externalSubtitles,
+                    )
+                }
+                resumeDownload(same.id)
+                return DownloadEnqueueResult.Started
+            }
+            null
+        }
         if (existing != null) {
             replacedExisting = true
             activeHandles.remove(existing.id)?.cancel()
@@ -193,6 +219,8 @@ object DownloadsRepository {
                 extras = SubtitleRequestExtras.from(stream.behaviorHints, sourceUrl),
             ),
             sourceSubtitles = stream.externalSubtitles,
+            cinemanaVariantKey = cinemanaVariant,
+            cinemanaProfile = cinemanaProfile,
             localFileUri = null,
             fileName = fileName,
             status = DownloadStatus.Downloading,

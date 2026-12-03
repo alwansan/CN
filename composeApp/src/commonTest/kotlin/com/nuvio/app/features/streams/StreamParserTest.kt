@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -7,6 +8,32 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class StreamParserTest {
+
+    @Test
+    fun `Cinemana keeps stable track and container metadata`() {
+        val json = """
+            {"streams":[{
+              "url":"https://cdn.example/video.mp4?signature=changed",
+              "cinemana":{"resolution":"720p","container":"mp4","transcoddedFileName":"episode.mp4"},
+              "subtitles":[{
+                "id":"alwan.cinemana:subtitle:123",
+                "url":"https://cdn.example/ar.srt",
+                "lang":"عربية محسنة",
+                "label":"عربية محسنة",
+                "cinemana":{"language":"ara","extension":"srt"}
+              }]
+            }]}
+        """.trimIndent()
+        val item = StreamParser.parse(json, "Cinemana", CINEMANA_STREAM_ADDON_ID).single()
+        val track = item.externalSubtitles.single()
+        assertEquals("alwan.cinemana:subtitle:123", track.providerTrackId)
+        assertEquals("ara", track.containerLanguage)
+        assertEquals("srt", track.subtitleFormat)
+        assertEquals("عربية محسنة", track.name)
+        assertEquals(item.cinemanaVariantKey, StreamParser.parse(
+            json.replace("signature=changed", "signature=refreshed"), "Cinemana", CINEMANA_STREAM_ADDON_ID,
+        ).single().cinemanaVariantKey)
+    }
 
     @Test
     fun `parse keeps bingeGroup and explicit notWebReady`() {
