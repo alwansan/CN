@@ -1,0 +1,139 @@
+package com.nuvio.app.features.cinemana
+
+import com.nuvio.app.features.addons.buildAddonResourceUrl
+import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.downloads.DownloadEnqueueResult
+import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamParser
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+private val cinemanaId = Regex("""alwan\.cinemana:[1-9][0-9]*""")
+
+internal fun MetaDetails.supportsCinemanaDownload(): Boolean =
+    type in setOf("movie", "series") && id.matches(cinemanaId)
+
+internal fun MetaVideo.supportsCinemanaDownload(): Boolean = available && id.matches(cinemanaId)
+
+internal fun MetaDetails.cinemanaDownloadEpisodes(): List<MetaVideo> =
+    videos.filter(MetaVideo::supportsCinemanaDownload).distinctBy(MetaVideo::id)
+        .sortedWith(compareBy({ it.season ?: 1 }, { it.episode ?: Int.MAX_VALUE }))
+
+internal suspend fun cinemanaDownloadStreams(meta: MetaDetails, episode: MetaVideo?): List<StreamItem> {
+    val id = episode?.id ?: meta.defaultVideoId ?: meta.id
+    if (!meta.supportsCinemanaDownload() || !id.matches(cinemanaId)) return emptyList()
+    return try {
+        withTimeoutOrNull(35_000L) {
+            val route = buildAddonResourceUrl(CINEMANA_MANIFEST, "stream", meta.type, id)
+            StreamParser.parse(fetchBuiltinCinemana(route), "Cinemana", CINEMANA_STREAM_ADDON_ID)
+                .filter { it.cinemanaVariantKey != null && it.playableDirectUrl != null && it.behaviorHints.clearKeys == null }
+                .groupBy { it.cinemanaVariantKey }
+                .values.mapNotNull { variants -> variants.distinctBy { it.playableDirectUrl }.singleOrNull() }
+                .sortedByDescending { it.cinemanaHeight ?: 0 }
+        }.orEmpty()
+    } catch (error: Exception) {
+        if (error is CancellationException) throw error
+        emptyList()
+    }
+}
+
+/** Best prefers the highest known resolution; a chosen resolution caps fallback quality. */
+internal fun pickCinemanaBatchStream(streams: List<StreamItem>, maxHeight: Int?): StreamItem? {
+    if (maxHeight == null) return streams.maxByOrNull { it.cinemanaHeight ?: 0 }
+    return streams.filter { it.cinemanaHeight?.let { height -> height <= maxHeight } == true }
+        .maxByOrNull { checkNotNull(it.cinemanaHeight) }
+}
+
+internal fun enqueueCinemana(
+    meta: MetaDetails,
+    episode: MetaVideo?,
+    stream: StreamItem,
+): DownloadEnqueueResult = DownloadsRepository.enqueueFromStream(
+    contentType = meta.type,
+    videoId = episode?.id ?: meta.defaultVideoId ?: meta.id,
+    parentMetaId = meta.id,
+    parentMetaType = meta.type,
+    title = meta.name,
+    logo = meta.logo,
+    poster = meta.poster,
+    background = meta.background,
+    seasonNumber = episode?.season,
+    episodeNumber = episode?.episode,
+    episodeTitle = episode?.title,
+    episodeThumbnail = episode?.thumbnail,
+    stream = stream,
+)
+
+internal data class CinemanaBatchChoice(val episode: MetaVideo, val maxHeight: Int?)
+
+internal data class CinemanaBatchProgress(
+    val metaId: String,
+    val profile: Int,
+    val total: Int,
+    val queued: Int = 0,
+    val existing: Int = 0,
+    val failed: List<CinemanaBatchChoice> = emptyList(),
+) {
+    val checked: Int get() = queued + existing + failed.size
+    val isRunning: Boolean get() = checked < total
+}
+
+/** Resolving a batch survives closing details. Downloads themselves belong to the existing durable scheduler. */
+internal object CinemanaBatchDownloads {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val state = MutableStateFlow<CinemanaBatchProgress?>(null)
+    val progress = state.asStateFlow()
+
+    fun start(meta: MetaDetails, profile: Int, choices: List<CinemanaBatchChoice>) {
+        if (choices.isEmpty() || profile != ProfileRepository.activeProfileId || state.value?.isRunning == true) return
+        var result = CinemanaBatchProgress(meta.id, profile, choices.size)
+        state.value = result
+
+        scope.launch {
+            // Bound link lookups, keeping their original order when admitting jobs to the video queue.
+            for (group in choices.chunked(3)) {
+                if (profile != ProfileRepository.activeProfileId) break
+                val prepared = coroutineScope {
+                    group.map { choice ->
+                        async {
+                            pickCinemanaBatchStream(cinemanaDownloadStreams(meta, choice.episode), choice.maxHeight)
+                        }
+                    }.awaitAll()
+                }
+                for ((choice, stream) in group.zip(prepared)) {
+                    if (profile != ProfileRepository.activeProfileId) break
+                    val admission = try {
+                        stream?.let { enqueueCinemana(meta, choice.episode, it) }
+                    } catch (error: Exception) {
+                        if (error is CancellationException) throw error
+                        null
+                    }
+                    result = when (admission) {
+                        DownloadEnqueueResult.Started, DownloadEnqueueResult.Replaced ->
+                            result.copy(queued = result.queued + 1)
+                        DownloadEnqueueResult.AlreadySaved -> result.copy(existing = result.existing + 1)
+                        else -> result.copy(failed = result.failed + choice)
+                    }
+                    state.value = result
+                }
+            }
+
+            // A profile switch leaves the unchecked requests available as failed-only retry.
+            if (result.isRunning) {
+                state.value = result.copy(failed = result.failed + choices.drop(result.checked))
+            }
+        }
+    }
+}
