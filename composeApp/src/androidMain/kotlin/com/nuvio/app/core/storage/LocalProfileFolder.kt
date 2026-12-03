@@ -12,6 +12,7 @@ import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.isAnonymous
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,9 +38,9 @@ internal object LocalProfileFolder {
 
     @Synchronized
     fun initialize(context: Context) {
-        if (started) return
-        started = true
         val app = context.applicationContext
+        if (started || settings(app).getString(ROOT, null) == null) return
+        started = true
         scope.launch {
             LocalProfileFiles.preferenceNames.forEach { name ->
                 app.getSharedPreferences(name, Context.MODE_PRIVATE)
@@ -54,11 +55,8 @@ internal object LocalProfileFolder {
                     try {
                         val folder = backupFolder(app.contentResolver, tree, create = true)
                         saveVerified(app, tree, folder)
-                    } catch (_: IOException) {
-                        Log.w("CNProfileFolder", "Automatic profile backup could not be written")
-                    } catch (_: SecurityException) {
-                        Log.w("CNProfileFolder", "Folder access is unavailable")
-                    } catch (_: IllegalArgumentException) {
+                    } catch (error: Exception) {
+                        if (error is CancellationException) throw error
                         Log.w("CNProfileFolder", "Automatic profile backup is unavailable")
                     }
                 }
@@ -81,9 +79,8 @@ internal object LocalProfileFolder {
                 try {
                     LocalProfileFiles.stageImport(context, backup.uri)
                     true
-                } catch (_: IOException) {
-                    false
-                } catch (_: IllegalArgumentException) {
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
                     false
                 }
             }
@@ -95,6 +92,7 @@ internal object LocalProfileFolder {
         check(settings(context).edit().putString(ROOT, tree.toString()).commit()) {
             "Unable to save folder permission"
         }
+        initialize(context)
     }
 
     private fun settings(context: Context): SharedPreferences =
@@ -126,6 +124,11 @@ internal object LocalProfileFolder {
         val target = DocumentsContract.createDocument(resolver, folder, "application/zip", name)
             ?: throw IOException("Could not create profile backup")
         try {
+            val displayName = resolver.query(target, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)
+                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            if (displayName == null || !backupName.matches(displayName)) {
+                throw IOException("The document provider changed the backup filename")
+            }
             LocalProfileFiles.export(context, target)
             LocalProfileFiles.verify(context, target)
         } catch (error: Exception) {
