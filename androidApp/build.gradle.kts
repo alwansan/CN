@@ -90,6 +90,7 @@ android {
     sourceSets.getByName("full") {
         manifest.srcFile("src/full/AndroidManifest.xml")
         jniLibs.directories.add("../composeApp/src/full/jniLibs")
+        providers.gradleProperty("cnRustNativeDir").orNull?.let { jniLibs.directories.add(it) }
     }
 
     sourceSets.getByName("androidTest").assets.srcDir("../testFixtures")

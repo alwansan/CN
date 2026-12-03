@@ -8,3 +8,5 @@ pub mod transfer;
 pub mod layout;
 pub mod mux;
 pub mod portable;
+#[cfg(feature = "android-jni")]
+mod android;

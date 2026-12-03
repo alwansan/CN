@@ -29,7 +29,7 @@ jobs:
           ffprobe -version
       - name: Test native downloads
         working-directory: native/cn-downloads
-        run: cargo test --all-targets
+        run: cargo test --all-targets --features android-jni
       - name: Lint native downloads
         working-directory: native/cn-downloads
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --all-targets --features android-jni -- -D warnings
