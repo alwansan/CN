@@ -22,7 +22,7 @@
 - إصلاح الحساب المحلي عند `1a9e128f`: عند غياب إعدادات خادم Nuvio تظهر ألوان محلية وحرف الاسم، ويبقى رابط الصورة اختيارياً. نجح [بناء ARM64 لإصلاح الحساب](https://github.com/alwansan/CN/actions/runs/47173844154)؛ [حمّل الحزمة](https://github.com/alwansan/CN/actions/runs/47173844154/artifacts/15761100836). اختبار الحفظ والاسترجاع على الهاتف مطلوب.
 - [خطة Rust](../docs/RUST_DOWNLOADS_PLAN_AR.md) تثبّت سلوك CP، وطوابير الفيديو والترجمات وMKV، وأذونات Android، وإعادة استعادة مكتبة المستخدم وأكمل المشاهدة. آخر [سجل جلسة](../memory/sessions/2026-12-03_local-account-rust-downloads.md).
 
-- [فحوص Rust](https://github.com/alwansan/CN/actions/runs/47175843007) نجحت على `5b3b0086`، وتشمل الطوابير واستعادة سجل المهام والنقل والاستئناف وFFmpeg واستدعاء JNI على JVM. [بناء معاينة النقل ARM64](https://github.com/alwansan/CN/actions/runs/47175843094) جارٍ. سجل Rust وMKV والفهرس المحمول ما زالت مكوّنات مستقلة مختبرة على Linux؛ تشغيلها داخل CN يتطلب باقي ربط Android.
+- [فحوص Rust](https://github.com/alwansan/CN/actions/runs/47176723087) نجحت على `d8d1481c`: 14 حالة تشمل الطوابير والاسترداد وMKV وقارئ ملفات CP، إضافة إلى Clippy وJNI من JVM. [معاينة Android](https://github.com/alwansan/CN/actions/runs/47177876889) و[أحدث بناء](https://github.com/alwansan/CN/actions/runs/47178334359) لم يكتملَا عند التوثيق. أحدث الشيفرة تضم نسخ الحساب وأكمل المشاهدة إلى `Cinemana/work/data` بإذن المستخدم، ومحاولة استئناف تنزيل سينمانا عند إعادة فتح التطبيق إذا فقد Android الجدولة. ما زال نقل مكتبة التنزيلات وتشغيل طوابير Rust وMKV على الهاتف بحاجة إلى الربط والفحص.
 
 ## نقطة المتابعة
 

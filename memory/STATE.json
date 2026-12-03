@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "local_account_apk_ready_rust_core_and_transport_preview",
+  "phase": "account_apk_ready_and_android_rust_preview_building",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "جرّب الحساب على هاتف ARM64. تحقّق من حزمة تجربة النقل Rust، ثم اربط سجل Rust بمالك جدولة Android وصلاحية مجلد Cinemana واستيراد بيانات CP، وفعّل إعدادات تزامن الفيديو وMKV والدمج والاسترداد واختبرها على الهاتف.",
+  "next_step": "جرّب APK الحساب المثبت بناؤه، وتحقّق من تشغيل APK أحدث يدعم إذن مجلد النسخ والعمل بعد الإغلاق. ثم أكمل طوابير Rust والتزامن وMKV وترحيل الفهرس وربط الروابط المتجددة والتخزين على Android.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -98,26 +98,40 @@
       "apk_integrity_verified": true,
       "artifact_expires_at": "2026-12-17T18:38:03Z",
       "device_test": null
+    },
+    "folder_backup": {
+      "path": "composeApp/src/androidMain/kotlin/com/nuvio/app/core/storage/LocalProfileFolder.kt",
+      "apk_run_id": 47177876889,
+      "device_test": null
     }
   },
   "download_engine_design": {
     "path": "docs/RUST_DOWNLOADS_PLAN_AR.md",
     "cp_reference_sha": "c68c0d80722765409f8544d499938a656217967b",
     "host_validation": {
-      "source_sha": "5b3b0086dd03a46a9858f1672098cddb37f3aba6",
-      "run_id": 47175843007,
+      "source_sha": "d8d1481c32055f7ab698a5eb6e8c5a4f0387e8c9",
+      "run_id": 47176723087,
       "status": "success",
       "checks": [
         "cargo test --all-targets --features android-jni",
         "cargo clippy --all-targets --features android-jni -- -D warnings",
         "Linux FFmpeg MKV stream/attachment and decode fixture",
-        "Linux JVM native streaming/range and callback/cancellation fixture"
-      ]
+        "Linux JVM native streaming/range and callback/cancellation fixture",
+        "CP Portable123 legacy inventory and watch fixture"
+      ],
+      "integration_tests": 14
     },
     "android_preview": {
-      "source_sha": "5b3b0086dd03a46a9858f1672098cddb37f3aba6",
-      "run_id": 47175843094,
-      "status": "in_progress"
+      "source_sha": "8238df5bd6766c19269c59476b722aa5c08f3ed1",
+      "run_id": 47177876889,
+      "status": "in_progress",
+      "backup_folder": true
+    },
+    "android_latest": {
+      "source_sha": "08aad91c77e08ca35bf9370462bb10c45b242bcb",
+      "run_id": 47178334359,
+      "status": "pending",
+      "reschedule_interrupted_cinemana": true
     }
   }
 }
