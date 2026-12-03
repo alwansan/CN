@@ -11,4 +11,5 @@
     <string name="cn_download_folder_selected">Cinemana folder selected.</string>
     <string name="cn_download_folder_unavailable">Could not open the selected Cinemana folder.</string>
     <string name="cn_download_converting">Preparing MKV…</string>
+    <string name="cn_download_episode">Download episode</string>
 </resources>

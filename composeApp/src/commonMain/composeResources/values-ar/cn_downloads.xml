@@ -11,4 +11,5 @@
     <string name="cn_download_folder_selected">تم اختيار مجلد سينمانا.</string>
     <string name="cn_download_folder_unavailable">تعذّر فتح مجلد سينمانا المختار.</string>
     <string name="cn_download_converting">جارٍ تجهيز MKV…</string>
+    <string name="cn_download_episode">تنزيل الحلقة</string>
 </resources>

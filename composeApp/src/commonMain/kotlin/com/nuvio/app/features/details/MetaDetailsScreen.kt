@@ -115,6 +115,7 @@ import com.nuvio.app.features.details.components.DetailProductionSection
 import com.nuvio.app.features.details.components.DetailSeriesContent
 import com.nuvio.app.features.details.components.DetailSeriesListEpisode
 import com.nuvio.app.features.details.components.DetailSeriesListHeader
+import com.nuvio.app.features.details.components.EPISODE_PREVIEW_COUNT
 import com.nuvio.app.features.details.components.EpisodeLookup
 import com.nuvio.app.features.details.components.DetailTrailersSection
 import com.nuvio.app.features.details.components.EpisodeWatchedActionSheet
@@ -1314,6 +1315,7 @@ fun MetaDetailsScreen(
                                             selectedEpisodeZoomAnchor = PosterZoomAnchorHolder.consume()
                                             selectedEpisodeForActions = video
                                         },
+                                        onEpisodeDownload = null,
                                         onSeasonLongPress = { season -> selectedSeasonForActions = season },
                                         onOpenMeta = onOpenMeta,
                                         onCastClick = onCastClick,
@@ -2022,6 +2024,7 @@ private fun LazyListScope.configuredMetaSectionItems(
     blurUnwatchedEpisodes: Boolean,
     onEpisodeClick: (MetaVideo) -> Unit,
     onEpisodeLongPress: (MetaVideo) -> Unit,
+    onEpisodeDownload: ((MetaVideo) -> Unit)?,
     onSeasonLongPress: (Int) -> Unit,
     onOpenMeta: ((MetaPreview) -> Unit)?,
     onCastClick: ((MetaPerson, String?) -> Unit)?,
@@ -2103,6 +2106,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                     blurUnwatchedEpisodes = blurUnwatchedEpisodes,
                     onEpisodeClick = onEpisodeClick,
                     onEpisodeLongPress = onEpisodeLongPress,
+                    onEpisodeDownload = onEpisodeDownload,
                     onSeasonLongPress = onSeasonLongPress,
                     onOpenMeta = onOpenMeta,
                     onCastClick = onCastClick,
@@ -2137,13 +2141,12 @@ private fun LazyListScope.configuredMetaSectionItems(
                     onSeasonSelect = onEpisodeListSeasonSelect,
                     onSeasonLongPress = onSeasonLongPress,
                 )
-                if (settings.episodeShowAllEnabled && episodes.size > 4) {
-                    EpisodeLookup(episodes, onEpisodeClick)
-                }
             }
         }
+        val showAll = settings.episodeShowAllEnabled && episodes.size > EPISODE_PREVIEW_COUNT
+        val preview = if (showAll) episodes.take(EPISODE_PREVIEW_COUNT) else episodes
         itemsIndexed(
-            items = episodes,
+            items = preview,
             key = { index, episode ->
                 "$key-episode-$currentSeason-${episode.episode}-${episode.id}-$index"
             },
@@ -2152,7 +2155,7 @@ private fun LazyListScope.configuredMetaSectionItems(
             DetailSectionContainer(
                 horizontalPadding = contentHorizontalPadding,
                 contentMaxWidth = contentMaxWidth,
-                bottomPadding = if (index == episodes.lastIndex) 20.dp else 12.dp,
+                bottomPadding = if (index == preview.lastIndex && !showAll) 20.dp else 12.dp,
             ) {
                 DetailSeriesListEpisode(
                     meta = meta,
@@ -2164,7 +2167,29 @@ private fun LazyListScope.configuredMetaSectionItems(
                     blurUnwatchedEpisodes = blurUnwatchedEpisodes,
                     onEpisodeClick = onEpisodeClick,
                     onEpisodeLongPress = onEpisodeLongPress,
+                    onEpisodeDownload = onEpisodeDownload,
                 )
+            }
+        }
+        if (showAll) {
+            item(key = "$key-show-all-$currentSeason") {
+                DetailSectionContainer(
+                    horizontalPadding = contentHorizontalPadding,
+                    contentMaxWidth = contentMaxWidth,
+                ) {
+                    EpisodeLookup(
+                        meta = meta,
+                        episodes = episodes,
+                        progressByVideoId = progressByVideoId,
+                        watchedKeys = watchedKeys,
+                        episodeRatings = episodeImdbRatings,
+                        episodeRatingsVisibility = settings.episodeRatingsVisibility,
+                        blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                        onEpisodeClick = onEpisodeClick,
+                        onEpisodeLongPress = onEpisodeLongPress,
+                        onEpisodeDownload = onEpisodeDownload,
+                    )
+                }
             }
         }
     }
@@ -2335,6 +2360,7 @@ private fun ConfiguredMetaSections(
     blurUnwatchedEpisodes: Boolean,
     onEpisodeClick: (MetaVideo) -> Unit,
     onEpisodeLongPress: (MetaVideo) -> Unit,
+    onEpisodeDownload: ((MetaVideo) -> Unit)?,
     onSeasonLongPress: (Int) -> Unit,
     onOpenMeta: ((MetaPreview) -> Unit)?,
     onCastClick: ((MetaPerson, String?) -> Unit)?,
@@ -2445,6 +2471,7 @@ private fun ConfiguredMetaSections(
                         blurUnwatchedEpisodes = blurUnwatchedEpisodes,
                         onEpisodeClick = onEpisodeClick,
                         onEpisodeLongPress = onEpisodeLongPress,
+                        onEpisodeDownload = onEpisodeDownload,
                         onSeasonLongPress = onSeasonLongPress,
                     )
                 }
