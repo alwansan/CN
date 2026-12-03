@@ -59,27 +59,48 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     "Android could not start the download. Open the app and try again."
                 }
             } else {
-                val work = OneTimeWorkRequestBuilder<DownloadsTransferWorker>()
-                    .setInputData(workDataOf(FILE_NAME to item.fileName, GENERATION to transfer.generation))
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-                    .build()
-                val operation = WorkManager.getInstance(context).enqueueUniqueWork(
-                    workName(transfer), if (existing) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE, work,
-                )
-                operation.result.addListener({
-                    try {
-                        operation.result.get()
-                    } catch (error: Exception) {
-                        fail(transfer, error)
-                        notifyCurrent(item.fileName)
-                    }
-                }, ContextCompat.getMainExecutor(context))
+                enqueueWorker(transfer, keepExisting = existing)
             }
         } catch (error: Exception) {
             fail(transfer, error)
         }
         return store.get(item.fileName) ?: transfer
+    }
+
+    fun recoverInterruptedCinemana() {
+        if (Build.VERSION.SDK_INT < 34) return
+        cleanupScope.launch {
+            for (transfer in store.transfers.value.values) {
+                if (transfer.item.providerAddonId != CINEMANA_STREAM_ADDON_ID || !isActive(transfer)) continue
+                try {
+                    if (jobScheduler().getPendingJob(transfer.jobId) == null) {
+                        enqueueWorker(transfer, keepExisting = true)
+                    }
+                } catch (error: Exception) {
+                    fail(transfer, error)
+                    notifyCurrent(transfer.item.fileName)
+                }
+            }
+        }
+    }
+
+    private fun enqueueWorker(transfer: AndroidDownloadTransfer, keepExisting: Boolean) {
+        val work = OneTimeWorkRequestBuilder<DownloadsTransferWorker>()
+            .setInputData(workDataOf(FILE_NAME to transfer.item.fileName, GENERATION to transfer.generation))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        val operation = WorkManager.getInstance(context).enqueueUniqueWork(
+            workName(transfer), if (keepExisting) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE, work,
+        )
+        operation.result.addListener({
+            try {
+                operation.result.get()
+            } catch (error: Exception) {
+                fail(transfer, error)
+                notifyCurrent(transfer.item.fileName)
+            }
+        }, ContextCompat.getMainExecutor(context))
     }
 
     @RequiresApi(34)

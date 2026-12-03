@@ -20,7 +20,7 @@ internal actual object DownloadsPlatformDownloader {
     private val observerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     fun initialize(context: Context) {
-        scheduler(context)
+        scheduler(context).recoverInterruptedCinemana()
     }
 
     @Synchronized
