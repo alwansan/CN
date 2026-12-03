@@ -1,0 +1,116 @@
+name: Sync embedded Cinemana from C2
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/cn-c2-sync.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cn-c2-sync
+  cancel-in-progress: false
+
+env:
+  CN_BRANCH: integration/nuvio-initial
+
+jobs:
+  prepare:
+    if: github.repository == 'alwansan/CN' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      changed: ${{ steps.refresh.outputs.changed }}
+      base: ${{ steps.refresh.outputs.base }}
+    steps:
+      - name: Check the pinned C2 snapshot
+        id: refresh
+        shell: bash
+        run: |
+          git init
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 --no-recurse-submodules origin "refs/heads/$CN_BRANCH"
+          git checkout --detach FETCH_HEAD
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          python3 scripts/cinemana/refresh.py
+          git add -- vendor/c2-cinemana composeApp/src/androidMain/assets/cinemana
+          if git diff --cached --quiet; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            git diff --cached --binary > "$RUNNER_TEMP/cn-c2.patch"
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test the C2 protocol and Android bridge
+        if: steps.refresh.outputs.changed == 'true'
+        run: node --test vendor/c2-cinemana/test/*.test.js scripts/cinemana/test-embedded.mjs
+
+      - uses: actions/setup-java@v5
+        if: steps.refresh.outputs.changed == 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v6
+        if: steps.refresh.outputs.changed == 'true'
+
+      - name: Build the updated Android app
+        if: steps.refresh.outputs.changed == 'true'
+        run: |
+          touch local.properties
+          ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -PcnArm64Only=true -PcnTestSigning=true --stacktrace
+
+      - uses: actions/upload-artifact@v7
+        if: steps.refresh.outputs.changed == 'true'
+        with:
+          name: tested-c2-update
+          path: ${{ runner.temp }}/cn-c2.patch
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: prepare
+    if: needs.prepare.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: tested-c2-update
+          path: ${{ runner.temp }}/cn-c2-update
+
+      - name: Apply the verified C2 update
+        env:
+          CN_TESTED_BASE: ${{ needs.prepare.outputs.base }}
+          CN_SYNC_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          git init
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 --no-recurse-submodules origin "refs/heads/$CN_BRANCH"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$CN_TESTED_BASE"
+          git apply --index "$RUNNER_TEMP/cn-c2-update/cn-c2.patch"
+          python3 - <<'PY'
+          import subprocess
+          paths = subprocess.check_output(['git', 'diff', '--cached', '--name-only', '-z']).split(b'\0')[:-1]
+          assert paths and all(path.startswith(b'vendor/c2-cinemana/') or path in (
+              b'composeApp/src/androidMain/assets/cinemana/bundle.js',
+              b'composeApp/src/androidMain/assets/cinemana/logo.png',
+          ) for path in paths), paths
+          PY
+          read -r next_sha < vendor/c2-cinemana/UPSTREAM_COMMIT
+          [[ "$next_sha" =~ ^[0-9a-f]{40}$ ]]
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "chore(cinemana): sync C2/main ${next_sha:0:12}"
+          authorization=$(printf 'x-access-token:%s' "$CN_SYNC_TOKEN" | base64 -w0)
+          echo "::add-mask::$authorization"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $authorization" \
+            push origin "HEAD:refs/heads/$CN_BRANCH"
