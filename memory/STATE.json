@@ -1,27 +1,46 @@
 {
   "schema_version": 1,
   "repository": "alwansan/CN",
-  "branch": "main",
+  "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "planning",
+  "phase": "android_baseline_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
     "observed_sha": "228e1fab929194ae7f3df5273165d080ca9115ee",
     "accepted_baseline_sha": null,
-    "last_merge_sha": null
+    "last_merge_sha": "8a586046180582b61cc722905ef300c8a482a7c1",
+    "imported_sha": "228e1fab929194ae7f3df5273165d080ca9115ee"
   },
   "download_engine_direction": "rust",
-  "font_scale_percent": {"minimum": 10, "default": 100, "maximum": 200},
-  "tabs": ["home", "categories", "search", "downloads", "account"],
+  "font_scale_percent": {
+    "minimum": 10,
+    "default": 100,
+    "maximum": 200
+  },
+  "tabs": [
+    "home",
+    "categories",
+    "search",
+    "downloads",
+    "account"
+  ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-03_planning-01.md",
+  "latest_session": "memory/sessions/2026-12-03_nuvio-baseline.md",
   "validation": {
-    "cn_android_build": null,
+    "cn_android_build": {
+      "status": "in_progress",
+      "variant": "fullDebug",
+      "source_sha": "4b0e23882fbd74981183cf3d18abd0db6bea1bf5",
+      "run_id": 47145259788,
+      "job_id": 144391446025,
+      "artifact_id": null
+    },
     "cn_android_device_test": null,
     "reference_p11_1_build_run": 38238264886,
     "reference_p11_1_build_job": 114774211522
   },
-  "next_step": "سجّل تفاصيل المنتج التالية من المالك. عند بدء التنفيذ اختر SHA من cmp-rewrite واختبر بناء Nuvio النظيف قبل إدخال تغييرات الميزات."
+  "next_step": "أكمل تحقق بناء قاعدة Nuvio على Android، ثم راجع نقاط تسجيل مزوّد سينمانا ومسارات الكتالوج والتشغيل قبل إدخال أي تغيير.",
+  "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef"
 }
