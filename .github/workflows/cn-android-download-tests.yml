@@ -7,6 +7,10 @@ on:
       - 'composeApp/src/**/downloads/**'
       - 'composeApp/src/**/storage/CinemanaDocuments.kt'
       - 'composeApp/src/**/streams/StreamParser*.kt'
+      - 'composeApp/src/**/cinemana/CinemanaDownload*.kt'
+      - 'composeApp/src/**/details/MetaDetailsScreen.kt'
+      - 'composeApp/src/**/details/components/DetailSeriesContent.kt'
+      - 'composeApp/src/**/details/components/EpisodeLookup.kt'
       - 'composeApp/src/androidHostTest/**'
       - settings.gradle.kts
       - '.github/workflows/cn-android-download-tests.yml'

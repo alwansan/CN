@@ -144,6 +144,7 @@ internal fun CinemanaBatchDownloadSheet(
     val visible = remember(episodes, season) { episodes.filter { season == null || (it.season ?: 1) == season } }
     val visibleIds = remember(visible) { visible.map(MetaVideo::id).toSet() }
     val range = remember(rangeText) { cinemanaEpisodeRange(rangeText) }
+    fun qualityFor(id: String): Int? = if (id in overrides) overrides[id] else preferredQuality
     fun submit(choices: List<CinemanaBatchChoice>) {
         requestAccess { CinemanaBatchDownloads.start(meta, profile, choices) }
     }
@@ -232,7 +233,7 @@ internal fun CinemanaBatchDownloadSheet(
                         Text(listOfNotNull(code, episodeTitle).joinToString(" · "), modifier = Modifier.weight(1f))
                         if (checked) {
                             CinemanaQualityMenu(
-                                value = overrides.getOrElse(episode.id) { preferredQuality },
+                                value = qualityFor(episode.id),
                                 enabled = !busy,
                                 onSelect = { overrides = overrides + (episode.id to it) },
                             )
@@ -263,7 +264,7 @@ internal fun CinemanaBatchDownloadSheet(
                 enabled = !busy && selection.isNotEmpty(),
                 onClick = {
                     submit(episodes.filter { it.id in selection }.map {
-                        CinemanaBatchChoice(it, overrides.getOrElse(it.id) { preferredQuality })
+                        CinemanaBatchChoice(it, qualityFor(it.id))
                     })
                 },
             )

@@ -204,10 +204,9 @@ def test_resume(server, directory):
     item = wait_for("the APK to publish the remuxed MKV", lambda: completed(record))
     uri = item["localFileUri"]
     assert uri.startswith("file:"), uri
-    path = unquote(urlparse(uri).path)
-    file = shell(f"realpath {shlex.quote(path)}")
-    root = shell(f"realpath {DATA}/files/Cinemana")
-    assert pathlib.PurePosixPath(file).is_relative_to(root) and file.endswith(".mkv"), (file, root)
+    file = shell(f"realpath {shlex.quote(unquote(urlparse(uri).path))}")
+    roots = (f"{DATA}/files/Cinemana", f"/data/data/{PACKAGE}/files/Cinemana")
+    assert any(pathlib.PurePosixPath(file).is_relative_to(root) for root in roots) and file.endswith(".mkv"), file
     output = directory / "result.mkv"
     adb("pull", file, str(output))
     streams = json.loads(run(
