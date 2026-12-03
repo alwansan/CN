@@ -9,7 +9,6 @@ on:
       - 'docs/**'
       - 'memory/**'
       - 'prompt/**'
-      - 'native/cn-downloads/**'
       - .github/workflows/cn-rust-downloads.yml
 
 permissions:
@@ -23,7 +22,7 @@ jobs:
   arm64:
     name: Build and verify ARM64 Release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     env:
       CN_NUVIO_BASELINE: 228e1fab929194ae7f3df5273165d080ca9115ee
     steps:
@@ -56,8 +55,33 @@ jobs:
           cmp vendor/c2-cinemana/public/logo.png composeApp/src/androidMain/assets/cinemana/logo.png
           node --test vendor/c2-cinemana/test/*.test.js scripts/cinemana/test-embedded.mjs
 
+      - name: Build the experimental Rust transport for Android ARM64
+        shell: bash
+        env:
+          CN_NDK_VERSION: '29.0.14206865'
+        run: |
+          ndk="$ANDROID_HOME/ndk/$CN_NDK_VERSION"
+          if [ ! -d "$ndk" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$CN_NDK_VERSION"
+          fi
+          toolchain="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$toolchain/aarch64-linux-android24-clang"
+          export CC_aarch64_linux_android="$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
+          export AR_aarch64_linux_android="$toolchain/llvm-ar"
+          export RUSTFLAGS='-C link-arg=-Wl,-z,max-page-size=16384'
+          rustup target add aarch64-linux-android
+          cargo build --release --manifest-path native/cn-downloads/Cargo.toml --target aarch64-linux-android --features android-jni
+          mkdir -p "$RUNNER_TEMP/cn-rust-jni/arm64-v8a"
+          library="$RUNNER_TEMP/cn-rust-jni/arm64-v8a/libcn_downloads.so"
+          cp native/cn-downloads/target/aarch64-linux-android/release/libcn_downloads.so "$library"
+          "$toolchain/llvm-strip" --strip-unneeded "$library"
+          symbols=$("$toolchain/llvm-nm" -D --defined-only "$library")
+          for method in createNative executeNative cancelNative releaseNative; do
+            grep -Fq "Java_com_nuvio_app_features_downloads_AndroidRustTransfer_$method" <<< "$symbols"
+          done
+
       - name: Build Release APK for ARM64
-        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -PcnArm64Only=true -PcnTestSigning=true --stacktrace
+        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -PcnArm64Only=true -PcnTestSigning=true -PcnRustNativeDir="$RUNNER_TEMP/cn-rust-jni" --stacktrace
 
       - name: Verify APK and record its source
         shell: bash
@@ -75,6 +99,7 @@ jobs:
               names = archive.namelist()
               abis = {name.split('/')[1] for name in names if name.startswith('lib/') and name.endswith('.so')}
               assert abis == {'arm64-v8a'}, abis
+              assert 'lib/arm64-v8a/libcn_downloads.so' in names
               assert 'assets/cinemana/bundle.js' in names
               assert 'assets/cinemana/logo.png' in names
               print('Verified native ABI:', ', '.join(sorted(abis)))
