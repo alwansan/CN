@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "rust_android_pipeline_integrated_pending_device_acceptance",
+  "phase": "rust_android_pipeline_arm64_apk_ready_pending_device_acceptance",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق من بناء ARM64 وفحوص GitHub ثم جرّب مسار التحميل وتزامن الفيديو/MKV، توقف العملية، وصلاحية المجلد وإعادة التثبيت على جهاز فعلي. تحقق من فهرس عينة CP حقيقية وسجل زمن الإطارات.",
+  "next_step": "جرّب APK Rust على Android ARM64، وتحقق من سلامة الإصدار الأحدث عند اكتمال CI. قبول الهاتف يتطلب تنزيل فعلي لشبكة سينمانا، انقطاع ثم استئناف، صلاحيات مجلد وإعادة تثبيت وقياس السلاسة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,10 +128,22 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "881d36cfd4b767adeb381458036b2855d76d424c",
-      "run_id": 47186951961,
-      "status": "pending"
+      "source_sha": "94b7aa8bc3fd2a7b2dc69203386dd044348b3a9c",
+      "run_id": 47187974785,
+      "status": "in_progress"
     },
-    "android_host_test_run": 47186449856
+    "android_host_test_run": 47187974772,
+    "android_verified_apk": {
+      "status": "success",
+      "source_sha": "966789a7542ef2ff8290cf0507adbc74363a3ab4",
+      "run_id": 47185427219,
+      "job_id": 144536566979,
+      "artifact_id": 15767705121,
+      "artifact_zip_bytes": 67943904,
+      "apk_signature_verified": true,
+      "apk_integrity_verified": true,
+      "file": "CN_Cinemana_arm64.apk",
+      "artifact_expires_at": "2026-12-17T19:42:41Z"
+    }
   }
 }

@@ -13,3 +13,6 @@
 
 - نجح [47186952367](https://github.com/alwansan/CN/actions/runs/47186952367) على `881d36cf`: 20 حالة Rust، وفحص Clippy، واختبار JNI من JVM. من النتائج: عدم إعادة تنزيل الفيديو بسبب ترجمة فاشلة، إصلاح مؤقت تالف، إعادة اعتماد حالة MKV بعد فتح سجل جديد، وعدم إرسال Range وبيانات الاعتماد إلى origin مختلف.
 - طابق قارئ CP مخطط `DownloadsDatabase_Impl$a.smali` الحي: المفتاح `task_id + external_id` والأعمدة `path` و`size_bytes` و`status`. الاستيراد لا يعتمد على اسم الملف وحده.
+
+- نجح بناء ARM64 [47185427219](https://github.com/alwansan/CN/actions/runs/47185427219)؛ [حزمة 15767705121](https://github.com/alwansan/CN/actions/runs/47185427219/artifacts/15767705121) تحمل `CN_Cinemana_arm64.apk` ومحرك Rust وFFmpeg/ffprobe، وتحقق البناء من التوقيع وسلامة ZIP وABI. التجزئة `sha256:ea1372ff5dc8fa12ce37452ac8c82fe0a16484fd3d8748fa238cb378475d64fa` للحزمة المضغوطة من Actions. نجاح البناء لا يثبت اختبار جهاز.
+- محاولة host الثانية [47186449856](https://github.com/alwansan/CN/actions/runs/47186449856) اجتازت `compileAndroidMain` ثم فشلت في ترجمة fixture قديم لـ`SettingsPagesTest` نسي تمرير `onFontSizeClick`. صحّحناه في `94b7aa8b`. [فحوص host الجديدة](https://github.com/alwansan/CN/actions/runs/47187974772) و[APK الأحدث](https://github.com/alwansan/CN/actions/runs/47187974785) في GitHub.
