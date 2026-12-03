@@ -119,6 +119,15 @@ jobs:
               fi
             fi
           done
+      - name: Verify a real Rust download resumes and yields an MKV after Android force stop
+        shell: bash
+        run: |
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          git init
+          git fetch --depth=1 --no-tags --no-recurse-submodules "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          python3 .github/scripts/cn-android-resume.py
+
       - name: Capture boot diagnostics if the runner cannot host Android
         if: failure()
         run: |
