@@ -213,8 +213,14 @@ def test_resume(server, directory):
         "ffprobe", "-v", "error", "-show_streams", "-of", "json", str(output),
     ))["streams"]
     assert {stream["codec_type"] for stream in streams} == {"video", "audio", "subtitle"}
-    assert next(stream for stream in streams if stream["codec_type"] == "subtitle")["tags"]["language"] == "ara"
-    print(f"Android ARM64 published and verified {output.stat().st_size} bytes of MKV", flush=True)
+    subtitle = next(stream for stream in streams if stream["codec_type"] == "subtitle")
+    assert subtitle["tags"]["language"] == "ara", subtitle
+    assert subtitle["tags"]["title"] == "عربية محسنة", subtitle
+    print(
+        f"Android ARM64 verified {output.stat().st_size} bytes of MKV with video, audio "
+        f"and {subtitle['tags']['language']} subtitle '{subtitle['tags']['title']}'",
+        flush=True,
+    )
     recover_mkv_checkpoint(server, directory, record, item, output)
     adb("reverse", "--remove", f"tcp:{port}")
 
