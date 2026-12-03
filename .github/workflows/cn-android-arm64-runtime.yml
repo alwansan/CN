@@ -130,7 +130,7 @@ jobs:
               fi
             fi
           done
-      - name: Verify a real Rust download resumes and yields an MKV after Android force stop
+      - name: Verify force-stop resume, SAF publication and library recovery after reinstall
         shell: bash
         run: |
           sudo apt-get install -y --no-install-recommends ffmpeg

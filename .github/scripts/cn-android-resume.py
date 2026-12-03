@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import xml.etree.ElementTree as ET
 from urllib.parse import unquote, urlparse
 
 PACKAGE = "com.nuvio.cn"
@@ -103,11 +104,11 @@ def prepare_media(path):
     return path.read_bytes()
 
 
-def write_private_json(directory, path, data):
+def write_private_text(directory, path, text):
     owner = shell(f"stat -c %u {DATA}")
     assert owner.isdecimal(), owner
     local = directory / "device-record.json"
-    local.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    local.write_text(text, encoding="utf-8")
     remote_tmp = "/data/local/tmp/cn-fixture-record.json"
     destination = shlex.quote(path)
     parent = shlex.quote(str(pathlib.PurePosixPath(path).parent))
@@ -117,6 +118,10 @@ def write_private_json(directory, path, data):
         f"chown {owner}:{owner} {parent} {destination} && "
         f"chmod 600 {destination} && restorecon -RF {parent} && rm {remote_tmp}"
     )
+
+
+def write_private_json(directory, path, data):
+    write_private_text(directory, path, json.dumps(data, ensure_ascii=False))
 
 
 def seed_task(directory, port):
@@ -223,6 +228,7 @@ def test_resume(server, directory):
     )
     recover_mkv_checkpoint(server, directory, record, item, output)
     adb("reverse", "--remove", f"tcp:{port}")
+    return output
 
 
 def completed(record):
@@ -258,6 +264,161 @@ def recover_mkv_checkpoint(server, directory, record, item, output):
     print("Android ARM64 committed an interrupted MKV publication without re-downloading", flush=True)
 
 
+def seed_local_profile(directory):
+    user_id = "8b7aa193-f6ec-4eab-8960-07dc02d60716"
+    profile = {
+        "id": user_id, "user_id": user_id, "profile_index": 1,
+        "name": "CI profile", "avatar_color_hex": "#16A085",
+    }
+    payload = {
+        "userId": user_id, "profiles": [profile], "activeProfileIndex": 1,
+        "hasEverSelectedProfile": True, "rememberLastProfileEnabled": True,
+    }
+    for file, key, value in (
+        ("nuvio_auth", "anonymous_user_id", user_id),
+        ("nuvio_profile_cache", "profile_payload", json.dumps(payload)),
+    ):
+        prefs = ET.Element("map")
+        ET.SubElement(prefs, "string", {"name": key}).text = value
+        data = ET.tostring(prefs, encoding="unicode")
+        write_private_text(directory, f"{DATA}/shared_prefs/{file}.xml", data)
+
+
+def hierarchy():
+    shell("uiautomator dump /data/local/tmp/cn-ui.xml >/dev/null")
+    return ET.fromstring(shell("cat /data/local/tmp/cn-ui.xml"))
+
+
+def tap_node(*labels, seconds=40):
+    last_nodes = []
+
+    def visible_node():
+        nonlocal last_nodes
+        last_nodes = list(hierarchy().iter("node"))
+        for node in last_nodes:
+            if any(node.get(attr) in labels for attr in ("text", "content-desc", "resource-id")):
+                bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
+                if len(bounds) == 4 and bounds[0] < bounds[2] and bounds[1] < bounds[3]:
+                    return bounds
+        return None
+
+    try:
+        left, top, right, bottom = wait_for(f"Android control {labels}", visible_node, seconds)
+    except AssertionError:
+        for node in last_nodes:
+            if node.get("text") or node.get("content-desc"):
+                print(node.get("package"), node.get("text"), node.get("content-desc"), flush=True)
+        raise
+    shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+
+
+def pick_cinemana_folder():
+    tap_node("Choose Cinemana folder")
+    tap_node("Show roots", "Open navigation drawer")
+    model = shell("getprop ro.product.model")
+    tap_node(model or "redroid", "Internal storage", "Internal shared storage")
+    tap_node("Documents")
+    tap_node("Cinemana")
+    tap_node("Use this folder", "USE THIS FOLDER")
+    tap_node("Allow", "ALLOW")
+
+
+def write_cp_fixture(directory, output, shared):
+    def number(value):
+        return struct.pack(">i", value)
+
+    def text(value):
+        encoded = value.encode()
+        return number(len(encoded)) + encoded
+
+    def value(field):
+        return b"\x03" + text(field) if isinstance(field, str) else b"\x06" + number(field)
+
+    def table(database, name, columns, rows):
+        return (
+            text(database) + text(name) + number(len(columns)) + b"".join(map(text, columns))
+            + number(len(rows)) + b"".join(value(field) for row in rows for field in row)
+        )
+
+    legacy = f"{shared}/CP fixture/Season 1"
+    proofs = f"{shared}/work/data/mkv-proofs"
+    shell(f"mkdir -p {shlex.quote(legacy)} {proofs}")
+    media_bytes = output.stat().st_size
+    paths = [f"{legacy}/Episode {episode}.mkv" for episode in (1, 2)]
+    stable_paths = [path.replace("/sdcard/", "/storage/emulated/0/", 1) for path in paths]
+    for path in paths:
+        adb("push", str(output), path)
+    proof = directory / "cncpfixture01.path"
+    proof.write_text(stable_paths[0] + "\n")
+    adb("push", str(proof), f"{proofs}/{proof.name}")
+
+    items = table("local", "CinemanaDownloadItem",
+                  ("id", "rootEpisode", "title", "season", "episodeNumber", "qualityName", "path", "downloadTaskId"),
+                  [(str(800100 + episode), "800100", "CP fixture", "1", str(episode), "720p", path, -episode)
+                   for episode, path in enumerate(stable_paths, 1)])
+    transfers = table("downloads", "Downloads", ("external_id", "task_id", "path", "status", "size_bytes"),
+                      [(str(800100 + episode), -episode, path, -3, media_bytes)
+                       for episode, path in enumerate(stable_paths, 1)])
+    archive = directory / "library.v1.bin"
+    prefs = number(1) + text("ca1_continue106") + number(2)
+    for episode, path in enumerate(stable_paths, 1):
+        watch = json.dumps({
+            "version": "1", "position": 46000, "duration": 120000,
+            "updated": int(time.time() * 1000), "local_path": path,
+        })
+        prefs += text(str(800100 + episode)) + value(watch)
+    payload = struct.pack(">qi", int(time.time() * 1000), 1) + number(2) + items + transfers + prefs
+    archive.write_bytes(b"CNM{" + number(1) + number(len(payload)) + hashlib.sha256(payload).digest() + payload)
+    adb("push", str(archive), f"{shared}/work/data/{archive.name}")
+
+
+def verify_saf_restore(directory, output, apk):
+    shared = "/sdcard/Documents/Cinemana"
+    downloads = f"{DATA}/shared_prefs/nuvio_downloads.xml"
+    watch = f"{DATA}/shared_prefs/nuvio_watch_progress.xml"
+    shell(f"am force-stop {PACKAGE}")
+    seed_local_profile(directory)
+    shell(f"mkdir -p {shared}")
+    write_cp_fixture(directory, output, shared)
+
+    def open_downloads():
+        shell(f"am start -W -a android.intent.action.VIEW -d nuvio://downloads -p {PACKAGE}")
+
+    open_downloads()
+    tap_node("Choose Cinemana folder")
+    shell("input keyevent BACK")
+    assert not shell(f"find {shared} -name cn_library")
+    print("Canceling the Android folder picker left the share unmodified", flush=True)
+    pick_cinemana_folder()
+    wait_for("publication of the private CN MKV and its receipt", lambda: shell(
+        f"find {shared}/work/data/cn_library -name '*.json' 2>/dev/null || true",
+    ))
+
+    assert "Success" in adb("uninstall", PACKAGE)
+    assert not shell(f"test -d {DATA} && echo exists || true"), "Private app data survived uninstall"
+    assert "Success" in adb("install", str(apk))
+    seed_local_profile(directory)
+    open_downloads()
+    tap_node("Choose Cinemana folder")
+    assert "android-arm64-resume-fixture" not in shell(f"cat {downloads} 2>/dev/null || true")
+    shell("input keyevent BACK")
+    pick_cinemana_folder()
+
+    def restored_downloads():
+        payload = shell(f"cat {downloads} 2>/dev/null || true")
+        return payload if all(expected in payload for expected in ("android-arm64-resume-fixture", "alwan.cinemana:800101")) else None
+
+    restored = wait_for("portable CN and CP downloads after reinstall", restored_downloads)
+    assert "alwan.cinemana:800102" not in restored, "CP file without a proof was imported"
+    assert "content://" in restored, "Restored downloads did not retain a SAF URI"
+    wait_for("watch progress attached to the verified CP episode", lambda: shell(
+        f"grep -l 'alwan.cinemana:800101' {watch} 2>/dev/null || true",
+    ))
+    payload = shell(f"cat {watch}")
+    assert "46000" in payload and "alwan.cinemana:800102" not in payload
+    print("Reinstall and a new SAF grant restored CN media, verified CP media and 46000ms of watch progress", flush=True)
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="cn-arm64-fixture-") as storage:
         directory = pathlib.Path(storage)
@@ -267,7 +428,8 @@ def main():
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()
             try:
-                test_resume(server, directory)
+                output = test_resume(server, directory)
+                verify_saf_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"))
             finally:
                 server.shutdown()
                 worker.join()
