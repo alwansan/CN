@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "account_apk_ready_and_android_rust_preview_building",
+  "phase": "rust_android_pipeline_integrated_pending_device_acceptance",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -27,7 +27,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-03_local-account-rust-downloads.md",
+  "latest_session": "memory/sessions/2026-12-03_rust-android-download-integration.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "جرّب APK الحساب المثبت بناؤه، وتحقّق من تشغيل APK أحدث يدعم إذن مجلد النسخ والعمل بعد الإغلاق. ثم أكمل طوابير Rust والتزامن وMKV وترحيل الفهرس وربط الروابط المتجددة والتخزين على Android.",
+  "next_step": "تحقق من بناء ARM64 وفحوص GitHub ثم جرّب مسار التحميل وتزامن الفيديو/MKV، توقف العملية، وصلاحية المجلد وإعادة التثبيت على جهاز فعلي. تحقق من فهرس عينة CP حقيقية وسجل زمن الإطارات.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -109,17 +109,14 @@
     "path": "docs/RUST_DOWNLOADS_PLAN_AR.md",
     "cp_reference_sha": "c68c0d80722765409f8544d499938a656217967b",
     "host_validation": {
-      "source_sha": "d8d1481c32055f7ab698a5eb6e8c5a4f0387e8c9",
-      "run_id": 47176723087,
       "status": "success",
+      "source_sha": "5b8d02047f7f3eea3ad0263fe46f3e591dd15dee",
+      "run_id": 47184825671,
       "checks": [
-        "cargo test --all-targets --features android-jni",
-        "cargo clippy --all-targets --features android-jni -- -D warnings",
-        "Linux FFmpeg MKV stream/attachment and decode fixture",
-        "Linux JVM native streaming/range and callback/cancellation fixture",
-        "CP Portable123 legacy inventory and watch fixture"
-      ],
-      "integration_tests": 14
+        "Rust FIFO, independent download lanes, checkpoint recovery, streaming HTTP and remux with FFmpeg",
+        "Native library through JVM JNI and Clippy",
+        "CP archive validation and linked native size receipt"
+      ]
     },
     "android_preview": {
       "source_sha": "8238df5bd6766c19269c59476b722aa5c08f3ed1",
@@ -128,11 +125,10 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "d0d496dbdbc1a1b10cc5f8814bbde6efbf2444d3",
-      "run_id": 47178975345,
-      "status": "pending",
-      "reschedule_interrupted_cinemana": true,
-      "recovery_on_android_start": true
-    }
+      "status": "in_progress",
+      "source_sha": "966789a7542ef2ff8290cf0507adbc74363a3ab4",
+      "run_id": 47185427219
+    },
+    "android_host_test_run": 47185055879
   }
 }
