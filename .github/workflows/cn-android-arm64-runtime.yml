@@ -5,9 +5,16 @@ on:
     branches: [integration/nuvio-initial]
     paths: [".github/workflows/cn-android-arm64-runtime.yml"]
   workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: Successful CN Android ARM64 build run ID
+        type: string
+        required: true
+        default: '47185427219'
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   runtime:
@@ -38,4 +45,74 @@ jobs:
             adb devices -l
           else
             echo "adb is not preinstalled; no device connection is configured by this workflow."
+          fi
+
+  smoke:
+    needs: runtime
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 18
+    env:
+      CN_ARTIFACT_RUN: ${{ inputs.artifact_run_id || '47185427219' }}
+      ANDROID_IMAGE: redroid/redroid@sha256:b21c57533662275928832602f7c09b83cb198aa9b271135ae49d978857d6795f
+    steps:
+      - name: Download the signed ARM64 APK from the verified build
+        uses: actions/download-artifact@v5
+        with:
+          name: CN_Cinemana_ARM64
+          run-id: ${{ env.CN_ARTIFACT_RUN }}
+          github-token: ${{ github.token }}
+          path: apk
+      - name: Launch Android 15 on the ARM64 runner
+        shell: bash
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends adb
+          sudo modprobe binder_linux devices=binder,hwbinder,vndbinder
+          docker run -d --name cn-android-arm64 --privileged \
+            -p 127.0.0.1:5555:5555 "$ANDROID_IMAGE" \
+            androidboot.redroid_gpu_mode=guest
+          adb start-server
+          timeout 180 bash -c '
+            until adb connect 127.0.0.1:5555 >/dev/null 2>&1 &&
+                adb -s 127.0.0.1:5555 shell getprop sys.boot_completed | grep -qx 1
+            do
+              if test "$(docker inspect -f "{{.State.Running}}" cn-android-arm64)" != true; then
+                docker logs cn-android-arm64
+                exit 1
+              fi
+              sleep 3
+            done
+          '
+      - name: Verify the signed APK launches and relaunches under Android ARM64
+        shell: bash
+        run: |
+          (cd apk && sha256sum -c SHA256SUMS.txt)
+          export ANDROID_SERIAL=127.0.0.1:5555
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = arm64-v8a
+          adb shell getprop ro.build.version.release
+          adb install apk/CN_Cinemana_arm64.apk
+          package=com.nuvio.cn
+          component=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$package" | tail -n 1 | tr -d '\r')
+          [[ "$component" == "$package/"* ]]
+          for attempt in 1 2; do
+            launch=$(adb shell am start -W -n "$component")
+            printf '%s\n' "$launch"
+            grep -q 'Status: ok' <<< "$launch"
+            adb shell pidof "$package"
+            if test "$attempt" = 1; then
+              adb shell am force-stop "$package"
+              if adb shell pidof "$package"; then
+                echo "App still running after force stop"
+                exit 1
+              fi
+            fi
+          done
+      - name: Capture boot diagnostics if the runner cannot host Android
+        if: failure()
+        run: docker logs --tail 80 cn-android-arm64
+      - name: Stop disposable Android container
+        if: always()
+        run: |
+          if docker inspect cn-android-arm64 > /dev/null 2>&1; then
+            docker rm -f cn-android-arm64
           fi
