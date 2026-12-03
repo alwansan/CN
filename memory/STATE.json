@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "repository": "alwansan/CN",
+  "branch": "main",
+  "updated_on": "2026-12-03",
+  "timezone": "Asia/Baghdad",
+  "phase": "planning",
+  "upstream": {
+    "repository": "NuvioMedia/NuvioMobile",
+    "branch": "cmp-rewrite",
+    "observed_sha": "228e1fab929194ae7f3df5273165d080ca9115ee",
+    "accepted_baseline_sha": null,
+    "last_merge_sha": null
+  },
+  "download_engine_direction": "rust",
+  "font_scale_percent": {"minimum": 10, "default": 100, "maximum": 200},
+  "tabs": ["home", "categories", "search", "downloads", "account"],
+  "restore_path": "prompt/RESTORE_SESSION_AR.md",
+  "latest_session": "memory/sessions/2026-12-03_planning-01.md",
+  "validation": {
+    "cn_android_build": null,
+    "cn_android_device_test": null,
+    "reference_p11_1_build_run": 38238264886,
+    "reference_p11_1_build_job": 114774211522
+  },
+  "next_step": "سجّل تفاصيل المنتج التالية من المالك. عند بدء التنفيذ اختر SHA من cmp-rewrite واختبر بناء Nuvio النظيف قبل إدخال تغييرات الميزات."
+}
