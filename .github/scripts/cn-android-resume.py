@@ -312,8 +312,24 @@ def tap_node(*labels, seconds=40):
     shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
 
 
-def pick_cinemana_folder():
+def folder_picker_has_focus():
+    focused = shell("dumpsys window | grep mCurrentFocus || true")
+    return "documentsui" in focused.lower()
+
+
+def open_folder_picker():
     tap_node("Choose Cinemana folder")
+    wait_for("DocumentsUI window", folder_picker_has_focus, 20)
+
+
+def cancel_folder_picker():
+    open_folder_picker()
+    shell("input keyevent BACK")
+    wait_for("CN after dismissing the folder picker", lambda: not folder_picker_has_focus(), 20)
+
+
+def pick_cinemana_folder():
+    open_folder_picker()
     tap_node("Show roots", "Open navigation drawer")
     model = shell("getprop ro.product.model")
     tap_node(model or "redroid", "Internal storage", "Internal shared storage")
@@ -388,8 +404,7 @@ def verify_saf_restore(directory, output, apk):
         shell(f"am start -W -a android.intent.action.VIEW -d nuvio://downloads -p {PACKAGE}")
 
     open_downloads()
-    tap_node("Choose Cinemana folder")
-    shell("input keyevent BACK")
+    cancel_folder_picker()
     assert not shell(f"find {shared} -name cn_library")
     print("Canceling the Android folder picker left the share unmodified", flush=True)
     pick_cinemana_folder()
@@ -402,9 +417,7 @@ def verify_saf_restore(directory, output, apk):
     assert "Success" in adb("install", str(apk))
     seed_local_profile(directory)
     open_downloads()
-    tap_node("Choose Cinemana folder")
     assert "android-arm64-resume-fixture" not in shell(f"cat {downloads} 2>/dev/null || true")
-    shell("input keyevent BACK")
     pick_cinemana_folder()
 
     def restored_downloads():
