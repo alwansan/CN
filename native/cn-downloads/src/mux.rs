@@ -79,6 +79,7 @@ impl Ffmpeg {
             return Err(MuxError::InvalidInput);
         }
         let mut command = Command::new(&self.ffmpeg);
+        terminate_with_parent(&mut command);
         command
             .args(["-hide_banner", "-loglevel", "error", "-nostdin", "-n"])
             .args(["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska", "-i"])
@@ -150,10 +151,12 @@ impl Ffmpeg {
     }
 
     async fn probe(&self, media: &Path, cancel: &CancellationToken) -> Result<Probe, MuxError> {
+        let mut command = Command::new(&self.ffprobe);
+        terminate_with_parent(&mut command);
         let output = tokio::select! {
             biased;
             _ = cancel.cancelled() => return Err(MuxError::Cancelled),
-            output = Command::new(&self.ffprobe)
+            output = command
                 .args(["-v", "error", "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska",
                     "-show_entries", "stream=codec_type,codec_name:stream_tags=language:format=format_name",
                     "-of", "json"])
@@ -174,3 +177,26 @@ impl Probe {
         self.streams.iter().filter(|stream| stream.codec_type == kind).count()
     }
 }
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn terminate_with_parent(command: &mut Command) {
+    // Avoid an orphan from taking a conversion slot or writing the same stage
+    // after Android killed the process that owned its journal lease.
+    let parent = unsafe { libc::getpid() };
+    // SAFETY: the child calls only libc functions that do not allocate and
+    // returns errors constructed from an OS code.
+    unsafe {
+        command.pre_exec(move || {
+            if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) == -1 {
+                return Err(io::Error::last_os_error());
+            }
+            if libc::getppid() != parent {
+                return Err(io::Error::from_raw_os_error(libc::ESRCH));
+            }
+            Ok(())
+        });
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+fn terminate_with_parent(_command: &mut Command) {}
