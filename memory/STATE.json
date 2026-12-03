@@ -4,12 +4,12 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "android_baseline_validation",
+  "phase": "cinemana_integration_ready",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
     "observed_sha": "228e1fab929194ae7f3df5273165d080ca9115ee",
-    "accepted_baseline_sha": null,
+    "accepted_baseline_sha": "228e1fab929194ae7f3df5273165d080ca9115ee",
     "last_merge_sha": "8a586046180582b61cc722905ef300c8a482a7c1",
     "imported_sha": "228e1fab929194ae7f3df5273165d080ca9115ee"
   },
@@ -30,17 +30,23 @@
   "latest_session": "memory/sessions/2026-12-03_nuvio-baseline.md",
   "validation": {
     "cn_android_build": {
-      "status": "in_progress",
+      "status": "success",
       "variant": "fullDebug",
       "source_sha": "4b0e23882fbd74981183cf3d18abd0db6bea1bf5",
       "run_id": 47145259788,
       "job_id": 144391446025,
-      "artifact_id": null
+      "artifact_id": 15746188733,
+      "apk_file": "CN_Nuvio_Baseline_fullDebug.apk",
+      "apk_integrity_verified": true,
+      "apk_signature_verified": true,
+      "artifact_size_bytes": 243367943,
+      "artifact_expires_at": "2026-12-17T16:06:40Z",
+      "artifact_zip_digest": "sha256:fca11afc7ea0bc407bb5720042fb22e6c82b8abdc7c269f7a806f0d67c4e75d2"
     },
     "cn_android_device_test": null,
     "reference_p11_1_build_run": 38238264886,
     "reference_p11_1_build_job": 114774211522
   },
-  "next_step": "أكمل تحقق بناء قاعدة Nuvio على Android، ثم راجع نقاط تسجيل مزوّد سينمانا ومسارات الكتالوج والتشغيل قبل إدخال أي تغيير.",
+  "next_step": "راجع نقاط تسجيل مزوّد سينمانا ومسارات الكتالوج والتفاصيل والحلقات والجودات والترجمات، ثم نفّذ التكامل على مراحل وفق توجيه المالك وفحوص عينات محكومة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef"
 }
