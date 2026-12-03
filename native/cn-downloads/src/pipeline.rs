@@ -208,6 +208,7 @@ impl Pipeline {
         fs::create_dir_all(final_path.parent().ok_or(PipelineError::InvalidPlan)?)?;
         if let Some(done) = self.recover_output(&token, Task::Mux, &work.join("mux.mkv.part"), &final_path, cancel)? {
             self.trace.write(&token, Task::Mux, "recovered");
+            let _ = fs::remove_dir_all(&work);
             return Ok(Finished { path: final_path, relative_path: final_relative, receipt: done });
         }
 
@@ -258,10 +259,9 @@ impl Pipeline {
                 self.end(&lease, result)?
             }
         };
-        // The exact MKV path and proof are durable. Only remove inputs owned by this job.
-        for path in std::iter::once(&video_path).chain(&subtitle_paths) {
-            let _ = remove_if_exists(path);
-        }
+        // The exact MKV path and proof are durable. This token's private work directory
+        // is disposable now, including validators and fragments from interrupted attempts.
+        let _ = fs::remove_dir_all(&work);
         Ok(Finished { path: final_path, relative_path: final_relative, receipt: done })
     }
 

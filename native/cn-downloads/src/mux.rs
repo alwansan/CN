@@ -187,7 +187,7 @@ fn terminate_with_parent(command: &mut Command) {
     // returns errors constructed from an OS code.
     unsafe {
         command.pre_exec(move || {
-            if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) == -1 {
+            if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL as libc::c_ulong, 0_u64, 0_u64, 0_u64) == -1 {
                 return Err(io::Error::last_os_error());
             }
             if libc::getppid() != parent {

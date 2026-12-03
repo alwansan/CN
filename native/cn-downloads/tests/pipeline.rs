@@ -88,6 +88,10 @@ async fn run_case(fail_subtitle_once: bool) {
     }, || Ok(())).await.unwrap();
     assert!(completed.path.is_file());
     assert!(completed.relative_path.starts_with("Fixture Series/Season 2"));
+    let retry_work = library.join("work").join(input().spec.identity.token());
+    assert!(!retry_work.exists());
+    std::fs::create_dir_all(&retry_work).unwrap();
+    std::fs::write(retry_work.join("leftover.part"), b"stale staging bytes").unwrap();
 
     drop(pipeline);
     let pipeline = Pipeline::open(library).unwrap();
@@ -97,6 +101,7 @@ async fn run_case(fail_subtitle_once: bool) {
     server.join().unwrap();
     assert_eq!(completed.receipt, recovered.receipt);
     assert_eq!(completed.path, recovered.path);
+    assert!(!retry_work.exists());
     let mut got = requests.lock().unwrap().clone();
     got.sort();
     assert_eq!(got, if fail_subtitle_once { vec!["/clip", "/sub", "/sub"] } else { vec!["/clip", "/sub"] });
