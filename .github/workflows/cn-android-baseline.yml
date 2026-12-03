@@ -80,6 +80,11 @@ jobs:
             grep -Fq "Java_com_nuvio_app_features_downloads_AndroidRustTransfer_$method" <<< "$symbols"
           done
 
+      - name: Build FFmpeg and ffprobe for Cinemana remuxing
+        env:
+          CN_NDK_VERSION: '29.0.14206865'
+        run: bash native/cn-downloads/build-ffmpeg-android.sh "$ANDROID_HOME/ndk/$CN_NDK_VERSION" "$RUNNER_TEMP/cn-rust-jni/arm64-v8a"
+
       - name: Build Release APK for ARM64
         run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -PcnArm64Only=true -PcnTestSigning=true -PcnRustNativeDir="$RUNNER_TEMP/cn-rust-jni" --stacktrace
 
@@ -100,6 +105,10 @@ jobs:
               abis = {name.split('/')[1] for name in names if name.startswith('lib/') and name.endswith('.so')}
               assert abis == {'arm64-v8a'}, abis
               assert 'lib/arm64-v8a/libcn_downloads.so' in names
+              assert 'lib/arm64-v8a/libcn_ffmpeg.so' in names
+              assert 'lib/arm64-v8a/libcn_ffprobe.so' in names
+              assert 'assets/cn-ffmpeg/NOTICE.txt' in names
+              assert 'assets/cn-ffmpeg/COPYING.LGPLv2.1' in names
               assert 'assets/cinemana/bundle.js' in names
               assert 'assets/cinemana/logo.png' in names
               print('Verified native ABI:', ', '.join(sorted(abis)))
