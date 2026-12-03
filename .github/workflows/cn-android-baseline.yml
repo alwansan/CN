@@ -16,11 +16,13 @@ on:
       - 'composeApp/src/androidHostTest/**'
       - 'composeApp/src/commonTest/**'
 
+  workflow_dispatch:
+
 permissions:
   contents: read
 
 concurrency:
-  group: cn-android-${{ github.ref }}
+  group: cn-arm64-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -48,6 +50,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref_name != 'integration/nuvio-initial' }}
 
       - name: Prepare local runtime configuration
         run: touch local.properties
@@ -126,7 +130,7 @@ jobs:
             printf 'CN source commit: %s\nNuvio baseline commit: %s\nC2 source commit: %s\n' \
               "$GITHUB_SHA" "$CN_NUVIO_BASELINE" "$(cat ../vendor/c2-cinemana/UPSTREAM_COMMIT)" > SOURCE.txt
           )
-          cat cn-android-artifacts/SOURCE.txt cn-android-artifacts/SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
+          cat cn-android-artifacts/SOURCE.txt cn-android-artifacts/SHA256SUMS.txt | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK and provenance
         uses: actions/upload-artifact@v7
