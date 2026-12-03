@@ -98,25 +98,11 @@ internal object LocalProfileFolder {
     private fun settings(context: Context): SharedPreferences =
         context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
 
-    private fun backupFolder(resolver: ContentResolver, tree: Uri, create: Boolean): Uri {
-        val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        val name = resolver.query(root, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)
-            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-        val cinemana = if (name == "Cinemana") root else directory(resolver, tree, root, "Cinemana", create)
-        val work = directory(resolver, tree, cinemana, "work", create)
-        return directory(resolver, tree, work, "data", create)
-    }
+    fun grantedTree(context: Context): Uri? =
+        settings(context).getString(ROOT, null)?.let(Uri::parse)
 
-    private fun directory(resolver: ContentResolver, tree: Uri, parent: Uri, name: String, create: Boolean): Uri {
-        val match = children(resolver, tree, parent).firstOrNull { it.name == name }
-        if (match != null) {
-            if (match.mime != Document.MIME_TYPE_DIR) throw IOException("Folder name already used by a file")
-            return match.uri
-        }
-        if (!create) throw IOException("Backup folder does not exist")
-        return DocumentsContract.createDocument(resolver, parent, Document.MIME_TYPE_DIR, name)
-            ?: throw IOException("Could not create profile backup folder")
-    }
+    private fun backupFolder(resolver: ContentResolver, tree: Uri, create: Boolean): Uri =
+        CinemanaDocuments(resolver, tree).folder(listOf("work", "data"), create)
 
     private fun saveVerified(context: Context, tree: Uri, folder: Uri) {
         val resolver = context.contentResolver
@@ -147,23 +133,9 @@ internal object LocalProfileFolder {
         }
     }
 
-    private fun backups(resolver: ContentResolver, tree: Uri, parent: Uri): List<FolderChild> =
-        children(resolver, tree, parent)
+    private fun backups(resolver: ContentResolver, tree: Uri, parent: Uri): List<CinemanaDocuments.Child> =
+        CinemanaDocuments(resolver, tree).children(parent)
             .filter { it.mime != Document.MIME_TYPE_DIR && backupName.matches(it.name) }
-            .sortedByDescending(FolderChild::name)
+            .sortedByDescending(CinemanaDocuments.Child::name)
 
-    private fun children(resolver: ContentResolver, tree: Uri, directory: Uri): List<FolderChild> {
-        val contents = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(directory))
-        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
-        return resolver.query(contents, columns, null, null, null)?.use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) {
-                    val uri = DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0))
-                    add(FolderChild(uri, cursor.getString(1).orEmpty(), cursor.getString(2).orEmpty()))
-                }
-            }
-        } ?: throw IOException("Unable to read backup folder")
-    }
-
-    private data class FolderChild(val uri: Uri, val name: String, val mime: String)
 }
