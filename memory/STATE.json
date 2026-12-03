@@ -27,7 +27,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-03_rust-android-download-integration.md",
+  "latest_session": "memory/sessions/2026-12-03_android-arm64-runtime-validation.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "جرّب APK Rust على Android ARM64، وتحقق من سلامة الإصدار الأحدث عند اكتمال CI. قبول الهاتف يتطلب تنزيل فعلي لشبكة سينمانا، انقطاع ثم استئناف، صلاحيات مجلد وإعادة تثبيت وقياس السلاسة.",
+  "next_step": "تحقق من فحوص Android بـJDK21 وبناء ARM64 ومن تجربة التنزيل الفعلي على Android ARM64 داخل CI. سجّل لاحقاً قبول الجهاز الفعلي لاستعادة مكتبة SAF بعد إعادة التثبيت وسلاسة الجهاز.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,11 +128,11 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "94b7aa8bc3fd2a7b2dc69203386dd044348b3a9c",
-      "run_id": 47187974785,
-      "status": "in_progress"
+      "source_sha": "7159667f67446391938cebafedf7e8e1bb844494",
+      "run_id": 47190252543,
+      "status": "pending"
     },
-    "android_host_test_run": 47187974772,
+    "android_host_test_run": 47189631990,
     "android_verified_apk": {
       "status": "success",
       "source_sha": "966789a7542ef2ff8290cf0507adbc74363a3ab4",
@@ -144,6 +144,25 @@
       "apk_integrity_verified": true,
       "file": "CN_Cinemana_arm64.apk",
       "artifact_expires_at": "2026-12-17T19:42:41Z"
+    },
+    "android_runtime_smoke": {
+      "source_run_id": 47185427219,
+      "source_artifact_id": 15767705121,
+      "run_id": 47189821135,
+      "job_id": 144551976301,
+      "android_version": 15,
+      "abi": "arm64-v8a",
+      "environment": "container_on_github_arm64",
+      "status": "success",
+      "checks": [
+        "APK SHA-256",
+        "install",
+        "two cold starts separated by force-stop"
+      ]
+    },
+    "android_runtime_resume": {
+      "run_id": 47190252470,
+      "status": "in_progress"
     }
   }
 }

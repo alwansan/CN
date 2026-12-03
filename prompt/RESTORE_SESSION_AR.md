@@ -23,5 +23,7 @@
 - خيار «اختيار مجلد سينمانا» داخل التحميلات ينشر MKV المتحقق منه ويعيد قراءة فهرس CN. كما يستعيد ملفات CP المؤهلة بأدلة الهوية والحجم ويستورد تقدم مشاهدة مرتبطاً بها. لم تعد واجهة Kotlin تُنزل فيديو سينمانا الجديد أو تدمج ترجماته إلا عند عدم توفر نسخة ARM64 الكاملة/العقد اللازم؛ مهام Nuvio القديمة تبقى مدعومة.
 - [20 اختبار Rust وJNI](https://github.com/alwansan/CN/actions/runs/47186952367) نجحت. [APK ‏ARM64 بمحرك التنزيل](https://github.com/alwansan/CN/actions/runs/47185427219/artifacts/15767705121) على `966789a` نجح مع التوقيع وFFmpeg. [بناء أحدث مصدر](https://github.com/alwansan/CN/actions/runs/47187974785) و[فحوص Android](https://github.com/alwansan/CN/actions/runs/47187974772) قيد التحقق عند التحديث. [سجل الجلسة](../memory/sessions/2026-12-03_rust-android-download-integration.md).
 
+- نجح [تثبيت وتشغيل APK على Android 15 ARM64 في GitHub](https://github.com/alwansan/CN/actions/runs/47189821135/job/144551976301)، بما فيه إعادة الفتح بعد force-stop. [فحص استئناف تنزيل بمصدر HTTP محكوم](https://github.com/alwansan/CN/actions/runs/47190252470) و[فحوص API 36 بـJava 21](https://github.com/alwansan/CN/actions/runs/47189631990) في التحقق. [سجل تحقق Android ARM64](../memory/sessions/2026-12-03_android-arm64-runtime-validation.md).
+
 ## نقطة المتابعة
 تحقق من أحدث نتائج GitHub Actions، واختبر على Android ARM64 فتح الحساب والتحميل والاستئناف من عملية موقوفة وتعدد التحويلات وإعادة تثبيت مع إعادة إذن نفس المجلد. فحوص CI لا تثبت سلاسة الهاتف أو إمكانية الوصول لخدمة سينمانا من شبكة المستخدم.
