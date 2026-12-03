@@ -8,6 +8,7 @@ on:
       - 'composeApp/src/**/storage/CinemanaDocuments.kt'
       - 'composeApp/src/**/streams/StreamParser*.kt'
       - 'composeApp/src/androidHostTest/**'
+      - settings.gradle.kts
       - '.github/workflows/cn-android-download-tests.yml'
 
 permissions:
@@ -31,7 +32,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
       - name: Verify Android download lifecycle and Cinemana stream metadata
         run: |
@@ -40,3 +41,12 @@ jobs:
             --tests 'com.nuvio.app.features.downloads.*' \
             --tests 'com.nuvio.app.features.profiles.AvatarPickerTest' \
             --tests 'com.nuvio.app.features.streams.StreamParserTest'
+
+      - name: Upload the Android host test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cn-android-host-results
+          path: composeApp/build/test-results/testAndroidHostTest/*.xml
+          if-no-files-found: ignore
+          retention-days: 14
