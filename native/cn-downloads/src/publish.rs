@@ -48,17 +48,31 @@ pub fn publish(
         Some(Stage::Prepared { receipt, .. }) => receipt.clone(),
         _ => return Err(JournalError::StaleLease.into()),
     };
+    link_verified(staged, destination, &receipt, None)?;
+    journal.acknowledge(lease, &receipt)?;
+    Ok(receipt)
+}
+
+/// Either adopt the matching final file left by an interrupted publish or link
+/// the already-proven stage. A caller can reuse a receipt it just hashed from
+/// an exclusively owned stage.
+pub(crate) fn link_verified(
+    staged: &Path,
+    destination: &Path,
+    receipt: &Receipt,
+    staged_proof: Option<&Receipt>,
+) -> Result<(), PublishError> {
     match proof(destination) {
-        Ok(existing) if existing == receipt => {}
+        Ok(existing) if &existing == receipt => {}
         Ok(_) | Err(PublishError::InvalidProof) => return Err(PublishError::Conflict),
         Err(PublishError::Io(error)) if error.kind() == io::ErrorKind::NotFound => {
-            if proof(staged)? != receipt {
+            if staged_proof != Some(receipt) && &proof(staged)? != receipt {
                 return Err(PublishError::InvalidProof);
             }
             match fs::hard_link(staged, destination) {
                 Ok(()) => {}
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                    if proof(destination)? != receipt {
+                    if &proof(destination)? != receipt {
                         return Err(PublishError::Conflict);
                     }
                 }
@@ -69,6 +83,5 @@ pub fn publish(
     }
     let parent = destination.parent().ok_or(PublishError::InvalidProof)?;
     File::open(parent)?.sync_all()?;
-    journal.acknowledge(lease, &receipt)?;
-    Ok(receipt)
+    Ok(())
 }

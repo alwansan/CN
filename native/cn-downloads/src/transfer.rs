@@ -91,6 +91,16 @@ impl Transport {
         &self,
         request: TransferRequest<'_>,
         cancel: &CancellationToken,
+        on_event: impl FnMut(TransferEvent) -> io::Result<()>,
+    ) -> Result<u64, TransferError> {
+        self.fetch_bounded(request, cancel, None, on_event).await
+    }
+
+    pub(crate) async fn fetch_bounded(
+        &self,
+        request: TransferRequest<'_>,
+        cancel: &CancellationToken,
+        max_bytes: Option<u64>,
         mut on_event: impl FnMut(TransferEvent) -> io::Result<()>,
     ) -> Result<u64, TransferError> {
         validate_url(&request.url)?;
@@ -112,6 +122,9 @@ impl Transport {
             .and_then(|value| value.to_str().ok())
             .and_then(Validator::from_etag);
         let (start, total) = response_length(&response, offset, request.validator, validator.as_ref())?;
+        if max_bytes.is_some_and(|max| start > max || total.is_some_and(|value| value > max)) {
+            return Err(TransferError::Incomplete);
+        }
         let mut output = OpenOptions::new()
             .create(true)
             .write(true)
@@ -143,7 +156,7 @@ impl Transport {
                 let next = received
                     .checked_add(bytes.len() as u64)
                     .ok_or(TransferError::Incomplete)?;
-                if total.is_some_and(|total| next > total) {
+                if total.is_some_and(|total| next > total) || max_bytes.is_some_and(|max| next > max) {
                     return Err(TransferError::Incomplete);
                 }
                 output.write_all(&bytes).await?;

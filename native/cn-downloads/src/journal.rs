@@ -158,6 +158,28 @@ impl Journal {
         Ok(Some(lease))
     }
 
+    pub(crate) fn claim_phase(&mut self, token: &str, task: Task) -> Result<Lease> {
+        let mut job = self.jobs.get(token).cloned().ok_or(JournalError::UnknownTask)?;
+        if !job.ready(task) {
+            return Err(JournalError::StaleLease);
+        }
+        let attempt = job.next_attempt;
+        job.next_attempt = attempt.checked_add(1).ok_or(JournalError::CounterExhausted)?;
+        *job.stage_mut(task).ok_or(JournalError::UnknownTask)? = Stage::Running { attempt };
+        self.save(token, job)?;
+        Ok(Lease { token: token.to_owned(), task, attempt })
+    }
+
+    pub(crate) fn forget_missing_output(&mut self, token: &str, task: Task) -> Result<()> {
+        let mut job = self.jobs.get(token).cloned().ok_or(JournalError::UnknownTask)?;
+        let stage = job.stage_mut(task).ok_or(JournalError::UnknownTask)?;
+        if !matches!(stage, Stage::Done { .. }) {
+            return Err(JournalError::StaleLease);
+        }
+        *stage = Stage::Pending;
+        self.save(token, job)
+    }
+
     /// Call only after syncing and validating the staged file. Never publish before preparing.
     pub fn prepare(&mut self, lease: &Lease, receipt: Receipt) -> Result<()> {
         if !receipt.is_valid() {

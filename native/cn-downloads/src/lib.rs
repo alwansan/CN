@@ -13,3 +13,4 @@ mod android;
 pub mod publish;
 pub mod cp;
 pub mod lane;
+pub mod pipeline;

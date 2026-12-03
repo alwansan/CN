@@ -1,0 +1,454 @@
+use crate::lane::{Lane, Permit};
+use crate::layout::Layout;
+use crate::mux::{Ffmpeg, MuxError, Sidecar};
+use crate::publish::{PublishError, link_verified, proof};
+use crate::transfer::{TransferError, TransferEvent, TransferRequest, Transport, Validator};
+use crate::{DownloadSpec, Journal, JournalError, Lease, Receipt, Stage, Task};
+use futures_util::future::join_all;
+use reqwest::Url;
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::{self, File};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard};
+use tempfile::NamedTempFile;
+use thiserror::Error;
+use tokio_util::sync::CancellationToken;
+
+const SUBTITLE_BYTES: u64 = 4 * 1024 * 1024;
+
+#[derive(Debug, Error)]
+pub enum PipelineError {
+    #[error("download cancelled")]
+    Cancelled,
+    #[error("this download is already running")]
+    Busy,
+    #[error("the download source or subtitle plan is invalid")]
+    InvalidPlan,
+    #[error("download state could not be read")]
+    State,
+    #[error(transparent)]
+    Journal(#[from] JournalError),
+    #[error(transparent)]
+    Transfer(#[from] TransferError),
+    #[error(transparent)]
+    Publish(#[from] PublishError),
+    #[error(transparent)]
+    Mux(#[from] MuxError),
+    #[error("download storage could not be accessed: {0}")]
+    Storage(#[from] io::Error),
+}
+
+#[derive(Clone, Copy, Deserialize)]
+pub struct Limits {
+    pub video: usize,
+    pub mux: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self { video: 2, mux: 3 }
+    }
+}
+
+#[derive(Deserialize)]
+pub struct Source {
+    pub url: String,
+    #[serde(default)]
+    pub headers: BTreeMap<String, String>,
+}
+
+#[derive(Deserialize)]
+pub struct Input {
+    pub spec: DownloadSpec,
+    pub video: Source,
+    /// Same order and exact track ids as spec.subtitles. URLs are private
+    /// request material and are never serialized into the Rust journal.
+    pub subtitles: Vec<SubtitleInput>,
+}
+
+#[derive(Deserialize)]
+pub struct SubtitleInput {
+    pub source: Source,
+    pub format: SubtitleFormat,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SubtitleFormat {
+    Srt,
+    Ass,
+    Ssa,
+    Vtt,
+}
+
+impl SubtitleFormat {
+    fn extension(self) -> &'static str {
+        match self {
+            Self::Srt => "srt",
+            Self::Ass => "ass",
+            Self::Ssa => "ssa",
+            Self::Vtt => "vtt",
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct Finished {
+    pub path: PathBuf,
+    pub relative_path: PathBuf,
+    pub receipt: Receipt,
+}
+
+pub struct Pipeline {
+    root: PathBuf,
+    journal: Mutex<Journal>,
+    active: Mutex<BTreeSet<String>>,
+    video: Arc<Lane>,
+    subtitle: Arc<Lane>,
+    mux: Arc<Lane>,
+}
+
+struct Running<'a> {
+    active: &'a Mutex<BTreeSet<String>>,
+    token: String,
+}
+
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut active) = self.active.lock() {
+            active.remove(&self.token);
+        }
+    }
+}
+
+enum Next {
+    Done(Receipt),
+    Run(Lease),
+}
+
+impl Pipeline {
+    /// Root must be a directory owned by the application. Use a separate
+    /// publication adapter for a user-granted filesystem or Android SAF.
+    pub fn open(root: PathBuf) -> Result<Self, PipelineError> {
+        fs::create_dir_all(&root)?;
+        let root = root.canonicalize()?;
+        let journal = Journal::open(root.join("work/data/cnm_recovery"))?;
+        let limits = Limits::default();
+        Ok(Self {
+            root, journal: Mutex::new(journal), active: Mutex::new(BTreeSet::new()),
+            video: Lane::new(limits.video), subtitle: Lane::new(6), mux: Lane::new(limits.mux),
+        })
+    }
+
+    pub fn set_limits(&self, limits: Limits) {
+        self.video.set_limit(limits.video.clamp(1, 6));
+        self.mux.set_limit(limits.mux.clamp(1, 4));
+    }
+
+    pub async fn run(
+        &self,
+        input: Input,
+        ffmpeg: &Ffmpeg,
+        cancel: &CancellationToken,
+        on_video: impl FnMut(TransferEvent) -> io::Result<()>,
+        on_mux: impl FnOnce() -> io::Result<()>,
+    ) -> Result<Finished, PipelineError> {
+        if input.spec.subtitles.len() != input.subtitles.len() || !input.spec.export_mkv
+            || input.spec.subtitles.iter().any(|track| {
+                track.language.len() != 3 || !track.language.bytes().all(|byte| byte.is_ascii_lowercase())
+            })
+        {
+            return Err(PipelineError::InvalidPlan);
+        }
+        let TransportInputs { spec, video, subtitles } = input.try_into()?;
+        let token = spec.identity.token();
+        let _running = self.start(&token)?;
+        let spec = {
+            let mut journal = self.journal()?;
+            journal.enqueue(spec.clone())?;
+            let saved = journal.job(&token).ok_or(PipelineError::State)?;
+            if saved.spec.subtitles != spec.subtitles {
+                return Err(PipelineError::InvalidPlan);
+            }
+            saved.spec.clone()
+        };
+        let work = self.root.join(Layout::new(&spec).partial(Task::Video));
+        let work = work.parent().ok_or(PipelineError::InvalidPlan)?.to_path_buf();
+        fs::create_dir_all(&work)?;
+        let final_relative = Layout::new(&spec).final_mkv();
+        let final_path = self.root.join(&final_relative);
+        fs::create_dir_all(final_path.parent().ok_or(PipelineError::InvalidPlan)?)?;
+        if let Some(done) = self.recover_output(&token, Task::Mux, &work.join("mux.mkv.part"), &final_path, cancel)? {
+            return Ok(Finished { path: final_path, relative_path: final_relative, receipt: done });
+        }
+
+        let transport = Transport::new()?;
+        let video_path = work.join("video.input");
+        let subtitle_paths = subtitles.iter().enumerate().map(|(index, sub)| {
+            work.join(format!("subtitle-{index}.{}", sub.format.extension()))
+        }).collect::<Vec<_>>();
+        let group = cancel.child_token();
+        let network = async {
+            let subtitle_jobs = subtitles.iter().zip(&subtitle_paths).enumerate().map(|(i, (sub, path))| {
+                stop_on_error(&group, self.transfer_phase(
+                    &token, Task::Subtitle(i), &sub.request, path, &transport, &group, |_| Ok(()),
+                ))
+            });
+            let (subtitle_results, video_result) = tokio::join!(
+                join_all(subtitle_jobs),
+                stop_on_error(&group, self.transfer_phase(
+                    &token, Task::Video, &video, &video_path, &transport, &group, on_video,
+                )),
+            );
+            let mut cancelled = false;
+            for result in std::iter::once(video_result).chain(subtitle_results) {
+                match result {
+                    Ok(_) => {}
+                    Err(PipelineError::Cancelled | PipelineError::Transfer(TransferError::Cancelled)) => cancelled = true,
+                    Err(error) => return Err(error),
+                }
+            }
+            if cancelled { Err(PipelineError::Cancelled) } else { Ok(()) }
+        };
+        network.await?;
+
+        let parts = subtitle_paths.iter().zip(&spec.subtitles).map(|(file, track)| Sidecar {
+            file,
+            language: &track.language,
+        }).collect::<Vec<_>>();
+        let stage = work.join("mux.mkv.part");
+        let _permit = self.permit(Task::Mux, cancel).await?;
+        let done = match self.begin(&token, Task::Mux, &stage, &final_path, cancel)? {
+            Next::Done(done) => done,
+            Next::Run(lease) => {
+                let result = async {
+                    remove_if_exists(&stage)?;
+                    on_mux()?;
+                    ffmpeg.prepare(&video_path, &parts, &stage, cancel).await?;
+                    self.finish(&lease, &stage, &final_path, cancel)
+                }.await;
+                self.end(&lease, result)?
+            }
+        };
+        // The exact MKV path and proof are durable. Only remove inputs owned by this job.
+        for path in std::iter::once(&video_path).chain(&subtitle_paths) {
+            let _ = remove_if_exists(path);
+        }
+        Ok(Finished { path: final_path, relative_path: final_relative, receipt: done })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn transfer_phase(
+        &self,
+        token: &str,
+        task: Task,
+        source: &HttpSource,
+        path: &Path,
+        transport: &Transport,
+        cancel: &CancellationToken,
+        mut report: impl FnMut(TransferEvent) -> io::Result<()>,
+    ) -> Result<Receipt, PipelineError> {
+        // Append to the name so that subtitle extensions stay unique.
+        let stage = path.with_extension(format!("{}.part", path.extension().and_then(|x| x.to_str()).unwrap_or("media")));
+        let checkpoint = stage.with_extension("validator");
+        let _permit = self.permit(task, cancel).await?;
+        let lease = match self.begin(token, task, &stage, path, cancel)? {
+            Next::Done(receipt) => return Ok(receipt),
+            Next::Run(lease) => lease,
+        };
+        let result = async {
+            let validator = load_validator(&checkpoint)?;
+            transport.fetch_bounded(
+                TransferRequest { url: source.url.clone(), headers: &source.headers, partial: &stage, validator: validator.as_ref() },
+                cancel,
+                matches!(task, Task::Subtitle(_)).then_some(SUBTITLE_BYTES),
+                |event| {
+                    if let TransferEvent::Headers { validator, .. } = &event {
+                        save_validator(&checkpoint, validator.as_ref())?;
+                    }
+                    report(event)
+                },
+            ).await?;
+            self.finish(&lease, &stage, path, cancel)
+        }.await;
+        let result = self.end(&lease, result)?;
+        let _ = remove_if_exists(&checkpoint);
+        Ok(result)
+    }
+
+    fn start(&self, token: &str) -> Result<Running<'_>, PipelineError> {
+        if !self.active.lock().map_err(|_| PipelineError::State)?.insert(token.to_owned()) {
+            return Err(PipelineError::Busy);
+        }
+        Ok(Running { active: &self.active, token: token.to_owned() })
+    }
+
+    fn journal(&self) -> Result<MutexGuard<'_, Journal>, PipelineError> {
+        self.journal.lock().map_err(|_| PipelineError::State)
+    }
+
+    async fn permit(&self, task: Task, cancel: &CancellationToken) -> Result<Permit<'_>, PipelineError> {
+        let lane = match task {
+            Task::Video => &self.video,
+            Task::Subtitle(_) => &self.subtitle,
+            Task::Mux => &self.mux,
+        };
+        lane.acquire(cancel).await.ok_or(PipelineError::Cancelled)
+    }
+
+    fn recover_output(
+        &self, token: &str, task: Task, stage: &Path, output: &Path, cancel: &CancellationToken,
+    ) -> Result<Option<Receipt>, PipelineError> {
+        check_cancelled(cancel)?;
+        let phase = self.journal()?.job(token).and_then(|job| job.stage(task)).cloned().ok_or(PipelineError::InvalidPlan)?;
+        match phase {
+            Stage::Done { receipt } => {
+                match fs::metadata(output) {
+                    Ok(meta) if meta.is_file() && meta.len() == receipt.bytes => return Ok(Some(receipt)),
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => self.journal()?.forget_missing_output(token, task)?,
+                    Ok(_) => return Err(PublishError::Conflict.into()),
+                    Err(error) => return Err(error.into()),
+                }
+            }
+            Stage::Prepared { attempt, receipt } => {
+                let lease = Lease { token: token.to_owned(), task, attempt };
+                match link_verified(stage, output, &receipt, None) {
+                    Ok(()) => {
+                        self.journal()?.acknowledge(&lease, &receipt)?;
+                        let _ = remove_if_exists(stage);
+                        return Ok(Some(receipt));
+                    }
+                    Err(PublishError::Io(error)) if error.kind() == io::ErrorKind::NotFound => {
+                        self.journal()?.requeue_prepared(&lease)?;
+                    }
+                    Err(error) => return Err(error.into()),
+                }
+            }
+            _ => {}
+        }
+        Ok(None)
+    }
+
+    fn begin(
+        &self, token: &str, task: Task, stage: &Path, output: &Path, cancel: &CancellationToken,
+    ) -> Result<Next, PipelineError> {
+        if let Some(receipt) = self.recover_output(token, task, stage, output, cancel)? {
+            return Ok(Next::Done(receipt));
+        }
+        let mut journal = self.journal()?;
+        if journal.job(token).and_then(|job| job.stage(task)) == Some(&Stage::Failed) {
+            journal.retry(token, task)?;
+        }
+        Ok(Next::Run(journal.claim_phase(token, task)?))
+    }
+
+    fn finish(
+        &self, lease: &Lease, stage: &Path, output: &Path, cancel: &CancellationToken,
+    ) -> Result<Receipt, PipelineError> {
+        let receipt = proof(stage)?;
+        check_cancelled(cancel)?;
+        self.journal()?.prepare(lease, receipt.clone())?;
+        link_verified(stage, output, &receipt, Some(&receipt))?;
+        self.journal()?.acknowledge(lease, &receipt)?;
+        let _ = remove_if_exists(stage);
+        Ok(receipt)
+    }
+
+    fn end(&self, lease: &Lease, result: Result<Receipt, PipelineError>) -> Result<Receipt, PipelineError> {
+        if result.is_err() {
+            let mut journal = self.journal()?;
+            if journal.job(&lease.token).and_then(|job| job.stage(lease.task)) == Some(&Stage::Running { attempt: lease.attempt }) {
+                if matches!(result, Err(PipelineError::Cancelled | PipelineError::Transfer(TransferError::Cancelled) | PipelineError::Mux(MuxError::Cancelled))) {
+                    journal.stop(lease)?;
+                } else {
+                    journal.fail(lease)?;
+                }
+            }
+        }
+        result
+    }
+}
+
+async fn stop_on_error<T>(
+    group: &CancellationToken, phase: impl Future<Output = Result<T, PipelineError>>,
+) -> Result<T, PipelineError> {
+    let result = phase.await;
+    if result.is_err() {
+        group.cancel();
+    }
+    result
+}
+
+struct TransportInputs {
+    spec: DownloadSpec,
+    video: HttpSource,
+    subtitles: Vec<HttpSubtitle>,
+}
+
+struct HttpSubtitle {
+    request: HttpSource,
+    format: SubtitleFormat,
+}
+
+struct HttpSource {
+    url: Url,
+    headers: HeaderMap,
+}
+
+impl TryFrom<Source> for HttpSource {
+    type Error = PipelineError;
+
+    fn try_from(source: Source) -> Result<Self, Self::Error> {
+        let url = source.url.parse().map_err(|_| PipelineError::InvalidPlan)?;
+        let headers = source.headers.into_iter().map(|(key, value)| {
+            let key = HeaderName::try_from(key).map_err(|_| PipelineError::InvalidPlan)?;
+            let value = HeaderValue::try_from(value).map_err(|_| PipelineError::InvalidPlan)?;
+            Ok((key, value))
+        }).collect::<Result<HeaderMap, PipelineError>>()?;
+        Ok(Self { url, headers })
+    }
+}
+
+impl TryFrom<Input> for TransportInputs {
+    type Error = PipelineError;
+
+    fn try_from(input: Input) -> Result<Self, Self::Error> {
+        let subtitles = input.subtitles.into_iter().map(|sub| Ok(HttpSubtitle {
+            request: sub.source.try_into()?,
+            format: sub.format,
+        })).collect::<Result<Vec<_>, PipelineError>>()?;
+        Ok(Self { spec: input.spec, video: input.video.try_into()?, subtitles })
+    }
+}
+
+fn check_cancelled(cancel: &CancellationToken) -> Result<(), PipelineError> {
+    if cancel.is_cancelled() { Err(PipelineError::Cancelled) } else { Ok(()) }
+}
+
+fn load_validator(path: &Path) -> io::Result<Option<Validator>> {
+    match fs::metadata(path) {
+        Ok(metadata) if metadata.len() <= 4096 => Ok(Validator::from_etag(&fs::read_to_string(path)?)),
+        Ok(_) => Ok(None),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn save_validator(path: &Path, validator: Option<&Validator>) -> io::Result<()> {
+    let parent = path.parent().ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
+    let mut temp = NamedTempFile::new_in(parent)?;
+    temp.write_all(validator.map(Validator::as_str).unwrap_or("").as_bytes())?;
+    temp.as_file().sync_all()?;
+    temp.persist(path).map_err(|error| error.error)?;
+    File::open(parent)?.sync_all()
+}
+
+fn remove_if_exists(path: &Path) -> io::Result<()> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        result => result,
+    }
+}
