@@ -39,7 +39,7 @@ internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<StringResource?>(null) }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) scope.launch {
             busy = true
             result = withContext(Dispatchers.IO) {
@@ -60,11 +60,9 @@ internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
         }
     }
 
-    var restoreFolder by rememberSaveable { mutableStateOf(false) }
-    val selectFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) scope.launch {
+    fun syncFolder(uri: android.net.Uri, restore: Boolean) {
+        scope.launch {
             busy = true
-            val restore = restoreFolder
             result = withContext(Dispatchers.IO) {
                 runCatching { LocalProfileFolder.attach(context, uri, restore) }.fold(
                     onSuccess = { if (restore) Res.string.cn_local_files_imported else Res.string.cn_profile_folder_saved },
@@ -72,6 +70,17 @@ internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
                 )
             }
             busy = false
+        }
+    }
+    var restoreFolder by rememberSaveable { mutableStateOf(false) }
+    val selectFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) syncFolder(uri, restoreFolder)
+    }
+    fun syncDefault(restore: Boolean) {
+        if (CinemanaStorage.allowed(context)) syncFolder(CinemanaStorage.location, restore)
+        else {
+            restoreFolder = restore
+            selectFolder.launch(null)
         }
     }
 
@@ -82,7 +91,7 @@ internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
                 description = null,
                 enabled = !busy,
                 isTablet = isTablet,
-                onClick = { export.launch("CN-local-profile.zip") },
+                onClick = { export.launch("account.bin") },
             )
             SettingsGroupDivider(isTablet = isTablet)
             SettingsNavigationRow(
@@ -98,22 +107,7 @@ internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
                 description = stringResource(Res.string.cn_profile_folder_backup_description),
                 enabled = !busy,
                 isTablet = isTablet,
-                onClick = {
-                    if (CinemanaStorage.allowed(context)) {
-                        scope.launch {
-                            busy = true
-                            result = withContext(Dispatchers.IO) {
-                                runCatching {
-                                    LocalProfileFolder.attach(context, CinemanaStorage.location, restore = false)
-                                }.fold({ Res.string.cn_profile_folder_saved }, { Res.string.cn_local_files_error })
-                            }
-                            busy = false
-                        }
-                    } else {
-                        restoreFolder = false
-                        selectFolder.launch(null)
-                    }
-                },
+                onClick = { syncDefault(restore = false) },
             )
             SettingsGroupDivider(isTablet = isTablet)
             SettingsNavigationRow(
@@ -121,10 +115,7 @@ internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
                 description = stringResource(Res.string.cn_profile_folder_restore_description),
                 enabled = !busy,
                 isTablet = isTablet,
-                onClick = {
-                    restoreFolder = true
-                    selectFolder.launch(null)
-                },
+                onClick = { syncDefault(restore = true) },
             )
         }
         result?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }

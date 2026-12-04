@@ -434,17 +434,25 @@ def verify_shared_storage_restore(directory, output, apk, server):
         f"grep storage_granted {shared}/work/log/download-events.log 2>/dev/null || true",
     ))
     wait_for("automatic local account backup", lambda: shell(
-        f"find {shared}/work/data/local-account -name 'cn-profile-*.zip' 2>/dev/null || true",
+        f"test -s {shared}/work/data/local-account/account.bin && echo yes || true",
     ))
+    account = f"{shared}/work/data/local-account/account.bin"
+    assert shell(f"head -c 4 {account}") == "CNML"
+    assert not shell(f"find {shared}/work/data/local-account -name '*.zip'")
+    print("CN synchronized account.bin in CP CNML format without ZIP", flush=True)
     write_cp_fixture(directory, output, shared)
 
     assert "Success" in adb("uninstall", PACKAGE)
     assert not shell(f"test -d {DATA} && echo exists || true"), "Private app data survived uninstall"
     assert "Success" in adb("install", str(apk))
-    seed_local_profile(directory)
     open_downloads()
     assert "android-arm64-resume-fixture" not in shell(f"cat {downloads} 2>/dev/null || true")
     grant_storage()
+    shell(f"am force-stop {PACKAGE}")
+    open_downloads()
+    wait_for("restored local profile from account.bin", lambda: shell(
+        f"grep -l cn-runtime {DATA}/shared_prefs/nuvio_profile_cache.xml 2>/dev/null || true",
+    ))
 
     def downloads_with(identity):
         payload = shell(f"cat {downloads} 2>/dev/null || true")

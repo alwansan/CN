@@ -7,7 +7,6 @@ import com.nuvio.app.core.storage.LocalProfileFiles
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
-import java.util.zip.ZipFile
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -37,10 +36,12 @@ class CpLocalAccountTest {
         val context = RuntimeEnvironment.getApplication()
         LocalProfileFiles.stageCpAccount(context, CpLocalAccount.read(cpArchive(3).inputStream()))
 
-        ZipFile(File(context.filesDir, "cn-profile-import.zip")).use { zip ->
+        val file = File(context.filesDir, "cn-profile-import.bin")
+        val account = file.inputStream().use(CpLocalAccount::read)
+        val entries = LocalProfileFiles.preferenceEntries(account)
+        run {
             fun preference(file: String): String {
-                val entry = zip.getEntry("shared_prefs/$file.xml")
-                return zip.getInputStream(entry).use { stream ->
+                return entries.getValue(file).inputStream().use { stream ->
                     val parser = Xml.newPullParser()
                     parser.setInput(stream, "UTF-8")
                     parser.nextTag()
@@ -53,6 +54,17 @@ class CpLocalAccountTest {
             assertEquals("حساب اختبار", restored.getValue("name").jsonPrimitive.content)
             assertEquals(restored.getValue("user_id").jsonPrimitive.content, preference("nuvio_auth"))
         }
+    }
+
+    @Test
+    fun preservesCpListsAndLargeCnStateInTheSameBinaryRecord() {
+        val favorites = listOf(CpLocalAccount.Row("42", "فيلم", 0, "{}"))
+        val original = CpLocalAccount("حساب", lists = mapOf(CpLocalAccount.Section.FAVORITE to favorites))
+        val profileBytes = "حساب اختبار".repeat(8000).encodeToByteArray()
+        val saved = original.withPreferences(mapOf("nuvio_profile_cache" to profileBytes)).encode()
+        val restored = CpLocalAccount.read(saved)
+        assertEquals(favorites, restored.lists[CpLocalAccount.Section.FAVORITE])
+        kotlin.test.assertContentEquals(profileBytes, restored.preferences().getValue("nuvio_profile_cache"))
     }
 
     private fun cpArchive(version: Int): ByteArray = ByteArrayOutputStream().apply {

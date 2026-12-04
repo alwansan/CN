@@ -54,7 +54,9 @@ import nuvio.composeapp.generated.resources.cn_download_pick_folder
 import nuvio.composeapp.generated.resources.cn_download_pick_folder_description
 import nuvio.composeapp.generated.resources.cn_download_folder_selected
 import nuvio.composeapp.generated.resources.cn_download_folder_unavailable
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import nuvio.composeapp.generated.resources.cn_local_files_imported
 
 @Composable
 internal actual fun CinemanaDownloadControls() {
@@ -187,8 +189,9 @@ private fun rememberCinemanaStorageRequest(): (() -> Unit) -> Unit {
 private suspend fun prepareCinemanaStorage(context: android.content.Context, location: Uri, onGranted: () -> Unit) {
     CinemanaMediaLibrary.select(context, location)
     CinemanaDownloadDiagnostics.record(context, "storage_granted")
-    LocalProfileFolder.enableForDownloads(context, location)
+    val imported = LocalProfileFolder.enableForDownloads(context, location)
     onGranted()
+    if (imported) NuvioToastController.show(getString(Res.string.cn_local_files_imported))
     // Folder refresh can hash large files. The user action need not wait for it.
     DownloadsPlatformDownloader.refreshCinemanaLibrary(context, verifyBytes = true, importCp = true)
 }

@@ -23,7 +23,7 @@ import kotlinx.coroutines.sync.withLock
 /** One writer for the CP-style local account, with a last readable copy after replacement. */
 internal object LocalProfileFolder {
     private const val STORE = "cn_local_profile_folder"
-    private const val ROOT = "tree_uri"
+    private const val ROOT = "cn_tree_uri"
     private const val ACCOUNT = "account.bin"
     private const val PREVIOUS = "account.bin.bak"
     private const val PENDING = "account.bin.pending"
@@ -73,7 +73,7 @@ internal object LocalProfileFolder {
 
     /** Runs before the repositories open their local state on a fresh install. */
     fun stageAtStartup(context: Context): Boolean =
-        restore(context, CinemanaDocuments(context.contentResolver, CinemanaStorage.location))
+        stageFrom(context, CinemanaDocuments(context.contentResolver, CinemanaStorage.location))
 
     suspend fun attach(context: Context, location: Uri, restore: Boolean): Unit = lock.withLock {
         check(!waitingForRestart) { "Restart before changing the local account" }
@@ -89,7 +89,7 @@ internal object LocalProfileFolder {
         }
         val documents = CinemanaDocuments(resolver, location, readLegacy = restore)
         if (restore) {
-            check(restore(context, documents)) { "No readable local account was found" }
+            check(stageFrom(context, documents)) { "No readable local account was found" }
             waitingForRestart = true
         } else {
             sync(context, documents, replaceAccount = true)
@@ -104,7 +104,7 @@ internal object LocalProfileFolder {
         }
         val documents = CinemanaDocuments(context.contentResolver, location)
         if (!waitingForRestart && LocalProfileFiles.isEmptyProfile(context)) {
-            waitingForRestart = restore(context, documents)
+            waitingForRestart = stageFrom(context, documents)
         }
         initialize(context)
         requestSync()
@@ -113,16 +113,17 @@ internal object LocalProfileFolder {
 
     private fun activeLocation(context: Context): Uri? =
         if (CinemanaStorage.allowed(context)) CinemanaStorage.location
-        else grantedTree(context)?.takeIf { uri ->
+        else settings(context).getString(ROOT, null)?.let(Uri::parse)?.takeIf { uri ->
             context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission && it.isWritePermission }
         }
 
     private fun settings(context: Context): SharedPreferences = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
 
     fun grantedTree(context: Context): Uri? =
-        settings(context).getString(ROOT, null)?.let(Uri::parse)?.takeIf(DocumentsContract::isTreeUri)
+        (settings(context).getString(ROOT, null) ?: settings(context).getString("tree_uri", null))
+            ?.let(Uri::parse)?.takeIf(DocumentsContract::isTreeUri)
 
-    private fun restore(context: Context, documents: CinemanaDocuments): Boolean {
+    private fun stageFrom(context: Context, documents: CinemanaDocuments): Boolean {
         val data = try {
             documents.folder(dataPath, create = false)
         } catch (_: IOException) {

@@ -32,9 +32,10 @@ class LocalProfileArchiveTest {
         assertTrue(progress.edit().putString("watch_progress_payload_2", progressPayload).commit())
         assertTrue(auth.edit().putString("anonymous_user_id", "ci-local-user").putString("session", "not-portable").commit())
 
-        val backup = Uri.fromFile(temporary.newFile("profile.zip"))
+        val backup = Uri.fromFile(temporary.newFile("account.bin"))
         LocalProfileFiles.export(context, backup)
         LocalProfileFiles.verify(context, backup)
+        assertEquals("CNML", java.io.File(checkNotNull(backup.path)).inputStream().use { it.readNBytes(4).decodeToString() })
 
         for (preferences in listOf(profile, progress, auth)) assertTrue(preferences.edit().clear().commit())
         LocalProfileFiles.stageImport(context, backup)
