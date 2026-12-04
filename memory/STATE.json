@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "راجع بناء 47357841307 ثم اختبر رقم البناء نفسه على Android ARM64. تحقق من الاسم بلا رمز، ومسار No Sub، ودمج ASS، واستعادة إيصال المكتبة بعد إنهاء العملية. تحقق من التطبيق على الهاتف بعد مقارنة التوقيع.",
+  "next_step": "بناء 47357841307 وفحص Android 47357452108 نجحا. تحقق من اختبار نفس الحزمة 47360153863 لدمج ASS، ومجلد No Sub، والاسم بلا رمز، ثم قارن شهادة APK مع الهاتف قبل التحديث.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -130,7 +130,7 @@
     "android_latest": {
       "source_sha": "57e1da9e59e85a253dda4a1e3c126ab769ae060c",
       "run_id": 47357841307,
-      "status": "in_progress"
+      "status": "success"
     },
     "android_host_test_run": 47262848518,
     "android_verified_apk": {
@@ -367,11 +367,15 @@
       "rust_run": 47357451865,
       "rust_status": "success",
       "host_run": 47357452108,
-      "status": "ci_pending",
+      "status": "runtime_pending",
       "physical_prior_media_count": 28,
       "physical_prior_receipt_paths_verified": 28,
       "physical_prior_partials": 0,
-      "vtt_hidden_by_default": true
+      "vtt_hidden_by_default": true,
+      "host_status": "success",
+      "artifact_id": 15854037290,
+      "apk_sha256": "b42a68b2355b385ed05ae08f8faf91f27bda59b7ab43656c787199b05bc04cf7",
+      "runtime_run": 47360153863
     }
   }
 }
