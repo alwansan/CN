@@ -152,7 +152,15 @@ impl Pipeline {
         let directory = Self::directory(&work, Path::new("data/cnm_recovery"))?;
         // CP and CN use different recovery schemas, even inside the same tree.
         let directory = if shared { Self::directory(&directory, Path::new("cn"))? } else { directory };
-        let journal = Journal::open_at(directory, shared)?;
+        // Android's FUSE mount can store records but return ENOSYS for flock.
+        // Keep just the coordinator lock on the app-private filesystem.
+        let lock = if let Some(private) = &legacy {
+            fs::create_dir_all(private)?;
+            Some(private.join("shared-workspace.lock"))
+        } else {
+            None
+        };
+        let journal = Journal::open_at(directory, lock.as_deref())?;
         let limits = Limits::default();
         Ok(Self {
             trace: Trace::new(&root),

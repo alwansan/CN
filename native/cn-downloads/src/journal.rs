@@ -29,7 +29,7 @@ pub enum JournalError {
 
 type Result<T> = std::result::Result<T, JournalError>;
 
-/// One coordinator per journal. Keep it in an Android app-private, seekable directory.
+/// One coordinator per journal. The lock can live on a different mount from the records.
 pub struct Journal {
     root: PathBuf,
     directory: File,
@@ -41,19 +41,20 @@ pub struct Journal {
 
 impl Journal {
     pub fn open(root: impl AsRef<Path>) -> Result<Self> {
-        Self::open_at(root, false)
+        Self::open_at(root, None)
     }
 
-    pub(crate) fn open_at(root: impl AsRef<Path>, shared: bool) -> Result<Self> {
+    pub(crate) fn open_at(root: impl AsRef<Path>, external_lock: Option<&Path>) -> Result<Self> {
         let root = root.as_ref();
         fs::create_dir_all(root)?;
         let directory = File::open(root)?;
+        let default_lock = root.join(".journal.lock");
         let lock = OpenOptions::new()
             .read(true)
             .write(true)
             .create(true)
             .truncate(false)
-            .open(root.join(".journal.lock"))?;
+            .open(external_lock.unwrap_or(&default_lock))?;
         FileExt::try_lock_exclusive(&lock)?;
 
         let mut jobs = BTreeMap::new();
@@ -94,7 +95,7 @@ impl Journal {
         let mut journal = Self {
             root: root.to_owned(),
             directory,
-            shared,
+            shared: external_lock.is_some(),
             _lock: lock,
             jobs,
             healthy: true,

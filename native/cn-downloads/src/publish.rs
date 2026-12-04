@@ -106,7 +106,10 @@ fn finalize_verified_stage(staged: &Path, destination: &Path, shared: bool) -> i
             return Ok(());
         }
         let error = io::Error::last_os_error();
-        if !matches!(error.raw_os_error(), Some(libc::ENOSYS) | Some(libc::EINVAL) | Some(libc::EOPNOTSUPP)) {
+        let rename_flags_unsupported = matches!(
+            error.raw_os_error(), Some(libc::ENOSYS) | Some(libc::EINVAL) | Some(libc::EOPNOTSUPP)
+        ) || (shared && error.kind() == io::ErrorKind::PermissionDenied);
+        if !rename_flags_unsupported {
             return Err(error);
         }
     }
