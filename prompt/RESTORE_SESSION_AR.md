@@ -30,4 +30,4 @@
 - CN يستخدم جذر Cinemana فقط، يحافظ على المخرجات القديمة، ويستورد الاسم والصورة من حساب CP دون الكتابة فوقه. [عقد الهيكلة](../docs/RUST_DOWNLOADS_PLAN_AR.md#هيكلة-التخزين-المعتمدة-من-cp) · [سجل الجلسة](../memory/sessions/2026-12-04_cp-storage-contract.md).
 
 ## نقطة المتابعة
-نجح التنزيل الحي على الهاتف في `Download/cn` مع حساب CNML. أثبتنا أن المدخلات داخل `work` ثم اختفت بعد اعتماد MKV. اختبار GitHub [47274896573](https://github.com/alwansan/CN/actions/runs/47274896573) يغطّي الاسترداد بعد إنهاء العملية وإعادة التثبيت. [سجل الجلسة](../memory/sessions/2026-12-04_cp-shared-workspace.md).
+تم تغيير أسماء تنزيلات CN الجديدة لتطابق شكل CP بلا رمز، وتصنيف `(No Sub)` بناءً على مسارات MKV الفعلية. أضيف فلتر VTT مفعّل افتراضيًا وتحسّن اكتشاف SRT وASS ولغاتهما. [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47357841307) · [سجل الجلسة](../memory/sessions/2026-12-04_cp-media-names-and-subtitles.md).

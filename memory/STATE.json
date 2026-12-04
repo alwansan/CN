@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "cp_shared_workspace_verified_on_phone",
+  "phase": "cp_media_names_subtitle_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -27,7 +27,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-04_cp-shared-workspace.md",
+  "latest_session": "memory/sessions/2026-12-04_cp-media-names-and-subtitles.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تنزيل سينمانا حي نجح على هاتف المالك بالحزمة 15811897293. تأكد من نتيجة اختبار الاسترداد 47274896573؛ التحقق من الصورة الأصلية غير مشمول.",
+  "next_step": "راجع بناء 47357841307 ثم اختبر رقم البناء نفسه على Android ARM64. تحقق من الاسم بلا رمز، ومسار No Sub، ودمج ASS، واستعادة إيصال المكتبة بعد إنهاء العملية. تحقق من التطبيق على الهاتف بعد مقارنة التوقيع.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,9 +128,9 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "d9a745515d5053073d86c102ff1989083d41a2f3",
-      "run_id": 47271789631,
-      "status": "success"
+      "source_sha": "57e1da9e59e85a253dda4a1e3c126ab769ae060c",
+      "run_id": 47357841307,
+      "status": "in_progress"
     },
     "android_host_test_run": 47262848518,
     "android_verified_apk": {
@@ -360,6 +360,18 @@
         "recovery_capsules_remaining": 0,
         "account_cnml_version": 3
       }
+    },
+    "cp_media_names_and_subtitles": {
+      "source_sha": "57e1da9e59e85a253dda4a1e3c126ab769ae060c",
+      "build_run": 47357841307,
+      "rust_run": 47357451865,
+      "rust_status": "success",
+      "host_run": 47357452108,
+      "status": "ci_pending",
+      "physical_prior_media_count": 28,
+      "physical_prior_receipt_paths_verified": 28,
+      "physical_prior_partials": 0,
+      "vtt_hidden_by_default": true
     }
   }
 }
