@@ -32,4 +32,4 @@
 ## نقطة المتابعة
 آخر تعديل للمالك: الجذر التلقائي هو `/storage/emulated/0/Download/cn`، والحساب بصيغة CP `CNML` في `work/data/local-account/account.bin`. رابط APK السابق أعلاه يخص مسار Cinemana القديم. تابع أرقام التحقق في `memory/STATE.json`. [سجل الجلسة](../memory/sessions/2026-12-04_download-cn-account-store.md).
 
-[بناء ARM64](https://github.com/alwansan/CN/actions/runs/47268154918) · [فحوص Android](https://github.com/alwansan/CN/actions/runs/47268154965) · [نجاح Rust/JNI](https://github.com/alwansan/CN/actions/runs/47267862613).
+[بناء ARM64](https://github.com/alwansan/CN/actions/runs/47268569162) · [فحوص Android](https://github.com/alwansan/CN/actions/runs/47268569187) · [نجاح Rust/JNI](https://github.com/alwansan/CN/actions/runs/47267862613).

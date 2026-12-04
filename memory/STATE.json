@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق من بناء ARM64 وفحوص Android وRust على فرع التكامل. ثم شغّل اختبار ARM64 على رقم البناء نفسه: إنشاء Download/cn، وحساب CNML، وقراءة .bak بعد إعادة التثبيت، ونشر MKV والسجل.",
+  "next_step": "تابع 47268569162 و47268569187 للمصدر 13d04fd. بعد اكتمال البناء شغّل اختبار الهاتف الافتراضي على رقم بناء APK نفسه، ثم قارن شهادة APK مع هاتف المالك قبل أي تحديث.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,8 +128,8 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "23a9a054843472ca9102acf76eeecb849b475567",
-      "run_id": 47268154918,
+      "source_sha": "13d04fd05fc4a7e97c57cfb8bb88575a419cf652",
+      "run_id": 47268569162,
       "status": "in_progress"
     },
     "android_host_test_run": 47262848518,
@@ -280,9 +280,9 @@
       "state": "ci_pending",
       "phone_old_root": "/storage/emulated/0/Cinemana",
       "phone_previous_retry_reason": "unknown",
-      "source_sha": "23a9a054843472ca9102acf76eeecb849b475567",
-      "android_run": 47268154965,
-      "arm64_build": 47268154918,
+      "source_sha": "13d04fd05fc4a7e97c57cfb8bb88575a419cf652",
+      "android_run": 47268569187,
+      "arm64_build": 47268569162,
       "rust_run": 47267862613,
       "rust_status": "success"
     }
