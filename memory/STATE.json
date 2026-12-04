@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "cp_storage_contract_verified_arm64",
+  "phase": "p11_storage_permission_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -27,7 +27,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-04_cp-storage-contract.md",
+  "latest_session": "memory/sessions/2026-12-04_p11-storage-permission.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تثبيت CN_CP_ARM64_12279bc.apk على الهاتف يدويًا لأن MIUI رفض التثبيت من ADB. اتصال السينمانا من الهاتف جلب 5 جودات وHTTP 206 لـ65536 بايت. بعد التثبيت اختبر الإذن واستعادة صورة CP والتنزيل عبر CN.",
+  "next_step": "تحقق من بناء ARM64 رقم 47262848571، ثم شغّل اختبار Android على رقم الحزمة نفسه. اختبر على الهاتف شاشة السماح الخاصة بـCN وإنشاء /sdcard/Cinemana والتنزيل الحي، بعد مقارنة شهادة APK قبل أي تحديث.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,9 +128,9 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "12279bcbc5f26fd1b9b8055fa7f1e8aaf8f27989",
-      "run_id": 47255434860,
-      "status": "success"
+      "source_sha": "bdabd8925ee09aedc3e864473e1a6a42766cfc3f",
+      "run_id": 47262848571,
+      "status": "pending"
     },
     "android_host_test_run": 47256710941,
     "android_verified_apk": {
@@ -247,6 +247,14 @@
         "media_probe_bytes": 65536,
         "cn_download_and_profile_restore": "pending_install_confirmation"
       }
+    },
+    "p11_storage_permission": {
+      "source_sha": "bdabd8925ee09aedc3e864473e1a6a42766cfc3f",
+      "arm64_build": 47262848571,
+      "host_run": 47262848518,
+      "shared_root": "/sdcard/Cinemana",
+      "physical_phone_settings": "com.android.settings/.Settings$AppManageExternalStorageActivity",
+      "status": "pending"
     }
   }
 }
