@@ -212,8 +212,9 @@ def test_resume(server, directory):
         size if (size := shared_part_size()) >= 512 * 1024 else None
     ))
     assert before < len(server.media)
-    subtitles = shell(f"find {SHARED}/work -name 'subtitle-*.srt' -type f")
-    assert len(subtitles.splitlines()) == 2, subtitles
+    staged_subtitles = shell(f"find {SHARED}/work -name 'subtitle-*.srt' -type f").splitlines()
+    assert len(staged_subtitles) == 2, staged_subtitles
+    work_dir = shlex.quote(str(pathlib.PurePosixPath(staged_subtitles[0]).parent))
     assert not shell(f"find {DATA}/files/Cinemana/work -name 'video.input.part' 2>/dev/null || true")
     print("Video partial and both subtitle files are in Download/cn/work", flush=True)
     shell(f"am force-stop {PACKAGE}")
@@ -253,7 +254,7 @@ def test_resume(server, directory):
         flush=True,
     )
     wait_for("remove temporary video, subtitles and recovery only after the MKV receipt", lambda: (
-        not shell(f"test -d {shlex.quote(str(pathlib.PurePosixPath(subtitles.splitlines()[0]).parent))} && echo still")
+        not shell(f"test -d {work_dir} && echo still")
         and not shell(f"test -f {shlex.quote(capsule)} && echo still")
     ))
     print("CN committed the final shared MKV and cleaned its temporary MP4 and subtitles", flush=True)
