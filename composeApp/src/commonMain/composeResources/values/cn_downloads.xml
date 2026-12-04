@@ -32,7 +32,7 @@
     <string name="cn_download_batch_busy">Another download batch is being prepared.</string>
     <string name="cn_download_start_count">Download selected (%1$d)</string>
     <string name="cn_storage_title">Save your settings and downloads</string>
-    <string name="cn_storage_message">Choose your AlwanCinema or Cinemana folder to save downloads, diagnostics and local account backups. You can browse without this permission.</string>
+    <string name="cn_storage_message">Choose your Cinemana folder to save downloads, diagnostics and local account backups. You can browse without this permission.</string>
     <string name="cn_storage_allow">Allow storage access</string>
     <string name="cn_storage_later">Continue without permission</string>
 </resources>

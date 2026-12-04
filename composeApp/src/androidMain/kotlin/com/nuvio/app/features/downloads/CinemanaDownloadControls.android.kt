@@ -147,7 +147,7 @@ private fun rememberCinemanaFolderPicker(): (() -> Unit) -> Unit {
     }
 }
 
-/** P11.1-style optional first-run prompt, using Android's scoped folder access. */
+/** Optional first-run prompt for the CP storage layout, using Android's scoped folder access. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CinemanaStoragePrompt() {

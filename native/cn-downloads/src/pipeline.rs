@@ -164,6 +164,10 @@ impl Pipeline {
             return Err(PipelineError::InvalidPlan);
         }
         remove_if_exists(&self.root.join(layout.final_mkv()))?;
+        let previous = layout.previous_final_mkv();
+        if previous != layout.final_mkv() {
+            remove_if_exists(&self.root.join(previous))?;
+        }
         let work = self.root.join(layout.partial(Task::Video));
         let work = work.parent().ok_or(PipelineError::InvalidPlan)?;
         match fs::remove_dir_all(work) {
@@ -205,7 +209,13 @@ impl Pipeline {
         let work = self.root.join(Layout::new(&spec).partial(Task::Video));
         let work = work.parent().ok_or(PipelineError::InvalidPlan)?.to_path_buf();
         fs::create_dir_all(&work)?;
-        let final_relative = Layout::new(&spec).final_mkv();
+        let layout = Layout::new(&spec);
+        let previous = layout.previous_final_mkv();
+        let final_relative = if self.root.join(&previous).is_file() {
+            previous
+        } else {
+            layout.final_mkv()
+        };
         let final_path = self.root.join(&final_relative);
         fs::create_dir_all(final_path.parent().ok_or(PipelineError::InvalidPlan)?)?;
         let awaiting_publish = self.journal()?.job(&token).is_some_and(|job| {

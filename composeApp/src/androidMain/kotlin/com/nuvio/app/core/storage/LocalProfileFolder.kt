@@ -75,10 +75,13 @@ internal object LocalProfileFolder {
         resolver.takePersistableUriPermission(
             tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
         )
-        val folder = backupFolder(resolver, tree, create = !restore)
         if (restore) {
-            val legacy = CinemanaDocuments(resolver, tree).find(folder, "nuvio-state.zip")
-            val candidates = backups(resolver, tree, folder) + listOfNotNull(legacy)
+            val documents = CinemanaDocuments(resolver, tree)
+            val data = documents.folder(listOf("work", "data"), create = false)
+            val account = documents.find(data, "local-account")?.takeIf { it.mime == Document.MIME_TYPE_DIR }
+            // CN kept account backups beside the library index before adopting CP's account directory.
+            val candidates = account?.let { backups(resolver, tree, it.uri) }.orEmpty() +
+                backups(resolver, tree, data)
             val recovered = candidates.any { backup ->
                 try {
                     LocalProfileFiles.stageImport(context, backup.uri)
@@ -91,7 +94,7 @@ internal object LocalProfileFolder {
             if (!recovered) throw IOException("No valid local profile backup in this folder")
             waitingForRestart = true
         } else {
-            saveVerified(context, tree, folder)
+            saveVerified(context, tree, backupFolder(resolver, tree, create = true))
         }
         check(settings(context).edit().putString(ROOT, tree.toString()).putBoolean(FOLLOW_DOWNLOADS, false).commit()) {
             "Unable to save folder permission"
@@ -117,7 +120,7 @@ internal object LocalProfileFolder {
         settings(context).getString(ROOT, null)?.let(Uri::parse)
 
     private fun backupFolder(resolver: ContentResolver, tree: Uri, create: Boolean): Uri =
-        CinemanaDocuments(resolver, tree).folder(listOf("work", "data"), create)
+        CinemanaDocuments(resolver, tree).folder(listOf("work", "data", "local-account"), create)
 
     private fun saveVerified(context: Context, tree: Uri, folder: Uri) {
         val resolver = context.contentResolver

@@ -413,7 +413,7 @@ def write_cp_fixture(directory, output, shared):
 
 
 def verify_saf_restore(directory, output, apk, server):
-    folder_name = "AlwanCinema"
+    folder_name = "Cinemana"
     shared = f"/sdcard/Documents/{folder_name}"
     downloads = f"{DATA}/shared_prefs/nuvio_downloads.xml"
     watch = f"{DATA}/shared_prefs/nuvio_watch_progress.xml"
@@ -436,10 +436,10 @@ def verify_saf_restore(directory, output, apk, server):
         f"find {shared}/work/data/cn_library -name '*.json' 2>/dev/null || true",
     ))
     wait_for("public storage diagnostics", lambda: shell(
-        f"grep storage_granted {shared}/work/logs/download-events.log 2>/dev/null || true",
+        f"grep storage_granted {shared}/work/log/download-events.log 2>/dev/null || true",
     ))
     wait_for("automatic local account backup", lambda: shell(
-        f"find {shared}/work/data -name 'cn-profile-*.zip' 2>/dev/null || true",
+        f"find {shared}/work/data/local-account -name 'cn-profile-*.zip' 2>/dev/null || true",
     ))
 
     assert "Success" in adb("uninstall", PACKAGE)
@@ -480,7 +480,7 @@ def verify_saf_restore(directory, output, apk, server):
     write_private_json(directory, record, task)
     launch()
     wait_for("public HTTP failure diagnostics before any MKV is produced", lambda: shell(
-        f"grep -E 'transfer_failed_http_418' {shared}/work/logs/download-events.log 2>/dev/null || true",
+        f"grep -E 'transfer_failed_http_418' {shared}/work/log/download-events.log 2>/dev/null || true",
     ))
     print("Failed HTTP transfer wrote its reason to the chosen folder", flush=True)
 

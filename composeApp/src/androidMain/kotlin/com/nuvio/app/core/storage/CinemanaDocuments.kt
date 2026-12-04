@@ -13,18 +13,11 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
     fun folder(parts: List<String>, create: Boolean): Uri =
         parts.fold(mediaRoot(create)) { parent, part -> directory(parent, part, create) }
 
-    fun logFolder(): Uri {
-        val root = mediaRoot(create = true)
-        val work = directory(root, "work", create = true)
-        return directory(work, if (name(root) == "AlwanCinema") "logs" else "log", create = true)
-    }
+    fun logFolder(): Uri = folder(listOf("work", "log"), create = true)
 
     private fun mediaRoot(create: Boolean): Uri {
         val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        if (name(root) in rootNames) return root
-        // Keep an existing CN/CP root; recognize P11.1 without moving its files.
-        val existing = rootNames.firstOrNull { find(root, it)?.mime == Document.MIME_TYPE_DIR }
-        return directory(root, existing ?: rootNames.first(), create)
+        return if (name(root) == ROOT_NAME) root else directory(root, ROOT_NAME, create)
     }
 
     fun find(folder: Uri, name: String): Child? {
@@ -78,7 +71,7 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
     }
 
     companion object {
-        private val rootNames = listOf("Cinemana", "AlwanCinema")
+        private const val ROOT_NAME = "Cinemana"
 
         fun validComponent(value: String): Boolean = value.isNotBlank() && value != "." && value != ".." &&
             !value.any { it == '/' || it == '\\' || it.isISOControl() }

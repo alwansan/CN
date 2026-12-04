@@ -87,7 +87,7 @@ async fn run_case(fail_subtitle_once: bool) {
         Ok(())
     }, || Ok(())).await.unwrap();
     assert!(completed.path.is_file());
-    assert!(completed.relative_path.starts_with("Fixture Series/Season 2"));
+    assert!(completed.relative_path.starts_with("Fixture Series/Season 2 Fixture Series"));
     let retry_work = library.join("work").join(input().spec.identity.token());
     assert!(!retry_work.exists());
     std::fs::create_dir_all(&retry_work).unwrap();

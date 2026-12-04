@@ -17,7 +17,8 @@ fn sanitizes_paths_and_persists_library_outside_the_new_app_data() {
     let layout = Layout::new(&spec);
     let path = layout.final_mkv();
     assert!(!path.to_string_lossy().starts_with('.'));
-    assert!(path.to_string_lossy().contains("/Season 2/"));
+    let work = path.components().next().unwrap().as_os_str().to_string_lossy();
+    assert!(path.to_string_lossy().contains(&format!("/Season 2 {work}/")));
     assert!(layout.partial(Task::Mux).starts_with("work"));
     assert!(layout.recovery().starts_with("work/data/cnm_recovery"));
     let absolute = shared.path().join(&path);

@@ -27,13 +27,26 @@ impl<'a> Layout<'a> {
     }
 
     pub fn final_mkv(&self) -> PathBuf {
+        self.output_path(false)
+    }
+
+    pub(crate) fn previous_final_mkv(&self) -> PathBuf {
+        self.output_path(true)
+    }
+
+    fn output_path(&self, old_season_name: bool) -> PathBuf {
         let mut series = clean_component(&self.spec.title);
         if series.eq_ignore_ascii_case("work") {
             series.push_str(" (Cinemana)");
         }
         let mut folder = PathBuf::from(&series);
         if let Some(season) = self.spec.season {
-            folder.push(format!("Season {season}"));
+            let season_name = if old_season_name {
+                format!("Season {season}")
+            } else {
+                format!("Season {season} {series}")
+            };
+            folder.push(season_name);
         }
         let order = match (self.spec.season, self.spec.episode) {
             (Some(season), Some(episode)) => format!(" S{season:02} E{episode:02}"),
