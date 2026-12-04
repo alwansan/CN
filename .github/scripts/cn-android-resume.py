@@ -549,8 +549,10 @@ def verify_shared_storage_restore(directory, output, apk, server):
 def test_live_cinemana_player():
     # The clean test device ships with the embedded provider only.
     assert not shell("pm path com.termux || true")
-    shell(f"am force-stop {PACKAGE}")
-    wait_for("the previous app process to stop", lambda: not shell(f"pidof {PACKAGE} || true"), seconds=12)
+    require_fixture_root()
+    assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
+    with tempfile.TemporaryDirectory(prefix="cn-player-fixture-") as storage:
+        seed_local_profile(pathlib.Path(storage))
     deep_link = shlex.quote("nuvio://meta?type=movie&id=alwan.cinemana%3A101909")
     result = shell(f"am start -W -a android.intent.action.VIEW -d {deep_link} -p {PACKAGE}")
     assert "Status: ok" in result, result
