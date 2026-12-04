@@ -2,6 +2,7 @@ package com.nuvio.app.features.downloads
 
 import android.content.Context
 import android.content.Intent
+import android.provider.DocumentsContract
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -179,6 +180,14 @@ internal actual object DownloadsPlatformDownloader {
 
     actual fun openDownloadsDirectory(): Boolean {
         val context = appContext ?: return false
+        if (CinemanaStorage.allowed(context) && CinemanaStorage.root.isDirectory) {
+            val root = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download/cn")
+            val view = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(root, DocumentsContract.Document.MIME_TYPE_DIR)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (runCatching { context.startActivity(view) }.isSuccess) return true
+        }
         val downloadsDir = File(context.filesDir, "downloads").apply { mkdirs() }
         val uri = runCatching {
             FileProvider.getUriForFile(

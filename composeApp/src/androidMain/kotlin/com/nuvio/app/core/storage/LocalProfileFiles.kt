@@ -128,8 +128,10 @@ internal object LocalProfileFiles {
         val entries = account.preferences()
         val userId = entries["nuvio_auth"]?.let { readPreferences("nuvio_auth", it)["anonymous_user_id"] }
         val currentId = context.getSharedPreferences("nuvio_auth", Context.MODE_PRIVATE).getString("anonymous_user_id", null)
-        return userId != null && userId == currentId ||
-            entries.isEmpty() && cpData(context).baseFile.exists()
+        if (userId != null) return userId == currentId
+        return entries.isEmpty() && runCatching {
+            cpData(context).openRead().use(CpLocalAccount::read).encode().contentEquals(account.encode())
+        }.getOrDefault(false)
     }
 
     private fun activeProfile(context: Context): NuvioProfile? = runCatching {
