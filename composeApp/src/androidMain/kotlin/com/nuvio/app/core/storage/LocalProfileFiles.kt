@@ -10,6 +10,8 @@ import java.io.InputStream
 import com.nuvio.app.features.profiles.NuvioProfile
 import java.util.UUID
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -51,7 +53,7 @@ internal object LocalProfileFiles {
         if (startupChecked) return
         val archive = pending(context)
         val account = if (archive.baseFile.exists()) archive.openRead().use(CpLocalAccount::read)
-            else legacyPending(context).openRead().use { CpLocalAccount("حسابي").withPreferences(readLegacyArchive(it)) }
+            else legacyPending(context).openRead().use(::legacyAccount)
         val entries = preferenceEntries(account)
         val base = account.withPreferences(emptyMap())
         writeAtomic(cpData(context), base.encode())
@@ -102,7 +104,13 @@ internal object LocalProfileFiles {
         val entries = linkedMapOf<String, ByteArray>()
         for (name in preferenceNames) {
             val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE).all
-            val selected = if (name == "nuvio_auth") prefs.filterKeys { it == "anonymous_user_id" } else prefs
+            val selected = when (name) {
+                "nuvio_auth" -> prefs.filterKeys { it == "anonymous_user_id" }
+                "nuvio_watch_progress" -> prefs.mapValues { (_, value) ->
+                    if (value is String) withoutPlaybackLinks(value) else value
+                }
+                else -> prefs
+            }
             if (selected.isNotEmpty()) entries[name] = preferencesXml(selected)
         }
         require(entries.containsKey("nuvio_profile_cache")) { "Local profile is not initialized" }
@@ -204,17 +212,28 @@ internal object LocalProfileFiles {
         return bytes.toByteArray()
     }
 
+    private fun withoutPlaybackLinks(value: String): String {
+        val objectValue = runCatching { Json.parseToJsonElement(value).jsonObject }.getOrNull() ?: return value
+        val entries = objectValue["entries"] as? JsonArray ?: return value
+        if (entries.none { it is JsonObject && "lastSourceUrl" in it }) return value
+        return JsonObject(objectValue + ("entries" to JsonArray(entries.map {
+            if (it is JsonObject) JsonObject(it - "lastSourceUrl") else it
+        }))).toString()
+    }
+
     private fun readImport(context: Context, uri: Uri): CpLocalAccount =
         checkNotNull(context.contentResolver.openInputStream(uri)).buffered().use { input ->
             input.mark(4)
             val legacy = input.read() == 'P'.code && input.read() == 'K'.code
             input.reset()
-            if (legacy) {
-                val entries = readLegacyArchive(input).toMutableMap()
-                val avatar = entries.remove(CP_AVATAR_ENTRY) ?: byteArrayOf()
-                CpLocalAccount("حسابي", avatar).withPreferences(entries)
-            } else CpLocalAccount.read(input)
+            if (legacy) legacyAccount(input) else CpLocalAccount.read(input)
         }
+
+    private fun legacyAccount(input: InputStream): CpLocalAccount {
+        val entries = readLegacyArchive(input).toMutableMap()
+        val avatar = entries.remove(CP_AVATAR_ENTRY) ?: byteArrayOf()
+        return CpLocalAccount("حسابي", avatar).withPreferences(entries)
+    }
 
     private fun writeAtomic(file: AtomicFile, bytes: ByteArray) {
         val output = file.startWrite()
