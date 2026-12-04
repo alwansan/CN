@@ -48,6 +48,17 @@ def wait_for(description, predicate, seconds=100):
     raise AssertionError(f"Timed out: {description}")
 
 
+def force_stop():
+    # A pending WorkManager SystemJobService bind can race with the first stop.
+    # Keep the package stopped until the background launch has settled.
+    for _ in range(4):
+        shell(f"am force-stop --user 0 {PACKAGE}")
+        time.sleep(0.5)
+        if not shell(f"pidof {PACKAGE} || true"):
+            return
+    raise AssertionError(f"Android restarted CN while force-stopping: {shell(f'pidof {PACKAGE} || true')}")
+
+
 class MediaFixture(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_args):
         pass
@@ -64,6 +75,7 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
             return
         if self.path == "/failure":
             self.send_error(418)
+            self.server.failure_requested.set()
             return
         if self.path != "/media.mp4":
             self.send_error(404)
@@ -139,9 +151,9 @@ def require_fixture_root():
     assert shell("id -u") == "0", "Fixture seeding requires a disposable Android runtime with root adb"
 
 
-def seed_task(directory, port):
-    shell(f"am force-stop {PACKAGE}")
-    relative = hashlib.sha256(MOVIE_NAME.encode()).hexdigest() + ".json"
+def seed_task(directory, port, file_name=MOVIE_NAME, job_id=8137):
+    force_stop()
+    relative = hashlib.sha256(file_name.encode()).hexdigest() + ".json"
     record = f"{DATA}/files/download-transfers/{relative}"
     task = {
         "item": {
@@ -172,14 +184,14 @@ def seed_task(directory, port):
                 "subtitleFormat": "ass",
                 "url": f"http://127.0.0.1:{port}/subtitle.ass",
             }],
-            "fileName": MOVIE_NAME,
+            "fileName": file_name,
             "status": "Downloading",
             "createdAtEpochMs": 1000,
             "updatedAtEpochMs": 1000,
             "cinemanaVariantKey": "cn-arm64-720p",
             "cinemanaProfile": 1,
         },
-        "jobId": 8137,
+        "jobId": job_id,
         "generation": "8b7aa193-f6ec-4eab-8960-07dc02d60716",
     }
     write_private_json(directory, record, task)
@@ -223,10 +235,9 @@ def test_resume(server, directory):
     work_dir = shlex.quote(str(pathlib.PurePosixPath(staged_subtitles[0]).parent))
     assert not shell(f"find {DATA}/files/Cinemana/work -name 'video.input.part' 2>/dev/null || true")
     print("Video partial and both subtitle files are in Download/cn/work", flush=True)
-    shell(f"am force-stop {PACKAGE}")
+    force_stop()
     capsule, = shell(f"find {RECOVERY} -maxdepth 1 -name '*.json' -type f").splitlines()
     journal = json.loads(shell(f"cat {shlex.quote(capsule)}"))
-    wait_for("Android to finish force stopping the APK", lambda: not shell(f"pidof {PACKAGE} || true"), seconds=12)
     retained = shared_part_size()
     assert before <= retained < len(server.media), (before, retained)
     print(f"Android force stop retained {retained} partial bytes", flush=True)
@@ -301,7 +312,7 @@ def verify_no_sub(directory, port):
 
 def recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal):
     # Recreate a process death after the rename and before the library receipt.
-    shell(f"am force-stop {PACKAGE}")
+    force_stop()
     capsule_arg = shlex.quote(capsule)
     receipt = {"bytes": output.stat().st_size, "sha256": hashlib.sha256(output.read_bytes()).hexdigest()}
     journal["mux"] = {"Prepared": {"attempt": journal["next_attempt"] - 1, "receipt": receipt}}
@@ -527,11 +538,10 @@ def verify_shared_storage_restore(directory, output, apk, server):
     assert "46000" in payload and "alwan.cinemana:800102" not in payload
     print("Reinstall and a new permission restored CN media, verified CP media and 46000ms of watch progress", flush=True)
 
-    # A failed request must produce a diagnostic even with no MKV to publish.
-    shell(f"am force-stop {PACKAGE}")
+    # A failed request needs its own scheduler identity after importing completed jobs.
     port = server.server_address[1]
     adb("reverse", f"tcp:{port}", f"tcp:{port}")
-    record = seed_task(directory, port)
+    record = seed_task(directory, port, file_name="cn-arm64-failure.mp4", job_id=8138)
     task = json.loads(shell(f"cat {record}"))
     task["item"]["id"] = "android-arm64-http-failure"
     task["item"]["parentMetaId"] = "alwan.cinemana:800199"
@@ -540,6 +550,7 @@ def verify_shared_storage_restore(directory, output, apk, server):
     task["item"]["sourceSubtitles"] = []
     write_private_json(directory, record, task)
     launch()
+    wait_for("the failing transfer to reach its HTTP fixture", server.failure_requested.is_set, seconds=100)
     wait_for("public HTTP failure diagnostics before any MKV is produced", lambda: shell(
         f"grep -E 'transfer_failed_http_418' {shared}/work/log/download-events.log 2>/dev/null || true",
     ))
@@ -602,6 +613,7 @@ def main():
             run("ffmpeg", "-v", "error", "-i", str(srt), str(ass))
             server.ass = ass.read_bytes()
             server.offsets = []
+            server.failure_requested = threading.Event()
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()
             try:
