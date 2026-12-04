@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق من بناء 47444899736 واختبارات Android 47444899839، ثم راجع إعداد «واجهة سينمانا»، عرض البنر والمجموعات، والرجوع إلى تنسيق Nuvio على الحزمة المطابقة.",
+  "next_step": "حزمة واجهة سينمانا 15901391205 جاهزة. فحص الواجهة الأول توقف في ترجمة كود الاختبار، ثم صُحّح في 5c5838f؛ تابع فحص 47447497615 ومطابقة APK على الهاتف.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -453,9 +453,9 @@
   },
   "cinemana_home_layout": {
     "source_sha": "31a18a3bdd8494445e3af54f16e888879055f64a",
-    "status": "ci_pending",
+    "status": "apk_built_android_test_retry",
     "android_build_run": 47444899736,
-    "android_host_run": 47444899839,
+    "android_host_run": 47447497615,
     "cp_reference": "c68c0d80722765409f8544d499938a656217967b",
     "cl_reference": "https://github.com/alwansan/CL/tree/main/imgs",
     "live_contract": {
@@ -467,6 +467,10 @@
       "first_group_more_titles": 33
     },
     "node_tests_passed": 49,
-    "device_visual_check": null
+    "device_visual_check": null,
+    "android_build_status": "success",
+    "apk_artifact_id": 15901391205,
+    "apk_sha256": "ed7579f421e83c2dc380f660da9b6b086276debb61ed9cf604ce2c157eb040ef",
+    "android_host_source_sha": "5c5838fa23a01a51a3a24a14429feb9b74d6bc7e"
   }
 }
