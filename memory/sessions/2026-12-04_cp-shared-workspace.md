@@ -11,3 +11,5 @@
 - اختبار إضافي في مجلد مؤقت على الهاتف: نجح fsync للملف والمجلد، نجحت renameat2 بلا استبدال عند عدم وجود الوجهة ورفضت وجهة موجودة بـEEXIST. أعاد flock ‏ENOSYS في الفحصين. [البناء الأخير](https://github.com/alwansan/CN/actions/runs/47271789631) و[Rust/JNI](https://github.com/alwansan/CN/actions/runs/47271789888) على `d9a7455` يتضمنان القفل الخاص.
 
 - صدرت [حزمة ARM64 ‏15811897293](https://github.com/alwansan/CN/actions/runs/47271789631/artifacts/15811897293) من `d9a7455`، ونجح Rust وAndroid host. [الاختبار الفعلي للحزمة نفسها](https://github.com/alwansan/CN/actions/runs/47273732431) يراقب الملفات داخل work ويختبر التنظيف والاسترداد.
+
+- أول تشغيل 47273732431 توقف قبل اختبار التطبيق: احتاجت خطوة تجهيز حساب الحاوية إلى تشغيل adb root قبلها. صححت ترتيب الإعداد في fixture فقط وأعدت اختبار الحزمة نفسها في [47274038942](https://github.com/alwansan/CN/actions/runs/47274038942). وصل الهاتف عبر ADB ولم يكن CN مثبّتًا عند الفحص. حفظنا APK المطابق في `Download/ADM/c/cn/CN_ARM64_Work_d9a7455.apk`، ورفض MIUI تثبيت ADB بـ`INSTALL_FAILED_USER_RESTRICTED`؛ يحتاج تأكيدًا يدويًا.
