@@ -31,4 +31,8 @@
     <string name="cn_download_retry_failed">إعادة محاولة الحلقات المتعذّرة</string>
     <string name="cn_download_batch_busy">يجري تجهيز دفعة تنزيل أخرى.</string>
     <string name="cn_download_start_count">تنزيل المحدد (%1$d)</string>
+    <string name="cn_storage_title">حفظ بياناتك وتنزيلاتك</string>
+    <string name="cn_storage_message">اختر مجلد AlwanCinema أو Cinemana لحفظ التنزيلات والسجلات ونسخ الحساب المحلي. يمكنك التصفح دون الإذن.</string>
+    <string name="cn_storage_allow">السماح بالوصول إلى التخزين</string>
+    <string name="cn_storage_later">المتابعة دون منح الإذن</string>
 </resources>

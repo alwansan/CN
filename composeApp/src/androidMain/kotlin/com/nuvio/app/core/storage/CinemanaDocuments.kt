@@ -12,7 +12,11 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
 
     fun folder(parts: List<String>, create: Boolean): Uri {
         val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        var current = if (name(root) == "Cinemana") root else directory(root, "Cinemana", create)
+        var current = if (name(root) in rootNames) root else {
+            // Keep an existing CN/CP root; recognize P11.1 without moving its files.
+            val existing = rootNames.firstOrNull { find(root, it)?.mime == Document.MIME_TYPE_DIR }
+            directory(root, existing ?: rootNames.first(), create)
+        }
         for (part in parts) current = directory(current, part, create)
         return current
     }
@@ -68,6 +72,8 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
     }
 
     companion object {
+        private val rootNames = listOf("Cinemana", "AlwanCinema")
+
         fun validComponent(value: String): Boolean = value.isNotBlank() && value != "." && value != ".." &&
             !value.any { it == '/' || it == '\\' || it.isISOControl() }
     }

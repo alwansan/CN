@@ -27,6 +27,7 @@ import com.nuvio.app.features.collection.CollectionMobileSettingsStorage
 import com.nuvio.app.features.collection.CollectionStorage
 import com.nuvio.app.features.debrid.DebridSettingsStorage
 import com.nuvio.app.features.downloads.DownloadsLiveStatusPlatform
+import com.nuvio.app.features.downloads.CinemanaStoragePrompt
 import com.nuvio.app.features.downloads.DownloadsPlatformDownloader
 import com.nuvio.app.features.downloads.DownloadsStorage
 import com.nuvio.app.features.library.LibraryDisplaySettingsStorage
@@ -184,6 +185,7 @@ open class MainActivity : AppCompatActivity() {
         setContent {
             DownloadsPlatformDownloader.RestoreCinemanaDownloads(verifyBytes = restoredAccount)
             App()
+            CinemanaStoragePrompt()
         }
     }
 

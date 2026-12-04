@@ -46,6 +46,7 @@ internal object LocalProfileFolder {
                 app.getSharedPreferences(name, Context.MODE_PRIVATE)
                     .registerOnSharedPreferenceChangeListener(onChange)
             }
+            changes.trySend(Unit)
             for (change in changes) {
                 delay(8_000L)
                 changes.tryReceive()
@@ -75,7 +76,9 @@ internal object LocalProfileFolder {
         )
         val folder = backupFolder(resolver, tree, create = !restore)
         if (restore) {
-            val recovered = backups(resolver, tree, folder).any { backup ->
+            val legacy = CinemanaDocuments(resolver, tree).find(folder, "nuvio-state.zip")
+            val candidates = backups(resolver, tree, folder) + listOfNotNull(legacy)
+            val recovered = candidates.any { backup ->
                 try {
                     LocalProfileFiles.stageImport(context, backup.uri)
                     true
@@ -92,6 +95,13 @@ internal object LocalProfileFolder {
         check(settings(context).edit().putString(ROOT, tree.toString()).commit()) {
             "Unable to save folder permission"
         }
+        initialize(context)
+    }
+
+    /** A folder grant can also keep local account data, unless the user chose a separate backup folder. */
+    suspend fun enableForDownloads(context: Context, tree: Uri) = lock.withLock {
+        if (waitingForRestart || grantedTree(context) != null) return@withLock
+        check(settings(context).edit().putString(ROOT, tree.toString()).commit())
         initialize(context)
     }
 
