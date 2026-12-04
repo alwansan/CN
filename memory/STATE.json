@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "download_cn_account_store_validation",
+  "phase": "download_cn_account_verified_private_publish_followup",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "الـAPK من 13d04fd مثبت على الهاتف. تحققنا من Download/cn وCNML v3 وaccount.bin.bak وسجل الإذن. تابع اختبار GitHub 47269778685 والتنزيل الحي من الهاتف.",
+  "next_step": "نجح Android في إثبات Download/cn وحساب CNML والاسترداد من bak. الهاتف أثبت نفس المسار والملفين والسجل لكن فشل تنزيله قبل مرحلة MKV بـ transfer_retry_storage. تحقق من بناء 47270346786 واختباره على رقم البناء نفسه؛ لا تَعُدّ سبب خطأ الهاتف مؤكدًا قبل تجربة التنزيل.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,25 +128,25 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "13d04fd05fc4a7e97c57cfb8bb88575a419cf652",
-      "run_id": 47268569162,
-      "status": "success"
+      "source_sha": "61a9e7dfc6500c5e5efa816a28fac8ddd816ff9c",
+      "run_id": 47270346786,
+      "status": "in_progress"
     },
     "android_host_test_run": 47262848518,
     "android_verified_apk": {
+      "source_sha": "13d04fd05fc4a7e97c57cfb8bb88575a419cf652",
+      "run_id": 47268569162,
+      "job_id": 144825382037,
+      "artifact_id": 15810792038,
       "file": "CN_Cinemana_arm64.apk",
-      "status": "success",
-      "source_sha": "bdabd8925ee09aedc3e864473e1a6a42766cfc3f",
-      "run_id": 47262848571,
-      "artifact_id": 15808052353,
-      "job_id": 144806617679,
       "abi": "arm64-v8a",
-      "apk_sha256": "c8c443d88dbc5d6662923ab5985be16418f43fa8a0e3c073872cb279e4d0ce0d",
+      "status": "success",
+      "apk_sha256": "dcd80a2256fd0632bf4fb9768eeb3f9a81f2a827fc7e2f22590ce9b493ad66fe",
+      "apk_certificate_sha256": "d857ec8710d2eb8dcee3ef1a0027ca7acd1dbdcced97995194ac4a48adf9c8b6",
       "apk_signature_verified": true,
-      "apk_certificate_sha256": "1ed2d786055d2029ca10d213170b4f94f774db4d3f101cc152cbad2173141c0d",
-      "artifact_zip_bytes": 67995380,
-      "artifact_zip_sha256": "11ef4fb6225a1a7179c5a76d9459650a1a0250de78118ff126258e10285ffb1a",
-      "artifact_expires_at": "2026-12-18T04:11:10Z"
+      "artifact_zip_sha256": "35ce7d1167cccf8b65b23198647fa681ab7c1ba0838c8496ef2361c178f21401",
+      "artifact_zip_bytes": 67996379,
+      "artifact_expires_at": "2026-12-18T04:51:44Z"
     },
     "android_runtime_smoke": {
       "source_run_id": 47207159700,
@@ -277,7 +277,7 @@
       "previous": "work/data/local-account/account.bin.bak",
       "format": "CNML v3",
       "cp_reference": "c68c0d80722765409f8544d499938a656217967b",
-      "state": "runtime_pending",
+      "state": "ci_pass_phone_storage_pass_live_download_pending",
       "phone_old_root": "/storage/emulated/0/Cinemana",
       "phone_previous_retry_reason": "unknown",
       "source_sha": "13d04fd05fc4a7e97c57cfb8bb88575a419cf652",
@@ -299,8 +299,19 @@
         "previous_account_observed": true,
         "log_storage_granted": true,
         "new_zip_files": 0,
-        "new_mkv_files": 0
-      }
+        "new_mkv_files": 0,
+        "live_transfer": "transfer_retry_storage"
+      },
+      "runtime_job": 144829318708,
+      "automatic_backup_restore_verified": true
+    },
+    "android_private_publication": {
+      "source_sha": "61a9e7dfc6500c5e5efa816a28fac8ddd816ff9c",
+      "rust_run": 47270346905,
+      "build_run": 47270346786,
+      "live_failure": "transfer_retry_storage",
+      "cause_status": "unconfirmed",
+      "status": "ci_pending"
     }
   }
 }
