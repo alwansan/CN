@@ -225,7 +225,7 @@ def test_resume(server, directory):
     shell(f"am force-stop {PACKAGE}")
     capsule, = shell(f"find {RECOVERY} -maxdepth 1 -name '*.json' -type f").splitlines()
     journal = json.loads(shell(f"cat {shlex.quote(capsule)}"))
-    assert not shell(f"pidof {PACKAGE} || true"), "Force stop did not terminate the APK process"
+    wait_for("Android to finish force stopping the APK", lambda: not shell(f"pidof {PACKAGE} || true"), seconds=12)
     retained = shared_part_size()
     assert before <= retained < len(server.media), (before, retained)
     print(f"Android force stop retained {retained} partial bytes", flush=True)
