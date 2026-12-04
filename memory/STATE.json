@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "الحزمة 15860511098 موقّعة بشهادة مختلفة عن fd2191f المثبّتة؛ لا تحذف بيانات الهاتف. تحقق من إعادة فحص المشغّل والتحميل في 47375021189؛ محاولة 47373273272 توقفت عند انتظار إيقاف عملية Android قبل الوصول إلى المشغّل.",
+  "next_step": "APK 14edf0f مثبّت على الهاتف؛ سجل المشغّل أعاد مسارين للشعوذة وTermux متوقف. تحقّق بصريًا من اختيار المسارين ومن عرض ASS في جوجو أو ناروتو. اختبار التحميل والاستعادة نجح على Android 15؛ مشغّل GitHub لم يصل إلى سيرفر سينمانا.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -386,13 +386,13 @@
     },
     "embedded_c2_subtitle_parity": {
       "reference_c2": "fc5722c39ea5a5e4bcd144db1ecaaa0d42a46671",
-      "phone_installed_source": "fd2191fc5d561cc86b6ce6448badf308f5c33ec3",
+      "phone_installed_source": "14edf0fe4383bc09b426eb759191acc9458184e2",
       "live_verified_ids": [
         101909,
         3072530,
         5785
       ],
-      "status": "signed_apk_player_run_pending",
+      "status": "phone_embedded_lookup_success",
       "source_sha": "14edf0fe4383bc09b426eb759191acc9458184e2",
       "build_run": 47370714543,
       "host_run": 47370936536,
@@ -439,7 +439,16 @@
         "run": 47373273272,
         "status": "force_stop_timeout_before_player_test"
       },
-      "phone_upgrade_status": "blocked_mismatched_signatures"
+      "phone_upgrade_status": "new_apk_installed_observed",
+      "phone_playback": {
+        "cinemana_id": 101909,
+        "standalone_c2_reachable": false,
+        "embedded_subtitle_count": 2,
+        "player_rail_observed": false
+      },
+      "runtime_download_status": "success",
+      "runtime_live_player_status": "blocked_runner_network",
+      "apk_path": "/storage/emulated/0/Download/ADM/c/cn/CN_ARM64_Embedded_C2_14edf0f.apk"
     }
   }
 }
