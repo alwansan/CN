@@ -2,7 +2,7 @@
   "schema_version": 1,
   "repository": "alwansan/CN",
   "branch": "integration/nuvio-initial",
-  "updated_on": "2026-12-03",
+  "updated_on": "2026-12-04",
   "timezone": "Asia/Baghdad",
   "phase": "embedded_c2_subtitle_parity_validation",
   "upstream": {
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "حزمة 15857671501 وفحص طلب الترجمات على Android نجحا. يجري اختبار ARM64 رقم 47368371970؛ تحقق داخل المشغّل على الهاتف مع المدمجة وحدها بعد تثبيت الحزمة.",
+  "next_step": "الحزمة fd2191f أعادت مسارًا واحدًا على الهاتف بدون C2؛ أصلح 1463009 قطع مدخل بصمة الترجمة عند NUL، وأصلح 15e5183 رابط الشعار المدمج. تابع بناء 47369693713 وفحص 47369693635، ثم اختبار ARM64 للحزمة نفسها ومقارنة توقيعها قبل ترقية الهاتف.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,9 +128,9 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "fd2191fc5d561cc86b6ce6448badf308f5c33ec3",
-      "run_id": 47365361579,
-      "status": "success"
+      "source_sha": "15e5183afb12ff9e94da13f43ca3634c3d4476b2",
+      "run_id": 47369693713,
+      "status": "in_progress"
     },
     "android_host_test_run": 47262848518,
     "android_verified_apk": {
@@ -386,16 +386,16 @@
     },
     "embedded_c2_subtitle_parity": {
       "reference_c2": "fc5722c39ea5a5e4bcd144db1ecaaa0d42a46671",
-      "phone_installed_source": "57e1da9e59e85a253dda4a1e3c126ab769ae060c",
+      "phone_installed_source": "fd2191fc5d561cc86b6ce6448badf308f5c33ec3",
       "live_verified_ids": [
         101909,
         3072530,
         5785
       ],
-      "status": "runtime_pending",
-      "source_sha": "fd2191fc5d561cc86b6ce6448badf308f5c33ec3",
-      "build_run": 47365361579,
-      "host_run": 47365361984,
+      "status": "quickjs_fix_ci_pending",
+      "source_sha": "15e5183afb12ff9e94da13f43ca3634c3d4476b2",
+      "build_run": 47369693713,
+      "host_run": 47369693635,
       "js_tests_passed": 48,
       "live_comparison": {
         "conjuring": [
@@ -413,11 +413,17 @@
         "matched_native_ids": true,
         "matched_source_paths": true
       },
-      "host_status": "success",
-      "host_artifact_id": 15857145939,
-      "apk_artifact_id": 15857671501,
-      "apk_sha256": "cde6795caae9586352cb9320c1f87f76075ce59f463619d6543159f6881ff450",
-      "runtime_run": 47368371970
+      "host_status": "pending",
+      "previous_apk": {
+        "run_id": 47365361579,
+        "artifact_id": 15857671501,
+        "apk_sha256": "cde6795caae9586352cb9320c1f87f76075ce59f463619d6543159f6881ff450",
+        "certificate_sha256": "897dcbf874315f0b54e8eb226c7a53a731236222e90c90fa2e9f77b0c34aafec",
+        "runtime_run": 47368924919,
+        "runtime_passed": true,
+        "live_embedded_tracks": 1
+      },
+      "quickjs_hash_fix_source": "14630090c56b166374cf0c2ffa5f7036bc5c13d4"
     }
   }
 }
