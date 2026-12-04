@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق من 47271424397 و47271424437 و47271424417. شغّل APK 47271424397 نفسه على Android ARM64 لاختبار وجود الملفات المؤقتة تحت Download/cn/work، ثم الاستئناف والنشر والتنظيف. اختبر APK نفسه على هاتف المالك إذا سمح توقيعه.",
+  "next_step": "تحقق من بناء 47271789631 وRust 47271789888؛ فحوص Android 47271424417 تخص نفس كود Kotlin. ثم شغّل runtime على رقم بناء APK نفسه. اختبر تنزيلًا حيًا من الهاتف بعد تثبيت الحزمة المطابقة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,8 +128,8 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "42522250aa9058fba15d623e5b6b0c531ef06496",
-      "run_id": 47271424397,
+      "source_sha": "d9a745515d5053073d86c102ff1989083d41a2f3",
+      "run_id": 47271789631,
       "status": "in_progress"
     },
     "android_host_test_run": 47262848518,
@@ -314,13 +314,20 @@
       "status": "ci_pending"
     },
     "cp_shared_workspace": {
-      "source_sha": "42522250aa9058fba15d623e5b6b0c531ef06496",
+      "source_sha": "d9a745515d5053073d86c102ff1989083d41a2f3",
       "root": "/storage/emulated/0/Download/cn/work",
       "recovery": "work/data/cnm_recovery/cn",
-      "build_run": 47271424397,
-      "rust_run": 47271424437,
+      "build_run": 47271789631,
+      "rust_run": 47271789888,
       "host_run": 47271424417,
-      "state": "ci_pending"
+      "state": "ci_pending",
+      "device_probe": {
+        "file_write": "ok",
+        "file_fsync": "ok",
+        "directory_fsync": "ok",
+        "flock": "ENOSYS",
+        "rename_noreplace": "ok"
+      }
     }
   }
 }
