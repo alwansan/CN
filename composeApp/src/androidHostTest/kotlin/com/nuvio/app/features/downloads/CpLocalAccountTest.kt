@@ -1,11 +1,13 @@
 package com.nuvio.app.features.downloads
 
 import android.app.Application
-import android.content.Context
+import android.util.Xml
 import com.nuvio.app.core.storage.CpLocalAccount
 import com.nuvio.app.core.storage.LocalProfileFiles
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
+import java.io.File
+import java.util.zip.ZipFile
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -31,17 +33,26 @@ class CpLocalAccountTest {
     }
 
     @Test
-    fun restoresCpProfileAsALocalCnProfile() {
+    fun stagesCpProfileAsALocalCnProfile() {
         val context = RuntimeEnvironment.getApplication()
         LocalProfileFiles.stageCpAccount(context, CpLocalAccount.read(cpArchive(3).inputStream()))
-        LocalProfileFiles.applyPending(context)
 
-        val profile = context.getSharedPreferences("nuvio_profile_cache", Context.MODE_PRIVATE)
-        val auth = context.getSharedPreferences("nuvio_auth", Context.MODE_PRIVATE)
-        val payload = Json.parseToJsonElement(checkNotNull(profile.getString("profile_payload", null))).jsonObject
-        val restored = checkNotNull(payload["profiles"]).jsonArray.single().jsonObject
-        assertEquals("حساب اختبار", restored.getValue("name").jsonPrimitive.content)
-        assertEquals(restored.getValue("user_id").jsonPrimitive.content, auth.getString("anonymous_user_id", null))
+        ZipFile(File(context.filesDir, "cn-profile-import.zip")).use { zip ->
+            fun preference(file: String): String {
+                val entry = zip.getEntry("shared_prefs/$file.xml")
+                return zip.getInputStream(entry).use { stream ->
+                    val parser = Xml.newPullParser()
+                    parser.setInput(stream, "UTF-8")
+                    parser.nextTag()
+                    parser.nextTag()
+                    parser.nextText()
+                }
+            }
+            val payload = Json.parseToJsonElement(preference("nuvio_profile_cache")).jsonObject
+            val restored = checkNotNull(payload["profiles"]).jsonArray.single().jsonObject
+            assertEquals("حساب اختبار", restored.getValue("name").jsonPrimitive.content)
+            assertEquals(restored.getValue("user_id").jsonPrimitive.content, preference("nuvio_auth"))
+        }
     }
 
     private fun cpArchive(version: Int): ByteArray = ByteArrayOutputStream().apply {
