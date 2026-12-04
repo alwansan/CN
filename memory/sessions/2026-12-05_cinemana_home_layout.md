@@ -9,3 +9,6 @@
 - نجح [بناء APK](https://github.com/alwansan/CN/actions/runs/47444899736/artifacts/15901391205) من `31a18a3`. أول فحص للمضيف لم يترجم تعبير قياس مستطيل اختبار Compose؛ صُحح في `5c5838f`، وهو تعديل للاختبار فقط؛ [الفحص المعاد](https://github.com/alwansan/CN/actions/runs/47447497615).
 
 - فُحص توقيع وبصمتا APK وZIP، وحُفظت الحزمة في `Download/ADM/c/cn/CN_ARM64_Cinemana_Home_31a18a3.apk`. لم يكن CN مثبتًا عند فحص ADB؛ حجب الهاتف محاولة تثبيت هذه الحزمة عبر ADB (`INSTALL_FAILED_USER_RESTRICTED`). شُغّل [فحص الحزمة على Android ARM64](https://github.com/alwansan/CN/actions/runs/47447641003).
+
+- نجحت [اختبارات Android للموضع والبيانات](https://github.com/alwansan/CN/actions/runs/47447497615/artifacts/15899939484). لاحقًا رصد ADB بصمة الحزمة النهائية على هاتف المالك؛ العرض الحي أظهر بانرًا عرضيًا، زر التفاصيل يمينًا والمعلومات بجانبه، «متابعة المشاهدة»، ثم رف «أرث مايكل كين السينمائي» وزر «المزيد». لم ننشر لقطة الهاتف في GitHub.
+- [محاولة Android ARM64 الأولى](https://github.com/alwansan/CN/actions/runs/47447641003/attempts/1) أثبتت الاستئناف من 753664 بايتًا، MKV مع SRT وASS، التنظيف، No Sub، واستعادة حساب CP و46 ثانية من المشاهدة؛ انتهت بمهلة عند انتظار تشخيص HTTP 418. أعيد تشغيل الوظيفة الفاشلة.
