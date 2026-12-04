@@ -49,7 +49,7 @@ pub fn publish(
         Some(Stage::Prepared { receipt, .. }) => receipt.clone(),
         _ => return Err(JournalError::StaleLease.into()),
     };
-    link_verified(staged, destination, &receipt, None)?;
+    link_verified_at(staged, destination, &receipt, None, false)?;
     journal.acknowledge(lease, &receipt)?;
     Ok(receipt)
 }
@@ -57,11 +57,12 @@ pub fn publish(
 /// Either adopt the matching final file left by an interrupted publish or link
 /// the already-proven stage. A caller can reuse a receipt it just hashed from
 /// an exclusively owned stage.
-pub(crate) fn link_verified(
+pub(crate) fn link_verified_at(
     staged: &Path,
     destination: &Path,
     receipt: &Receipt,
     staged_proof: Option<&Receipt>,
+    shared: bool,
 ) -> Result<(), PublishError> {
     match proof(destination) {
         Ok(existing) if &existing == receipt => {}
@@ -70,7 +71,7 @@ pub(crate) fn link_verified(
             if staged_proof != Some(receipt) && &proof(staged)? != receipt {
                 return Err(PublishError::InvalidProof);
             }
-            match finalize_verified_stage(staged, destination) {
+            match finalize_verified_stage(staged, destination, shared) {
                 Ok(()) => {}
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                     if &proof(destination)? != receipt {
@@ -83,13 +84,13 @@ pub(crate) fn link_verified(
         Err(error) => return Err(error),
     }
     let parent = destination.parent().ok_or(PublishError::InvalidProof)?;
-    File::open(parent)?.sync_all()?;
+    sync_directory(&File::open(parent)?, shared)?;
     Ok(())
 }
 
 // Android can restrict hard links in app storage. A no-replace rename has the
 // same recovery invariant: the receipt identifies either the stage or final file.
-fn finalize_verified_stage(staged: &Path, destination: &Path) -> io::Result<()> {
+fn finalize_verified_stage(staged: &Path, destination: &Path, shared: bool) -> io::Result<()> {
     #[cfg(target_os = "android")]
     {
         let source = CString::new(staged.as_os_str().as_bytes())?;
@@ -109,5 +110,22 @@ fn finalize_verified_stage(staged: &Path, destination: &Path) -> io::Result<()> 
             return Err(error);
         }
     }
+    if shared {
+        // Android's shared FUSE mount may support ordinary rename only.
+        // The job lock serializes CN writers, and both paths use this job's unique token.
+        match fs::symlink_metadata(destination) {
+            Ok(_) => return Err(io::ErrorKind::AlreadyExists.into()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+        return fs::rename(staged, destination);
+    }
     fs::hard_link(staged, destination)
+}
+
+pub(crate) fn sync_directory(directory: &File, shared: bool) -> io::Result<()> {
+    match directory.sync_all() {
+        Err(error) if shared && matches!(error.kind(), io::ErrorKind::Unsupported | io::ErrorKind::InvalidInput) => Ok(()),
+        outcome => outcome,
+    }
 }

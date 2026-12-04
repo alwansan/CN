@@ -1,7 +1,7 @@
 use crate::lane::{Lane, Permit};
 use crate::layout::Layout;
 use crate::mux::{Ffmpeg, MuxError, Sidecar};
-use crate::publish::{PublishError, link_verified, proof};
+use crate::publish::{PublishError, link_verified_at, proof};
 use crate::trace::Trace;
 use crate::transfer::{TransferError, TransferEvent, TransferRequest, Transport, Validator};
 use crate::{DownloadSpec, Identity, Journal, JournalError, Lease, Receipt, Stage, Task};
@@ -107,6 +107,7 @@ pub struct Finished {
 
 pub struct Pipeline {
     root: PathBuf,
+    shared: bool,
     journal: Mutex<Journal>,
     trace: Trace,
     active: Mutex<BTreeSet<String>>,
@@ -134,16 +135,27 @@ enum Next {
 }
 
 impl Pipeline {
-    /// Root must be a directory owned by the application. Use a separate
-    /// publication adapter for a user-granted filesystem or Android SAF.
     pub fn open(root: PathBuf) -> Result<Self, PipelineError> {
+        Self::open_at(root, false)
+    }
+
+    #[cfg(any(test, feature = "android-jni"))]
+    pub(crate) fn open_shared(root: PathBuf) -> Result<Self, PipelineError> {
+        Self::open_at(root, true)
+    }
+
+    fn open_at(root: PathBuf, shared: bool) -> Result<Self, PipelineError> {
         fs::create_dir_all(&root)?;
         let root = root.canonicalize()?;
-        let journal = Journal::open(root.join("work/data/cnm_recovery"))?;
+        let work = Self::directory(&root, Path::new("work"))?;
+        let directory = Self::directory(&work, Path::new("data/cnm_recovery"))?;
+        // CP and CN use different recovery schemas, even inside the same tree.
+        let directory = if shared { Self::directory(&directory, Path::new("cn"))? } else { directory };
+        let journal = Journal::open_at(directory, shared)?;
         let limits = Limits::default();
         Ok(Self {
             trace: Trace::new(&root),
-            root, journal: Mutex::new(journal), active: Mutex::new(BTreeSet::new()),
+            root, shared, journal: Mutex::new(journal), active: Mutex::new(BTreeSet::new()),
             video: Lane::new(limits.video), subtitle: Lane::new(6), mux: Lane::new(limits.mux),
         })
     }
@@ -153,7 +165,8 @@ impl Pipeline {
         self.mux.set_limit(limits.mux.clamp(1, 4));
     }
 
-    /// Drop only the exact private files belonging to this identity.
+    /// Remove only this job's staging and recovery files. Published shared MKVs
+    /// belong to the library and its receipt; discarding staging cannot remove them.
     pub fn discard(&self, identity: &Identity) -> Result<(), PipelineError> {
         let token = identity.token();
         let _running = self.start(&token)?;
@@ -163,13 +176,18 @@ impl Pipeline {
         if identity != &spec.identity {
             return Err(PipelineError::InvalidPlan);
         }
-        remove_if_exists(&self.root.join(layout.final_mkv()))?;
-        let previous = layout.previous_final_mkv();
-        if previous != layout.final_mkv() {
-            remove_if_exists(&self.root.join(previous))?;
+        if !self.shared {
+            remove_if_exists(&self.root.join(layout.final_mkv()))?;
+            let previous = layout.previous_final_mkv();
+            if previous != layout.final_mkv() {
+                remove_if_exists(&self.root.join(previous))?;
+            }
         }
         let work = self.root.join(layout.partial(Task::Video));
         let work = work.parent().ok_or(PipelineError::InvalidPlan)?;
+        if work.exists() && work.canonicalize()? != work {
+            return Err(PipelineError::InvalidPlan);
+        }
         match fs::remove_dir_all(work) {
             Ok(()) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -206,18 +224,18 @@ impl Pipeline {
             }
             saved.spec.clone()
         };
-        let work = self.root.join(Layout::new(&spec).partial(Task::Video));
-        let work = work.parent().ok_or(PipelineError::InvalidPlan)?.to_path_buf();
-        fs::create_dir_all(&work)?;
         let layout = Layout::new(&spec);
+        let partial = layout.partial(Task::Video);
+        let work = Self::directory(&self.root, partial.parent().ok_or(PipelineError::InvalidPlan)?)?;
         let previous = layout.previous_final_mkv();
-        let final_relative = if self.root.join(&previous).is_file() {
+        let final_relative = if !self.shared && self.root.join(&previous).is_file() {
             previous
         } else {
             layout.final_mkv()
         };
+        let folder = final_relative.parent().ok_or(PipelineError::InvalidPlan)?;
+        Self::directory(&self.root, folder)?;
         let final_path = self.root.join(&final_relative);
-        fs::create_dir_all(final_path.parent().ok_or(PipelineError::InvalidPlan)?)?;
         let awaiting_publish = self.journal()?.job(&token).is_some_and(|job| {
             matches!(job.stage(Task::Mux), Some(Stage::Prepared { .. } | Stage::Done { .. }))
         });
@@ -225,13 +243,15 @@ impl Pipeline {
             let _permit = self.permit(Task::Mux, cancel).await?;
             if let Some(done) = self.recover_output(&token, Task::Mux, &work.join("mux.mkv.part"), &final_path, cancel)? {
                 self.trace.write(&token, Task::Mux, "recovered");
-                let _ = fs::remove_dir_all(&work);
+                if !self.shared {
+                    let _ = fs::remove_dir_all(&work);
+                }
                 return Ok(Finished { path: final_path, relative_path: final_relative, receipt: done });
             }
         }
 
         let transport = Transport::new()?;
-        let video_path = work.join("video.input");
+        let video_path = work.join(if self.shared { "video.mp4" } else { "video.input" });
         let subtitle_paths = subtitles.iter().enumerate().map(|(index, sub)| {
             work.join(format!("subtitle-{index}.{}", sub.format.extension()))
         }).collect::<Vec<_>>();
@@ -279,10 +299,35 @@ impl Pipeline {
                 self.end(&lease, result)?
             }
         };
-        // The exact MKV path and proof are durable. This token's private work directory
-        // is disposable now, including validators and fragments from interrupted attempts.
-        let _ = fs::remove_dir_all(&work);
+        // The Android shared library commits its own receipt before discarding the source files.
+        if !self.shared {
+            let _ = fs::remove_dir_all(&work);
+        }
         Ok(Finished { path: final_path, relative_path: final_relative, receipt: done })
+    }
+
+    fn directory(root: &Path, relative: &Path) -> Result<PathBuf, PipelineError> {
+        let mut directory = root.to_path_buf();
+        for component in relative.components() {
+            directory.push(component);
+            match fs::symlink_metadata(&directory) {
+                Ok(meta) if meta.is_dir() => {}
+                Ok(_) => return Err(PipelineError::InvalidPlan),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    match fs::create_dir(&directory) {
+                        Ok(()) => {}
+                        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                            if !fs::symlink_metadata(&directory)?.is_dir() {
+                                return Err(PipelineError::InvalidPlan);
+                            }
+                        }
+                        Err(error) => return Err(error.into()),
+                    }
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(directory)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -371,7 +416,7 @@ impl Pipeline {
             }
             Stage::Prepared { attempt, receipt } => {
                 let lease = Lease { token: token.to_owned(), task, attempt };
-                match link_verified(stage, output, &receipt, None) {
+                match link_verified_at(stage, output, &receipt, None, self.shared) {
                     Ok(()) => {
                         self.journal()?.acknowledge(&lease, &receipt)?;
                         let _ = remove_if_exists(stage);
@@ -416,7 +461,7 @@ impl Pipeline {
         let receipt = proof(stage)?;
         check_cancelled(cancel)?;
         self.journal()?.prepare(lease, receipt.clone())?;
-        link_verified(stage, output, &receipt, Some(&receipt))?;
+        link_verified_at(stage, output, &receipt, Some(&receipt), self.shared)?;
         self.journal()?.acknowledge(lease, &receipt)?;
         let _ = remove_if_exists(stage);
         self.trace.write(&lease.token, lease.task, "committed");

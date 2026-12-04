@@ -33,6 +33,7 @@ type Result<T> = std::result::Result<T, JournalError>;
 pub struct Journal {
     root: PathBuf,
     directory: File,
+    shared: bool,
     _lock: File,
     jobs: BTreeMap<String, Job>,
     healthy: bool,
@@ -40,6 +41,10 @@ pub struct Journal {
 
 impl Journal {
     pub fn open(root: impl AsRef<Path>) -> Result<Self> {
+        Self::open_at(root, false)
+    }
+
+    pub(crate) fn open_at(root: impl AsRef<Path>, shared: bool) -> Result<Self> {
         let root = root.as_ref();
         fs::create_dir_all(root)?;
         let directory = File::open(root)?;
@@ -89,6 +94,7 @@ impl Journal {
         let mut journal = Self {
             root: root.to_owned(),
             directory,
+            shared,
             _lock: lock,
             jobs,
             healthy: true,
@@ -162,7 +168,7 @@ impl Journal {
         self.check_health()?;
         if self.jobs.contains_key(token) {
             fs::remove_file(self.root.join(format!("{token}.json")))?;
-            if let Err(error) = self.directory.sync_all() {
+            if let Err(error) = crate::publish::sync_directory(&self.directory, self.shared) {
                 self.healthy = false;
                 return Err(error.into());
             }
@@ -330,7 +336,7 @@ impl Journal {
         tmp.as_file().sync_all()?;
         tmp.persist(self.root.join(format!("{token}.json")))
             .map_err(|error| error.error)?;
-        if let Err(error) = self.directory.sync_all() {
+        if let Err(error) = crate::publish::sync_directory(&self.directory, self.shared) {
             self.healthy = false;
             return Err(error.into());
         }

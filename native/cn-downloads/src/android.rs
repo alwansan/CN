@@ -130,7 +130,7 @@ fn report(env: &mut JNIEnv<'_>, events: &JObject<'_>, event: TransferEvent) -> i
     result.map(|_| ()).map_err(|_| io::Error::other("Android transfer callback failed"))
 }
 
-static PIPELINES: LazyLock<Mutex<HashMap<PathBuf, Arc<Pipeline>>>> =
+static PIPELINES: LazyLock<Mutex<HashMap<(PathBuf, bool), Arc<Pipeline>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 static LIMITS: Mutex<Limits> = Mutex::new(Limits { video: 2, mux: 3 });
 
@@ -158,6 +158,7 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
     _: JObject<'_>,
     id: jlong,
     directory: JString<'_>,
+    shared: jni::sys::jboolean,
     library_directory: JString<'_>,
     plan: JString<'_>,
     events: JObject<'_>,
@@ -169,7 +170,7 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
         let input = serde_json::from_str(&read_string(&mut env, &plan)?)
             .map_err(|_| PipelineError::InvalidPlan)?;
         let ffmpeg = Ffmpeg::new(library_dir.join("libcn_ffmpeg.so"), library_dir.join("libcn_ffprobe.so"));
-        let pipeline = pipeline(root)?;
+        let pipeline = pipeline(root, shared != 0)?;
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
         // Both callbacks run on the attached JNI thread. A pending Java
         // exception is propagated unchanged when the native method returns.
@@ -221,14 +222,15 @@ fn operation(id: jlong) -> Option<CancellationToken> {
     OPERATIONS.lock().ok().and_then(|operations| operations.active.get(&id).cloned())
 }
 
-fn pipeline(path: PathBuf) -> Result<Arc<Pipeline>, PipelineError> {
+fn pipeline(path: PathBuf, shared: bool) -> Result<Arc<Pipeline>, PipelineError> {
     let mut pipelines = PIPELINES.lock().map_err(|_| PipelineError::State)?;
-    if let Some(pipeline) = pipelines.get(&path) {
+    let key = (path, shared);
+    if let Some(pipeline) = pipelines.get(&key) {
         return Ok(Arc::clone(pipeline));
     }
-    let pipeline = Arc::new(Pipeline::open(path.clone())?);
+    let pipeline = Arc::new(if shared { Pipeline::open_shared(key.0.clone())? } else { Pipeline::open(key.0.clone())? });
     pipeline.set_limits(*LIMITS.lock().map_err(|_| PipelineError::State)?);
-    pipelines.insert(path, Arc::clone(&pipeline));
+    pipelines.insert(key, Arc::clone(&pipeline));
     Ok(pipeline)
 }
 
@@ -237,13 +239,14 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
     mut env: JNIEnv<'_>,
     _: JObject<'_>,
     directory: JString<'_>,
+    shared: jni::sys::jboolean,
     identity: JString<'_>,
 ) -> jint {
     match catch_unwind(AssertUnwindSafe(|| -> Result<(), PipelineError> {
         let root = PathBuf::from(read_string(&mut env, &directory)?);
         let key = serde_json::from_str(&read_string(&mut env, &identity)?)
             .map_err(|_| PipelineError::InvalidPlan)?;
-        pipeline(root)?.discard(&key)
+        pipeline(root, shared != 0)?.discard(&key)
     })) {
         Ok(Ok(())) => 0,
         _ => -1,
