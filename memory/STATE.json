@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "بناء الإصلاح ARM64: 47370714543، واختبارات Android: 47370936536. بعد البناء شغّل اختبار Android بالحزمة نفسها مع live_cinemana_player وتحقق من تطابق التوقيع قبل أي تثبيت على الهاتف.",
+  "next_step": "بناء 47370714543 وفحص Android 47370936536 نجحا. تابع اختبار Android الفعلي 47373273272 للحزمة نفسها، وقارن الشهادة بالنسخة الموجودة على الهاتف قبل تثبيت تحديث.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -130,7 +130,7 @@
     "android_latest": {
       "source_sha": "14edf0fe4383bc09b426eb759191acc9458184e2",
       "run_id": 47370714543,
-      "status": "pending"
+      "status": "success"
     },
     "android_host_test_run": 47262848518,
     "android_verified_apk": {
@@ -392,7 +392,7 @@
         3072530,
         5785
       ],
-      "status": "arm64_build_and_host_tests_pending",
+      "status": "signed_apk_player_run_pending",
       "source_sha": "14edf0fe4383bc09b426eb759191acc9458184e2",
       "build_run": 47370714543,
       "host_run": 47370936536,
@@ -413,7 +413,7 @@
         "matched_native_ids": true,
         "matched_source_paths": true
       },
-      "host_status": "pending",
+      "host_status": "success",
       "previous_apk": {
         "run_id": 47365361579,
         "artifact_id": 15857671501,
@@ -429,7 +429,11 @@
         "5785": 5,
         "101909": 6,
         "3072530": 5
-      }
+      },
+      "host_artifact_id": 15858068789,
+      "apk_artifact_id": 15860511098,
+      "apk_sha256": "7edb1946af0851c5f3668b5a252e586d1c30ab463814458a7709632775f983f4",
+      "runtime_run": 47373273272
     }
   }
 }
