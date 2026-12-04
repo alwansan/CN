@@ -300,8 +300,13 @@ def seed_local_profile(directory):
 
 
 def hierarchy():
-    shell("uiautomator dump /data/local/tmp/cn-ui.xml >/dev/null")
-    return ET.fromstring(shell("cat /data/local/tmp/cn-ui.xml"))
+    # The system can return no hierarchy during splash or picker transitions.
+    xml = shell(
+        "rm -f /data/local/tmp/cn-ui.xml; "
+        "uiautomator dump /data/local/tmp/cn-ui.xml >/dev/null 2>&1 && "
+        "cat /data/local/tmp/cn-ui.xml 2>/dev/null || true"
+    )
+    return ET.fromstring(xml) if xml else ET.Element("hierarchy")
 
 
 def tap_node(*labels, seconds=40):
