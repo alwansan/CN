@@ -85,6 +85,9 @@ impl Journal {
                 || job.next_attempt == 0
                 || job.subtitles.len() != job.spec.subtitles.len()
                 || job.mux.is_some() != job.spec.export_mkv
+                || job.output.as_ref().is_some_and(|path| {
+                    !crate::layout::Layout::new(&job.spec).valid_shared_mkv(path)
+                })
                 || !orders.insert(job.order)
                 || bad_stage
             {
@@ -106,6 +109,13 @@ impl Journal {
 
     pub fn job(&self, token: &str) -> Option<&Job> {
         self.jobs.get(token)
+    }
+
+    pub(crate) fn reserves_output(&self, token: &str, path: &Path) -> bool {
+        self.jobs.iter().any(|(owner, job)| {
+            owner != token && job.output.as_deref() == Some(path)
+                && matches!(job.mux, Some(Stage::Prepared { .. } | Stage::Done { .. }))
+        })
     }
 
     /// Accept a stable identity once. Duplicate callbacks never replace the saved spec or intent.
@@ -211,6 +221,21 @@ impl Journal {
             }
             _ => None,
         })
+    }
+
+    pub(crate) fn prepare_output(&mut self, lease: &Lease, receipt: Receipt, path: PathBuf) -> Result<()> {
+        let mut job = self.jobs.get(&lease.token).cloned().ok_or(JournalError::UnknownTask)?;
+        if !receipt.is_valid() || !crate::layout::Layout::new(&job.spec).valid_shared_mkv(&path) {
+            return Err(JournalError::InvalidSpec);
+        }
+        if lease.task != Task::Mux || job.intent != Intent::Run
+            || job.mux != Some(Stage::Running { attempt: lease.attempt })
+        {
+            return Err(JournalError::StaleLease);
+        }
+        job.mux = Some(Stage::Prepared { attempt: lease.attempt, receipt });
+        job.output = Some(path);
+        self.save(&lease.token, job)
     }
 
     /// Re-open and verify the final file against this receipt before calling acknowledge.

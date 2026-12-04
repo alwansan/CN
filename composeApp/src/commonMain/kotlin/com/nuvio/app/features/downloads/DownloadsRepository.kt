@@ -258,7 +258,10 @@ object DownloadsRepository {
                 videoId = videoId,
                 extras = SubtitleRequestExtras.from(stream.behaviorHints, sourceUrl),
             ),
-            sourceSubtitles = stream.externalSubtitles,
+            sourceSubtitles = stream.externalSubtitles.filter {
+                stream.addonId != CINEMANA_STREAM_ADDON_ID ||
+                    com.nuvio.app.features.cinemana.includeCinemanaSubtitle(it.url, it.subtitleFormat)
+            },
             cinemanaVariantKey = cinemanaVariant,
             cinemanaProfile = cinemanaProfile,
             localFileUri = null,

@@ -23,7 +23,11 @@ import com.nuvio.app.features.addons.AddonRepository
                 val selected=when(key){"language"->if(value.language=="ar")"العربية"else "English";"subtitle"->if(value.subtitleMode=="labels")label("تمييز العربية المحسنة","Distinguish enhanced Arabic")else "ISO";"quality"->if(value.quality=="all")label("كل الجودات بترتيب المصدر","All qualities in source order")else value.quality+"p";else->value.level}
                 ListItem(headlineContent={Text(title)},supportingContent={Text(selected)},modifier=Modifier.clickable { picker=key })
             }
-            Text(label("تبقى جميع الجودات والترجمات متاحة؛ الأفضلية تغيّر ترتيب المصادر فقط.","All qualities and subtitles remain available; preference changes source order only."),style=MaterialTheme.typography.bodyMedium)
+            ListItem(
+                headlineContent = { Text(label("إخفاء ترجمات VTT", "Hide VTT subtitles")) },
+                supportingContent = { Text(label("يستبعدها من المشغّل والتنزيلات الجديدة.", "Excludes VTT from playback and new downloads.")) },
+                trailingContent = { Switch(checked = value.hideVtt, onCheckedChange = { value = value.copy(hideVtt = it) }) },
+            )
             NuvioPrimaryButton(text=label("حفظ","Save"),onClick={CinemanaBuiltinSettings.save(value);AddonRepository.refreshAddon(CINEMANA_MANIFEST,forceRefresh=true);onDismiss()})
         }
     }

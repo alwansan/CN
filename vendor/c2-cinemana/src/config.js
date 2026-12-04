@@ -27,12 +27,13 @@ export function readConfig(env = process.env) {
     dataDir: env.DATA_DIR || './data',
   };
 }
-export const DEFAULT_OPTIONS = Object.freeze({ language: 'ar', level: '0', subtitleMode: 'labels', quality: 'all' });
+export const DEFAULT_OPTIONS = Object.freeze({ language: 'ar', level: '0', subtitleMode: 'labels', quality: 'all', hideVtt: true });
 export function options(input = {}) {
   const value = { ...DEFAULT_OPTIONS, ...input };
   assert(['ar','en'].includes(value.language), 'CONFIG', 'language must be ar or en');
   assert(/^[0-9]{1,2}$/.test(value.level), 'CONFIG', 'Invalid parental level');
   assert(['labels','iso'].includes(value.subtitleMode), 'CONFIG', 'Invalid subtitleMode');
+  assert(typeof value.hideVtt === 'boolean', 'CONFIG', 'Invalid WebVTT filter');
   assert(/^(all|144|240|360|480|540|576|720|1080|1440|2160)$/.test(value.quality), 'CONFIG', 'Invalid preferred quality');
   assert(Object.keys(input).every(key => Object.hasOwn(DEFAULT_OPTIONS, key)), 'CONFIG', 'Unknown installation option');
   return value;

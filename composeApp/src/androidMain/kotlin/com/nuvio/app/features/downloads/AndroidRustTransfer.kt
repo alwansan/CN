@@ -123,8 +123,9 @@ internal object AndroidRustTransfer {
             spec = Spec(
                 identity = identity(item),
                 title = item.title,
-                season = item.seasonNumber?.takeIf { it >= 0 },
-                episode = item.episodeNumber?.takeIf { it >= 0 },
+                season = if (item.contentType == "movie") null else item.seasonNumber?.takeIf { it >= 0 }
+                    ?: 1.takeIf { item.episodeNumber != null },
+                episode = item.episodeNumber?.takeIf { item.contentType != "movie" && it >= 0 },
                 subtitles = tracks.map { (id, subtitle) ->
                     Track(
                         provider = "cinemana",

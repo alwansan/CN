@@ -52,8 +52,10 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path == "/subtitle.srt":
+        if self.path in ("/subtitle.srt", "/subtitle.ass"):
             body = "1\n00:00:00,000 --> 00:00:00,900\nأهلاً\n".encode()
+            if self.path.endswith(".ass"):
+                body = self.server.ass
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -165,9 +167,9 @@ def seed_task(directory, port):
                 "providerTrackId": "cn-arm64-und",
                 "containerLanguage": "und",
                 "language": "und",
-                "name": "Unknown language",
-                "subtitleFormat": "srt",
-                "url": f"http://127.0.0.1:{port}/subtitle.srt",
+                "name": "special",
+                "subtitleFormat": "ass",
+                "url": f"http://127.0.0.1:{port}/subtitle.ass",
             }],
             "fileName": MOVIE_NAME,
             "status": "Downloading",
@@ -212,8 +214,11 @@ def test_resume(server, directory):
         size if (size := shared_part_size()) >= 512 * 1024 else None
     ))
     assert before < len(server.media)
-    staged_subtitles = shell(f"find {SHARED}/work -name 'subtitle-*.srt' -type f").splitlines()
+    staged_subtitles = wait_for("both named subtitle files in shared work", lambda: (
+        paths if len(paths := shell(f"find {SHARED}/work -name '*subtitle for*' -type f").splitlines()) == 2 else None
+    ))
     assert len(staged_subtitles) == 2, staged_subtitles
+    assert any(path.endswith(".ass") for path in staged_subtitles)
     work_dir = shlex.quote(str(pathlib.PurePosixPath(staged_subtitles[0]).parent))
     assert not shell(f"find {DATA}/files/Cinemana/work -name 'video.input.part' 2>/dev/null || true")
     print("Video partial and both subtitle files are in Download/cn/work", flush=True)
@@ -237,6 +242,7 @@ def test_resume(server, directory):
     root = shell(f"realpath {SHARED}")
     assert pathlib.PurePosixPath(file).is_relative_to(root) and file.endswith(".mkv"), file
     assert pathlib.PurePosixPath(file).parts[-3:-1] == ("Cinemana CI fixture", "Season 2 Cinemana CI fixture"), file
+    assert pathlib.PurePosixPath(file).name == "Cinemana CI fixture S02 E03.mkv", file
     output = directory / "result.mkv"
     adb("pull", file, str(output))
     streams = json.loads(run(
@@ -244,10 +250,11 @@ def test_resume(server, directory):
     ))["streams"]
     assert {stream["codec_type"] for stream in streams} == {"video", "audio", "subtitle"}
     subtitles = {stream["tags"]["title"]: stream for stream in streams if stream["codec_type"] == "subtitle"}
-    assert set(subtitles) == {"عربية محسنة", "Unknown language"}, subtitles
+    assert set(subtitles) == {"عربية محسنة", "special"}, subtitles
     subtitle = subtitles["عربية محسنة"]
     assert subtitle["tags"]["language"] == "ara", subtitle
-    assert subtitles["Unknown language"]["tags"].get("language", "und") == "und"
+    assert subtitles["special"]["tags"].get("language", "und") == "und"
+    assert subtitles["special"]["codec_name"] == "ass", subtitles
     print(
         f"Android ARM64 verified {output.stat().st_size} bytes of MKV with video, audio "
         f"and {subtitle['tags']['language']} subtitle '{subtitle['tags']['title']}'",
@@ -258,7 +265,9 @@ def test_resume(server, directory):
         and not shell(f"test -f {shlex.quote(capsule)} && echo still || true")
     ))
     print("CN committed the final shared MKV and cleaned its temporary MP4 and subtitles", flush=True)
+    journal["output"] = str(pathlib.PurePosixPath(file).relative_to(root))
     recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal)
+    verify_no_sub(directory, port)
     adb("reverse", "--remove", f"tcp:{port}")
     return output
 
@@ -268,6 +277,25 @@ def completed(record):
     if item["status"] == "Failed":
         raise AssertionError(f"Transfer failed: {item.get('errorMessage')}")
     return item if item["status"] == "Completed" else None
+
+
+def verify_no_sub(directory, port):
+    record = seed_task(directory, port)
+    transfer = json.loads(shell(f"cat {record}"))
+    transfer["item"].update(
+        id="android-arm64-unsubtitled",
+        cinemanaVariantKey="cn-arm64-no-sub",
+        sourceSubtitles=[],
+    )
+    write_private_json(directory, record, transfer)
+    launch()
+    item = wait_for("unsubtitled Cinemana episode", lambda: completed(record))
+    path = pathlib.PurePosixPath(unquote(urlparse(item["localFileUri"]).path))
+    assert path.parts[-3:] == (
+        "Cinemana CI fixture", "Season 2 (No Sub) Cinemana CI fixture",
+        "(No Sub) Cinemana CI fixture S02 E03.mkv",
+    ), path
+    print("Unsubtitled episode used a separate CP-style No Sub season folder", flush=True)
 
 
 def recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal):
@@ -522,6 +550,11 @@ def main():
         directory = pathlib.Path(storage)
         with http.server.ThreadingHTTPServer(("127.0.0.1", 0), MediaFixture) as server:
             server.media = prepare_media(directory / "fixture.mp4")
+            srt = directory / "fixture.srt"
+            srt.write_text("1\n00:00:00,000 --> 00:00:00,900\nStyled subtitle\n")
+            ass = directory / "fixture.ass"
+            run("ffmpeg", "-v", "error", "-i", str(srt), str(ass))
+            server.ass = ass.read_bytes()
             server.offsets = []
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()

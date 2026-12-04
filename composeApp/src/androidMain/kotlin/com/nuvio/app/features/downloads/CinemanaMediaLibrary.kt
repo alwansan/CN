@@ -285,7 +285,7 @@ internal object CinemanaMediaLibrary {
 
     private fun components(path: String): List<String> = path.split('/').also { parts ->
         require(parts.size in 2..3 && parts.all { CinemanaDocuments.validComponent(it) } &&
-            !parts.first().equals("work", true) && parts.last().matches(Regex(".+ \\[cnm-[a-f0-9]{24}]\\.mkv")))
+            !parts.first().equals("work", true) && parts.last().endsWith(".mkv") && parts.last().length > 4)
     }
 
     private fun nameFor(id: String): String = MessageDigest.getInstance("SHA-256")

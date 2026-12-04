@@ -68,7 +68,7 @@ impl Ffmpeg {
         subtitles: &[Sidecar<'_>],
         stage: &Path,
         cancel: &CancellationToken,
-    ) -> Result<(), MuxError> {
+    ) -> Result<usize, MuxError> {
         if cancel.is_cancelled() {
             return Err(MuxError::Cancelled);
         }
@@ -157,7 +157,7 @@ impl Ffmpeg {
             return Err(MuxError::VerificationFailed);
         }
         tokio::fs::File::open(stage).await?.sync_all().await?;
-        Ok(())
+        Ok(result.count("subtitle"))
     }
 
     async fn probe(&self, media: &Path, cancel: &CancellationToken) -> Result<Probe, MuxError> {

@@ -110,6 +110,7 @@ pub struct Pipeline {
     shared: bool,
     legacy: Option<PathBuf>,
     journal: Mutex<Journal>,
+    publication: Mutex<()>,
     trace: Trace,
     active: Mutex<BTreeSet<String>>,
     video: Arc<Lane>,
@@ -164,7 +165,7 @@ impl Pipeline {
         let limits = Limits::default();
         Ok(Self {
             trace: Trace::new(&root),
-            root, shared, legacy, journal: Mutex::new(journal), active: Mutex::new(BTreeSet::new()),
+            root, shared, legacy, journal: Mutex::new(journal), publication: Mutex::new(()), active: Mutex::new(BTreeSet::new()),
             video: Lane::new(limits.video), subtitle: Lane::new(6), mux: Lane::new(limits.mux),
         })
     }
@@ -237,32 +238,47 @@ impl Pipeline {
         let partial = layout.partial(Task::Video);
         let work = Self::directory(&self.root, partial.parent().ok_or(PipelineError::InvalidPlan)?)?;
         let previous = layout.previous_final_mkv();
-        let final_relative = if !self.shared && self.root.join(&previous).is_file() {
+        let legacy_output = if !self.shared && self.root.join(&previous).is_file() {
             previous
         } else {
             layout.final_mkv()
         };
-        let folder = final_relative.parent().ok_or(PipelineError::InvalidPlan)?;
-        Self::directory(&self.root, folder)?;
-        let final_path = self.root.join(&final_relative);
-        let awaiting_publish = self.journal()?.job(&token).is_some_and(|job| {
+        let awaiting_publish = self.journal()?.job(&token).and_then(|job| {
             matches!(job.stage(Task::Mux), Some(Stage::Prepared { .. } | Stage::Done { .. }))
+                .then(|| job.output.clone().unwrap_or_else(|| legacy_output.clone()))
         });
-        if awaiting_publish {
+        let stage = work.join("mux.mkv.part");
+        if let Some(relative_path) = awaiting_publish {
+            let folder = relative_path.parent().ok_or(PipelineError::InvalidPlan)?;
+            Self::directory(&self.root, folder)?;
+            let path = self.root.join(&relative_path);
             let _permit = self.permit(Task::Mux, cancel).await?;
-            if let Some(done) = self.recover_output(&token, Task::Mux, &work.join("mux.mkv.part"), &final_path, cancel)? {
+            let _publish = self.publication.lock().map_err(|_| PipelineError::State)?;
+            if let Some(receipt) = self.recover_output(&token, Task::Mux, &stage, &path, cancel)? {
                 self.trace.write(&token, Task::Mux, "recovered");
                 if !self.shared {
                     let _ = fs::remove_dir_all(&work);
                 }
-                return Ok(Finished { path: final_path, relative_path: final_relative, receipt: done });
+                return Ok(Finished { path, relative_path, receipt });
             }
         }
 
         let transport = Transport::new()?;
         let video_path = work.join(if self.shared { "video.mp4" } else { "video.input" });
         let subtitle_paths = subtitles.iter().enumerate().map(|(index, sub)| {
-            work.join(format!("subtitle-{index}.{}", sub.format.extension()))
+            let extension = sub.format.extension();
+            let legacy = work.join(format!("subtitle-{index}.{extension}"));
+            if !self.shared || legacy.exists() || legacy.with_extension(format!("{extension}.part")).exists() {
+                return legacy;
+            }
+            let language = &spec.subtitles[index].language;
+            let name = match language.as_str() {
+                "ara" => "arabic",
+                "eng" => "english",
+                "und" if sub.label.as_deref().is_some_and(|label| label.to_ascii_lowercase().starts_with("special")) => "special",
+                _ => language,
+            };
+            work.join(format!("{name} subtitle for {} ({index}).{extension}", layout.display_stem()))
         }).collect::<Vec<_>>();
         let network = async {
             let subtitle_jobs = subtitles.iter().zip(&subtitle_paths).enumerate().map(|(i, (sub, path))| {
@@ -294,25 +310,54 @@ impl Pipeline {
                 language: &track.language,
                 label: input.label.as_deref(),
             }).collect::<Vec<_>>();
-        let stage = work.join("mux.mkv.part");
         let _permit = self.permit(Task::Mux, cancel).await?;
-        let done = match self.begin(&token, Task::Mux, &stage, &final_path, cancel)? {
-            Next::Done(done) => done,
-            Next::Run(lease) => {
-                let result = async {
-                    remove_if_exists(&stage)?;
-                    on_mux()?;
-                    ffmpeg.prepare(&video_path, &parts, &stage, cancel).await?;
-                    self.finish(&lease, &stage, &final_path, cancel)
-                }.await;
-                self.end(&lease, result)?
-            }
-        };
+        let lease = self.claim(&token, Task::Mux)?;
+        let result = async {
+            remove_if_exists(&stage)?;
+            on_mux()?;
+            let subtitles = ffmpeg.prepare(&video_path, &parts, &stage, cancel).await?;
+            self.finalize_mkv(&layout, legacy_output, subtitles == 0, &lease, &stage, cancel)
+        }.await;
+        let finished = self.end(&lease, result)?;
         // The Android shared library commits its own receipt before discarding the source files.
         if !self.shared {
             let _ = fs::remove_dir_all(&work);
         }
-        Ok(Finished { path: final_path, relative_path: final_relative, receipt: done })
+        Ok(finished)
+    }
+
+    fn finalize_mkv(
+        &self, layout: &Layout<'_>, legacy: PathBuf, no_sub: bool, lease: &Lease, stage: &Path,
+        cancel: &CancellationToken,
+    ) -> Result<Finished, PipelineError> {
+        let receipt = proof(stage)?;
+        let _publish = self.publication.lock().map_err(|_| PipelineError::State)?;
+        let relative_path = if self.shared {
+            let journal = self.journal()?;
+            (1..=1000).find_map(|slot| {
+                let path = layout.shared_mkv(no_sub, slot);
+                if journal.reserves_output(&lease.token, &path) {
+                    return None;
+                }
+                match fs::symlink_metadata(self.root.join(&path)) {
+                    Ok(_) => None,
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => Some(Ok(path)),
+                    Err(error) => Some(Err(error)),
+                }
+            }).ok_or(PublishError::Conflict)??
+        } else {
+            legacy
+        };
+        Self::directory(&self.root, relative_path.parent().ok_or(PipelineError::InvalidPlan)?)?;
+        let path = self.root.join(&relative_path);
+        check_cancelled(cancel)?;
+        if self.shared {
+            self.journal()?.prepare_output(lease, receipt.clone(), relative_path.clone())?;
+        } else {
+            self.journal()?.prepare(lease, receipt.clone())?;
+        }
+        self.commit_prepared(lease, stage, &path, &receipt)?;
+        Ok(Finished { path, relative_path, receipt })
     }
 
     fn directory(root: &Path, relative: &Path) -> Result<PathBuf, PipelineError> {
@@ -409,8 +454,14 @@ impl Pipeline {
         if stage.exists() {
             return Ok(());
         }
-        let stage_name = if task == Task::Video { "video.input.part".as_ref() } else {
-            stage.file_name().ok_or(io::ErrorKind::InvalidInput)?
+        let stage_name = match task {
+            Task::Video => "video.input.part".to_owned(),
+            Task::Subtitle(index) => {
+                let name = stage.file_stem().and_then(|stem| Path::new(stem).extension())
+                    .and_then(|extension| extension.to_str()).ok_or(io::ErrorKind::InvalidInput)?;
+                format!("subtitle-{index}.{name}.part")
+            }
+            Task::Mux => return Ok(()),
         };
         let old = legacy.join("work").join(token).join(stage_name);
         let Some(validator) = load_validator(&old.with_extension("validator"), scope)? else { return Ok(()) };
@@ -495,6 +546,10 @@ impl Pipeline {
         if let Some(receipt) = self.recover_output(token, task, stage, output, cancel)? {
             return Ok(Next::Done(receipt));
         }
+        Ok(Next::Run(self.claim(token, task)?))
+    }
+
+    fn claim(&self, token: &str, task: Task) -> Result<Lease, PipelineError> {
         let mut journal = self.journal()?;
         if journal.job(token).and_then(|job| job.stage(task)) == Some(&Stage::Failed) {
             journal.retry(token, task)?;
@@ -502,7 +557,7 @@ impl Pipeline {
         let lease = journal.claim_phase(token, task)?;
         drop(journal);
         self.trace.write(token, task, "started");
-        Ok(Next::Run(lease))
+        Ok(lease)
     }
 
     fn finish(
@@ -511,14 +566,19 @@ impl Pipeline {
         let receipt = proof(stage)?;
         check_cancelled(cancel)?;
         self.journal()?.prepare(lease, receipt.clone())?;
-        link_verified_at(stage, output, &receipt, Some(&receipt), self.shared)?;
-        self.journal()?.acknowledge(lease, &receipt)?;
-        let _ = remove_if_exists(stage);
-        self.trace.write(&lease.token, lease.task, "committed");
+        self.commit_prepared(lease, stage, output, &receipt)?;
         Ok(receipt)
     }
 
-    fn end(&self, lease: &Lease, result: Result<Receipt, PipelineError>) -> Result<Receipt, PipelineError> {
+    fn commit_prepared(&self, lease: &Lease, stage: &Path, output: &Path, receipt: &Receipt) -> Result<(), PipelineError> {
+        link_verified_at(stage, output, receipt, Some(receipt), self.shared)?;
+        self.journal()?.acknowledge(lease, receipt)?;
+        let _ = remove_if_exists(stage);
+        self.trace.write(&lease.token, lease.task, "committed");
+        Ok(())
+    }
+
+    fn end<T>(&self, lease: &Lease, result: Result<T, PipelineError>) -> Result<T, PipelineError> {
         if let Err(error) = &result {
             let (phase, errno) = match error {
                 PipelineError::Publish(PublishError::Io(error)) => ("publish_io", error.raw_os_error()),

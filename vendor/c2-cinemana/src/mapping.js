@@ -74,22 +74,47 @@ function subtitleLanguage(name) {
   return languages.find(([,match])=>match.test(label))?.[0] || 'und';
 }
 export function subtitles(row, opts) {
-  const records = array(row.translations).slice();
-  if (!records.length && httpUrl(row.arTranslationFilePath)) records.push({id:'legacy-ar',name:'عربية',type:'legacy',extention:'srt',file:row.arTranslationFilePath});
+  const records = array(row.translations).filter(sub => sub && typeof sub === 'object');
+  const origin = records.map(sub => httpUrl(sub.file)).find(Boolean)
+    || [row.arTranslationFilePath, row.enTranslationFilePath].map(httpUrl).find(Boolean);
+  const legacy = [
+    {id:'legacy-ar', name:'arabic', type:'ar', file:row.arTranslationFilePath},
+    {id:'legacy-en', name:'english', type:'en', file:row.enTranslationFilePath},
+    {id:'legacy-sp', name:'special', type:'sp', file:row.spTranslationFilePath},
+  ];
   const unique = new Set();
-  return records.flatMap(sub => {
-    const url = httpUrl(sub.file); if (!url) return [];
-    const label = text(sub.name) || (opts.language==='ar'?'ترجمة':'Subtitle');
-    const language = subtitleLanguage(label);
-    const digest = createHash('sha256').update([text(row.nb),text(sub.id),text(sub.type),text(sub.extention),label,text(sub.id)?new URL(url).origin+new URL(url).pathname:url].join('\0')).digest('hex').slice(0,20);
-    if (unique.has(digest)) return []; unique.add(digest);
+  const files = new Set();
+  return [...records, ...legacy].flatMap(sub => {
+    const raw = text(sub.file || sub.url);
+    const url = httpUrl(raw) || (origin && /^\/(?!\/)/.test(raw) ? httpUrl(new URL(origin).origin + raw) : undefined);
+    if (!url) return [];
+    const parsed = new URL(url);
+    const pathFormat = /\.(srt|ass|ssa|vtt)$/i.exec(parsed.pathname)?.[1]?.toLowerCase();
+    const declared = text(sub.extention || sub.extension || sub.format).toLowerCase().replace(/^\./,'');
+    const extension = pathFormat || (/^(srt|ass|ssa|vtt)$/.test(declared) ? declared : undefined);
+    if (!extension || (opts.hideVtt !== false && extension === 'vtt')) return [];
+    const native = text(sub.type).toLowerCase();
+    const rawLabel = text(sub.name || sub.label);
+    const label = rawLabel || ({ar:'Arabic',en:'English',sp:'Special'})[native] || (opts.language==='ar'?'ترجمة':'Subtitle');
+    const explicit = text(sub.language || sub.lang).toLowerCase().replace(/_/g,'-');
+    const languageCode = explicit.split('-')[0];
+    const codes = {ar:'ara',en:'eng',tr:'tur',fr:'fra',es:'spa',de:'deu',fa:'fas',ko:'kor',ja:'jpn',ru:'rus',hi:'hin',it:'ita',pt:'por',zh:'zho',ur:'urd',id:'ind',vi:'vie',th:'tha',ms:'msa',uk:'ukr'};
+    const inferred = subtitleLanguage(label);
+    const language = codes[languageCode] || codes[native] || (/^[a-z]{3}$/.test(languageCode) ? languageCode : inferred);
+    const fileKey = [url,language,extension].join('\0');
+    if (legacy.includes(sub) && files.has(fileKey)) return [];
+    files.add(fileKey);
+    const digest = createHash('sha256').update([text(row.nb),text(sub.id),text(sub.type),text(sub.extention),rawLabel || label,text(sub.id)?parsed.origin+parsed.pathname:url].join('\0')).digest('hex').slice(0,20);
+    if (unique.has(digest)) return [];
+    unique.add(digest);
     const enhanced = /محسن|enhanc|improv/i.test(label.normalize('NFKC').replace(/[\u064b-\u065f\u0670]/g,''));
     // Nuvio currently ignores label/name and renders lang. A descriptive lang is
     // explicitly accepted by Stremio for values outside ISO639-2. ISO mode keeps
     // language matching intact for clients that honor the standard label field.
     const lang = opts.subtitleMode==='labels' && (enhanced || language==='und') ? (enhanced&&language==='ara'&&!/عرب/.test(label)?'عربية محسنة':label) : language;
-    return [{id:`${PREFIX}subtitle:${digest}`,url,lang,label,name:label,
-      cinemana:{nativeId:text(sub.id),nativeType:text(sub.type),extension:text(sub.extention),language,enhanced}}];
+    const title = native === 'sp' && !rawLabel ? 'Special' : label;
+    return [{id:`${PREFIX}subtitle:${digest}`,url,lang,label:title,name:title,
+      cinemana:{nativeId:text(sub.id),nativeType:text(sub.type),extension,language,enhanced}}];
   });
 }
 export function streams(id, rows, detail, opts, config) {

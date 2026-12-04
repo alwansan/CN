@@ -32,9 +32,18 @@ test('all subtitle variants survive, including shared language/id, ASS and unkno
   assert.equal(result[2].lang,'eng');assert.equal(result[3].lang,'tur');assert.equal(result[4].lang,'Klingon');
   const iso=subtitles(row,{...opts,subtitleMode:'iso'});assert.equal(iso[1].lang,'ara');assert.equal(iso[1].label,'عربية محسنة');assert.equal(iso[4].lang,'und');
 });
-test('legacy Arabic translation fallback only when translations array has no entries',()=>{
+test('legacy translations fill missing valid languages without duplicating modern entries',()=>{
   assert.equal(subtitles(video(1,'1',{arTranslationFilePath:'https://subs.example/ar.srt'}),opts).length,1);
-  assert.equal(subtitles(video(1,'1',{translations:[{file:'bad'}],arTranslationFilePath:'https://subs.example/ar.srt'}),opts).length,0);
+  const row=video(1,'1',{translations:[
+    {id:1,name:'arabic',type:'ar',extention:'srt',file:'https://subs.example/ar.srt'},
+    {id:2,name:'special',type:'sp',extension:'ASS',file:'/special.ass?signature=abc'},
+    {id:3,name:'arabic',type:'ar',extention:'vtt',file:'https://subs.example/ar.vtt'},
+    {id:4,name:'نسخة ثانية',type:'en',extention:'SRT',file:'https://subs.example/2.srt'},
+  ],arTranslationFilePath:'https://subs.example/ar.srt',enTranslationFilePath:'https://subs.example/en.srt'});
+  const list=subtitles(row,opts);
+  assert.deepEqual(list.map(sub=>[sub.cinemana.language,sub.cinemana.extension]),[['ara','srt'],['und','ass'],['eng','srt'],['eng','srt']]);
+  assert.equal(list[1].url,'https://subs.example/special.ass?signature=abc');
+  assert.equal(subtitles(row,{...opts,hideVtt:false}).filter(sub=>sub.cinemana.extension==='vtt').length,1);
 });
 test('quality preference preserves all variants, picks next higher then highest lower',()=>{
   const rows=[480,1080,720].map(n=>({resolution:`${n}p`,container:'mp4',name:'Quality',videoUrl:`https://media.example/${n}.mp4`}));

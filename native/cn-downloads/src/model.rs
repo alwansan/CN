@@ -134,6 +134,8 @@ pub struct Job {
     pub video: Stage,
     pub subtitles: Vec<Stage>,
     pub mux: Option<Stage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) output: Option<std::path::PathBuf>,
 }
 
 impl Job {
@@ -146,6 +148,7 @@ impl Job {
             video: Stage::Pending,
             subtitles: vec![Stage::Pending; spec.subtitles.len()],
             mux: spec.export_mkv.then_some(Stage::Pending),
+            output: None,
             spec,
         }
     }

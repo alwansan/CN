@@ -97,13 +97,15 @@ object StreamParser {
             val id = (row["id"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
                 ?: return@mapNotNull null
             val source = row.objectValue("cinemana")
+            val format = source?.string("extension")
+            if (!com.nuvio.app.features.cinemana.includeCinemanaSubtitle(url, format)) return@mapNotNull null
             StreamSubtitle(
                 url = url,
                 language = row.string("lang").orEmpty().ifBlank { "und" },
                 name = row.string("label") ?: row.string("name"),
                 providerTrackId = id,
                 containerLanguage = source?.string("language"),
-                subtitleFormat = source?.string("extension"),
+                subtitleFormat = format,
             )
         }.distinctBy(StreamSubtitle::providerTrackId)
 

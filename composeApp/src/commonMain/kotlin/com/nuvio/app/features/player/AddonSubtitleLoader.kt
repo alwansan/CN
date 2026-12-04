@@ -6,6 +6,7 @@ import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.encodeAddonPathSegment
 import com.nuvio.app.features.addons.fetchAddonResponseText
+import com.nuvio.app.features.cinemana.includeCinemanaSubtitle
 import com.nuvio.app.features.servers.ServerItemRef
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import kotlinx.coroutines.CancellationException
@@ -137,6 +138,9 @@ private suspend fun parseAddonSubtitles(response: String, request: SubtitleAddon
         val language = listOf("lang", "language", "languageCode", "locale", "label")
             .firstNotNullOfOrNull(obj::stringValue) ?: "unknown"
         val addonProvidedId = obj.stringValue("id")
+        val cinemana = addonProvidedId?.startsWith("alwan.cinemana:subtitle:") == true
+        val format = (obj["cinemana"] as? JsonObject)?.stringValue("extension")
+        if (cinemana && !includeCinemanaSubtitle(url, format)) return@mapIndexedNotNull null
         AddonSubtitle(
             id = addonProvidedId ?: "${request.addonId}_$index",
             url = url,
@@ -147,7 +151,7 @@ private suspend fun parseAddonSubtitles(response: String, request: SubtitleAddon
                 request.addonName,
             ),
             addonName = request.addonName,
-            label = addonProvidedId?.takeIf { it != language && it != url },
+            label = if (cinemana) obj.stringValue("name") else addonProvidedId?.takeIf { it != language && it != url },
             title = obj.stringValue("label"),
         )
     }
