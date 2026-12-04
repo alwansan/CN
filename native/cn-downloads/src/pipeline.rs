@@ -108,6 +108,7 @@ pub struct Finished {
 pub struct Pipeline {
     root: PathBuf,
     shared: bool,
+    legacy: Option<PathBuf>,
     journal: Mutex<Journal>,
     trace: Trace,
     active: Mutex<BTreeSet<String>>,
@@ -136,15 +137,15 @@ enum Next {
 
 impl Pipeline {
     pub fn open(root: PathBuf) -> Result<Self, PipelineError> {
-        Self::open_at(root, false)
+        Self::open_at(root, false, None)
     }
 
     #[cfg(feature = "android-jni")]
-    pub(crate) fn open_shared(root: PathBuf) -> Result<Self, PipelineError> {
-        Self::open_at(root, true)
+    pub(crate) fn open_shared(root: PathBuf, legacy: PathBuf) -> Result<Self, PipelineError> {
+        Self::open_at(root, true, Some(legacy))
     }
 
-    fn open_at(root: PathBuf, shared: bool) -> Result<Self, PipelineError> {
+    fn open_at(root: PathBuf, shared: bool, legacy: Option<PathBuf>) -> Result<Self, PipelineError> {
         fs::create_dir_all(&root)?;
         let root = root.canonicalize()?;
         let work = Self::directory(&root, Path::new("work"))?;
@@ -155,7 +156,7 @@ impl Pipeline {
         let limits = Limits::default();
         Ok(Self {
             trace: Trace::new(&root),
-            root, shared, journal: Mutex::new(journal), active: Mutex::new(BTreeSet::new()),
+            root, shared, legacy, journal: Mutex::new(journal), active: Mutex::new(BTreeSet::new()),
             video: Lane::new(limits.video), subtitle: Lane::new(6), mux: Lane::new(limits.mux),
         })
     }
@@ -361,6 +362,9 @@ impl Pipeline {
         };
         let result = async {
             let scope = validator_scope(&source.url);
+            if let Err(error) = self.reuse_legacy_part(token, task, &stage, &checkpoint, &scope) {
+                self.trace.write_failure(token, task, "legacy_copy_io", error.raw_os_error());
+            }
             let validator = load_validator(&checkpoint, &scope)?;
             let mut record = |event| {
                 if let TransferEvent::Headers { validator, .. } = &event {
@@ -388,6 +392,34 @@ impl Pipeline {
         let result = self.end(&lease, result)?;
         let _ = remove_if_exists(&checkpoint);
         Ok(result)
+    }
+
+    fn reuse_legacy_part(
+        &self, token: &str, task: Task, stage: &Path, checkpoint: &Path, scope: &str,
+    ) -> io::Result<()> {
+        let Some(legacy) = &self.legacy else { return Ok(()) };
+        if stage.exists() {
+            return Ok(());
+        }
+        let stage_name = if task == Task::Video { "video.input.part".as_ref() } else {
+            stage.file_name().ok_or(io::ErrorKind::InvalidInput)?
+        };
+        let old = legacy.join("work").join(token).join(stage_name);
+        let Some(validator) = load_validator(&old.with_extension("validator"), scope)? else { return Ok(()) };
+        let mut source = match File::open(&old) {
+            Ok(file) if file.metadata()?.is_file() => file,
+            Ok(_) => return Err(io::ErrorKind::InvalidInput.into()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error),
+        };
+        let folder = stage.parent().ok_or(io::ErrorKind::InvalidInput)?;
+        let mut copy = NamedTempFile::new_in(folder)?;
+        io::copy(&mut source, copy.as_file_mut())?;
+        copy.as_file().sync_all()?;
+        save_validator(checkpoint, scope, Some(&validator))?;
+        copy.persist(stage).map_err(|error| error.error)?;
+        self.trace.write(token, task, "reused_legacy_part");
+        Ok(())
     }
 
     fn start(&self, token: &str) -> Result<Running<'_>, PipelineError> {

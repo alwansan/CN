@@ -59,6 +59,7 @@ internal object AndroidRustTransfer {
                 operation,
                 root.path,
                 shared,
+                privateRoot(context).path,
                 context.applicationInfo.nativeLibraryDir,
                 pipelineJson.encodeToString(input),
                 Events({ _, _ -> }, progress, onMux),
@@ -88,13 +89,13 @@ internal object AndroidRustTransfer {
         if (!supportsPipeline(context, item)) return
         val key = pipelineJson.encodeToString(identity(item))
         if (CinemanaStorage.allowed(context) && CinemanaStorage.root.isDirectory) {
-            check(discardPipelineNative(CinemanaStorage.root.path, true, key) == 0) {
+            check(discardPipelineNative(CinemanaStorage.root.path, true, privateRoot(context).path, key) == 0) {
                 "Cinemana shared staging cleanup failed"
             }
         }
         val legacy = privateRoot(context)
         if (!sharedOnly && legacy.isDirectory) {
-            check(discardPipelineNative(legacy.path, false, key) == 0) {
+            check(discardPipelineNative(legacy.path, false, legacy.path, key) == 0) {
                 "Cinemana legacy staging cleanup failed"
             }
         }
@@ -249,9 +250,10 @@ internal object AndroidRustTransfer {
     private external fun decodeCpNative(archive: ByteArray): String?
     private external fun setLimitsNative(video: Int, mux: Int)
     private external fun pipelineNative(
-        operation: Long, directory: String, shared: Boolean, libraryDirectory: String, plan: String, callbacks: Events,
+        operation: Long, directory: String, shared: Boolean, legacyDirectory: String,
+        libraryDirectory: String, plan: String, callbacks: Events,
     ): String?
-    private external fun discardPipelineNative(directory: String, shared: Boolean, identity: String): Int
+    private external fun discardPipelineNative(directory: String, shared: Boolean, legacyDirectory: String, identity: String): Int
     private external fun createNative(): Long
     private external fun cancelNative(operation: Long)
     private external fun releaseNative(operation: Long)

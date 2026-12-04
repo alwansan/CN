@@ -19,6 +19,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
+import com.nuvio.app.core.storage.CinemanaStorage
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -285,6 +286,9 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     }
                 }
                 return@withLock false
+            }
+            if (cinemana && CinemanaStorage.supportsDirectAccess(context)) {
+                throw CinemanaPipelineException("invalid_plan", "This Cinemana download cannot use the shared MKV workspace")
             }
             DownloadSubtitles.prepare(transfer.item, destination.toURI().toString())
             currentCoroutineContext().ensureActive()
