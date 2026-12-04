@@ -491,7 +491,8 @@ def main():
             worker.start()
             try:
                 output = test_resume(server, directory)
-                verify_shared_storage_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)            finally:
+                verify_shared_storage_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)
+            finally:
                 server.shutdown()
                 worker.join()
 

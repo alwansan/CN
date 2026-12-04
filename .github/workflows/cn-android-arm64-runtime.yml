@@ -130,7 +130,8 @@ jobs:
               fi
             fi
           done
-      - name: Verify force-stop resume, shared storage permission and library recovery after reinstall        shell: bash
+      - name: Verify force-stop resume, shared storage permission and library recovery after reinstall
+        shell: bash
         run: |
           sudo apt-get install -y --no-install-recommends ffmpeg apksigner
           apksigner verify --print-certs apk/CN_Cinemana_arm64.apk | grep 'certificate SHA-256 digest'

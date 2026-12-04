@@ -129,10 +129,11 @@ internal actual object DownloadsPlatformDownloader {
 
     actual fun removeFile(localFileUri: String?): Boolean {
         if (localFileUri.isNullOrBlank()) return false
-        val sharedFile = localFileUri.toLocalFileOrNull()?.toPath()
-            ?.startsWith(CinemanaStorage.root.toPath()) == true
+        val sharedFile = localFileUri.toLocalFileOrNull()?.path
+            ?.startsWith(CinemanaStorage.root.path + File.separator) == true
         val context = appContext
-        if (context != null && (localFileUri.startsWith("content://") || sharedFile)) {            if (DownloadsRepository.uiState.value.items.any { it.id.startsWith("cp-") && it.localFileUri == localFileUri }) {
+        if (context != null && (localFileUri.startsWith("content://") || sharedFile)) {
+            if (DownloadsRepository.uiState.value.items.any { it.id.startsWith("cp-") && it.localFileUri == localFileUri }) {
                 return CinemanaCpImport.hide(context, localFileUri)
             }
             val profile = ProfileRepository.activeProfileId

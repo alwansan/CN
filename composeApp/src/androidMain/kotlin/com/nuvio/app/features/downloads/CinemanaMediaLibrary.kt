@@ -74,7 +74,7 @@ internal object CinemanaMediaLibrary {
 
     suspend fun restore(context: Context, profile: Int, verifyBytes: Boolean): List<DownloadItem> =
         withContext(Dispatchers.IO) {
-            buildList {
+            buildList<DownloadItem> {
                 for (root in listOfNotNull(location(context), grantedTree(context)).distinct()) {
                     val selected = CinemanaDocuments(context.contentResolver, root)
                     val entries = try {
@@ -303,6 +303,7 @@ internal object CinemanaMediaLibrary {
 
     fun storage(context: Context): CinemanaDocuments? =
         location(context)?.let { CinemanaDocuments(context.contentResolver, it) }
+
     private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
         val buffer = ByteArray(8192)
         val output = java.io.ByteArrayOutputStream()

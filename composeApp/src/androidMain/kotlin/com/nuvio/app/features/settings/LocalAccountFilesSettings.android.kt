@@ -112,7 +112,8 @@ internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
                     } else {
                         restoreFolder = false
                         selectFolder.launch(null)
-                    }                },
+                    }
+                },
             )
             SettingsGroupDivider(isTablet = isTablet)
             SettingsNavigationRow(

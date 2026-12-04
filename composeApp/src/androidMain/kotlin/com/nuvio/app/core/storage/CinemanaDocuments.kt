@@ -95,7 +95,7 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
     private fun localFile(uri: Uri): File {
         val file = File(checkNotNull(uri.path)).absoluteFile
         val root = CinemanaStorage.root.absoluteFile
-        if (uri.scheme != "file" || !file.toPath().startsWith(root.toPath()) || file.canonicalFile != file) {
+        if (uri.scheme != "file" || (file != root && !file.path.startsWith(root.path + File.separator)) || file.canonicalFile != file) {
             throw IOException("Path is outside Cinemana")
         }
         return file

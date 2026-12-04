@@ -159,7 +159,8 @@ internal object LocalProfileFolder {
     }
 
     private fun backups(documents: CinemanaDocuments, parent: Uri): List<CinemanaDocuments.Child> =
-        documents.children(parent)            .filter { it.mime != Document.MIME_TYPE_DIR && backupName.matches(it.name) }
+        documents.children(parent)
+            .filter { it.mime != Document.MIME_TYPE_DIR && backupName.matches(it.name) }
             .sortedByDescending(CinemanaDocuments.Child::name)
 
 }

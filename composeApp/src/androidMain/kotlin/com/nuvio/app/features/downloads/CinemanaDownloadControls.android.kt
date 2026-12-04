@@ -265,7 +265,8 @@ internal fun CinemanaStoragePrompt() {
                 text = stringResource(Res.string.cn_storage_allow),
                 onClick = {
                     close()
-                    requestStorage {}                },
+                    requestStorage {}
+                },
             )
             TextButton(onClick = ::close) { Text(stringResource(Res.string.cn_storage_later)) }
         }

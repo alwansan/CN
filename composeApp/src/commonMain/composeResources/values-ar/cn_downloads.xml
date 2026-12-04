@@ -32,6 +32,7 @@
     <string name="cn_download_batch_busy">يجري تجهيز دفعة تنزيل أخرى.</string>
     <string name="cn_download_start_count">تنزيل المحدد (%1$d)</string>
     <string name="cn_storage_title">حفظ بياناتك وتنزيلاتك</string>
-    <string name="cn_storage_message">فعّل الوصول إلى الملفات من إعدادات Android. ينشئ CN مجلد Cinemana في التخزين الداخلي المشترك لحفظ التنزيلات والسجلات ونسخ الحساب المحلي. يمكنك التصفح دون الإذن.</string>    <string name="cn_storage_allow">السماح بالوصول إلى التخزين</string>
+    <string name="cn_storage_message">فعّل الوصول إلى الملفات من إعدادات Android. ينشئ CN مجلد Cinemana في التخزين الداخلي المشترك لحفظ التنزيلات والسجلات ونسخ الحساب المحلي. يمكنك التصفح دون الإذن.</string>
+    <string name="cn_storage_allow">السماح بالوصول إلى التخزين</string>
     <string name="cn_storage_later">المتابعة دون منح الإذن</string>
 </resources>
