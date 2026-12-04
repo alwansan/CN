@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_home_layout_validation",
+  "phase": "cinemana_home_layout_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "واجهة سينمانا ناجحة على الهاتف واختبارات Android. فحص التحميل يُعاد في 47449079781 بعد إصلاح تعارض جدول WorkManager داخل التجربة وإفراد مهمة اختبار HTTP 418.",
+  "next_step": "واجهة سينمانا متحققة على الهاتف ومختبرة في Android. حزمة 31a18a3 اجتازت فحوص الاستئناف وMKV والاستعادة وتسجيل خطأ HTTP 418 على ARM64.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -453,7 +453,7 @@
   },
   "cinemana_home_layout": {
     "source_sha": "31a18a3bdd8494445e3af54f16e888879055f64a",
-    "status": "home_verified_on_phone",
+    "status": "verified",
     "android_build_run": 47444899736,
     "android_host_run": 47447497615,
     "cp_reference": "c68c0d80722765409f8544d499938a656217967b",
@@ -485,7 +485,8 @@
     "phone_install_result": "matching_apk_observed",
     "android_host_status": "success",
     "android_host_artifact_id": 15899939484,
-    "android_runtime_status": "hardened_fixture_pending",
-    "android_previous_runtime_run": 47447641003
+    "android_runtime_status": "success",
+    "android_previous_runtime_run": 47447641003,
+    "android_runtime_job": 145445999924
   }
 }
