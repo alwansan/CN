@@ -71,7 +71,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
         return store.get(item.fileName) ?: transfer
     }
 
-    suspend fun publishPrivateCinemana(profile: Int): List<DownloadItem> {
+    suspend fun publishPendingCinemana(profile: Int): List<DownloadItem> {
         val migrated = mutableListOf<DownloadItem>()
         for (transfer in store.transfers.value.values) {
             val item = transfer.item
@@ -222,7 +222,9 @@ internal class AndroidDownloadScheduler(val context: Context) {
             if (network == null && AndroidRustTransfer.supportsPipeline(context, transfer.item)) {
                 val previous = CinemanaMediaLibrary.previous(context, transfer.item)
                 if (previous != null) {
-                    updateActive(transfer) { it.copy(item = previous) }
+                    if (updateActive(transfer) { it.copy(item = previous) } != null) {
+                        runCatching { AndroidRustTransfer.discardCinemana(context, transfer.item, sharedOnly = true) }
+                    }
                     return@withLock false
                 }
                 var lastReportAt = 0L
@@ -260,10 +262,10 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     CinemanaMediaLibrary.publish(context, transfer.item, output)
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
-                    Log.w("CNDownloads", "Cinemana folder unavailable; keeping the verified MKV in app storage")
+                    Log.w("CNDownloads", "Cinemana receipt not committed; keeping the verified MKV and its recovery state")
                     null
                 }
-                CinemanaDownloadDiagnostics.record(context, if (shared == null) "mkv_saved_privately" else "mkv_published")
+                CinemanaDownloadDiagnostics.record(context, if (shared == null) "mkv_receipt_pending" else "mkv_published")
                 val completed = updateActive(transfer) { current ->
                     current.copy(item = current.item.copy(
                         status = DownloadStatus.Completed,

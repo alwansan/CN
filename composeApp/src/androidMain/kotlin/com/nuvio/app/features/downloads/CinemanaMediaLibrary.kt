@@ -64,6 +64,10 @@ internal object CinemanaMediaLibrary {
         lock.withLock {
             val storage = CinemanaDocuments(resolver, location)
             storage.folder(indexParts, create = true)
+            if (direct) {
+                val work = storage.folder(listOf("work"), create = true)
+                if (storage.find(work, ".nomedia") == null) storage.createFile(work, "application/octet-stream", ".nomedia")
+            }
             storage.folder(listOf("work", "data", "local-account"), create = true)
             storage.logFolder()
             if (!direct) {

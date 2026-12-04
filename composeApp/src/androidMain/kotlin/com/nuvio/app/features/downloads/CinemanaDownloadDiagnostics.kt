@@ -3,6 +3,7 @@ package com.nuvio.app.features.downloads
 import android.content.Context
 import android.util.AtomicFile
 import android.webkit.MimeTypeMap
+import com.nuvio.app.core.storage.CinemanaStorage
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -36,7 +37,9 @@ internal object CinemanaDownloadDiagnostics {
                 file.appendText("${System.currentTimeMillis()} $event\n")
                 val documents = CinemanaMediaLibrary.storage(context) ?: return@runCatching
                 val folder = documents.logFolder()
-                for (source in listOf(file, File(log, "cn-downloads.log"), File(log, "cn-downloads.previous.log"))) {
+                val sources = if (CinemanaStorage.allowed(context)) listOf(file)
+                    else listOf(file, File(log, "cn-downloads.log"), File(log, "cn-downloads.previous.log"))
+                for (source in sources) {
                     if (!source.isFile || source.length() !in 1L..(limit * 2L)) continue
                     val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(source.extension)
                         ?: "application/octet-stream"

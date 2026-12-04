@@ -2,6 +2,7 @@ package com.nuvio.app.features.downloads
 
 import android.content.Context
 import androidx.annotation.Keep
+import com.nuvio.app.core.storage.CinemanaStorage
 import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
 import com.nuvio.app.features.streams.StreamSubtitle
 import java.io.File
@@ -48,10 +49,16 @@ internal object AndroidRustTransfer {
         onMux: () -> Unit,
     ): PipelineOutput = withOperation { operation ->
         val input = pipelineInput(item)
+        val shared = CinemanaStorage.allowed(context)
+        if (!shared && CinemanaStorage.supportsDirectAccess(context)) {
+            throw CinemanaPipelineException("storage_permission", "Allow access to all files to download into Download/cn/work")
+        }
+        val root = if (shared) CinemanaStorage.root else privateRoot(context)
         val reply = pipelineJson.decodeFromString<PipelineReply>(
             pipelineNative(
                 operation,
-                root(context).path,
+                root.path,
+                shared,
                 context.applicationInfo.nativeLibraryDir,
                 pipelineJson.encodeToString(input),
                 Events({ _, _ -> }, progress, onMux),
@@ -77,14 +84,23 @@ internal object AndroidRustTransfer {
         }
     }
 
-    fun discardCinemana(context: Context, item: DownloadItem) {
+    fun discardCinemana(context: Context, item: DownloadItem, sharedOnly: Boolean = false) {
         if (!supportsPipeline(context, item)) return
-        check(discardPipelineNative(root(context).path, pipelineJson.encodeToString(identity(item))) == 0) {
-            "Cinemana storage cleanup failed"
+        val key = pipelineJson.encodeToString(identity(item))
+        if (CinemanaStorage.allowed(context) && CinemanaStorage.root.isDirectory) {
+            check(discardPipelineNative(CinemanaStorage.root.path, true, key) == 0) {
+                "Cinemana shared staging cleanup failed"
+            }
+        }
+        val legacy = privateRoot(context)
+        if (!sharedOnly && legacy.isDirectory) {
+            check(discardPipelineNative(legacy.path, false, key) == 0) {
+                "Cinemana legacy staging cleanup failed"
+            }
         }
     }
 
-    private fun root(context: Context): File = File(context.filesDir, "Cinemana")
+    private fun privateRoot(context: Context): File = File(context.filesDir, "Cinemana")
 
     private fun identity(item: DownloadItem): Identity {
         val work = item.parentMetaId
@@ -233,9 +249,9 @@ internal object AndroidRustTransfer {
     private external fun decodeCpNative(archive: ByteArray): String?
     private external fun setLimitsNative(video: Int, mux: Int)
     private external fun pipelineNative(
-        operation: Long, directory: String, libraryDirectory: String, plan: String, callbacks: Events,
+        operation: Long, directory: String, shared: Boolean, libraryDirectory: String, plan: String, callbacks: Events,
     ): String?
-    private external fun discardPipelineNative(directory: String, identity: String): Int
+    private external fun discardPipelineNative(directory: String, shared: Boolean, identity: String): Int
     private external fun createNative(): Long
     private external fun cancelNative(operation: Long)
     private external fun releaseNative(operation: Long)

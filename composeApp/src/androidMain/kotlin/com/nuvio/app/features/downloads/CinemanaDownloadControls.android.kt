@@ -122,8 +122,10 @@ internal actual fun CinemanaDownloadControls() {
 internal actual fun rememberCinemanaDownloadAccess(): ((() -> Unit) -> Unit)? {
     val context = LocalContext.current.applicationContext
     val requestStorage = rememberCinemanaStorageRequest()
+    val direct = remember(context) { CinemanaStorage.supportsDirectAccess(context) }
     return { onGranted ->
-        if (CinemanaMediaLibrary.storage(context) != null) onGranted() else requestStorage(onGranted)
+        val allowed = if (direct) CinemanaStorage.allowed(context) else CinemanaMediaLibrary.storage(context) != null
+        if (allowed) onGranted() else requestStorage(onGranted)
     }
 }
 

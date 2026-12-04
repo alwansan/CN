@@ -60,7 +60,7 @@ internal actual object DownloadsPlatformDownloader {
     ) {
         val profile = ProfileRepository.activeProfileId
         val items = withContext(Dispatchers.IO) {
-            if (importCp) downloadScheduler?.publishPrivateCinemana(profile)
+            if (importCp) downloadScheduler?.publishPendingCinemana(profile)
             runCatching { CinemanaMediaLibrary.restore(context, profile, verifyBytes) }
                 .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                 .getOrDefault(emptyList())
