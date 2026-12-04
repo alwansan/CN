@@ -52,7 +52,7 @@ class CinemanaHomeHeroTest {
         val titleBounds = compose.onNodeWithText(title.name).getUnclippedBoundsInRoot()
         val detailsBounds = details.getUnclippedBoundsInRoot()
         val genreBounds = compose.onNodeWithText("Horror").getUnclippedBoundsInRoot()
-        assertTrue(hero.width > hero.height)
+        assertTrue(hero.right - hero.left > hero.bottom - hero.top)
         assertTrue(detailsBounds.top >= titleBounds.bottom)
         assertTrue(detailsBounds.left >= genreBounds.right)
         details.performClick()
