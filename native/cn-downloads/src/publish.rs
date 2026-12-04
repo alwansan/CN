@@ -33,10 +33,9 @@ pub fn proof(file: &Path) -> Result<Receipt, PublishError> {
     Ok(Receipt { bytes, sha256: format!("{:x}", digest.finalize()) })
 }
 
-/// Publish a verified stage on a direct filesystem that supports hard links.
+/// Publish a verified stage without replacing an existing destination.
 /// The caller owns the stage and destination, and has verified that both are in the library.
-/// This never overwrites an existing file. The stage is left until the caller has also
-/// durably indexed the result, so startup can recover a publish interrupted by process death.
+/// Recovery can adopt the matching destination if publication precedes the journal commit.
 pub fn publish(
     journal: &mut Journal,
     lease: &Lease,
@@ -88,26 +87,27 @@ pub(crate) fn link_verified(
     Ok(())
 }
 
-// Some Android filesystems or firmware disallow hard links in app storage.
-// An atomic no-replace rename preserves the same crash recovery invariant:
-// either the proven output is still staged, or it already has its final name.
+// Android can restrict hard links in app storage. A no-replace rename has the
+// same recovery invariant: the receipt identifies either the stage or final file.
 fn finalize_verified_stage(staged: &Path, destination: &Path) -> io::Result<()> {
-    let linked = fs::hard_link(staged, destination);
     #[cfg(target_os = "android")]
-    if linked.as_ref().is_err_and(|error| {
-        matches!(error.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::Unsupported)
-            || error.raw_os_error() == Some(libc::EMLINK)
-    }) {
-        let staged = CString::new(staged.as_os_str().as_bytes())?;
-        let destination = CString::new(destination.as_os_str().as_bytes())?;
-        // Both NUL-terminated paths are valid for the duration of this call.
+    {
+        let source = CString::new(staged.as_os_str().as_bytes())?;
+        let target = CString::new(destination.as_os_str().as_bytes())?;
+        // Both NUL-terminated paths remain valid for the duration of this call.
         let rc = unsafe {
             libc::syscall(
-                libc::SYS_renameat2, libc::AT_FDCWD, staged.as_ptr(),
-                libc::AT_FDCWD, destination.as_ptr(), libc::RENAME_NOREPLACE,
+                libc::SYS_renameat2, libc::AT_FDCWD, source.as_ptr(),
+                libc::AT_FDCWD, target.as_ptr(), libc::RENAME_NOREPLACE,
             )
         };
-        return if rc == 0 { Ok(()) } else { Err(io::Error::last_os_error()) };
+        if rc == 0 {
+            return Ok(());
+        }
+        let error = io::Error::last_os_error();
+        if !matches!(error.raw_os_error(), Some(libc::ENOSYS) | Some(libc::EINVAL) | Some(libc::EOPNOTSUPP)) {
+            return Err(error);
+        }
     }
-    linked
+    fs::hard_link(staged, destination)
 }
