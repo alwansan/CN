@@ -7,3 +7,5 @@
 - [Rust](https://github.com/alwansan/CN/actions/runs/47357451865) نجح. [Android host](https://github.com/alwansan/CN/actions/runs/47357452108) و[بناء ARM64](https://github.com/alwansan/CN/actions/runs/47357841307) قيد التحقق. تشغيل Android للحزمة الجديدة يجب أن يثبت MKV بالاسم النظيف، وتحقق ASS، ومجلد No Sub، والاستخدام المتواصل لسجل الاسترداد.
 
 - [APK ‏ARM64](https://github.com/alwansan/CN/actions/runs/47357841307/artifacts/15854037290) جاهز، وفحوص Android نجحت. تطابق bundle المدمج مع المصدر، ومرّت 47 حالة في اختبارات الإضافة. [تشغيل الحزمة نفسها](https://github.com/alwansan/CN/actions/runs/47360153863) مخصص لتأكيد ASS وNo Sub والتسمية النظيفة.
+
+- نجح [تشغيل APK الجديد](https://github.com/alwansan/CN/actions/runs/47360153863/job/145135266991): توجد ملفات ترجمة SRT وASS أثناء النقل؛ استأنف عند 786432 بايت؛ تحقق ffprobe من ASS والترجمة العربية في MKV باسم بلا توكن؛ نُظفت المؤقتات، وتعافى نشر متوقف من دون إعادة التنزيل. الحلقة بلا ترجمة حُفظت في مجلد No Sub. بعد إعادة التثبيت استرد الحساب والمكتبة وتقدم 46000 مللي ثانية. الهاتف بقي على APK بصمته تبدأ بـ`6c7bc207` وعليه 28 ملفًا؛ شهادة الحزمة الجديدة تبدأ بـ`7d656f72` وتختلف عن المثبتة.

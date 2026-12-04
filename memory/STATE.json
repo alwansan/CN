@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "cp_media_names_subtitle_validation",
+  "phase": "cp_media_names_subtitles_verified_arm64",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "بناء 47357841307 وفحص Android 47357452108 نجحا. تحقق من اختبار نفس الحزمة 47360153863 لدمج ASS، ومجلد No Sub، والاسم بلا رمز، ثم قارن شهادة APK مع الهاتف قبل التحديث.",
+  "next_step": "نجح APK 15854037290 على Android ARM64 في ASS وSRT والاسم بلا توكن ومجلد No Sub. الهاتف ما زال على d9a7455 وشهادة الإصدار الجديد مختلفة؛ لا تستبدله قبل وجود توقيع مطابق أو موافقة على إصدار موازٍ.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -135,18 +135,18 @@
     "android_host_test_run": 47262848518,
     "android_verified_apk": {
       "file": "CN_Cinemana_arm64.apk",
-      "status": "physical_live_download_pass",
-      "source_sha": "d9a745515d5053073d86c102ff1989083d41a2f3",
-      "run_id": 47271789631,
-      "artifact_id": 15811897293,
-      "job_id": 144836083653,
+      "status": "runtime_success",
+      "source_sha": "57e1da9e59e85a253dda4a1e3c126ab769ae060c",
+      "run_id": 47357841307,
+      "artifact_id": 15854037290,
+      "job_id": 145127834601,
       "abi": "arm64-v8a",
-      "apk_sha256": "6c7bc2078c1abec0518010346db0e4bd65d62d381403451adfdae43b428fc191",
-      "apk_certificate_sha256": "54b7fc13681c2f27859b7714005da231e6cb04c8ed8bce25977f651187504bdd",
+      "apk_sha256": "b42a68b2355b385ed05ae08f8faf91f27bda59b7ab43656c787199b05bc04cf7",
+      "apk_certificate_sha256": "7d656f72e7fd5120968dd11032e0f78a29a1a83450bbb826b54ad9a9bc983581",
       "apk_signature_verified": true,
-      "artifact_zip_bytes": 68011194,
-      "artifact_zip_sha256": "468a6fefd10c5b8ebddc12dfee1f26f7a56deae485a39af829bdd4edff2851dd",
-      "artifact_expires_at": "2026-12-18T05:23:59Z"
+      "artifact_zip_bytes": 68015239,
+      "artifact_zip_sha256": "5f171f9df5664f1c18a4c0171dce603caee98983d4a331ba074c84fc3e9a6dfa",
+      "artifact_expires_at": "2026-12-18T15:00:38Z"
     },
     "android_runtime_smoke": {
       "source_run_id": 47207159700,
@@ -367,7 +367,7 @@
       "rust_run": 47357451865,
       "rust_status": "success",
       "host_run": 47357452108,
-      "status": "runtime_pending",
+      "status": "runtime_success",
       "physical_prior_media_count": 28,
       "physical_prior_receipt_paths_verified": 28,
       "physical_prior_partials": 0,
@@ -375,7 +375,14 @@
       "host_status": "success",
       "artifact_id": 15854037290,
       "apk_sha256": "b42a68b2355b385ed05ae08f8faf91f27bda59b7ab43656c787199b05bc04cf7",
-      "runtime_run": 47360153863
+      "runtime_run": 47360153863,
+      "runtime_job": 145135266991,
+      "apk_certificate_sha256": "7d656f72e7fd5120968dd11032e0f78a29a1a83450bbb826b54ad9a9bc983581",
+      "verified_ass_and_arabic_srt": true,
+      "verified_clean_filename_and_no_sub": true,
+      "verified_resume_bytes": 786432,
+      "verified_reinstall_watch_progress_ms": 46000,
+      "physical_upgrade": "blocked_mismatched_signatures"
     }
   }
 }
