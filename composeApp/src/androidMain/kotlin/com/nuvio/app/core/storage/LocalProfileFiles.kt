@@ -119,7 +119,16 @@ internal object LocalProfileFiles {
         val name = profile?.name?.trim()?.filterNot(Char::isISOControl)?.take(80)?.ifBlank { base.name } ?: base.name
         val avatar = cpAvatarFile(context).takeIf { it.isFile && it.length() in 1..CpLocalAccount.MAX_AVATAR_BYTES.toLong() }
             ?.readBytes()?.takeIf(CpLocalAccount::isJpeg) ?: base.avatar
-        return base.copy(name = name, avatar = avatar).withPreferences(entries)
+        val profileIndex = profile?.profileIndex ?: 1
+        fun payload(store: String, key: String): String? =
+            context.getSharedPreferences(store, Context.MODE_PRIVATE).getString("${key}_$profileIndex", null)
+        val account = CpAccountProjection.snapshot(
+            base.copy(name = name, avatar = avatar),
+            library = payload("nuvio_library", "library_payload"),
+            watched = payload("nuvio_watched", "watched_payload"),
+            progress = payload("nuvio_watch_progress", "watch_progress_payload"),
+        )
+        return account.withPreferences(entries)
     }
 
     fun isEmptyProfile(context: Context): Boolean = activeProfile(context) == null

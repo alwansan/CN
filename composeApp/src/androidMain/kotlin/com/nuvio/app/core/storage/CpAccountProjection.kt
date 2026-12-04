@@ -1,12 +1,15 @@
 package com.nuvio.app.core.storage
 
 import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.LibraryStoragePayloadCodec
 import com.nuvio.app.features.library.StoredLibraryPayload
 import com.nuvio.app.features.watched.StoredWatchedPayload
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watchprogress.StoredWatchProgressPayload
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import com.nuvio.app.features.watchprogress.WatchProgressCodec
 import kotlinx.serialization.json.Json
+import com.nuvio.app.core.storage.CpLocalAccount.Section
 import org.json.JSONObject
 
 /** Project CP's library and play history into the initial CN profile. Keep other CP sections intact. */
@@ -58,6 +61,63 @@ internal object CpAccountProjection {
                 json.encodeToString(StoredWatchProgressPayload.serializer(), StoredWatchProgressPayload(progress)),
             ))
         }
+    }
+
+    /** Mirror the active CN profile into CP's native sections. Other CN profiles remain in STATE. */
+    fun snapshot(account: CpLocalAccount, library: String?, watched: String?, progress: String?): CpLocalAccount {
+        val sections = account.lists.toMutableMap()
+        if (library != null) {
+            val records = LibraryStoragePayloadCodec.decode(library).items.mapNotNull { item ->
+                row(item.id, item.id, item.name, item.type, item.poster)
+            }.distinctBy { it.id }
+            // CN has one library. Keep the Watch Later membership of rows previously imported from CP.
+            val laterIds = sections[Section.WATCH_LATER].orEmpty().mapTo(mutableSetOf()) { it.id }
+            val favoriteIds = sections[Section.FAVORITE].orEmpty().mapTo(mutableSetOf()) { it.id }
+            sections[Section.FAVORITE] = records.filter { it.id !in laterIds || it.id in favoriteIds }
+            sections[Section.WATCH_LATER] = records.filter { it.id in laterIds }
+        }
+        if (watched != null) {
+            val payload = runCatching { json.decodeFromString(StoredWatchedPayload.serializer(), watched) }.getOrNull()
+            if (payload != null) {
+                sections[Section.WATCHED] = payload.items.mapNotNull { item ->
+                    row(item.videoId ?: item.id, item.id, item.name, item.type, item.poster, item.season, item.episode)
+                }.distinctBy { it.id }
+            }
+        }
+        if (progress != null) {
+            val items = WatchProgressCodec.decodeEntries(progress).filter { it.lastPositionMs > 0 && !it.isEffectivelyCompleted }
+            sections[Section.PROGRESS] = items.mapNotNull { item ->
+                row(
+                    item.videoId, item.parentMetaId, item.title, item.contentType, item.poster, item.seasonNumber,
+                    item.episodeNumber, item.lastPositionMs, item.durationMs,
+                )
+            }.distinctBy { it.id }
+        }
+        return account.copy(lists = sections)
+    }
+
+    private fun row(
+        videoId: String,
+        parentId: String,
+        title: String,
+        type: String,
+        poster: String?,
+        season: Int? = null,
+        episode: Int? = null,
+        position: Long = 0,
+        durationMs: Long = 0,
+    ): CpLocalAccount.Row? {
+        val id = videoId.removePrefix(prefix)
+        if (id == videoId || !id.matches(numeric)) return null
+        val root = parentId.removePrefix(prefix)
+        val payload = JSONObject().put("nb", id).put("ar_title", title.take(1024))
+            .put("kind", if (type == "series") "2" else "1")
+        if (root != id && root != parentId && root.matches(numeric)) payload.put("rootSeries", root)
+        if (season != null) payload.put("season", season)
+        if (episode != null) payload.put("episodeNummer", episode)
+        if (poster != null) payload.put("imgObjUrl", poster.take(4000))
+        if (durationMs > 0) payload.put("duration", durationMs / 1000.0)
+        return CpLocalAccount.Row(id, title.take(1024), position, payload.toString())
     }
 
     private class Metadata(row: CpLocalAccount.Row) {
