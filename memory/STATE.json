@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "آخر APK هو 15804511274. نجح Android ARM64 باختيار Cinemana، نشر موسم باسم العمل، وإعادة التثبيت. بقي تنزيل حي وتجربة استعادة الحساب الأصلي وسلاسة الهاتف.",
+  "next_step": "تثبيت CN_CP_ARM64_12279bc.apk على الهاتف يدويًا لأن MIUI رفض التثبيت من ADB. اتصال السينمانا من الهاتف جلب 5 جودات وHTTP 206 لـ65536 بايت. بعد التثبيت اختبر الإذن واستعادة صورة CP والتنزيل عبر CN.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -235,7 +235,18 @@
       "status": "success",
       "verified_shared_season_folder": true,
       "verified_local_account_backup": true,
-      "verified_http_failure_log": true
+      "verified_http_failure_log": true,
+      "physical_phone": {
+        "android_version": 15,
+        "abi": "arm64-v8a",
+        "apk_sha256_verified": true,
+        "install_status": "INSTALL_FAILED_USER_RESTRICTED",
+        "provider_quality_http": 200,
+        "direct_qualities": 5,
+        "media_range_http": 206,
+        "media_probe_bytes": 65536,
+        "cn_download_and_profile_restore": "pending_install_confirmation"
+      }
     }
   }
 }
