@@ -28,7 +28,7 @@ internal class CinemanaDocuments(
         if (rootFile != null) {
             val root = rootFile
             if (root.absoluteFile != root.canonicalFile) throw IOException("Cinemana root is redirected")
-            if (create && !root.isDirectory) root.mkdir()
+            if (create && !root.isDirectory) root.mkdirs()
             if (!root.isDirectory) throw IOException("Cinemana folder does not exist")
             return tree
         }

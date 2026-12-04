@@ -444,6 +444,8 @@ def verify_shared_storage_restore(directory, output, apk, server):
 
     assert "Success" in adb("uninstall", PACKAGE)
     assert not shell(f"test -d {DATA} && echo exists || true"), "Private app data survived uninstall"
+    shell(f"cp {account} {account}.bak")
+    shell(f"printf corrupt > {account}")
     assert "Success" in adb("install", str(apk))
     open_downloads()
     assert "android-arm64-resume-fixture" not in shell(f"cat {downloads} 2>/dev/null || true")
@@ -451,7 +453,7 @@ def verify_shared_storage_restore(directory, output, apk, server):
     shell(f"am force-stop {PACKAGE}")
     open_downloads()
     wait_for("restored local profile from account.bin", lambda: shell(
-        f"grep -l cn-runtime {DATA}/shared_prefs/nuvio_profile_cache.xml 2>/dev/null || true",
+        f"grep -l 'CI profile' {DATA}/shared_prefs/nuvio_profile_cache.xml 2>/dev/null || true",
     ))
 
     def downloads_with(identity):
@@ -459,7 +461,7 @@ def verify_shared_storage_restore(directory, output, apk, server):
         return payload if identity in payload else None
 
     wait_for("portable CN download after reinstall", lambda: downloads_with("android-arm64-resume-fixture"))
-    print("Reinstalled APK restored the CN media record with the new all-files grant", flush=True)
+    print("Reinstalled APK restored the profile from account.bin.bak and CN media from Download/cn", flush=True)
     restored = wait_for("CP download from the previous valid archive", lambda: downloads_with("alwan.cinemana:800101"))
     assert "alwan.cinemana:800102" not in restored, "CP file without a proof was imported"
     assert "file:///storage/emulated/" in restored, "Restored downloads did not use the shared filesystem"

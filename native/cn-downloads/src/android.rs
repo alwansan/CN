@@ -197,9 +197,15 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
                 PipelineError::Mux(_) => -5,
                 PipelineError::Transfer(TransferError::InvalidRange | TransferError::Incomplete) => -6,
                 PipelineError::Transfer(TransferError::Network(_)) => -7,
-                PipelineError::Storage(_) | PipelineError::Transfer(TransferError::Io(_)) => -8,
+                PipelineError::Storage(_) | PipelineError::Transfer(TransferError::Io(_))
+                    | PipelineError::Publish(crate::publish::PublishError::Io(_)) => -8,
                 PipelineError::Transfer(TransferError::Redirect) => -9,
-                _ => -1,
+                PipelineError::State | PipelineError::Journal(_)
+                    | PipelineError::Publish(crate::publish::PublishError::Journal(_)) => -11,
+                PipelineError::Publish(crate::publish::PublishError::Conflict) => -12,
+                PipelineError::Publish(crate::publish::PublishError::InvalidProof) => -13,
+                PipelineError::Transfer(TransferError::InvalidUrl) => -14,
+                PipelineError::Busy => -15,
             };
             serde_json::json!({ "code": code })
         }

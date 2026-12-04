@@ -67,6 +67,11 @@ internal object AndroidRustTransfer {
             -7 -> throw CinemanaPipelineException("network", "Could not connect to or read from the Cinemana media server")
             -8 -> throw CinemanaPipelineException("storage", "Could not write Cinemana download data")
             -9 -> throw CinemanaPipelineException("redirect", "The Cinemana media server returned an unsupported redirect")
+            -11 -> throw CinemanaPipelineException("journal", "Could not recover the state of this Cinemana download")
+            -12 -> throw CinemanaPipelineException("output_conflict", "A different file already occupies this download path")
+            -13 -> throw CinemanaPipelineException("empty_output", "Cinemana returned an empty or invalid video or subtitle file")
+            -14 -> throw CinemanaPipelineException("source_url", "The Cinemana video or subtitle address is unsupported")
+            -15 -> throw CinemanaPipelineException("busy", "This Cinemana download is already active")
             in 400..599 -> throw DownloadHttpException(reply.code)
             else -> throw CinemanaPipelineException("unknown", "Cinemana media preparation failed")
         }

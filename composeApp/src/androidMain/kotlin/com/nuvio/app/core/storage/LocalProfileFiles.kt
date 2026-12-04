@@ -55,8 +55,10 @@ internal object LocalProfileFiles {
         val entries = preferenceEntries(account)
         val base = account.withPreferences(emptyMap())
         writeAtomic(cpData(context), base.encode())
+        val avatarFile = AtomicFile(cpAvatarFile(context))
+        if (account.avatar.isEmpty()) avatarFile.delete()
         account.avatar.takeIf { it.isNotEmpty() }?.let { bytes ->
-            val file = AtomicFile(cpAvatarFile(context))
+            val file = avatarFile
             val output = file.startWrite()
             try {
                 output.write(bytes)
@@ -115,10 +117,11 @@ internal object LocalProfileFiles {
     fun isEmptyProfile(context: Context): Boolean = activeProfile(context) == null
 
     fun ownsAccount(context: Context, account: CpLocalAccount): Boolean {
-        val userId = account.preferences()["nuvio_auth"]?.let { readPreferences("nuvio_auth", it)["anonymous_user_id"] }
+        val entries = account.preferences()
+        val userId = entries["nuvio_auth"]?.let { readPreferences("nuvio_auth", it)["anonymous_user_id"] }
         val currentId = context.getSharedPreferences("nuvio_auth", Context.MODE_PRIVATE).getString("anonymous_user_id", null)
         return userId != null && userId == currentId ||
-            account.preferences().isEmpty() && cpData(context).baseFile.exists()
+            entries.isEmpty() && cpData(context).baseFile.exists()
     }
 
     private fun activeProfile(context: Context): NuvioProfile? = runCatching {
