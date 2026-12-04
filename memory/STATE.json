@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "واجهة سينمانا تحققت على الهاتف وفي اختبار Android. استئناف وتنظيف التنزيلات واستعادة الحساب نجحت؛ اختبار سجل HTTP 418 قيد الإعادة في 47447641003.",
+  "next_step": "واجهة سينمانا ناجحة على الهاتف واختبارات Android. فحص التحميل يُعاد في 47449079781 بعد إصلاح تعارض جدول WorkManager داخل التجربة وإفراد مهمة اختبار HTTP 418.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -481,10 +481,11 @@
     "android_host_source_sha": "5c5838fa23a01a51a3a24a14429feb9b74d6bc7e",
     "apk_path": "/storage/emulated/0/Download/ADM/c/cn/CN_ARM64_Cinemana_Home_31a18a3.apk",
     "apk_certificate_sha256": "4386b5a4751145408584945e26b7f759c0a18a2da7507df634ed6ee7d44d82fb",
-    "android_runtime_run": 47447641003,
+    "android_runtime_run": 47449079781,
     "phone_install_result": "matching_apk_observed",
     "android_host_status": "success",
     "android_host_artifact_id": 15899939484,
-    "android_runtime_status": "retry_after_http_failure_diagnostic_timeout"
+    "android_runtime_status": "hardened_fixture_pending",
+    "android_previous_runtime_run": 47447641003
   }
 }
