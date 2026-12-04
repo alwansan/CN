@@ -4,6 +4,13 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { createContext, runInContext } from 'node:vm';
 import { FakeApi, video } from '../../vendor/c2-cinemana/test/fixtures.js';
+import { subtitles as nativeSubtitles } from '../../vendor/c2-cinemana/src/mapping.js';
+
+// The native bridge converts a C string; a literal NUL must never cross it.
+function bridgeHash(value) {
+  assert(!value.includes('\0'));
+  return createHash('sha256').update(JSON.parse(value)).digest('hex');
+}
 
 test('embedded C2 routes discovery, search and playback through the Android bridge', async () => {
   const bundle = await readFile(new URL('../../composeApp/src/androidMain/assets/cinemana/bundle.js', import.meta.url), 'utf8');
@@ -12,7 +19,7 @@ test('embedded C2 routes discovery, search and playback through the Android brid
   const calls = [];
   const context = createContext({
     __cinema_options: () => JSON.stringify({ language: 'ar', level: '0', subtitleMode: 'labels', quality: 'all' }),
-    __cinema_hash: value => createHash('sha256').update(value).digest('hex'),
+    __cinema_hash: bridgeHash,
     __cinema_base64: value => Buffer.from(value).toString('base64url'),
     __cinema_file: (action, path, value) => {
       if (action === 'read') {
@@ -70,7 +77,7 @@ test('embedded subtitle endpoints return signed ASS and native languages without
   };
   const calls = [];
   const context = createContext({
-    __cinema_hash: value => createHash('sha256').update(value).digest('hex'),
+    __cinema_hash: bridgeHash,
     __cinema_get: async path => {
       calls.push(path);
       assert.match(path, /^allVideoInfo\/id\/\d+$/);
@@ -86,5 +93,8 @@ test('embedded subtitle endpoints return signed ASS and native languages without
   const episode = await request('series',3072530);
   assert.deepEqual(episode.map(sub => [sub.label,sub.cinemana.extension]), [['arabic','srt'],['special','ass']]);
   assert.equal(episode[1].url,root+'special.ass?signature=fixture');
+  const options = {language:'ar',subtitleMode:'labels',hideVtt:true};
+  assert.deepEqual(movie.map(sub=>sub.id), nativeSubtitles(records[101909], options).map(sub=>sub.id));
+  assert.deepEqual(episode.map(sub=>sub.id), nativeSubtitles(records[3072530], options).map(sub=>sub.id));
   assert.deepEqual(calls,['allVideoInfo/id/101909','allVideoInfo/id/3072530']);
 });

@@ -48,7 +48,12 @@ private object CinemaRuntime {
                 response.body
             }
             function("__cinema_options") { CinemanaBuiltinSettings.serialized() }
-            function("__cinema_hash") { args -> MessageDigest.getInstance("SHA-256").digest(args[0].toString().toByteArray()).joinToString("") { "%02x".format(it) } }
+            function("__cinema_hash") { args ->
+                // Keep NUL separators escaped until after crossing the QuickJS string bridge.
+                val value = Json.parseToJsonElement(args[0].toString()).jsonPrimitive.content
+                MessageDigest.getInstance("SHA-256").digest(value.encodeToByteArray())
+                    .joinToString("") { "%02x".format(it) }
+            }
             function("__cinema_base64") { args -> Base64.encodeToString(args[0].toString().toByteArray(),Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING) }
             function("__cinema_file") { args ->
                 val root = File(AlwanSearchPreferences.applicationContext.cacheDir,"cinemana").apply { mkdirs() }

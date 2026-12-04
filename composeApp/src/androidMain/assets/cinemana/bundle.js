@@ -1,5 +1,5 @@
 const modules = {}; const factories = {}; function require(id) { if(!modules[id]) { const exports={}; modules[id]=exports; factories[id](exports); } return modules[id]; }
-const createHash = () => { let s=''; return {update(v){s+=v;return this;},digest(){return __cinema_hash(s);}};};
+const createHash = () => { let s=''; return {update(v){s+=v;return this;},digest(){return __cinema_hash(JSON.stringify(s));}};};
 const Buffer={from(v){return {toString(){return __cinema_base64(String(v));}};}};
 const join=(...v)=>v.join('/'); const mkdir=async()=>{};
 const readFile=async p=>__cinema_file('read',p,''); const writeFile=async(p,v)=>__cinema_file('write',p,String(v)); const rename=async(a,b)=>__cinema_file('rename',a,b);
