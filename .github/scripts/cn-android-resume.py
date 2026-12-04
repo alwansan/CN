@@ -129,11 +129,14 @@ def write_private_json(directory, path, data):
     write_private_text(directory, path, json.dumps(data, ensure_ascii=False))
 
 
-def seed_task(directory, port):
+def require_fixture_root():
     if shell("id -u") != "0":
         adb("root")
         adb("wait-for-device")
     assert shell("id -u") == "0", "Fixture seeding requires a disposable Android runtime with root adb"
+
+
+def seed_task(directory, port):
     shell(f"am force-stop {PACKAGE}")
     relative = hashlib.sha256(MOVIE_NAME.encode()).hexdigest() + ".json"
     record = f"{DATA}/files/download-transfers/{relative}"
@@ -522,6 +525,7 @@ def main():
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()
             try:
+                require_fixture_root()
                 prepare_shared_storage(directory)
                 output = test_resume(server, directory)
                 verify_shared_storage_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)
