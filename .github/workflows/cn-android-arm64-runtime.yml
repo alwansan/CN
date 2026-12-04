@@ -12,6 +12,10 @@ on:
         description: Successful CN Android ARM64 build run ID
         type: string
         required: false
+      live_cinemana_player:
+        description: Verify bilingual subtitles in the embedded player against live Cinemana
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -140,13 +144,17 @@ jobs:
           git checkout --detach FETCH_HEAD
           python3 .github/scripts/cn-android-resume.py
 
+      - name: Verify the live Cinemana subtitle menu without Termux
+        if: ${{ inputs.live_cinemana_player }}
+        run: python3 .github/scripts/cn-android-resume.py --live-cinemana-player
+
       - name: Capture boot diagnostics if the runner cannot host Android
         if: failure()
         run: |
           if docker inspect cn-android-arm64 > /dev/null 2>&1; then
             docker inspect -f "state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}" cn-android-arm64
             docker logs --tail 80 cn-android-arm64
-            adb -s 127.0.0.1:5555 logcat -d -s CNDownloads CNProfileFolder | tail -n 50 || true
+            adb -s 127.0.0.1:5555 logcat -d -s CNDownloads CNProfileFolder CinemanaSubtitles CinemanaRuntime | tail -n 50 || true
           fi
           sudo dmesg | grep -Ei 'binder|ashmem|memfd|redroid|init:|selinux' | tail -n 100 || true
       - name: Stop disposable Android container

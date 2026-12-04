@@ -67,7 +67,7 @@ class CinemanaDownloadSelectionTest {
         val old = StreamSubtitle(
             url = "https://example.com/ar.srt?token=old",
             language = "ara",
-            providerTrackId = "alwan.cinemana:subtitle:8d80ed939ab547c55ce1b",
+            providerTrackId = "alwan.cinemana:subtitle:8d80ed939ab547c55ce1",
             containerLanguage = "ara",
             subtitleFormat = "srt",
         )

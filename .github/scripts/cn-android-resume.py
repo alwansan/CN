@@ -3,6 +3,7 @@
 This runs only on the disposable Android release-test container on GitHub.
 A generated clip and subtitle are served over the adb reverse connection.
 """
+import argparse
 import hashlib
 import http.server
 import json
@@ -545,7 +546,50 @@ def verify_shared_storage_restore(directory, output, apk, server):
     print("Failed HTTP transfer wrote its reason to the chosen folder", flush=True)
 
 
+def test_live_cinemana_player():
+    # The clean test device ships with the embedded provider only.
+    assert not shell("pm path com.termux || true")
+    shell(f"am force-stop {PACKAGE}")
+    wait_for("the previous app process to stop", lambda: not shell(f"pidof {PACKAGE} || true"), seconds=12)
+    deep_link = shlex.quote("nuvio://meta?type=movie&id=alwan.cinemana%3A101909")
+    result = shell(f"am start -W -a android.intent.action.VIEW -d {deep_link} -p {PACKAGE}")
+    assert "Status: ok" in result, result
+    tap_node("Play", "تشغيل", seconds=85)
+    tap_node("سينمانا • 360p", "سينمانا • 240p", seconds=65)
+    pid = wait_for("CN after opening the live stream", lambda: shell(f"pidof {PACKAGE}"))
+    wait_for("two tracks from the embedded Android subtitle runtime", lambda: (
+        "Embedded lookup returned 2 tracks" in adb("logcat", "-d", f"--pid={pid}", "-s", "CinemanaSubtitles")
+    ), seconds=32)
+
+    def open_subtitles():
+        nodes = list(hierarchy().iter("node"))
+        for node in nodes:
+            if node.get("content-desc") in ("Subtitles", "الترجمات"):
+                left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds", "")))
+                shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+                return True
+        # Tap the video surface to wake player controls that have faded out.
+        app_nodes = [node for node in nodes if node.get("package") == PACKAGE]
+        if app_nodes:
+            left, top, right, bottom = map(int, re.findall(r"\d+", app_nodes[0].get("bounds", "")))
+            shell(f"input tap {left + (right - left) // 3} {top + (bottom - top) // 2}")
+        return False
+
+    wait_for("player subtitle controls", open_subtitles, seconds=35)
+    for label in ("Arabic", "English"):
+        tap_node(label, {"Arabic": "العربية", "English": "الإنجليزية"}[label], seconds=22)
+        def visible_srt():
+            return len([node for node in hierarchy().iter("node") if node.get("text") == "SRT"]) == 1
+        wait_for(f"one SRT track for {label}", visible_srt, seconds=20)
+    print("The built-in Cinemana player lists one Arabic SRT and one English SRT without Termux", flush=True)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live-cinemana-player", action="store_true")
+    if parser.parse_args().live_cinemana_player:
+        test_live_cinemana_player()
+        return
     with tempfile.TemporaryDirectory(prefix="cn-arm64-fixture-") as storage:
         directory = pathlib.Path(storage)
         with http.server.ThreadingHTTPServer(("127.0.0.1", 0), MediaFixture) as server:
