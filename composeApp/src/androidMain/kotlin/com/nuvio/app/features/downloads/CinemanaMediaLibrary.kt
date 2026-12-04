@@ -26,6 +26,7 @@ import kotlinx.serialization.json.Json
 internal object CinemanaMediaLibrary {
     private const val PREFS = "cn_cinemana_media_folder"
     private const val ROOT = "tree_uri"
+    private const val FOLDER_SELECTED = "scoped_folder_selected"
     private const val INDEX_LIMIT = 256 * 1024
     private val indexParts = listOf("work", "data", "cn_library")
     private val lock = Mutex()
@@ -66,7 +67,8 @@ internal object CinemanaMediaLibrary {
             storage.folder(listOf("work", "data", "local-account"), create = true)
             storage.logFolder()
             if (!direct) {
-                check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(ROOT, location.toString()).commit())
+                check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putString(ROOT, location.toString()).putBoolean(FOLDER_SELECTED, true).commit())
             }
             paths.clear()
         }
@@ -298,8 +300,14 @@ internal object CinemanaMediaLibrary {
 
     private fun grantedTree(context: Context): Uri? = tree(context)?.takeIf { granted(context, it) }
 
-    fun location(context: Context): Uri? = if (CinemanaStorage.allowed(context)) CinemanaStorage.location
-        else grantedTree(context)
+    fun location(context: Context): Uri? {
+        if (CinemanaStorage.allowed(context)) return CinemanaStorage.location
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // A grant from earlier versions is kept for playback and import. It does not bypass
+        // the new permission flow unless the user explicitly chose scoped storage again.
+        if (CinemanaStorage.supportsDirectAccess(context) && !prefs.getBoolean(FOLDER_SELECTED, false)) return null
+        return grantedTree(context)
+    }
 
     fun storage(context: Context): CinemanaDocuments? =
         location(context)?.let { CinemanaDocuments(context.contentResolver, it) }
