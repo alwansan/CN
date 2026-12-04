@@ -9,3 +9,5 @@
 - تحقق فرق Git من عدم وجود أخطاء المسافات، وصياغة fixture Python صحيحة. [Rust/JNI](https://github.com/alwansan/CN/actions/runs/47267862613) نجح لتصنيف أخطاء التنزيل. [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47268154918) و[فحوص Android](https://github.com/alwansan/CN/actions/runs/47268154965) للمصدر `23a9a05`.
 
 - آخر حزمة: [بناء 47268569162](https://github.com/alwansan/CN/actions/runs/47268569162) و[فحوص 47268569187](https://github.com/alwansan/CN/actions/runs/47268569187) للمصدر `13d04fd`. أوقفنا تشغيلات وسيطة استُبدلت. زر المجلد يفتح المسار الجديد ما دام الإذن موجودًا. يُسقط CN مكتبة ومشاهدة وتقدّم الملف النشط إلى أقسام CP الأصلية، ويخزن بقية ملفات CN في STATE. فحص العينة المحلية للقراءة فقط أكد صلاحية الأقسام الستة وكل سجلات التقدم الخمسة بالتفسير الصحيح للمدة. بقي اختبار حزمة الإصدار المنشورة وتشغيلها على الهاتف.
+
+- [نجح بناء ARM64](https://github.com/alwansan/CN/actions/runs/47268569162/artifacts/15810792038) وفحوص Android [47268569187](https://github.com/alwansan/CN/actions/runs/47268569187/artifacts/15809089289). بدأ [تشغيل Android 15 ARM64 للحزمة نفسها](https://github.com/alwansan/CN/actions/runs/47269778685).
