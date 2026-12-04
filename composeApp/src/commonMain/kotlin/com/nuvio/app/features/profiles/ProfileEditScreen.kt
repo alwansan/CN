@@ -94,11 +94,11 @@ fun ProfileEditScreen(
     val canChooseBackground = !isNew && memberAccess.entitlements.includes(CosmeticEntitlement.PROFILE_BACKGROUNDS)
 
     val configuration by ServerConfigurationRepository.active.collectAsStateWithLifecycle()
-    val useLocalColors = !configuration.hasAccountBackend
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
+    val useLocalColors = !configuration.hasAccountBackend && avatars.isEmpty()
     val avatarError by AvatarRepository.loadError.collectAsStateWithLifecycle()
     LaunchedEffect(configuration) {
-        if (!useLocalColors) AvatarRepository.refreshAvatars()
+        if (configuration.hasAccountBackend) AvatarRepository.refreshAvatars()
     }
     LaunchedEffect(canChooseBackground) {
         if (canChooseBackground) ProfileBackgroundRepository.preloadLandscapeImages()
@@ -266,6 +266,7 @@ fun ProfileEditScreen(
                             onAvatarSelected = { avatar ->
                                 avatarUrl = ""
                                 selectedAvatarId = avatar.id
+                                avatar.bgColor?.let { fallbackColorHex = it }
                             },
                         )
                     }

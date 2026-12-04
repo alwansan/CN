@@ -48,6 +48,8 @@ import com.nuvio.app.features.p2p.P2pSettingsStorage
 import com.nuvio.app.features.p2p.P2pStreamingEngine
 import com.nuvio.app.features.plugins.PluginStorage
 import com.nuvio.app.features.profiles.AvatarStorage
+import com.nuvio.app.features.profiles.AvatarRepository
+import com.nuvio.app.features.profiles.AvatarCatalogItem
 import com.nuvio.app.features.profiles.ProfilePinCacheStorage
 import com.nuvio.app.features.profiles.ProfileStorage
 import com.nuvio.app.features.details.SeasonViewModeStorage
@@ -141,6 +143,7 @@ open class MainActivity : AppCompatActivity() {
         SubtitleFileCache.initialize(applicationContext)
         ProfileStorage.initialize(applicationContext)
         AvatarStorage.initialize(applicationContext)
+        AvatarRepository.installLocalAvatars(cinemanaAvatars)
         ProfilePinCacheStorage.initialize(applicationContext)
         MemberAssetStorage.initialize(applicationContext)
         DiscoverSelectionStorage.initialize(applicationContext)
@@ -235,3 +238,23 @@ open class MainActivity : AppCompatActivity() {
         handleAppUrl(appUrl)
     }
 }
+
+// Android asset URLs let the existing Coil-based profile picker display images offline.
+private val cinemanaAvatars = listOf(
+    AvatarCatalogItem(id = "cn:fox", displayName = "Fox", bgColor = "#A54928", sortOrder = 0,
+        localImageUrl = "file:///android_asset/cn-avatars/fox.svg"),
+    AvatarCatalogItem(id = "cn:cat", displayName = "Cat", bgColor = "#53538A", sortOrder = 1,
+        localImageUrl = "file:///android_asset/cn-avatars/cat.svg"),
+    AvatarCatalogItem(id = "cn:owl", displayName = "Owl", bgColor = "#3F6258", sortOrder = 2,
+        localImageUrl = "file:///android_asset/cn-avatars/owl.svg"),
+    AvatarCatalogItem(id = "cn:bear", displayName = "Bear", bgColor = "#6B463F", sortOrder = 3,
+        localImageUrl = "file:///android_asset/cn-avatars/bear.svg"),
+    AvatarCatalogItem(id = "cn:rabbit", displayName = "Rabbit", bgColor = "#7A4973", sortOrder = 4,
+        localImageUrl = "file:///android_asset/cn-avatars/rabbit.svg"),
+    AvatarCatalogItem(id = "cn:robot", displayName = "Robot", bgColor = "#35678F", sortOrder = 5,
+        localImageUrl = "file:///android_asset/cn-avatars/robot.svg"),
+    AvatarCatalogItem(id = "cn:panda", displayName = "Panda", bgColor = "#41647A", sortOrder = 6,
+        localImageUrl = "file:///android_asset/cn-avatars/panda.svg"),
+    AvatarCatalogItem(id = "cn:frog", displayName = "Frog", bgColor = "#3B756B", sortOrder = 7,
+        localImageUrl = "file:///android_asset/cn-avatars/frog.svg"),
+)

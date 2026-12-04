@@ -73,6 +73,8 @@ object AvatarRepository {
     private val _loadError = MutableStateFlow<AvatarLoadProblem?>(null)
     internal val loadError: StateFlow<AvatarLoadProblem?> = _loadError.asStateFlow()
 
+    internal var localAvatars = emptyList<AvatarCatalogItem>()
+        private set
     private var standardCatalog = emptyList<AvatarCatalogItem>()
     private var memberCatalog = emptyList<AvatarCatalogItem>()
     private var memberCatalogMetadata = emptyList<MemberAvatarCatalogItem>()
@@ -98,6 +100,11 @@ object AvatarRepository {
             log.w(error) { "Unable to share supporter avatar ${avatar.id}" }
             null
         }
+    }
+
+    internal fun installLocalAvatars(items: List<AvatarCatalogItem>) {
+        localAvatars = items
+        publishCatalog()
     }
 
     suspend fun fetchAvatars() {
@@ -280,7 +287,7 @@ object AvatarRepository {
 
     private fun publishCatalog() {
         _avatars.value = availableAvatarCatalog(
-            standardCatalog = standardCatalog,
+            standardCatalog = standardCatalog + localAvatars,
             memberCatalog = memberCatalog,
             hasMemberAccess = hasMemberAccess,
         )
