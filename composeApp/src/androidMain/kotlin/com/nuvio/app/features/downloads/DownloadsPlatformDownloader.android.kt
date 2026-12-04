@@ -44,7 +44,7 @@ internal actual object DownloadsPlatformDownloader {
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                 CinemanaDownloadDiagnostics.record(context, "storage_available")
             }
-            refreshCinemanaLibrary(context, verifyBytes = verifyBytes)
+            refreshCinemanaLibrary(context, verifyBytes = verifyBytes, importCp = verifyBytes)
         }
     }
 

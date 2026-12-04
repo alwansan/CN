@@ -143,7 +143,16 @@ open class MainActivity : AppCompatActivity() {
         SubtitleFileCache.initialize(applicationContext)
         ProfileStorage.initialize(applicationContext)
         AvatarStorage.initialize(applicationContext)
-        AvatarRepository.installLocalAvatars(cinemanaAvatars)
+        val cpAvatar = LocalProfileFiles.cpAvatarFile(applicationContext)
+        AvatarRepository.installLocalAvatars(
+            cinemanaAvatars + listOfNotNull(cpAvatar.takeIf { it.isFile }?.let {
+                AvatarCatalogItem(
+                    id = LocalProfileFiles.CP_AVATAR_ID,
+                    displayName = "Cinemana",
+                    localImageUrl = it.toURI().toString(),
+                )
+            }),
+        )
         ProfilePinCacheStorage.initialize(applicationContext)
         MemberAssetStorage.initialize(applicationContext)
         DiscoverSelectionStorage.initialize(applicationContext)

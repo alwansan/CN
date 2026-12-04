@@ -91,7 +91,20 @@ internal object LocalProfileFolder {
                     false
                 }
             }
-            if (!recovered) throw IOException("No valid local profile backup in this folder")
+            val migratedCp = !recovered && account != null &&
+                listOf("account.bin", "account.bin.bak").any { name ->
+                    val file = documents.find(account.uri, name) ?: return@any false
+                    try {
+                        checkNotNull(resolver.openInputStream(file.uri)).use {
+                            LocalProfileFiles.stageCpAccount(context, CpLocalAccount.read(it))
+                        }
+                        true
+                    } catch (error: Exception) {
+                        if (error is CancellationException) throw error
+                        false
+                    }
+                }
+            if (!recovered && !migratedCp) throw IOException("No valid local profile backup in this folder")
             waitingForRestart = true
         } else {
             saveVerified(context, tree, backupFolder(resolver, tree, create = true))
