@@ -6,7 +6,7 @@
     <string name="cn_download_video_limit_description">طابور الترجمات مستقل عن حد الفيديو.</string>
     <string name="cn_download_mkv_limit">عدد تحويلات MKV المتزامنة</string>
     <string name="cn_download_mkv_limit_description">يطبق الحد على التحويلات الجديدة؛ يستمر العمل الجاري.</string>
-    <string name="cn_download_pick_folder">اختيار مجلد سينمانا</string>
+    <string name="cn_download_pick_folder">اختيار مجلد Download/cn</string>
     <string name="cn_download_pick_folder_description">احفظ فيديوهات MKV واستعد مكتبة التحميلات من المجلد المختار.</string>
     <string name="cn_download_folder_selected">تم اختيار مجلد سينمانا.</string>
     <string name="cn_download_folder_unavailable">تعذّر فتح مجلد سينمانا المختار.</string>
@@ -14,7 +14,7 @@
     <string name="cn_download_episode">تنزيل الحلقة</string>
     <string name="cn_download_movie">تنزيل الفيلم</string>
     <string name="cn_download_batch">تنزيل الحلقات</string>
-    <string name="cn_download_access_hint">اسمح بالوصول إلى التخزين لحفظ الملفات في Cinemana.</string>
+    <string name="cn_download_access_hint">اسمح بالوصول إلى التخزين لحفظ الملفات في Download/cn.</string>
     <string name="cn_download_no_qualities">لم تتوفر جودات قابلة للتنزيل.</string>
     <string name="cn_download_start">بدء التنزيل</string>
     <string name="cn_download_all_seasons">كل المواسم</string>
@@ -32,7 +32,7 @@
     <string name="cn_download_batch_busy">يجري تجهيز دفعة تنزيل أخرى.</string>
     <string name="cn_download_start_count">تنزيل المحدد (%1$d)</string>
     <string name="cn_storage_title">حفظ بياناتك وتنزيلاتك</string>
-    <string name="cn_storage_message">فعّل الوصول إلى الملفات من إعدادات Android. ينشئ CN مجلد Cinemana في التخزين الداخلي المشترك لحفظ التنزيلات والسجلات ونسخ الحساب المحلي. يمكنك التصفح دون الإذن.</string>
+    <string name="cn_storage_message">فعّل الوصول إلى الملفات من إعدادات Android. ينشئ CN مجلد Download/cn تلقائيًا لحفظ التنزيلات والسجلات ونسخ الحساب المحلي. يمكنك التصفح دون الإذن.</string>
     <string name="cn_storage_allow">السماح بالوصول إلى التخزين</string>
     <string name="cn_storage_later">المتابعة دون منح الإذن</string>
 </resources>

@@ -26,7 +26,7 @@ import kotlinx.serialization.json.Json
 internal object CinemanaMediaLibrary {
     private const val PREFS = "cn_cinemana_media_folder"
     private const val ROOT = "tree_uri"
-    private const val FOLDER_SELECTED = "scoped_folder_selected"
+    private const val FOLDER_SELECTED = "scoped_cn_folder_selected"
     private const val INDEX_LIMIT = 256 * 1024
     private val indexParts = listOf("work", "data", "cn_library")
     private val lock = Mutex()
@@ -77,8 +77,8 @@ internal object CinemanaMediaLibrary {
     suspend fun restore(context: Context, profile: Int, verifyBytes: Boolean): List<DownloadItem> =
         withContext(Dispatchers.IO) {
             buildList<DownloadItem> {
-                for (root in listOfNotNull(location(context), grantedTree(context)).distinct()) {
-                    val selected = CinemanaDocuments(context.contentResolver, root)
+                for (root in listOfNotNull(location(context), legacyLocation(context), grantedTree(context)).distinct()) {
+                    val selected = CinemanaDocuments(context.contentResolver, root, readLegacy = true)
                     val entries = try {
                         selected.children(selected.folder(indexParts, create = false))
                     } catch (_: IOException) {
@@ -205,9 +205,12 @@ internal object CinemanaMediaLibrary {
 
     fun delete(context: Context, value: String): Boolean {
         val index = paths[value] ?: return false
-        val root = if (index.uri.scheme == "file") CinemanaStorage.location
-            else grantedTree(context) ?: return false
-        val documents = CinemanaDocuments(context.contentResolver, root)
+        val root = if (index.uri.scheme == "file") {
+            val legacy = legacyLocation(context)
+            if (legacy != null && index.uri.path.orEmpty().startsWith(checkNotNull(legacy.path) + File.separator)) legacy
+            else CinemanaStorage.location
+        } else grantedTree(context) ?: return false
+        val documents = CinemanaDocuments(context.contentResolver, root, readLegacy = true)
         return runCatching {
             // The record is the portable visibility boundary. Remove the video first so a
             // dead process cannot make a deleted download reappear at the next import.
@@ -308,6 +311,9 @@ internal object CinemanaMediaLibrary {
         if (CinemanaStorage.supportsDirectAccess(context) && !prefs.getBoolean(FOLDER_SELECTED, false)) return null
         return grantedTree(context)
     }
+
+    private fun legacyLocation(context: Context): Uri? =
+        CinemanaStorage.legacyLocation.takeIf { CinemanaStorage.allowed(context) }
 
     fun storage(context: Context): CinemanaDocuments? =
         location(context)?.let { CinemanaDocuments(context.contentResolver, it) }

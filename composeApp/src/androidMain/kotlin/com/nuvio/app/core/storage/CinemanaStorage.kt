@@ -11,10 +11,18 @@ import java.io.File
 
 /** The full APK uses the shared Cinemana root, with the permission flow from P11.1. */
 internal object CinemanaStorage {
-    const val ROOT_NAME = "Cinemana"
+    const val ROOT_NAME = "cn"
+    const val LEGACY_ROOT_NAME = "Cinemana"
 
-    val root: File get() = File(Environment.getExternalStorageDirectory(), ROOT_NAME)
+    val root: File get() = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), ROOT_NAME)
     val location: Uri get() = Uri.fromFile(root)
+    val legacyLocation: Uri get() = Uri.fromFile(File(Environment.getExternalStorageDirectory(), LEGACY_ROOT_NAME))
+
+    fun directRoot(uri: Uri): File? = when (uri) {
+        location -> root
+        legacyLocation -> File(Environment.getExternalStorageDirectory(), LEGACY_ROOT_NAME)
+        else -> null
+    }
 
     @Suppress("DEPRECATION")
     fun supportsDirectAccess(context: Context): Boolean {

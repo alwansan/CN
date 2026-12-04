@@ -8,10 +8,15 @@ import java.io.File
 import java.io.IOException
 
 /** Resolve Cinemana paths in the shared root or a previously granted document tree. */
-internal class CinemanaDocuments(val resolver: ContentResolver, private val tree: Uri) {
+internal class CinemanaDocuments(
+    val resolver: ContentResolver,
+    private val tree: Uri,
+    private val readLegacy: Boolean = false,
+) {
     data class Child(val uri: Uri, val name: String, val mime: String)
 
-    private val direct = tree == CinemanaStorage.location
+    private val directRoot = CinemanaStorage.directRoot(tree)
+    private val direct = directRoot != null
 
     fun folder(parts: List<String>, create: Boolean): Uri =
         parts.fold(mediaRoot(create)) { parent, part -> directory(parent, part, create) }
@@ -19,8 +24,9 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
     fun logFolder(): Uri = folder(listOf("work", "log"), create = true)
 
     private fun mediaRoot(create: Boolean): Uri {
-        if (direct) {
-            val root = CinemanaStorage.root
+        val rootFile = directRoot
+        if (rootFile != null) {
+            val root = rootFile
             if (root.absoluteFile != root.canonicalFile) throw IOException("Cinemana root is redirected")
             if (create && !root.isDirectory) root.mkdir()
             if (!root.isDirectory) throw IOException("Cinemana folder does not exist")
@@ -31,7 +37,14 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
         if (selectedName.equals("AlwanCinema", ignoreCase = true)) {
             throw IOException("Select Cinemana or its parent instead")
         }
-        return if (selectedName == CinemanaStorage.ROOT_NAME) root else directory(root, CinemanaStorage.ROOT_NAME, create)
+        if (selectedName == CinemanaStorage.ROOT_NAME) return root
+        val legacy = CinemanaStorage.LEGACY_ROOT_NAME
+        if (readLegacy && !create) {
+            if (selectedName == legacy) return root
+            if (find(root, CinemanaStorage.ROOT_NAME) == null) return directory(root, legacy, create = false)
+        }
+        if (selectedName == legacy) throw IOException("Select Download or Download/cn")
+        return directory(root, CinemanaStorage.ROOT_NAME, create)
     }
 
     fun find(folder: Uri, name: String): Child? {
@@ -94,7 +107,7 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
 
     private fun localFile(uri: Uri): File {
         val file = File(checkNotNull(uri.path)).absoluteFile
-        val root = CinemanaStorage.root.absoluteFile
+        val root = checkNotNull(directRoot).absoluteFile
         if (uri.scheme != "file" || (file != root && !file.path.startsWith(root.path + File.separator)) || file.canonicalFile != file) {
             throw IOException("Path is outside Cinemana")
         }

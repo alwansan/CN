@@ -410,7 +410,7 @@ def write_cp_fixture(directory, output, shared):
 
 
 def verify_shared_storage_restore(directory, output, apk, server):
-    shared = "/sdcard/Cinemana"
+    shared = "/sdcard/Download/cn"
     downloads = f"{DATA}/shared_prefs/nuvio_downloads.xml"
     watch = f"{DATA}/shared_prefs/nuvio_watch_progress.xml"
     shell(f"am force-stop {PACKAGE}")
@@ -423,7 +423,7 @@ def verify_shared_storage_restore(directory, output, apk, server):
     print("CN's first-run button opened the app's Android all-files permission screen", flush=True)
     leave_storage_settings()
     assert not shell(f"test -e {shared} && echo exists || true")
-    print("Leaving the permission off did not create the Cinemana root", flush=True)
+    print("Leaving the permission off did not create the Download/cn root", flush=True)
     grant_storage()
     wait_for("publication of the private CN MKV and its receipt", lambda: shell(
         f"find {shared}/work/data/cn_library -name '*.json' 2>/dev/null || true",

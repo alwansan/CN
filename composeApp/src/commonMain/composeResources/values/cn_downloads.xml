@@ -6,7 +6,7 @@
     <string name="cn_download_video_limit_description">Video slots do not limit the subtitle queue.</string>
     <string name="cn_download_mkv_limit">Simultaneous MKV conversions</string>
     <string name="cn_download_mkv_limit_description">The conversion limit applies to new conversions; work already running continues.</string>
-    <string name="cn_download_pick_folder">Choose Cinemana folder</string>
+    <string name="cn_download_pick_folder">Choose Download/cn folder</string>
     <string name="cn_download_pick_folder_description">Save MKV files and restore the download library from the selected folder.</string>
     <string name="cn_download_folder_selected">Cinemana folder selected.</string>
     <string name="cn_download_folder_unavailable">Could not open the selected Cinemana folder.</string>
@@ -14,7 +14,7 @@
     <string name="cn_download_episode">Download episode</string>
     <string name="cn_download_movie">Download movie</string>
     <string name="cn_download_batch">Download episodes</string>
-    <string name="cn_download_access_hint">Allow storage access to save files in Cinemana.</string>
+    <string name="cn_download_access_hint">Allow storage access to save files in Download/cn.</string>
     <string name="cn_download_no_qualities">No downloadable qualities were found.</string>
     <string name="cn_download_start">Start download</string>
     <string name="cn_download_all_seasons">All seasons</string>
@@ -32,7 +32,7 @@
     <string name="cn_download_batch_busy">Another download batch is being prepared.</string>
     <string name="cn_download_start_count">Download selected (%1$d)</string>
     <string name="cn_storage_title">Save your settings and downloads</string>
-    <string name="cn_storage_message">Allow file access in Android settings. CN creates Cinemana in internal shared storage for downloads, diagnostics and local account backups. You can browse without this permission.</string>
+    <string name="cn_storage_message">Allow file access in Android settings. CN creates Download/cn automatically for downloads, diagnostics and local account backups. You can browse without this permission.</string>
     <string name="cn_storage_allow">Allow storage access</string>
     <string name="cn_storage_later">Continue without permission</string>
 </resources>
