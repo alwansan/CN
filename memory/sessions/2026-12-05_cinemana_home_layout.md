@@ -7,3 +7,5 @@
 - فحص بيانات حية عبر حزمة QuickJS: 10 بنرات، 11 مجموعة بأسماء وترتيب مطابقَين لردّ الخادم، 12 عملاً مضافًا، صورة افتتاحية 1350×490 بكسل، و33 عملاً عند فتح «المزيد» لأول مجموعة. نجحت 49 حالة Node. [اختبارات Android](https://github.com/alwansan/CN/actions/runs/47444899839) و[بناء APK](https://github.com/alwansan/CN/actions/runs/47444899736) من `31a18a3` قيد التحقق.
 
 - نجح [بناء APK](https://github.com/alwansan/CN/actions/runs/47444899736/artifacts/15901391205) من `31a18a3`. أول فحص للمضيف لم يترجم تعبير قياس مستطيل اختبار Compose؛ صُحح في `5c5838f`، وهو تعديل للاختبار فقط؛ [الفحص المعاد](https://github.com/alwansan/CN/actions/runs/47447497615).
+
+- فُحص توقيع وبصمتا APK وZIP، وحُفظت الحزمة في `Download/ADM/c/cn/CN_ARM64_Cinemana_Home_31a18a3.apk`. لم يكن CN مثبتًا عند فحص ADB؛ حجب الهاتف محاولة تثبيت هذه الحزمة عبر ADB (`INSTALL_FAILED_USER_RESTRICTED`). شُغّل [فحص الحزمة على Android ARM64](https://github.com/alwansan/CN/actions/runs/47447641003).

@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "حزمة واجهة سينمانا 15901391205 جاهزة. فحص الواجهة الأول توقف في ترجمة كود الاختبار، ثم صُحّح في 5c5838f؛ تابع فحص 47447497615 ومطابقة APK على الهاتف.",
+  "next_step": "حزمة واجهة سينمانا محفوظة، والهاتف رفض تثبيتها عبر ADB. نتائج CI اللاحقة في 47447497615 و47447641003.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -471,6 +471,10 @@
     "android_build_status": "success",
     "apk_artifact_id": 15901391205,
     "apk_sha256": "ed7579f421e83c2dc380f660da9b6b086276debb61ed9cf604ce2c157eb040ef",
-    "android_host_source_sha": "5c5838fa23a01a51a3a24a14429feb9b74d6bc7e"
+    "android_host_source_sha": "5c5838fa23a01a51a3a24a14429feb9b74d6bc7e",
+    "apk_path": "/storage/emulated/0/Download/ADM/c/cn/CN_ARM64_Cinemana_Home_31a18a3.apk",
+    "apk_certificate_sha256": "4386b5a4751145408584945e26b7f759c0a18a2da7507df634ed6ee7d44d82fb",
+    "android_runtime_run": 47447641003,
+    "phone_install_result": "INSTALL_FAILED_USER_RESTRICTED"
   }
 }
