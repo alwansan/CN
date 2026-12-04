@@ -17,7 +17,11 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
 
     private fun mediaRoot(create: Boolean): Uri {
         val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        return if (name(root) == ROOT_NAME) root else directory(root, ROOT_NAME, create)
+        val selectedName = name(root) ?: throw IOException("Cannot read the selected folder")
+        if (selectedName.equals("AlwanCinema", ignoreCase = true)) {
+            throw IOException("Select Cinemana or its parent instead")
+        }
+        return if (selectedName == ROOT_NAME) root else directory(root, ROOT_NAME, create)
     }
 
     fun find(folder: Uri, name: String): Child? {
