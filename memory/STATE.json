@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "p11_storage_permission_validation",
+  "phase": "p11_storage_permission_verified_arm64",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق من Android ARM64 رقم 47264813167. شهادة الحزمة المثبّتة على الهاتف مختلفة عن البناء الجديد، فلا تحذفها. اختبار الهاتف يحتاج تحديثًا بتوقيعها نفسه أو موافقة على حزمة اختبار مستقلة.",
+  "next_step": "نجحت الحزمة 15808052353 على Android 15 ARM64 في الإذن المباشر وإنشاء Cinemana والنشر والنسخ والاسترداد. اختلاف شهادة التطبيق المثبت يمنع التحديث الموضعي على الهاتف. يتطلب القبول على الهاتف توقيعًا مطابقًا أو موافقة على نسخة اختبار منفصلة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -132,20 +132,21 @@
       "run_id": 47262848571,
       "status": "success"
     },
-    "android_host_test_run": 47256710941,
+    "android_host_test_run": 47262848518,
     "android_verified_apk": {
       "file": "CN_Cinemana_arm64.apk",
       "status": "success",
-      "source_sha": "12279bcbc5f26fd1b9b8055fa7f1e8aaf8f27989",
-      "run_id": 47255434860,
-      "artifact_id": 15804511274,
-      "job_id": 144781684667,
+      "source_sha": "bdabd8925ee09aedc3e864473e1a6a42766cfc3f",
+      "run_id": 47262848571,
+      "artifact_id": 15808052353,
+      "job_id": 144806617679,
       "abi": "arm64-v8a",
-      "apk_sha256": "799369f20fac538e48481f04e86b7cdfa837d44a2ff0dcea60da7f852ebc2b0c",
+      "apk_sha256": "c8c443d88dbc5d6662923ab5985be16418f43fa8a0e3c073872cb279e4d0ce0d",
       "apk_signature_verified": true,
-      "artifact_zip_bytes": 67991164,
-      "artifact_zip_sha256": "82d699285adc78503d535effeecee125464f1179b3a460005986a5a1cf50df6f",
-      "artifact_expires_at": "2026-12-18T03:09:08Z"
+      "apk_certificate_sha256": "1ed2d786055d2029ca10d213170b4f94f774db4d3f101cc152cbad2173141c0d",
+      "artifact_zip_bytes": 67995380,
+      "artifact_zip_sha256": "11ef4fb6225a1a7179c5a76d9459650a1a0250de78118ff126258e10285ffb1a",
+      "artifact_expires_at": "2026-12-18T04:11:10Z"
     },
     "android_runtime_smoke": {
       "source_run_id": 47207159700,
@@ -254,14 +255,21 @@
       "host_run": 47262848518,
       "shared_root": "/sdcard/Cinemana",
       "physical_phone_settings": "com.android.settings/.Settings$AppManageExternalStorageActivity",
-      "status": "runtime_pending",
+      "status": "success",
       "artifact_id": 15808052353,
       "host_artifact": 15806623908,
       "apk_sha256": "c8c443d88dbc5d6662923ab5985be16418f43fa8a0e3c073872cb279e4d0ce0d",
       "apk_certificate_sha256": "1ed2d786055d2029ca10d213170b4f94f774db4d3f101cc152cbad2173141c0d",
       "physical_installed_certificate_sha256": "d58ba3a98134ae1d6cbfa0f6e4c852f8ed302df8628f83f049cd2d68d481a891",
       "physical_upgrade": "blocked_mismatched_signatures",
-      "runtime_run": 47264813167
+      "runtime_run": 47264813167,
+      "runtime_job": 144812802735,
+      "verified_settings_screen": true,
+      "verified_no_root_without_permission": true,
+      "verified_automatic_shared_root": true,
+      "verified_local_account_backup": true,
+      "verified_http_failure_log": true,
+      "verified_reinstall_watch_progress_ms": 46000
     }
   }
 }
