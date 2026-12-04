@@ -254,8 +254,8 @@ def test_resume(server, directory):
         flush=True,
     )
     wait_for("remove temporary video, subtitles and recovery only after the MKV receipt", lambda: (
-        not shell(f"test -d {work_dir} && echo still")
-        and not shell(f"test -f {shlex.quote(capsule)} && echo still")
+        not shell(f"test -d {work_dir} && echo still || true")
+        and not shell(f"test -f {shlex.quote(capsule)} && echo still || true")
     ))
     print("CN committed the final shared MKV and cleaned its temporary MP4 and subtitles", flush=True)
     recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal)
@@ -290,8 +290,8 @@ def recover_mkv_checkpoint(server, directory, record, item, output, capsule, jou
     recovered = wait_for("recovery adopts the existing MKV", lambda: completed(record))
     assert recovered["localFileUri"] == item["localFileUri"]
     wait_for("recovery commits the library receipt before cleanup", lambda: (
-        shell(f"test -s {SHARED}/work/data/cn_library/{index} && echo indexed")
-        and not shell(f"test -e {capsule_arg} && echo pending")
+        shell(f"test -s {SHARED}/work/data/cn_library/{index} && echo indexed || true")
+        and not shell(f"test -e {capsule_arg} && echo pending || true")
     ))
     assert tuple(server.offsets) == requests_before, "Recovery needlessly downloaded the video again"
     print("Android ARM64 committed an interrupted MKV publication without re-downloading", flush=True)
