@@ -26,6 +26,7 @@ import kotlinx.coroutines.sync.withLock
 internal object LocalProfileFolder {
     private const val STORE = "cn_local_profile_folder"
     private const val ROOT = "tree_uri"
+    private const val FOLLOW_DOWNLOADS = "follow_downloads"
     private val backupName = Regex("""cn-profile-(\d{13})-[a-f0-9]{8}\.zip""")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
@@ -92,7 +93,7 @@ internal object LocalProfileFolder {
         } else {
             saveVerified(context, tree, folder)
         }
-        check(settings(context).edit().putString(ROOT, tree.toString()).commit()) {
+        check(settings(context).edit().putString(ROOT, tree.toString()).putBoolean(FOLLOW_DOWNLOADS, false).commit()) {
             "Unable to save folder permission"
         }
         initialize(context)
@@ -100,9 +101,13 @@ internal object LocalProfileFolder {
 
     /** A folder grant can also keep local account data, unless the user chose a separate backup folder. */
     suspend fun enableForDownloads(context: Context, tree: Uri) = lock.withLock {
-        if (waitingForRestart || grantedTree(context) != null) return@withLock
-        check(settings(context).edit().putString(ROOT, tree.toString()).commit())
+        val settings = settings(context)
+        if (waitingForRestart || (grantedTree(context) != null && !settings.getBoolean(FOLLOW_DOWNLOADS, false))) return@withLock
+        if (grantedTree(context) == tree) return@withLock
+        check(settings.edit().putString(ROOT, tree.toString()).putBoolean(FOLLOW_DOWNLOADS, true).commit())
         initialize(context)
+        changes.trySend(Unit)
+        Unit
     }
 
     private fun settings(context: Context): SharedPreferences =

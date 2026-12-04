@@ -10,15 +10,21 @@ import java.io.IOException
 internal class CinemanaDocuments(val resolver: ContentResolver, private val tree: Uri) {
     data class Child(val uri: Uri, val name: String, val mime: String)
 
-    fun folder(parts: List<String>, create: Boolean): Uri {
+    fun folder(parts: List<String>, create: Boolean): Uri =
+        parts.fold(mediaRoot(create)) { parent, part -> directory(parent, part, create) }
+
+    fun logFolder(): Uri {
+        val root = mediaRoot(create = true)
+        val work = directory(root, "work", create = true)
+        return directory(work, if (name(root) == "AlwanCinema") "logs" else "log", create = true)
+    }
+
+    private fun mediaRoot(create: Boolean): Uri {
         val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        var current = if (name(root) in rootNames) root else {
-            // Keep an existing CN/CP root; recognize P11.1 without moving its files.
-            val existing = rootNames.firstOrNull { find(root, it)?.mime == Document.MIME_TYPE_DIR }
-            directory(root, existing ?: rootNames.first(), create)
-        }
-        for (part in parts) current = directory(current, part, create)
-        return current
+        if (name(root) in rootNames) return root
+        // Keep an existing CN/CP root; recognize P11.1 without moving its files.
+        val existing = rootNames.firstOrNull { find(root, it)?.mime == Document.MIME_TYPE_DIR }
+        return directory(root, existing ?: rootNames.first(), create)
     }
 
     fun find(folder: Uri, name: String): Child? {

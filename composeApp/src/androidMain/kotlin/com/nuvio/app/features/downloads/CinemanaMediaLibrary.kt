@@ -57,7 +57,7 @@ internal object CinemanaMediaLibrary {
         lock.withLock {
             val storage = CinemanaDocuments(resolver, tree)
             storage.folder(indexParts, create = true)
-            storage.folder(listOf("work", "log"), create = true)
+            storage.logFolder()
             check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(ROOT, tree.toString()).commit())
             paths.clear()
         }

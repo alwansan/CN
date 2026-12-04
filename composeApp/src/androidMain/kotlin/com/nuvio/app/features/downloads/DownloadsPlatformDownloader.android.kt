@@ -40,7 +40,8 @@ internal actual object DownloadsPlatformDownloader {
         LaunchedEffect(profile, verifyBytes) {
             val tree = CinemanaMediaLibrary.grantedTree(context) ?: return@LaunchedEffect
             withContext(Dispatchers.IO) {
-                LocalProfileFolder.enableForDownloads(context, tree)
+                runCatching { LocalProfileFolder.enableForDownloads(context, tree) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                 CinemanaDownloadDiagnostics.record(context, "storage_available")
             }
             refreshCinemanaLibrary(context, verifyBytes = verifyBytes)

@@ -34,7 +34,7 @@ internal object CinemanaDownloadDiagnostics {
                 }
                 file.appendText("${System.currentTimeMillis()} $event\n")
                 val documents = CinemanaMediaLibrary.storage(context) ?: return@runCatching
-                val folder = documents.folder(listOf("work", "log"), create = true)
+                val folder = documents.logFolder()
                 for (source in listOf(file, File(log, "cn-downloads.log"), File(log, "cn-downloads.previous.log"))) {
                     if (!source.isFile || source.length() !in 1L..(limit * 2L)) continue
                     val target = documents.find(folder, source.name)?.uri
