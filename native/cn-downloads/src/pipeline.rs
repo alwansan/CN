@@ -424,8 +424,16 @@ impl Pipeline {
     }
 
     fn end(&self, lease: &Lease, result: Result<Receipt, PipelineError>) -> Result<Receipt, PipelineError> {
-        if result.is_err() {
-            self.trace.write(&lease.token, lease.task, "interrupted");
+        if let Err(error) = &result {
+            let (phase, errno) = match error {
+                PipelineError::Publish(PublishError::Io(error)) => ("publish_io", error.raw_os_error()),
+                PipelineError::Publish(PublishError::InvalidProof) => ("publish_proof", None),
+                PipelineError::Publish(PublishError::Conflict) => ("publish_conflict", None),
+                PipelineError::Transfer(TransferError::Io(error)) => ("transfer_io", error.raw_os_error()),
+                PipelineError::Storage(error) => ("storage_io", error.raw_os_error()),
+                _ => ("interrupted", None),
+            };
+            self.trace.write_failure(&lease.token, lease.task, phase, errno);
             let mut journal = self.journal()?;
             if journal.job(&lease.token).and_then(|job| job.stage(lease.task)) == Some(&Stage::Running { attempt: lease.attempt }) {
                 if matches!(result, Err(PipelineError::Cancelled | PipelineError::Transfer(TransferError::Cancelled) | PipelineError::Mux(MuxError::Cancelled))) {

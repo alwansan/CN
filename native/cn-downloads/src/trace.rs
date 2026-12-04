@@ -26,7 +26,20 @@ impl Trace {
         }
     }
 
-    fn append(&self, token: &str, task: Task, event: &'static str) -> io::Result<()> {
+    pub(crate) fn write_failure(&self, token: &str, task: Task, event: &'static str, errno: Option<i32>) {
+        if let Ok(_guard) = self.lock.lock() {
+            match errno {
+                Some(code) => {
+                    let _ = self.append(token, task, &format!("{event} errno={code}"));
+                }
+                None => {
+                    let _ = self.append(token, task, event);
+                }
+            }
+        }
+    }
+
+    fn append(&self, token: &str, task: Task, event: &str) -> io::Result<()> {
         fs::create_dir_all(&self.directory)?;
         let path = self.directory.join("cn-downloads.log");
         if fs::metadata(&path).is_ok_and(|meta| meta.len() >= LIMIT) {

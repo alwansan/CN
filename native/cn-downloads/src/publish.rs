@@ -3,6 +3,8 @@ use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io;
 use std::path::Path;
+#[cfg(target_os = "android")]
+use std::{ffi::CString, os::unix::ffi::OsStrExt};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -69,7 +71,7 @@ pub(crate) fn link_verified(
             if staged_proof != Some(receipt) && &proof(staged)? != receipt {
                 return Err(PublishError::InvalidProof);
             }
-            match fs::hard_link(staged, destination) {
+            match finalize_verified_stage(staged, destination) {
                 Ok(()) => {}
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                     if &proof(destination)? != receipt {
@@ -84,4 +86,28 @@ pub(crate) fn link_verified(
     let parent = destination.parent().ok_or(PublishError::InvalidProof)?;
     File::open(parent)?.sync_all()?;
     Ok(())
+}
+
+// Some Android filesystems or firmware disallow hard links in app storage.
+// An atomic no-replace rename preserves the same crash recovery invariant:
+// either the proven output is still staged, or it already has its final name.
+fn finalize_verified_stage(staged: &Path, destination: &Path) -> io::Result<()> {
+    let linked = fs::hard_link(staged, destination);
+    #[cfg(target_os = "android")]
+    if linked.as_ref().is_err_and(|error| {
+        matches!(error.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::Unsupported)
+            || error.raw_os_error() == Some(libc::EMLINK)
+    }) {
+        let staged = CString::new(staged.as_os_str().as_bytes())?;
+        let destination = CString::new(destination.as_os_str().as_bytes())?;
+        // Both NUL-terminated paths are valid for the duration of this call.
+        let rc = unsafe {
+            libc::syscall(
+                libc::SYS_renameat2, libc::AT_FDCWD, staged.as_ptr(),
+                libc::AT_FDCWD, destination.as_ptr(), libc::RENAME_NOREPLACE,
+            )
+        };
+        return if rc == 0 { Ok(()) } else { Err(io::Error::last_os_error()) };
+    }
+    linked
 }
