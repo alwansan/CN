@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق من أحدث بناء Rust وAPK وفحوص Android على فرع CN. اختبر اختيار Cinemana في منتقي Android واستيراد حساب CP القديم وترتيب المخرجات باسم العمل والموسم.",
+  "next_step": "بناء عقد CP هو 47255434860 وفحوص Android ‏47255434903. اختبر Android ARM64 على رقم البناء نفسه بعد نجاحه؛ حزمة سابقة بشكل Season 2 لا تعد إثباتاً.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,9 +128,9 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "d287c485a456a2c902cf43f0a50818af512eb73f",
-      "run_id": 47253667178,
-      "status": "in_progress"
+      "source_sha": "12279bcbc5f26fd1b9b8055fa7f1e8aaf8f27989",
+      "run_id": 47255434860,
+      "status": "pending"
     },
     "android_host_test_run": 47207159725,
     "android_verified_apk": {
@@ -217,6 +217,19 @@
       "release_run_id": 47253667178,
       "pre_log_mime_fix_run_id": 47251010069,
       "pre_log_mime_fix_artifact_id": 15802776835
+    },
+    "cp_storage_contract": {
+      "reference_sha": "c68c0d80722765409f8544d499938a656217967b",
+      "rust_run_id": 47254850186,
+      "android_host_run_id": 47255434903,
+      "apk_run_id": 47255434860,
+      "local_fixture": {
+        "media_files": 25,
+        "proof_files": 25,
+        "previous_snapshots": 3,
+        "cp_account_version": 3,
+        "embedded_jpeg_bytes": 30601
+      }
     }
   }
 }
