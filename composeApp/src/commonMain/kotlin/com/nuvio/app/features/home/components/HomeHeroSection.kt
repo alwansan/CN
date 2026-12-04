@@ -353,7 +353,8 @@ fun HomeHeroSection(
                                 val activeFraction = visiblePages
                                     .firstOrNull { it.itemIndex == index }
                                     ?.visibility ?: 0f
-                                Box(
+                                HomeHeroPageIndicator(
+                                    activeFraction = activeFraction,
                                     modifier = Modifier
                                         .clickable {
                                             coroutineScope.launch {
@@ -361,14 +362,7 @@ fun HomeHeroSection(
                                                     heroPageForItem(pagerState.currentPage, index, items.size),
                                                 )
                                             }
-                                        }
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.onBackground)
-                                        .graphicsLayer {
-                                            alpha = 0.35f + (0.57f * activeFraction)
-                                        }
-                                        .width(8.dp + (24.dp * activeFraction))
-                                        .height(8.dp),
+                                        },
                                 )
                             }
                         }
@@ -379,13 +373,27 @@ fun HomeHeroSection(
     }
 }
 
+@Composable
+internal fun HomeHeroPageIndicator(
+    activeFraction: Float,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.width(8.dp + 24.dp * activeFraction)
+            .height(8.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onBackground)
+            .graphicsLayer { alpha = 0.35f + 0.57f * activeFraction },
+    )
+}
+
 private data class HeroPageLayer(
     val itemIndex: Int,
     val visibility: Float,
     val offset: Float,
 )
 
-private fun heroPageOffset(
+internal fun heroPageOffset(
     pagerState: PagerState,
     page: Int,
 ): Float = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction

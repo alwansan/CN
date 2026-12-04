@@ -52,6 +52,7 @@ import nuvio.composeapp.generated.resources.cn_home_cinemana_active
 import nuvio.composeapp.generated.resources.cn_home_cinemana_description
 import nuvio.composeapp.generated.resources.cn_home_cinemana_enable
 import nuvio.composeapp.generated.resources.cn_home_featured_details
+import nuvio.composeapp.generated.resources.cn_home_featured_title
 import nuvio.composeapp.generated.resources.cn_home_groups
 import nuvio.composeapp.generated.resources.cn_home_shelves
 import nuvio.composeapp.generated.resources.layout_hide_unreleased
@@ -269,6 +270,13 @@ private fun CinemanaHomeSettings(isTablet: Boolean) {
                     enabled = options.enabled,
                     isTablet = isTablet,
                     onCheckedChange = { update(options.copy(featured = it)) },
+                )
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.cn_home_featured_title),
+                    checked = options.featuredTitle,
+                    enabled = options.enabled && options.featured,
+                    isTablet = isTablet,
+                    onCheckedChange = { update(options.copy(featuredTitle = it)) },
                 )
                 SettingsSwitchRow(
                     title = stringResource(Res.string.cn_home_featured_details),

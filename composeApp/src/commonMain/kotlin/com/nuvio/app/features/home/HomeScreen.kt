@@ -1027,6 +1027,7 @@ fun HomeScreen(
                     CinemanaHomeHero(
                         state = rememberHomeHeroState(cinemanaHero),
                         showMetadata = cinemanaOptions.featuredMetadata,
+                        showTitle = cinemanaOptions.featuredTitle,
                         onItemClick = onPosterClick,
                     )
                 }

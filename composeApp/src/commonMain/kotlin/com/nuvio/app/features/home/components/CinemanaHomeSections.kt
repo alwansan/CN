@@ -1,6 +1,8 @@
 package com.nuvio.app.features.home.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,38 +12,47 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -51,8 +62,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.rememberAsyncImagePainter
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
+import com.nuvio.app.core.ui.NuvioPrimaryButton
+import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.ScreenActivityEffect
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.details.components.RatingsRow
 import com.nuvio.app.features.details.components.formatOneDecimal
 import com.nuvio.app.features.details.formatRuntimeForDisplay
@@ -61,7 +76,9 @@ import com.nuvio.app.features.home.HomeHeroState
 import com.nuvio.app.features.home.MetaPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.cn_home_featured_cover_details
 import nuvio.composeapp.generated.resources.cn_home_groups
 import nuvio.composeapp.generated.resources.cn_home_featured_page
 import nuvio.composeapp.generated.resources.cn_home_show_fewer_groups
@@ -77,40 +94,73 @@ internal fun CinemanaHomeHero(
     showMetadata: Boolean,
     onItemClick: ((MetaPreview) -> Unit)?,
     modifier: Modifier = Modifier,
+    showTitle: Boolean = true,
 ) {
     val items = state.items
     if (items.isEmpty()) return
-    val pager = rememberPagerState(pageCount = { items.size })
+    val pager = key(items.size) {
+        rememberPagerState(
+            initialPage = if (items.size == 1) 0 else Int.MAX_VALUE / 2 / items.size * items.size,
+            pageCount = { if (items.size == 1) 1 else Int.MAX_VALUE },
+        )
+    }
     val scope = rememberCoroutineScope()
     ScreenActivityEffect(pager.settledPage, items.size) { active ->
         if (!active || items.size < 2) return@ScreenActivityEffect
         delay(6500)
         while (pager.isScrollInProgress) delay(100)
-        pager.animateScrollToPage((pager.currentPage + 1) % items.size)
+        pager.animateScrollToPage(pager.currentPage + 1)
     }
 
-    Column(
-        modifier = modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)),
-    ) {
+    val coverTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 20.dp
+    val background = MaterialTheme.nuvio.colors.background
+    Column(modifier = modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val bannerHeight = (maxWidth * 0.46f).coerceIn(165.dp, 390.dp)
             HorizontalPager(
                 state = pager,
-                modifier = Modifier.fillMaxWidth().height(bannerHeight),
-                key = { "${items[it].type}:${items[it].id}" },
+                modifier = Modifier.fillMaxWidth().height(bannerHeight + coverTopPadding),
             ) { page ->
-                val item = items[page]
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    AsyncImage(
-                        model = item.banner,
+                val item = items[page % items.size]
+                val artwork = rememberAsyncImagePainter(item.banner)
+                Box(Modifier.fillMaxSize().clipToBounds().background(background)) {
+                    Image(
+                        painter = artwork,
                         contentDescription = null,
-                        alignment = Alignment.TopCenter,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            scaleX = 1.12f
+                            scaleY = 1.12f
+                            alpha = 0.7f
+                        }.blur(18.dp),
                     )
                     Box(
                         Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.93f))),
+                            Brush.verticalGradient(
+                                0f to background.copy(alpha = 0.32f),
+                                0.54f to Color.Transparent,
+                                1f to background,
+                            ),
+                        ),
+                    )
+                    Image(
+                        painter = artwork,
+                        contentDescription = stringResource(Res.string.cn_home_featured_cover_details, item.name),
+                        alignment = Alignment.TopCenter,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(top = coverTopPadding)
+                            .clickable(enabled = onItemClick != null, role = Role.Button) {
+                                onItemClick?.invoke(item)
+                            }.blendCoverEdges(artwork),
+                    )
+                    Box(
+                        Modifier.fillMaxSize().padding(top = coverTopPadding).background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.48f to Color.Transparent,
+                                0.78f to Color.Black.copy(alpha = 0.57f),
+                                1f to background,
+                            ),
                         ),
                     )
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -119,14 +169,16 @@ internal fun CinemanaHomeHero(
                                 .padding(start = 16.dp, end = 32.dp, bottom = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(
-                                text = item.name,
-                                color = Color.White,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            if (showTitle) {
+                                Text(
+                                    text = item.name,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -157,33 +209,54 @@ internal fun CinemanaHomeHero(
         }
         if (items.size > 1) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 items.indices.forEach { index ->
-                    val isSelected = pager.currentPage == index
+                    val currentPage = pager.currentPage
+                    val targetPage = heroPageForItem(currentPage, index, items.size)
+                    val offset = abs(heroPageOffset(pager, targetPage))
+                    val fraction = (1f - minOf(offset, items.size - offset)).coerceIn(0f, 1f)
+                    val isSelected = currentPage % items.size == index
                     val label = stringResource(Res.string.cn_home_featured_page, index + 1, items.size)
-                    Box(
-                        modifier = Modifier.size(24.dp).semantics {
+                    HomeHeroPageIndicator(
+                        activeFraction = fraction,
+                        modifier = Modifier.semantics {
                             selected = isSelected
                             contentDescription = label
-                        }.clickable {
-                            scope.launch { pager.animateScrollToPage(index) }
+                        }.clickable(role = Role.Tab) {
+                            scope.launch { pager.animateScrollToPage(targetPage) }
                         },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            Modifier.size(if (isSelected) 9.dp else 6.dp).clip(CircleShape).background(
-                                if (isSelected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        )
-                    }
+                    )
                 }
             }
         }
     }
 }
+
+// Fade only the fitted artwork's edges; the enlarged copy stays visible underneath.
+private fun Modifier.blendCoverEdges(artwork: Painter): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
+        val sourceSize = artwork.intrinsicSize
+        val coverHeight = if (sourceSize != Size.Unspecified && sourceSize.width > 0f) {
+            minOf(size.height, size.width * sourceSize.height / sourceSize.width)
+        } else {
+            size.height
+        }.coerceAtLeast(1f)
+        val feather = (16.dp.toPx() / coverHeight).coerceAtMost(0.2f)
+        val mask = Brush.verticalGradient(
+            0f to Color.Transparent,
+            feather to Color.White,
+            1f - feather to Color.White,
+            1f to Color.Transparent,
+            endY = coverHeight,
+        )
+        onDrawWithContent {
+            drawContent()
+            drawRect(mask, blendMode = BlendMode.DstIn)
+        }
+    }
 
 @Composable
 private fun CinemanaHeroMetadata(
@@ -230,32 +303,57 @@ internal fun CinemanaHomeGroups(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val preview = groups.takeLast(5)
+    val tokens = MaterialTheme.nuvio
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = sectionPadding, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(stringResource(Res.string.cn_home_groups), style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(Res.string.cn_home_groups),
+            color = tokens.colors.textPrimary,
+            style = MaterialTheme.typography.titleLarge,
+        )
         (if (expanded) groups else preview).forEach { group ->
-            Row(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .clickable(enabled = onGroupClick != null) { onGroupClick?.invoke(group) },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            NuvioSurfaceCard(
+                modifier = Modifier.clip(tokens.shapes.card)
+                    .border(1.dp, tokens.colors.borderSubtle, tokens.shapes.card)
+                    .clickable(enabled = onGroupClick != null, role = Role.Button) { onGroupClick?.invoke(group) },
             ) {
-                val cover = group.items.firstOrNull()
-                AsyncImage(
-                    model = cover?.landscapePoster ?: cover?.poster,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.width(96.dp).aspectRatio(1.5f).clip(RoundedCornerShape(12.dp)),
-                )
-                Text(group.title, style = MaterialTheme.typography.bodyLarge)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    val cover = group.items.firstOrNull()
+                    AsyncImage(
+                        model = cover?.landscapePoster ?: cover?.poster,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.width(80.dp).aspectRatio(1.5f).clip(tokens.shapes.compactCard)
+                            .background(tokens.colors.surfaceCard),
+                    )
+                    Text(
+                        text = group.title,
+                        color = tokens.colors.textPrimary,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (onGroupClick != null) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = tokens.colors.textSecondary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
             }
         }
         if (groups.size > preview.size) {
-            TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(if (expanded) Res.string.cn_home_show_fewer_groups else Res.string.home_view_all))
-            }
+            NuvioPrimaryButton(
+                text = stringResource(if (expanded) Res.string.cn_home_show_fewer_groups else Res.string.home_view_all),
+                onClick = { expanded = !expanded },
+            )
         }
     }
 }

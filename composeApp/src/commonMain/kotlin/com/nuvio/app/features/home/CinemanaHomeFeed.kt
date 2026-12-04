@@ -33,6 +33,7 @@ data class CinemanaHomeOptions(
     val featuredMetadata: Boolean = true,
     val shelves: Boolean = true,
     val groups: Boolean = true,
+    val featuredTitle: Boolean = true,
 )
 
 internal data class CinemanaHomeFeed(

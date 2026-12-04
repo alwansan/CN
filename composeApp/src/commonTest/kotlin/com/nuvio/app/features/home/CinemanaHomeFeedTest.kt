@@ -1,11 +1,20 @@
 package com.nuvio.app.features.home
 
 import com.nuvio.app.features.catalog.CatalogTarget
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class CinemanaHomeFeedTest {
+    @Test
+    fun retainsTitleForExistingSettingsAndPersistsTheIndependentSwitch() {
+        val existing = Json.decodeFromString<CinemanaHomeOptions>("""{"enabled":true,"featuredMetadata":true}""")
+        assertTrue(existing.featuredTitle)
+        val hidden = existing.copy(featuredTitle = false)
+        assertEquals(hidden, Json.decodeFromString<CinemanaHomeOptions>(Json.encodeToString(hidden)))
+    }
+
     @Test
     fun keepsNativeTitlesKindsAndLandscapeArtworkAcrossPartialRefreshes() {
         val feed = parseCinemanaHome(

@@ -6,8 +6,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,13 +51,55 @@ class CinemanaHomeHeroTest {
         }
         val hero = compose.onNodeWithTag("hero").getUnclippedBoundsInRoot()
         val details = compose.onNodeWithText("View Details").assertIsDisplayed()
+        val cover = compose.onNodeWithContentDescription("View details for ${title.name}").assertIsDisplayed()
         val titleBounds = compose.onNodeWithText(title.name).getUnclippedBoundsInRoot()
         val detailsBounds = details.getUnclippedBoundsInRoot()
         val genreBounds = compose.onNodeWithText("Horror").getUnclippedBoundsInRoot()
         assertTrue(hero.right - hero.left > hero.bottom - hero.top)
         assertTrue(detailsBounds.top >= titleBounds.bottom)
         assertTrue(detailsBounds.left >= genreBounds.right)
+        assertTrue(cover.getUnclippedBoundsInRoot().top - hero.top >= 20.dp)
         details.performClick()
+        compose.runOnIdle {
+            assertEquals(title.id, opened?.id)
+            opened = null
+        }
+        cover.performClick()
         compose.runOnIdle { assertEquals(title.id, opened?.id) }
+    }
+
+    @Test
+    fun hidesTheTitleIndependentlyAndMovesTheWideIndicatorToTheNextCover() {
+        val items = List(3) { index ->
+            MetaPreview(
+                id = "alwan.cinemana:${index + 1}",
+                type = "movie",
+                name = "Featured work $index",
+                genres = listOf("Horror"),
+            )
+        }
+        compose.setContent {
+            MaterialTheme {
+                CinemanaHomeHero(
+                    state = HomeHeroState(items, showImdbRating = false, showMdbListRatings = false),
+                    showMetadata = true,
+                    showTitle = false,
+                    onItemClick = {},
+                )
+            }
+        }
+        compose.onNodeWithText(items.first().name).assertDoesNotExist()
+        compose.onNodeWithText("Horror").assertIsDisplayed()
+
+        val first = compose.onNodeWithContentDescription("Featured title 1 of 3").assertIsSelected()
+        val second = compose.onNodeWithContentDescription("Featured title 2 of 3")
+        val before = second.getUnclippedBoundsInRoot()
+        second.performClick()
+        second.assertIsSelected()
+        val after = second.getUnclippedBoundsInRoot()
+        val inactive = first.getUnclippedBoundsInRoot()
+        assertTrue(after.right - after.left > before.right - before.left)
+        assertEquals(before.right - before.left, inactive.right - inactive.left)
+        compose.onNodeWithContentDescription("View details for ${items[1].name}").assertIsDisplayed()
     }
 }
