@@ -138,10 +138,12 @@ def seed_task(directory, port):
     task = {
         "item": {
             "id": "android-arm64-resume-fixture",
-            "contentType": "movie",
+            "contentType": "series",
             "parentMetaId": "alwan.cinemana:800001",
-            "parentMetaType": "movie",
-            "videoId": "alwan.cinemana:800001",
+            "parentMetaType": "series",
+            "videoId": "alwan.cinemana:800002",
+            "seasonNumber": 2,
+            "episodeNumber": 3,
             "title": "Cinemana CI fixture",
             "streamTitle": "Fixture",
             "providerName": "Cinemana",
@@ -222,6 +224,7 @@ def test_resume(server, directory):
     file = shell(f"realpath {shlex.quote(unquote(urlparse(uri).path))}")
     roots = (f"{DATA}/files/Cinemana", f"/data/data/{PACKAGE}/files/Cinemana")
     assert any(pathlib.PurePosixPath(file).is_relative_to(root) for root in roots) and file.endswith(".mkv"), file
+    assert pathlib.PurePosixPath(file).parts[-3:-1] == ("Cinemana CI fixture", "Season 2 Cinemana CI fixture"), file
     output = directory / "result.mkv"
     adb("pull", file, str(output))
     streams = json.loads(run(
@@ -435,6 +438,8 @@ def verify_saf_restore(directory, output, apk, server):
     wait_for("publication of the private CN MKV and its receipt", lambda: shell(
         f"find {shared}/work/data/cn_library -name '*.json' 2>/dev/null || true",
     ))
+    assert shell(f"test -d {shlex.quote(shared + '/Cinemana CI fixture/Season 2 Cinemana CI fixture')} && echo yes") == "yes"
+    print("Published into the CP-style work and named season hierarchy", flush=True)
     wait_for("public storage diagnostics", lambda: shell(
         f"grep storage_granted {shared}/work/log/download-events.log 2>/dev/null || true",
     ))
