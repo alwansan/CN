@@ -128,9 +128,9 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "bdabd8925ee09aedc3e864473e1a6a42766cfc3f",
-      "run_id": 47262848571,
-      "status": "success"
+      "source_sha": "23a9a054843472ca9102acf76eeecb849b475567",
+      "run_id": 47268154918,
+      "status": "in_progress"
     },
     "android_host_test_run": 47262848518,
     "android_verified_apk": {
@@ -279,7 +279,12 @@
       "cp_reference": "c68c0d80722765409f8544d499938a656217967b",
       "state": "ci_pending",
       "phone_old_root": "/storage/emulated/0/Cinemana",
-      "phone_previous_retry_reason": "unknown"
+      "phone_previous_retry_reason": "unknown",
+      "source_sha": "23a9a054843472ca9102acf76eeecb849b475567",
+      "android_run": 47268154965,
+      "arm64_build": 47268154918,
+      "rust_run": 47267862613,
+      "rust_status": "success"
     }
   }
 }
