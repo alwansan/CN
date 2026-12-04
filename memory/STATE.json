@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق من بناء Android واختبارات C2 للترجمات المدمجة دون Termux. ثبّت حزمة بنفس التوقيع عند توفرها ثم تحقق من قائمة المشغّل للفيلم 101909 والحلقة 3072530.",
+  "next_step": "حصيلة المقارنة الحية متطابقة بدون VTT. تابع بناء 47365361579 وفحص 47365361984. التحقق داخل المشغّل على هاتف المالك يحتاج الحزمة الجديدة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,9 +128,9 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "57e1da9e59e85a253dda4a1e3c126ab769ae060c",
-      "run_id": 47357841307,
-      "status": "success"
+      "source_sha": "fd2191fc5d561cc86b6ce6448badf308f5c33ec3",
+      "run_id": 47365361579,
+      "status": "in_progress"
     },
     "android_host_test_run": 47262848518,
     "android_verified_apk": {
@@ -392,7 +392,27 @@
         3072530,
         5785
       ],
-      "status": "ci_pending"
+      "status": "ci_pending",
+      "source_sha": "fd2191fc5d561cc86b6ce6448badf308f5c33ec3",
+      "build_run": 47365361579,
+      "host_run": 47365361984,
+      "js_tests_passed": 48,
+      "live_comparison": {
+        "conjuring": [
+          "ara:srt",
+          "eng:srt"
+        ],
+        "jojo_s09e06": [
+          "ara:srt",
+          "und:ass"
+        ],
+        "naruto_s01e116": [
+          "ara:srt",
+          "und:ass"
+        ],
+        "matched_native_ids": true,
+        "matched_source_paths": true
+      }
     }
   }
 }
