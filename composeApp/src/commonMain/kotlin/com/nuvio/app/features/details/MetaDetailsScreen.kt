@@ -705,8 +705,10 @@ fun MetaDetailsScreen(
                 val downloadEpisode: ((MetaVideo) -> Unit)? = if (downloadableEpisodes.isNotEmpty()) {
                     { episode ->
                         if (episode.supportsCinemanaDownload()) {
-                            selectedDownloadEpisodeId = episode.id
-                            showDownloadSheet = true
+                            downloadAccess?.invoke {
+                                selectedDownloadEpisodeId = episode.id
+                                showDownloadSheet = true
+                            }
                         }
                     }
                 } else null
@@ -1271,8 +1273,10 @@ fun MetaDetailsScreen(
                                                         if (meta.type == "movie") Res.string.cn_download_movie else Res.string.cn_download_batch,
                                                     ),
                                                     onClick = {
-                                                        selectedDownloadEpisodeId = null
-                                                        showDownloadSheet = true
+                                                        downloadAccess {
+                                                            selectedDownloadEpisodeId = null
+                                                            showDownloadSheet = true
+                                                        }
                                                     },
                                                 )
                                             }

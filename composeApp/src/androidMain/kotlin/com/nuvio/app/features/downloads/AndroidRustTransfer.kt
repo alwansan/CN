@@ -17,6 +17,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+internal class CinemanaPipelineException(val reason: String, message: String) : IOException(message)
+
 @Keep
 internal object AndroidRustTransfer {
     // This library is only packaged in builds that opt in to the experimental native transport.
@@ -58,10 +60,14 @@ internal object AndroidRustTransfer {
         when (reply.code) {
             0 -> checkNotNull(reply.output) { "Missing Cinemana output" }
             -2 -> throw CancellationException("Download cancelled")
-            -4 -> throw IllegalArgumentException("Invalid Cinemana media or subtitle plan")
-            -5 -> throw IOException("MKV conversion failed; source video retained for retry")
+            -4 -> throw CinemanaPipelineException("invalid_plan", "Invalid Cinemana media or subtitle plan")
+            -5 -> throw CinemanaPipelineException("mkv", "MKV conversion failed; source video retained for retry")
+            -6 -> throw CinemanaPipelineException("response", "Cinemana returned an incomplete or invalid download response")
+            -7 -> throw CinemanaPipelineException("network", "Could not connect to or read from the Cinemana media server")
+            -8 -> throw CinemanaPipelineException("storage", "Could not write Cinemana download data")
+            -9 -> throw CinemanaPipelineException("redirect", "The Cinemana media server returned an unsupported redirect")
             in 400..599 -> throw DownloadHttpException(reply.code)
-            else -> throw IOException("Cinemana media preparation failed")
+            else -> throw CinemanaPipelineException("unknown", "Cinemana media preparation failed")
         }
     }
 

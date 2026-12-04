@@ -63,6 +63,9 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 enqueueWorker(transfer, keepExisting = existing)
             }
         } catch (error: Exception) {
+            if (item.providerAddonId == CINEMANA_STREAM_ADDON_ID) {
+                cleanupScope.launch { CinemanaDownloadDiagnostics.record(context, "job_schedule_failed") }
+            }
             fail(transfer, error)
         }
         return store.get(item.fileName) ?: transfer
@@ -205,6 +208,8 @@ internal class AndroidDownloadScheduler(val context: Context) {
     ): Boolean = lock(transfer.item.fileName).withLock {
         val fileName = transfer.item.fileName
         if (!isActive(transfer)) return@withLock false
+        val cinemana = transfer.item.providerAddonId == CINEMANA_STREAM_ADDON_ID
+        if (cinemana) CinemanaDownloadDiagnostics.record(context, "transfer_started")
         val destination = File(directory, fileName)
         val client = if (network != null) {
             downloadHttpClient.newBuilder()
@@ -258,6 +263,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     Log.w("CNDownloads", "Cinemana folder unavailable; keeping the verified MKV in app storage")
                     null
                 }
+                CinemanaDownloadDiagnostics.record(context, if (shared == null) "mkv_saved_privately" else "mkv_published")
                 val completed = updateActive(transfer) { current ->
                     current.copy(item = current.item.copy(
                         status = DownloadStatus.Completed,
@@ -326,6 +332,15 @@ internal class AndroidDownloadScheduler(val context: Context) {
             currentCoroutineContext().ensureActive()
             if (!isActive(transfer)) return@withLock false
             val retry = shouldRetryAndroidDownload(error, transfer.retryCount)
+            if (cinemana) {
+                val reason = when (error) {
+                    is DownloadHttpException -> "http_${error.statusCode}"
+                    is CinemanaPipelineException -> error.reason
+                    else -> "android_download_error"
+                }
+                val phase = if (retry) "transfer_retry" else "transfer_failed"
+                CinemanaDownloadDiagnostics.record(context, "${phase}_$reason")
+            }
             if (retry) updateActive(transfer) { it.copy(retryCount = it.retryCount + 1) }
             else fail(transfer, error)
             retry

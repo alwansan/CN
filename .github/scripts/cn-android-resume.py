@@ -317,7 +317,14 @@ def folder_picker_has_focus():
     return "documentsui" in focused.lower()
 
 
+def skip_storage_prompt():
+    nodes = list(hierarchy().iter("node"))
+    if any(node.get("text") == "Continue without permission" for node in nodes):
+        tap_node("Continue without permission")
+
+
 def open_folder_picker():
+    skip_storage_prompt()
     tap_node("Choose Cinemana folder")
     wait_for("DocumentsUI window", folder_picker_has_focus, 20)
 
@@ -410,6 +417,12 @@ def verify_saf_restore(directory, output, apk):
     pick_cinemana_folder()
     wait_for("publication of the private CN MKV and its receipt", lambda: shell(
         f"find {shared}/work/data/cn_library -name '*.json' 2>/dev/null || true",
+    ))
+    wait_for("public storage diagnostics", lambda: shell(
+        f"grep storage_granted {shared}/work/log/download-events.log 2>/dev/null || true",
+    ))
+    wait_for("automatic local account backup", lambda: shell(
+        f"find {shared}/work/data -name 'cn-profile-*.zip' 2>/dev/null || true",
     ))
 
     assert "Success" in adb("uninstall", PACKAGE)
