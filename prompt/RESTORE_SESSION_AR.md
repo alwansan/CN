@@ -30,4 +30,4 @@
 - CN يستخدم جذر Cinemana فقط، يحافظ على المخرجات القديمة، ويستورد الاسم والصورة من حساب CP دون الكتابة فوقه. [عقد الهيكلة](../docs/RUST_DOWNLOADS_PLAN_AR.md#هيكلة-التخزين-المعتمدة-من-cp) · [سجل الجلسة](../memory/sessions/2026-12-04_cp-storage-contract.md).
 
 ## نقطة المتابعة
-الجذر `/storage/emulated/0/Download/cn` وتسجيل الحساب الثنائي نجحا على الهاتف. التنزيل الحي سجّل `transfer_retry_storage` قبل نشر MKV. حزمة تحقق مرحلة اعتماد الملفات المؤقتة: [47270346786](https://github.com/alwansan/CN/actions/runs/47270346786). [سجل الجلسة](../memory/sessions/2026-12-04_download-cn-account-store.md).
+اعتمد CN طريقة CP في كتابة الفيديو والترجمات قبل MKV داخل `Download/cn/work`، ثم اعتماد الناتج وتنظيف الملفات المؤقتة بعد إثبات المكتبة. حزمة الرابط السابق لا تتضمن هذا التغيير. [البناء الجديد](https://github.com/alwansan/CN/actions/runs/47271424397) · [سجل الجلسة](../memory/sessions/2026-12-04_cp-shared-workspace.md).

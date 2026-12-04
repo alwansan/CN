@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "download_cn_account_verified_private_publish_followup",
+  "phase": "cp_shared_workspace_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -27,7 +27,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-04_download-cn-account-store.md",
+  "latest_session": "memory/sessions/2026-12-04_cp-shared-workspace.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجح Android في إثبات Download/cn وحساب CNML والاسترداد من bak. الهاتف أثبت نفس المسار والملفين والسجل لكن فشل تنزيله قبل مرحلة MKV بـ transfer_retry_storage. تحقق من بناء 47270346786 واختباره على رقم البناء نفسه؛ لا تَعُدّ سبب خطأ الهاتف مؤكدًا قبل تجربة التنزيل.",
+  "next_step": "تحقق من 47271424397 و47271424437 و47271424417. شغّل APK 47271424397 نفسه على Android ARM64 لاختبار وجود الملفات المؤقتة تحت Download/cn/work، ثم الاستئناف والنشر والتنظيف. اختبر APK نفسه على هاتف المالك إذا سمح توقيعه.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,8 +128,8 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "61a9e7dfc6500c5e5efa816a28fac8ddd816ff9c",
-      "run_id": 47270346786,
+      "source_sha": "42522250aa9058fba15d623e5b6b0c531ef06496",
+      "run_id": 47271424397,
       "status": "in_progress"
     },
     "android_host_test_run": 47262848518,
@@ -312,6 +312,15 @@
       "live_failure": "transfer_retry_storage",
       "cause_status": "unconfirmed",
       "status": "ci_pending"
+    },
+    "cp_shared_workspace": {
+      "source_sha": "42522250aa9058fba15d623e5b6b0c531ef06496",
+      "root": "/storage/emulated/0/Download/cn/work",
+      "recovery": "work/data/cnm_recovery/cn",
+      "build_run": 47271424397,
+      "rust_run": 47271424437,
+      "host_run": 47271424417,
+      "state": "ci_pending"
     }
   }
 }
