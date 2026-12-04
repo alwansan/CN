@@ -96,14 +96,19 @@ open class MainActivity : AppCompatActivity() {
             ),
         )
         super.onCreate(savedInstanceState)
-        if (LocalProfileFiles.needsStartupImport(applicationContext)) {
+        val pendingImport = LocalProfileFiles.needsStartupImport(applicationContext)
+        if (pendingImport || LocalProfileFolder.shouldRestoreAtStartup(applicationContext)) {
             var restoring = true
             splash.setKeepOnScreenCondition { restoring }
             lifecycleScope.launch {
                 val restoredAccount = withContext(Dispatchers.IO) {
-                    runCatching { LocalProfileFiles.applyPending(applicationContext) }
+                    runCatching {
+                        val ready = pendingImport || LocalProfileFolder.stageAtStartup(applicationContext)
+                        if (ready) LocalProfileFiles.applyPending(applicationContext)
+                        ready
+                    }
                         .onFailure { android.util.Log.w("CNProfileFiles", "Unable to apply staged local profile archive") }
-                        .isSuccess
+                        .getOrDefault(false)
                 }
                 startApplication(restoredAccount)
                 restoring = false
@@ -199,6 +204,11 @@ open class MainActivity : AppCompatActivity() {
             App()
             CinemanaStoragePrompt()
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        LocalProfileFolder.requestSync()
     }
 
     override fun onNewIntent(intent: Intent) {

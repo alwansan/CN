@@ -5,12 +5,11 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.provider.DocumentsContract.Document
 import android.util.Log
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.isAnonymous
+import java.io.FileOutputStream
 import java.io.IOException
-import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,54 +20,63 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Keeps local account snapshots in the writable Cinemana storage location. */
+/** One writer for the CP-style local account, with a last readable copy after replacement. */
 internal object LocalProfileFolder {
     private const val STORE = "cn_local_profile_folder"
     private const val ROOT = "tree_uri"
-    private const val FOLLOW_DOWNLOADS = "follow_downloads"
-    private val backupName = Regex("""cn-profile-(\d{13})-[a-f0-9]{8}\.zip""")
+    private const val ACCOUNT = "account.bin"
+    private const val PREVIOUS = "account.bin.bak"
+    private const val PENDING = "account.bin.pending"
+    private val dataPath = listOf("work", "data")
+    private val accountPath = dataPath + "local-account"
+    private val legacyName = Regex("""cn-profile-(\d{13})-[a-f0-9]{8}\.zip""")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
     private val changes = Channel<Unit>(Channel.CONFLATED)
-    private val onChange = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        changes.trySend(Unit)
-    }
+    private val onChange = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> requestSync() }
     private var started = false
-    private var waitingForRestart = false
+    @Volatile private var waitingForRestart = false
 
     @Synchronized
     fun initialize(context: Context) {
-        val app = context.applicationContext
-        if (started || settings(app).getString(ROOT, null) == null) return
+        if (started) return
         started = true
+        val app = context.applicationContext
         scope.launch {
             LocalProfileFiles.preferenceNames.forEach { name ->
-                app.getSharedPreferences(name, Context.MODE_PRIVATE)
-                    .registerOnSharedPreferenceChangeListener(onChange)
+                app.getSharedPreferences(name, Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(onChange)
             }
-            changes.trySend(Unit)
+            requestSync()
             for (change in changes) {
-                delay(8_000L)
+                delay(2_000)
                 changes.tryReceive()
                 lock.withLock {
                     if (waitingForRestart || !AuthRepository.state.value.isAnonymous) return@withLock
-                    val location = settings(app).getString(ROOT, null)?.let(Uri::parse) ?: return@withLock
+                    val location = activeLocation(app) ?: return@withLock
                     try {
-                        if (location == CinemanaStorage.location && !CinemanaStorage.allowed(app)) return@withLock
-                        val documents = CinemanaDocuments(app.contentResolver, location)
-                        saveVerified(app, documents)
+                        sync(app, CinemanaDocuments(app.contentResolver, location), replaceAccount = false)
                     } catch (error: Exception) {
                         if (error is CancellationException) throw error
-                        Log.w("CNProfileFolder", "Automatic profile backup is unavailable")
+                        Log.w("CNProfileFolder", "Local account synchronization did not complete")
                     }
                 }
             }
         }
     }
 
-    /** Called from the settings I/O dispatcher. */
+    fun requestSync() {
+        changes.trySend(Unit)
+    }
+
+    fun shouldRestoreAtStartup(context: Context): Boolean =
+        CinemanaStorage.allowed(context) && LocalProfileFiles.isEmptyProfile(context)
+
+    /** Runs before the repositories open their local state on a fresh install. */
+    fun stageAtStartup(context: Context): Boolean =
+        restore(context, CinemanaDocuments(context.contentResolver, CinemanaStorage.location))
+
     suspend fun attach(context: Context, location: Uri, restore: Boolean): Unit = lock.withLock {
-        check(!waitingForRestart) { "Restart before changing the profile backup" }
+        check(!waitingForRestart) { "Restart before changing the local account" }
         check(AuthRepository.state.value.isAnonymous) { "The profile is not local" }
         val resolver = context.contentResolver
         if (location == CinemanaStorage.location) {
@@ -79,88 +87,99 @@ internal object LocalProfileFolder {
                 location, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
         }
-        val documents = CinemanaDocuments(resolver, location)
+        val documents = CinemanaDocuments(resolver, location, readLegacy = restore)
         if (restore) {
-            val data = documents.folder(listOf("work", "data"), create = false)
-            val account = documents.find(data, "local-account")?.takeIf { it.mime == Document.MIME_TYPE_DIR }
-            // CN kept account backups beside the library index before adopting CP's account directory.
-            val candidates = account?.let { backups(documents, it.uri) }.orEmpty() + backups(documents, data)
-            val recovered = candidates.any { backup ->
-                try {
-                    LocalProfileFiles.stageImport(context, backup.uri)
-                    true
-                } catch (error: Exception) {
-                    if (error is CancellationException) throw error
-                    false
-                }
-            }
-            val migratedCp = !recovered && account != null &&
-                listOf("account.bin", "account.bin.bak").any { name ->
-                    val file = documents.find(account.uri, name) ?: return@any false
-                    try {
-                        checkNotNull(resolver.openInputStream(file.uri)).use {
-                            LocalProfileFiles.stageCpAccount(context, CpLocalAccount.read(it))
-                        }
-                        true
-                    } catch (error: Exception) {
-                        if (error is CancellationException) throw error
-                        false
-                    }
-                }
-            if (!recovered && !migratedCp) throw IOException("No valid local profile backup in this folder")
+            check(restore(context, documents)) { "No readable local account was found" }
             waitingForRestart = true
         } else {
-            saveVerified(context, documents)
+            sync(context, documents, replaceAccount = true)
         }
-        check(settings(context).edit().putString(ROOT, location.toString()).putBoolean(FOLLOW_DOWNLOADS, false).commit()) {
-            "Unable to save folder permission"
-        }
-        initialize(context)
+        // Restoring from another directory must not redirect synchronization away from Download/cn.
     }
 
-    /** Downloads also keep account data unless the user chose a separate backup folder. */
-    suspend fun enableForDownloads(context: Context, location: Uri) = lock.withLock {
-        val settings = settings(context)
-        if (waitingForRestart || (grantedTree(context) != null && !settings.getBoolean(FOLLOW_DOWNLOADS, false))) return@withLock
-        if (settings.getString(ROOT, null) == location.toString()) return@withLock
-        check(settings.edit().putString(ROOT, location.toString()).putBoolean(FOLLOW_DOWNLOADS, true).commit())
+    /** Initialize after the user explicitly grants access; do not overwrite a different account. */
+    suspend fun enableForDownloads(context: Context, location: Uri): Boolean = lock.withLock {
+        if (location != CinemanaStorage.location) {
+            check(settings(context).edit().putString(ROOT, location.toString()).commit())
+        }
+        val documents = CinemanaDocuments(context.contentResolver, location)
+        if (!waitingForRestart && LocalProfileFiles.isEmptyProfile(context)) {
+            waitingForRestart = restore(context, documents)
+        }
         initialize(context)
-        changes.trySend(Unit)
-        Unit
+        requestSync()
+        waitingForRestart
     }
 
-    private fun settings(context: Context): SharedPreferences =
-        context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+    private fun activeLocation(context: Context): Uri? =
+        if (CinemanaStorage.allowed(context)) CinemanaStorage.location
+        else grantedTree(context)?.takeIf { uri ->
+            context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission && it.isWritePermission }
+        }
+
+    private fun settings(context: Context): SharedPreferences = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
 
     fun grantedTree(context: Context): Uri? =
         settings(context).getString(ROOT, null)?.let(Uri::parse)?.takeIf(DocumentsContract::isTreeUri)
 
-    private fun saveVerified(context: Context, documents: CinemanaDocuments) {
-        val folder = documents.folder(listOf("work", "data", "local-account"), create = true)
-        val name = "cn-profile-${System.currentTimeMillis()}-${UUID.randomUUID().toString().take(8)}.zip"
-        val target = documents.createFile(folder, "application/zip", name)
-        try {
-            LocalProfileFiles.export(context, target)
-            LocalProfileFiles.verify(context, target)
-        } catch (error: Exception) {
-            runCatching { documents.delete(target) }
-            throw error
+    private fun restore(context: Context, documents: CinemanaDocuments): Boolean {
+        val data = try {
+            documents.folder(dataPath, create = false)
+        } catch (_: IOException) {
+            return false
         }
-        // Preserve a previous readable copy. A dead process can leave an incomplete new document.
-        var keptPrevious = false
-        for (previous in backups(documents, folder)) {
-            if (previous.name == name || previous.uri == target) continue
-            if (!keptPrevious && runCatching { LocalProfileFiles.verify(context, previous.uri) }.isSuccess) {
-                keptPrevious = true
-            } else if (keptPrevious) {
-                runCatching { documents.delete(previous.uri) }
+        val folder = documents.find(data, "local-account")
+            ?.takeIf { it.mime == DocumentsContract.Document.MIME_TYPE_DIR }?.uri
+        if (folder != null) {
+            for (name in listOf(ACCOUNT, PREVIOUS)) {
+                val stored = documents.find(folder, name) ?: continue
+                val account = read(documents, stored.uri) ?: continue
+                LocalProfileFiles.stageCpAccount(context, account.second)
+                return true
             }
+        }
+        val legacy = (folder?.let(documents::children).orEmpty() + documents.children(data))
+            .filter { legacyName.matches(it.name) }.sortedByDescending { it.name }
+        return legacy.any { file -> runCatching { LocalProfileFiles.stageImport(context, file.uri) }.isSuccess }
+    }
+
+    private fun sync(context: Context, documents: CinemanaDocuments, replaceAccount: Boolean) {
+        val folder = documents.folder(accountPath, create = true)
+        val current = documents.find(folder, ACCOUNT)
+        val previous = documents.find(folder, PREVIOUS)
+        val validCurrent = current?.let { read(documents, it.uri) }
+        val existing = validCurrent ?: previous?.let { read(documents, it.uri) }
+        if ((current != null || previous != null) && existing == null) {
+            throw IOException("Existing account cannot be read")
+        }
+        if (!replaceAccount && existing != null && !LocalProfileFiles.ownsAccount(context, existing.second)) return
+        val bytes = LocalProfileFiles.snapshot(context, existing?.second).encode()
+        if (validCurrent?.first?.contentEquals(bytes) == true) return
+        documents.find(folder, PENDING)?.let { check(documents.delete(it.uri)) }
+        val staged = documents.createFile(folder, "application/octet-stream", PENDING)
+        try {
+            checkNotNull(documents.resolver.openOutputStream(staged, "wt")).use { stream ->
+                stream.write(bytes)
+                stream.flush()
+                if (staged.scheme == "file" && stream is FileOutputStream) stream.fd.sync()
+            }
+            require(read(documents, staged)?.first?.contentEquals(bytes) == true)
+            if (validCurrent != null) {
+                if (previous != null) check(documents.delete(previous.uri))
+                checkNotNull(documents.rename(checkNotNull(current).uri, PREVIOUS))
+            } else if (current != null) {
+                check(documents.delete(current.uri))
+            }
+            checkNotNull(documents.rename(staged, ACCOUNT))
+        } finally {
+            if (documents.find(folder, PENDING)?.uri == staged) runCatching { documents.delete(staged) }
         }
     }
 
-    private fun backups(documents: CinemanaDocuments, parent: Uri): List<CinemanaDocuments.Child> =
-        documents.children(parent)
-            .filter { it.mime != Document.MIME_TYPE_DIR && backupName.matches(it.name) }
-            .sortedByDescending(CinemanaDocuments.Child::name)
-
+    private fun read(documents: CinemanaDocuments, uri: Uri): Pair<ByteArray, CpLocalAccount>? = runCatching {
+        val bytes = checkNotNull(documents.resolver.openInputStream(uri)).use { it.readBounded(CpLocalAccount.MAX_ARCHIVE_BYTES) }
+        val account = CpLocalAccount.read(bytes)
+        LocalProfileFiles.preferenceEntries(account)
+        bytes to account
+    }.getOrNull()
 }

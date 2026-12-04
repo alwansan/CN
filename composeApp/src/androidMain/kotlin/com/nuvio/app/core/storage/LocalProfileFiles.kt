@@ -43,7 +43,6 @@ internal object LocalProfileFiles {
     fun needsStartupImport(context: Context): Boolean {
         if (startupChecked) return false
         val exists = pending(context).baseFile.exists() || legacyPending(context).baseFile.exists()
-        if (!exists) startupChecked = true
         return exists
     }
 
@@ -111,6 +110,15 @@ internal object LocalProfileFiles {
         val avatar = cpAvatarFile(context).takeIf { it.isFile && it.length() in 1..CpLocalAccount.MAX_AVATAR_BYTES.toLong() }
             ?.readBytes()?.takeIf(CpLocalAccount::isJpeg) ?: base.avatar
         return base.copy(name = name, avatar = avatar).withPreferences(entries)
+    }
+
+    fun isEmptyProfile(context: Context): Boolean = activeProfile(context) == null
+
+    fun ownsAccount(context: Context, account: CpLocalAccount): Boolean {
+        val userId = account.preferences()["nuvio_auth"]?.let { readPreferences("nuvio_auth", it)["anonymous_user_id"] }
+        val currentId = context.getSharedPreferences("nuvio_auth", Context.MODE_PRIVATE).getString("anonymous_user_id", null)
+        return userId != null && userId == currentId ||
+            account.preferences().isEmpty() && cpData(context).baseFile.exists()
     }
 
     private fun activeProfile(context: Context): NuvioProfile? = runCatching {
