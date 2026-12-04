@@ -8,6 +8,10 @@ on:
       - 'composeApp/src/androidMain/**/core/storage/*.kt'
       - 'composeApp/src/androidMain/**/MainActivity.kt'
       - 'composeApp/src/**/streams/StreamParser*.kt'
+      - 'composeApp/src/**/player/AddonSubtitleLoader.kt'
+      - 'composeApp/src/**/player/PlayerScreenRuntimeSubtitleActions.kt'
+      - 'composeApp/src/**/player/CinemanaSubtitleRequestsTest.kt'
+      - 'composeApp/src/androidFull/**/cinemana/BuiltinCinemana.android.kt'
       - 'composeApp/src/**/cinemana/CinemanaDownload*.kt'
       - 'composeApp/src/**/details/MetaDetailsScreen.kt'
       - 'composeApp/src/**/details/components/DetailSeriesContent.kt'
@@ -45,7 +49,8 @@ jobs:
           ./gradlew :composeApp:testAndroidHostTest -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace \
             --tests 'com.nuvio.app.features.downloads.*' \
             --tests 'com.nuvio.app.features.profiles.AvatarPickerTest' \
-            --tests 'com.nuvio.app.features.streams.StreamParserTest'
+            --tests 'com.nuvio.app.features.streams.StreamParserTest' \
+            --tests com.nuvio.app.features.player.CinemanaSubtitleRequestsTest
 
       - name: Upload the Android host test results
         if: always()

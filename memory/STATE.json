@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "cp_media_names_subtitles_verified_arm64",
+  "phase": "embedded_c2_subtitle_parity_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -27,7 +27,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-04_cp-media-names-and-subtitles.md",
+  "latest_session": "memory/sessions/2026-12-04_embedded-c2-subtitle-parity.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجح APK 15854037290 على Android ARM64 في ASS وSRT والاسم بلا توكن ومجلد No Sub. الهاتف ما زال على d9a7455 وشهادة الإصدار الجديد مختلفة؛ لا تستبدله قبل وجود توقيع مطابق أو موافقة على إصدار موازٍ.",
+  "next_step": "تحقق من بناء Android واختبارات C2 للترجمات المدمجة دون Termux. ثبّت حزمة بنفس التوقيع عند توفرها ثم تحقق من قائمة المشغّل للفيلم 101909 والحلقة 3072530.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -383,6 +383,16 @@
       "verified_resume_bytes": 786432,
       "verified_reinstall_watch_progress_ms": 46000,
       "physical_upgrade": "blocked_mismatched_signatures"
+    },
+    "embedded_c2_subtitle_parity": {
+      "reference_c2": "fc5722c39ea5a5e4bcd144db1ecaaa0d42a46671",
+      "phone_installed_source": "57e1da9e59e85a253dda4a1e3c126ab769ae060c",
+      "live_verified_ids": [
+        101909,
+        3072530,
+        5785
+      ],
+      "status": "ci_pending"
     }
   }
 }

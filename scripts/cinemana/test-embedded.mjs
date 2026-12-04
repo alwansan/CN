@@ -52,3 +52,39 @@ test('embedded C2 routes discovery, search and playback through the Android brid
   assert.equal((await request('stream/movie/alwan.cinemana%3A1.json')).streams[0].url, 'https://media.example/1.mp4');
   await assert.rejects(context.cinemaRequest('https://example.org/manifest.json'), /Foreign URL/);
 });
+
+
+test('embedded subtitle endpoints return signed ASS and native languages without Termux', async () => {
+  const bundle = await readFile(new URL('../../composeApp/src/androidMain/assets/cinemana/bundle.js', import.meta.url), 'utf8');
+  const track = (id, name, type, extention, file) => ({ id,name,type,extention,file });
+  const root = 'https://subs.example/episode/';
+  const records = {
+    101909: video(101909, '1', { translations: [
+      track(1,'arabic','ar','srt',root+'ar.srt'), track(2,'english','en','srt',root+'en.srt'),
+      track(3,'arabic','ar','vtt',root+'ar.vtt'),
+    ] }),
+    3072530: video(3072530, '2', { spTranslationFile:'special.ass', translations: [
+      track(4,'arabic','ar','srt',root+'ar.srt'),
+      track(5,'special','sp','ass',root+'special.ass?signature=fixture'),
+    ] }),
+  };
+  const calls = [];
+  const context = createContext({
+    __cinema_hash: value => createHash('sha256').update(value).digest('hex'),
+    __cinema_get: async path => {
+      calls.push(path);
+      assert.match(path, /^allVideoInfo\/id\/\d+$/);
+      return JSON.stringify(records[path.split('/').at(-1)]);
+    },
+  });
+  runInContext(bundle, context);
+  const request = async (type, id) => JSON.parse(await context.cinemaRequest(
+    'https://cinemana.internal/subtitles/' + type + '/alwan.cinemana%3A' + id + '.json',
+  )).subtitles;
+  const movie = await request('movie',101909);
+  assert.deepEqual(movie.map(sub => [sub.lang,sub.cinemana.extension]), [['ara','srt'],['eng','srt']]);
+  const episode = await request('series',3072530);
+  assert.deepEqual(episode.map(sub => [sub.label,sub.cinemana.extension]), [['arabic','srt'],['special','ass']]);
+  assert.equal(episode[1].url,root+'special.ass?signature=fixture');
+  assert.deepEqual(calls,['allVideoInfo/id/101909','allVideoInfo/id/3072530']);
+});
