@@ -349,13 +349,12 @@ def cancel_folder_picker():
     wait_for("CN after dismissing the folder picker", lambda: not folder_picker_has_focus(), 20)
 
 
-def pick_cinemana_folder():
+def pick_cinemana_folder(folder_name):
     open_folder_picker()
-    # The hosted tablet picker opens on internal storage. If it kept the last
-    # folder, its breadcrumb already contains Cinemana.
-    if not any(node.get("text") == "Cinemana" for node in hierarchy().iter("node")):
+    # The picker may remember the last folder after a reinstall.
+    if not any(node.get("text") == folder_name for node in hierarchy().iter("node")):
         tap_node("Documents")
-    tap_node("Cinemana")
+    tap_node(folder_name)
     tap_node("Use this folder", "USE THIS FOLDER")
     tap_node("Allow", "ALLOW")
 
@@ -382,7 +381,8 @@ def write_cp_fixture(directory, output, shared):
     shell(f"mkdir -p {shlex.quote(legacy)} {proofs}")
     media_bytes = output.stat().st_size
     paths = [f"{legacy}/Episode {episode}.mkv" for episode in (1, 2)]
-    stable_paths = [path.replace("/sdcard/", "/storage/emulated/0/", 1) for path in paths]
+    # CP proofs refer to their original Cinemana root, even if the media was moved.
+    stable_paths = [f"/storage/emulated/0/Cinemana/{path.removeprefix(shared + '/')}" for path in paths]
     for path in paths:
         adb("push", str(output), path)
     proof = directory / "cncpfixture01.path"
@@ -413,7 +413,8 @@ def write_cp_fixture(directory, output, shared):
 
 
 def verify_saf_restore(directory, output, apk, server):
-    shared = "/sdcard/Documents/Cinemana"
+    folder_name = "AlwanCinema"
+    shared = f"/sdcard/Documents/{folder_name}"
     downloads = f"{DATA}/shared_prefs/nuvio_downloads.xml"
     watch = f"{DATA}/shared_prefs/nuvio_watch_progress.xml"
     shell(f"am force-stop {PACKAGE}")
@@ -425,15 +426,17 @@ def verify_saf_restore(directory, output, apk, server):
         shell(f"am start -W -a android.intent.action.VIEW -d nuvio://downloads -p {PACKAGE}")
 
     open_downloads()
+    tap_node("Continue without permission")
+    print("CN showed the first-run storage prompt", flush=True)
     cancel_folder_picker()
     assert not shell(f"find {shared} -name cn_library")
     print("Canceling the Android folder picker left the share unmodified", flush=True)
-    pick_cinemana_folder()
+    pick_cinemana_folder(folder_name)
     wait_for("publication of the private CN MKV and its receipt", lambda: shell(
         f"find {shared}/work/data/cn_library -name '*.json' 2>/dev/null || true",
     ))
     wait_for("public storage diagnostics", lambda: shell(
-        f"grep storage_granted {shared}/work/log/download-events.log 2>/dev/null || true",
+        f"grep storage_granted {shared}/work/logs/download-events.log 2>/dev/null || true",
     ))
     wait_for("automatic local account backup", lambda: shell(
         f"find {shared}/work/data -name 'cn-profile-*.zip' 2>/dev/null || true",
@@ -445,7 +448,7 @@ def verify_saf_restore(directory, output, apk, server):
     seed_local_profile(directory)
     open_downloads()
     assert "android-arm64-resume-fixture" not in shell(f"cat {downloads} 2>/dev/null || true")
-    pick_cinemana_folder()
+    pick_cinemana_folder(folder_name)
 
     def downloads_with(identity):
         payload = shell(f"cat {downloads} 2>/dev/null || true")
@@ -477,7 +480,7 @@ def verify_saf_restore(directory, output, apk, server):
     write_private_json(directory, record, task)
     launch()
     wait_for("public HTTP failure diagnostics before any MKV is produced", lambda: shell(
-        f"grep -E 'transfer_failed_http_418' {shared}/work/log/download-events.log 2>/dev/null || true",
+        f"grep -E 'transfer_failed_http_418' {shared}/work/logs/download-events.log 2>/dev/null || true",
     ))
     print("Failed HTTP transfer wrote its reason to the chosen folder", flush=True)
 
