@@ -62,6 +62,7 @@ internal object AndroidRustTransfer {
             -2 -> throw CancellationException("Download cancelled")
             -4 -> throw CinemanaPipelineException("invalid_plan", "Invalid Cinemana media or subtitle plan")
             -5 -> throw CinemanaPipelineException("mkv", "MKV conversion failed; source video retained for retry")
+            -10 -> throw CinemanaPipelineException("mkv_verification", "MKV verification failed; source video retained for retry")
             -6 -> throw CinemanaPipelineException("response", "Cinemana returned an incomplete or invalid download response")
             -7 -> throw CinemanaPipelineException("network", "Could not connect to or read from the Cinemana media server")
             -8 -> throw CinemanaPipelineException("storage", "Could not write Cinemana download data")

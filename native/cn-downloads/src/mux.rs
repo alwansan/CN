@@ -149,7 +149,10 @@ impl Ffmpeg {
             || result.count("subtitle") != source.count("subtitle") + subtitles.len()
             || result.streams.iter().filter(|s| s.codec_type == "subtitle")
                 .zip(subtitles)
-                .any(|(stream, subtitle)| stream.tags.as_ref().and_then(|t| t.language.as_deref()) != Some(subtitle.language))
+                .any(|(stream, subtitle)| {
+                    // Matroska represents undefined language by omitting the tag.
+                    stream.tags.as_ref().and_then(|t| t.language.as_deref()).unwrap_or("und") != subtitle.language
+                })
         {
             return Err(MuxError::VerificationFailed);
         }

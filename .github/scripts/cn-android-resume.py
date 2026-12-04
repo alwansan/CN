@@ -154,6 +154,13 @@ def seed_task(directory, port):
                 "name": "عربية محسنة",
                 "subtitleFormat": "srt",
                 "url": f"http://127.0.0.1:{port}/subtitle.srt",
+            }, {
+                "providerTrackId": "cn-arm64-und",
+                "containerLanguage": "und",
+                "language": "und",
+                "name": "Unknown language",
+                "subtitleFormat": "srt",
+                "url": f"http://127.0.0.1:{port}/subtitle.srt",
             }],
             "fileName": MOVIE_NAME,
             "status": "Downloading",
@@ -221,9 +228,11 @@ def test_resume(server, directory):
         "ffprobe", "-v", "error", "-show_streams", "-of", "json", str(output),
     ))["streams"]
     assert {stream["codec_type"] for stream in streams} == {"video", "audio", "subtitle"}
-    subtitle = next(stream for stream in streams if stream["codec_type"] == "subtitle")
+    subtitles = {stream["tags"]["title"]: stream for stream in streams if stream["codec_type"] == "subtitle"}
+    assert set(subtitles) == {"عربية محسنة", "Unknown language"}, subtitles
+    subtitle = subtitles["عربية محسنة"]
     assert subtitle["tags"]["language"] == "ara", subtitle
-    assert subtitle["tags"]["title"] == "عربية محسنة", subtitle
+    assert subtitles["Unknown language"]["tags"].get("language", "und") == "und"
     print(
         f"Android ARM64 verified {output.stat().st_size} bytes of MKV with video, audio "
         f"and {subtitle['tags']['language']} subtitle '{subtitle['tags']['title']}'",

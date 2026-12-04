@@ -193,6 +193,7 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
                     | PipelineError::Transfer(TransferError::Cancelled)
                     | PipelineError::Mux(crate::mux::MuxError::Cancelled) => -2,
                 PipelineError::InvalidPlan => -4,
+                PipelineError::Mux(crate::mux::MuxError::VerificationFailed) => -10,
                 PipelineError::Mux(_) => -5,
                 PipelineError::Transfer(TransferError::InvalidRange | TransferError::Incomplete) => -6,
                 PipelineError::Transfer(TransferError::Network(_)) => -7,

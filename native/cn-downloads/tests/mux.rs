@@ -28,7 +28,10 @@ async fn adds_subtitle_to_existing_mkv_and_preserves_its_streams() {
 
     let source = fs::read(&input).unwrap();
     Ffmpeg::new("ffmpeg", "ffprobe")
-        .prepare(&input, &[Sidecar { file: &added, language: "ara", label: Some("عربية محسنة") }], &output, &CancellationToken::new())
+        .prepare(&input, &[
+            Sidecar { file: &added, language: "ara", label: Some("عربية محسنة") },
+            Sidecar { file: &original, language: "und", label: Some("Unlabelled language") },
+        ], &output, &CancellationToken::new())
         .await.unwrap();
     assert_eq!(source, fs::read(&input).unwrap());
 
@@ -36,7 +39,8 @@ async fn adds_subtitle_to_existing_mkv_and_preserves_its_streams() {
         .args(["-v", "error", "-select_streams", "s", "-show_entries", "stream_tags=language", "-of", "csv=p=0"])
         .arg(&output).output().unwrap();
     assert!(probe.status.success());
-    assert_eq!(String::from_utf8(probe.stdout).unwrap(), "ara\neng\n");
+    let languages = String::from_utf8(probe.stdout).unwrap();
+    assert_eq!(languages.lines().filter(|line| !line.is_empty()).collect::<Vec<_>>(), ["ara", "eng"]);
     let title = Command::new("ffprobe")
         .args(["-v", "error", "-select_streams", "s:0", "-show_entries", "stream_tags=title", "-of", "csv=p=0"])
         .arg(&output).output().unwrap();
