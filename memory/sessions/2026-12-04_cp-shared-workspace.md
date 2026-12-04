@@ -9,3 +9,5 @@
 - فحص ADB بمجلد مؤقت أُزيل بعد الاختبار: نجح إنشاء ملف ونقله داخل `Download/cn/work`، وأعاد `flock` من نفس FUSE ‏`Function not implemented` على الهاتف الحقيقي. أبقينا قفل التنسيق فقط على نظام الملفات الخاص، مع بقاء سجل الاسترداد والفيديو والترجمات داخل الجذر المشترك.
 
 - اختبار إضافي في مجلد مؤقت على الهاتف: نجح fsync للملف والمجلد، نجحت renameat2 بلا استبدال عند عدم وجود الوجهة ورفضت وجهة موجودة بـEEXIST. أعاد flock ‏ENOSYS في الفحصين. [البناء الأخير](https://github.com/alwansan/CN/actions/runs/47271789631) و[Rust/JNI](https://github.com/alwansan/CN/actions/runs/47271789888) على `d9a7455` يتضمنان القفل الخاص.
+
+- صدرت [حزمة ARM64 ‏15811897293](https://github.com/alwansan/CN/actions/runs/47271789631/artifacts/15811897293) من `d9a7455`، ونجح Rust وAndroid host. [الاختبار الفعلي للحزمة نفسها](https://github.com/alwansan/CN/actions/runs/47273732431) يراقب الملفات داخل work ويختبر التنظيف والاسترداد.

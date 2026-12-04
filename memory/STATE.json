@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق من بناء 47271789631 وRust 47271789888؛ فحوص Android 47271424417 تخص نفس كود Kotlin. ثم شغّل runtime على رقم بناء APK نفسه. اختبر تنزيلًا حيًا من الهاتف بعد تثبيت الحزمة المطابقة.",
+  "next_step": "نجحت حزمة 15811897293 وRust وAndroid host. اختبر 47273732431 للحزمة نفسها، وقارن شهادة الحزمة مع الهاتف قبل أي تحديث.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -130,7 +130,7 @@
     "android_latest": {
       "source_sha": "d9a745515d5053073d86c102ff1989083d41a2f3",
       "run_id": 47271789631,
-      "status": "in_progress"
+      "status": "success"
     },
     "android_host_test_run": 47262848518,
     "android_verified_apk": {
@@ -320,14 +320,20 @@
       "build_run": 47271789631,
       "rust_run": 47271789888,
       "host_run": 47271424417,
-      "state": "ci_pending",
+      "state": "runtime_pending",
       "device_probe": {
         "file_write": "ok",
         "file_fsync": "ok",
         "directory_fsync": "ok",
         "flock": "ENOSYS",
         "rename_noreplace": "ok"
-      }
+      },
+      "artifact_id": 15811897293,
+      "build_job": 144836083653,
+      "apk_sha256": "6c7bc2078c1abec0518010346db0e4bd65d62d381403451adfdae43b428fc191",
+      "rust_status": "success",
+      "host_status": "success",
+      "runtime_run": 47273732431
     }
   }
 }
