@@ -281,8 +281,10 @@ internal object CinemanaMediaLibrary {
         it.uri == tree && it.isReadPermission && it.isWritePermission
     }
 
+    fun grantedTree(context: Context): Uri? = tree(context)?.takeIf { granted(context, it) }
+
     fun storage(context: Context): CinemanaDocuments? =
-        tree(context)?.takeIf { granted(context, it) }?.let { CinemanaDocuments(context.contentResolver, it) }
+        grantedTree(context)?.let { CinemanaDocuments(context.contentResolver, it) }
 
     private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
         val buffer = ByteArray(8192)

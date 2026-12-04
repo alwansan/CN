@@ -110,6 +110,5 @@ fun profileAvatarImageUrl(profile: NuvioProfile, avatar: AvatarCatalogItem?): St
     normalizedAvatarUrl(profile.avatarUrl)
         ?: avatar?.let(::avatarImageUrl)
         ?: AvatarRepository.localAvatars.takeIf {
-            !com.nuvio.app.core.network.ServerConfigurationRepository.active.value.hasAccountBackend &&
-                profile.avatarId?.startsWith("cn:color:") != true && it.isNotEmpty()
+            !com.nuvio.app.core.network.ServerConfigurationRepository.active.value.hasAccountBackend && it.isNotEmpty()
         }?.let { local -> local[(profile.profileIndex - 1).coerceAtLeast(0) % local.size].localImageUrl }

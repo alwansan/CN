@@ -134,6 +134,9 @@ jobs:
               assert 'assets/cn-ffmpeg/COPYING.LGPLv2.1' in names
               assert 'assets/cinemana/bundle.js' in names
               assert 'assets/cinemana/logo.png' in names
+              avatars = {name for name in names if name.startswith('assets/cn-avatars/') and name.endswith('.svg')}
+              assert len(avatars) == 8, avatars
+              print('Verified bundled offline avatars:', len(avatars))
               print('Verified native ABI:', ', '.join(sorted(abis)))
           PYAPK
           mkdir cn-android-artifacts

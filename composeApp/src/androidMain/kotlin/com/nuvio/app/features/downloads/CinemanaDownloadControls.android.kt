@@ -156,7 +156,7 @@ internal fun CinemanaStoragePrompt() {
     var open by remember { mutableStateOf(false) }
     val chooseFolder = rememberCinemanaFolderPicker()
     LaunchedEffect(context) {
-        open = !preferences.getBoolean("shown", false) && CinemanaMediaLibrary.storage(context) == null
+        open = !preferences.getBoolean("shown", false)
     }
     if (!open) return
     fun close() {

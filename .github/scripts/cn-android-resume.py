@@ -57,6 +57,9 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if self.path == "/failure":
+            self.send_error(418)
+            return
         if self.path != "/media.mp4":
             self.send_error(404)
             return
@@ -320,6 +323,8 @@ def folder_picker_has_focus():
 def skip_storage_prompt():
     nodes = list(hierarchy().iter("node"))
     if any(node.get("text") == "Continue without permission" for node in nodes):
+        assert any(node.get("text") == "Allow storage access" for node in nodes)
+        print("CN offered scoped storage access at launch", flush=True)
         tap_node("Continue without permission")
 
 
@@ -398,7 +403,7 @@ def write_cp_fixture(directory, output, shared):
     adb("push", str(archive), f"{shared}/work/data/{archive.name}")
 
 
-def verify_saf_restore(directory, output, apk):
+def verify_saf_restore(directory, output, apk, server):
     shared = "/sdcard/Documents/Cinemana"
     downloads = f"{DATA}/shared_prefs/nuvio_downloads.xml"
     watch = f"{DATA}/shared_prefs/nuvio_watch_progress.xml"
@@ -449,6 +454,24 @@ def verify_saf_restore(directory, output, apk):
     assert "46000" in payload and "alwan.cinemana:800102" not in payload
     print("Reinstall and a new SAF grant restored CN media, verified CP media and 46000ms of watch progress", flush=True)
 
+    # A failed request must produce a diagnostic even with no MKV to publish.
+    shell(f"am force-stop {PACKAGE}")
+    port = server.server_address[1]
+    adb("reverse", f"tcp:{port}", f"tcp:{port}")
+    record = seed_task(directory, port)
+    task = json.loads(shell(f"cat {record}"))
+    task["item"]["id"] = "android-arm64-http-failure"
+    task["item"]["parentMetaId"] = "alwan.cinemana:800199"
+    task["item"]["videoId"] = "alwan.cinemana:800199"
+    task["item"]["sourceUrl"] = f"http://127.0.0.1:{port}/failure"
+    task["item"]["sourceSubtitles"] = []
+    write_private_json(directory, record, task)
+    launch()
+    wait_for("public HTTP failure diagnostics before any MKV is produced", lambda: shell(
+        f"grep -E 'transfer_failed_http_418' {shared}/work/log/download-events.log 2>/dev/null || true",
+    ))
+    print("Failed HTTP transfer wrote its reason to the chosen folder", flush=True)
+
 
 def main():
     with tempfile.TemporaryDirectory(prefix="cn-arm64-fixture-") as storage:
@@ -460,7 +483,7 @@ def main():
             worker.start()
             try:
                 output = test_resume(server, directory)
-                verify_saf_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"))
+                verify_saf_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)
             finally:
                 server.shutdown()
                 worker.join()

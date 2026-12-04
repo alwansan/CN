@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.core.storage.LocalProfileFolder
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +38,11 @@ internal actual object DownloadsPlatformDownloader {
         val profiles by ProfileRepository.state.collectAsStateWithLifecycle()
         val profile = profiles.activeProfile?.profileIndex ?: return
         LaunchedEffect(profile, verifyBytes) {
+            val tree = CinemanaMediaLibrary.grantedTree(context) ?: return@LaunchedEffect
+            withContext(Dispatchers.IO) {
+                LocalProfileFolder.enableForDownloads(context, tree)
+                CinemanaDownloadDiagnostics.record(context, "storage_available")
+            }
             refreshCinemanaLibrary(context, verifyBytes = verifyBytes)
         }
     }
