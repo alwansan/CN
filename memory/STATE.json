@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "الحزمة fd2191f أعادت مسارًا واحدًا على الهاتف بدون C2؛ أصلح 1463009 قطع مدخل بصمة الترجمة عند NUL، وأصلح 15e5183 رابط الشعار المدمج. تابع بناء 47369693713 وفحص 47369693635، ثم اختبار ARM64 للحزمة نفسها ومقارنة توقيعها قبل ترقية الهاتف.",
+  "next_step": "بناء الإصلاح ARM64: 47370714543، واختبارات Android: 47370936536. بعد البناء شغّل اختبار Android بالحزمة نفسها مع live_cinemana_player وتحقق من تطابق التوقيع قبل أي تثبيت على الهاتف.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,9 +128,9 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "15e5183afb12ff9e94da13f43ca3634c3d4476b2",
-      "run_id": 47369693713,
-      "status": "in_progress"
+      "source_sha": "14edf0fe4383bc09b426eb759191acc9458184e2",
+      "run_id": 47370714543,
+      "status": "pending"
     },
     "android_host_test_run": 47262848518,
     "android_verified_apk": {
@@ -392,10 +392,10 @@
         3072530,
         5785
       ],
-      "status": "quickjs_fix_ci_pending",
-      "source_sha": "15e5183afb12ff9e94da13f43ca3634c3d4476b2",
-      "build_run": 47369693713,
-      "host_run": 47369693635,
+      "status": "arm64_build_and_host_tests_pending",
+      "source_sha": "14edf0fe4383bc09b426eb759191acc9458184e2",
+      "build_run": 47370714543,
+      "host_run": 47370936536,
       "js_tests_passed": 48,
       "live_comparison": {
         "conjuring": [
@@ -423,7 +423,13 @@
         "runtime_passed": true,
         "live_embedded_tracks": 1
       },
-      "quickjs_hash_fix_source": "14630090c56b166374cf0c2ffa5f7036bc5c13d4"
+      "quickjs_hash_fix_source": "14630090c56b166374cf0c2ffa5f7036bc5c13d4",
+      "runtime_player_fixture": "92187c53b67b5f88667f791cc09888e7a30584e4",
+      "verified_stream_qualities": {
+        "5785": 5,
+        "101909": 6,
+        "3072530": 5
+      }
     }
   }
 }
