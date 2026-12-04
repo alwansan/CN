@@ -2,9 +2,9 @@
   "schema_version": 1,
   "repository": "alwansan/CN",
   "branch": "integration/nuvio-initial",
-  "updated_on": "2026-12-04",
+  "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "embedded_c2_subtitle_parity_validation",
+  "phase": "cinemana_home_layout_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -27,7 +27,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-04_embedded-c2-subtitle-parity.md",
+  "latest_session": "memory/sessions/2026-12-05_cinemana_home_layout.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "APK 14edf0f مثبّت على الهاتف؛ سجل المشغّل أعاد مسارين للشعوذة وTermux متوقف. تحقّق بصريًا من اختيار المسارين ومن عرض ASS في جوجو أو ناروتو. اختبار التحميل والاستعادة نجح على Android 15؛ مشغّل GitHub لم يصل إلى سيرفر سينمانا.",
+  "next_step": "تحقق من بناء 47444899736 واختبارات Android 47444899839، ثم راجع إعداد «واجهة سينمانا»، عرض البنر والمجموعات، والرجوع إلى تنسيق Nuvio على الحزمة المطابقة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -450,5 +450,23 @@
       "runtime_live_player_status": "blocked_runner_network",
       "apk_path": "/storage/emulated/0/Download/ADM/c/cn/CN_ARM64_Embedded_C2_14edf0f.apk"
     }
+  },
+  "cinemana_home_layout": {
+    "source_sha": "31a18a3bdd8494445e3af54f16e888879055f64a",
+    "status": "ci_pending",
+    "android_build_run": 47444899736,
+    "android_host_run": 47444899839,
+    "cp_reference": "c68c0d80722765409f8544d499938a656217967b",
+    "cl_reference": "https://github.com/alwansan/CL/tree/main/imgs",
+    "live_contract": {
+      "hero_count": 10,
+      "native_groups": 11,
+      "recent_titles": 12,
+      "first_banner_width": 1350,
+      "first_banner_height": 490,
+      "first_group_more_titles": 33
+    },
+    "node_tests_passed": 49,
+    "device_visual_check": null
   }
 }
