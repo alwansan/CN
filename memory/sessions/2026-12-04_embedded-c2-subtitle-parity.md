@@ -6,3 +6,5 @@
 - اختبارات الفترتين: نسخة C2 الحالية تبقى كما هي للمرجع. اختبار bundle المدمج يتأكد من الرد على عنوان داخلي بمعرف الفيلم والحلقة دون Node server، ورد ASS الموقّع مرة واحدة، وVTT مخفي. اختبارات Android تتحقق من مسار الاستعلام قبل تحميل manifest ومن احترام تعطيل الإضافة.
 
 - المقارنة بعد التصحيح: ناتج bundle المدمج (شُغّل مقابل سينمانا مباشرةً دون الاتصال بـTermux) يطابق الجسر المحلي في الهوية واللغة والصيغة والمسار لجميع الأعمال الثلاثة، مع استبعاد VTT بالفلتر. جلب نطاق من ملفات SRT وASS أعاد HTTP 206 وتواقيع النص المتوقعة. فُحص تطابق bundle مع المصدر، ونجحت 48 حالة JS. تشغيل Android نفسه لم يُعد على APK جديد بعد: [البناء](https://github.com/alwansan/CN/actions/runs/47365361579) و[اختبارات المضيف](https://github.com/alwansan/CN/actions/runs/47365361984).
+
+- [APK ARM64](https://github.com/alwansan/CN/actions/runs/47365361579/artifacts/15857671501) نجح. [فحص Android](https://github.com/alwansan/CN/actions/runs/47365361984/artifacts/15857145939) شغّل CinemanaSubtitleRequestsTest بنجاح. [اختبار الحزمة على Android](https://github.com/alwansan/CN/actions/runs/47368371970) يثبت تنزيل MKV دون Termux؛ اختبار قائمة المشغّل على الهاتف يبقى منفصلاً.
