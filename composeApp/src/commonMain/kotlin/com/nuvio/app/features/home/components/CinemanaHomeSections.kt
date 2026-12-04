@@ -42,6 +42,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -60,6 +63,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cn_home_groups
+import nuvio.composeapp.generated.resources.cn_home_featured_page
 import nuvio.composeapp.generated.resources.cn_home_show_fewer_groups
 import nuvio.composeapp.generated.resources.home_view_all
 import nuvio.composeapp.generated.resources.home_view_details
@@ -72,6 +76,7 @@ internal fun CinemanaHomeHero(
     state: HomeHeroState,
     showMetadata: Boolean,
     onItemClick: ((MetaPreview) -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     val items = state.items
     if (items.isEmpty()) return
@@ -80,11 +85,12 @@ internal fun CinemanaHomeHero(
     ScreenActivityEffect(pager.settledPage, items.size) { active ->
         if (!active || items.size < 2) return@ScreenActivityEffect
         delay(6500)
-        if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % items.size)
+        while (pager.isScrollInProgress) delay(100)
+        pager.animateScrollToPage((pager.currentPage + 1) % items.size)
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)),
+        modifier = modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)),
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val bannerHeight = (maxWidth * 0.46f).coerceIn(165.dp, 390.dp)
@@ -94,11 +100,12 @@ internal fun CinemanaHomeHero(
                 key = { "${items[it].type}:${items[it].id}" },
             ) { page ->
                 val item = items[page]
-                Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     AsyncImage(
                         model = item.banner,
                         contentDescription = null,
-                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
                     Box(
@@ -154,16 +161,20 @@ internal fun CinemanaHomeHero(
                 horizontalArrangement = Arrangement.End,
             ) {
                 items.indices.forEach { index ->
-                    val selected = pager.currentPage == index
+                    val isSelected = pager.currentPage == index
+                    val label = stringResource(Res.string.cn_home_featured_page, index + 1, items.size)
                     Box(
-                        modifier = Modifier.size(22.dp).clickable {
+                        modifier = Modifier.size(24.dp).semantics {
+                            selected = isSelected
+                            contentDescription = label
+                        }.clickable {
                             scope.launch { pager.animateScrollToPage(index) }
                         },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
-                            Modifier.size(if (selected) 9.dp else 6.dp).clip(CircleShape).background(
-                                if (selected) MaterialTheme.colorScheme.primary
+                            Modifier.size(if (isSelected) 9.dp else 6.dp).clip(CircleShape).background(
+                                if (isSelected) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                         )

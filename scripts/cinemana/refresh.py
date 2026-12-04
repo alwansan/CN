@@ -21,6 +21,47 @@ def git(directory, *args):
     return subprocess.check_output(["git", "-C", str(directory), *args])
 
 
+def extract_sources(source, revision, destination, archive):
+    destination.mkdir()
+    archive.write_bytes(git(source, "archive", revision, "--", *TREES))
+    with tarfile.open(archive) as tar:
+        for entry in tar.getmembers():
+            if not (entry.isdir() or entry.isfile()) or Path(entry.name).parts[0] not in TREES:
+                raise SystemExit(f"Unsupported C2 source entry: {entry.name}")
+        tar.extractall(destination, filter="data")
+
+
+def preserve_cn_changes(previous, vendor, snapshot):
+    for root in TREES:
+        paths = set()
+        for directory in (previous, vendor, snapshot):
+            subtree = directory / root
+            files = (subtree,) if subtree.is_file() else subtree.rglob("*")
+            paths.update(path.relative_to(directory) for path in files if path.is_file())
+        for path in sorted(paths):
+            base, current, upcoming = (directory / path for directory in (previous, vendor, snapshot))
+            base_bytes, current_bytes, upcoming_bytes = (
+                file.read_bytes() if file.is_file() else None for file in (base, current, upcoming)
+            )
+            if current_bytes in (base_bytes, upcoming_bytes):
+                continue
+            if upcoming_bytes != base_bytes:
+                if None in (base_bytes, current_bytes, upcoming_bytes):
+                    raise SystemExit(f"Resolve conflicting C2 and CN changes in {path}")
+                result = subprocess.run(
+                    ["git", "merge-file", "-p", str(current), str(base), str(upcoming)],
+                    capture_output=True,
+                )
+                if result.returncode != 0:
+                    raise SystemExit(f"Resolve conflicting C2 and CN changes in {path}")
+                current_bytes = result.stdout
+            if current_bytes is None:
+                upcoming.unlink()
+            else:
+                upcoming.parent.mkdir(parents=True, exist_ok=True)
+                upcoming.write_bytes(current_bytes)
+
+
 def refresh(source=None):
     with tempfile.TemporaryDirectory(prefix="cn-c2-") as temp:
         workspace = Path(temp)
@@ -42,15 +83,20 @@ def refresh(source=None):
         if dirty:
             raise SystemExit("Commit or stash local provider edits before refreshing it.")
 
-        snapshot = workspace / "snapshot"
-        snapshot.mkdir()
+        try:
+            git(source, "cat-file", "-e", f"{previous}^{{commit}}")
+            previous_source = source
+        except subprocess.CalledProcessError:
+            previous_source = workspace / "previous-source"
+            previous_source.mkdir()
+            git(previous_source, "init", "--quiet")
+            git(previous_source, "fetch", "--depth=1", UPSTREAM, previous)
         archive = workspace / "sources.tar"
-        archive.write_bytes(git(source, "archive", revision, "--", *TREES))
-        with tarfile.open(archive) as tar:
-            for entry in tar.getmembers():
-                if not (entry.isdir() or entry.isfile()) or Path(entry.name).parts[0] not in TREES:
-                    raise SystemExit(f"Unsupported C2 source entry: {entry.name}")
-            tar.extractall(snapshot, filter="data")
+        old_snapshot = workspace / "previous"
+        snapshot = workspace / "snapshot"
+        extract_sources(previous_source, previous, old_snapshot, archive)
+        extract_sources(source, revision, snapshot, archive)
+        preserve_cn_changes(old_snapshot, VENDOR, snapshot)
 
         bundle = workspace / "bundle.js"
         subprocess.run([

@@ -5,6 +5,7 @@ import com.nuvio.app.core.poster.withCustomPosterUrls
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.collection.TmdbCollectionSourceResolver
 import com.nuvio.app.features.collection.catalogRouteKey
+import com.nuvio.app.features.cinemana.CINEMANA_MANIFEST
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.servers.ServerCatalog
 import com.nuvio.app.features.servers.serverMessage
@@ -207,11 +208,14 @@ object CatalogRepository {
         }
     }
 
-    private fun catalogRequest(target: CatalogTarget): CatalogRequest =
-        CatalogRequest(
+    private fun catalogRequest(target: CatalogTarget): CatalogRequest {
+        val cinemanaHome = target is CatalogTarget.Addon &&
+            target.manifestUrl == CINEMANA_MANIFEST && target.catalogId.startsWith("cinemana-home-")
+        return CatalogRequest(
             target = target,
-            hideUnreleasedContent = HomeCatalogSettingsRepository.snapshot().hideUnreleasedContent,
+            hideUnreleasedContent = !cinemanaHome && HomeCatalogSettingsRepository.snapshot().hideUnreleasedContent,
         )
+    }
 }
 
 private fun CatalogPage.withUnreleasedFilter(hideUnreleasedContent: Boolean): CatalogPage {

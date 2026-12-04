@@ -55,7 +55,8 @@ jobs:
             --tests 'com.nuvio.app.features.streams.StreamParserTest' \
             --tests com.nuvio.app.features.player.CinemanaSubtitleRequestsTest \
             --tests com.nuvio.app.features.addons.AddonModelsTest \
-            --tests com.nuvio.app.features.home.CinemanaHomeFeedTest
+            --tests com.nuvio.app.features.home.CinemanaHomeFeedTest \
+            --tests com.nuvio.app.features.home.CinemanaHomeHeroTest
 
       - name: Upload the Android host test results
         if: always()

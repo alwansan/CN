@@ -5,6 +5,7 @@
     <string name="cn_home_cinemana_active">سينمانا يدير عرض الرئيسية. تنسيق كتالوجاتك السابق محفوظ.</string>
     <string name="cn_home_cinemana_enable">استعادة واجهة سينمانا</string>
     <string name="cn_home_featured_details">إظهار معلومات الأعمال المميزة</string>
+    <string name="cn_home_featured_page">العمل المميز %1$d من %2$d</string>
     <string name="cn_home_shelves">إظهار أدراج سينمانا</string>
     <string name="cn_home_groups">المجموعات</string>
     <string name="cn_home_show_fewer_groups">عرض مجموعات أقل</string>
