@@ -22,9 +22,12 @@ private object CinemaRuntime {
     // serialized *all* catalog, search and details HTTP requests across the app.
     // Two workers overlap network waits without a large RAM increase.
     private val requests = Channel<CinemaCall>(Channel.BUFFERED)
+    private val subtitleRequests = Channel<CinemaCall>(Channel.BUFFERED)
     private val cacheLock = Any()
-    private val workers = List(2) { scope.launch { runWorker() } }
-    private suspend fun runWorker() {
+    private val workers = List(2) { scope.launch { runWorker(requests) } }
+    private val subtitleWorker = scope.launch { runWorker(subtitleRequests) }
+
+    private suspend fun runWorker(queue: Channel<CinemaCall>) {
         quickJs(pluginDispatcher) {
             evaluationTimeoutMillis = 180_000L
             var completion: CompletableDeferred<String>? = null
@@ -82,7 +85,7 @@ private object CinemaRuntime {
                 AlwanSearchPreferences.applicationContext.assets.open("cinemana/bundle.js").bufferedReader().use { it.readText() }
             }
             evaluate<Any?>(bundle)
-            for(call in requests) {
+            for(call in queue) {
                 if(!call.result.isActive) continue
                 val started=android.os.SystemClock.elapsedRealtime()
                 completion=CompletableDeferred()
@@ -102,10 +105,19 @@ private object CinemaRuntime {
         }
     }
     suspend fun fetch(url: String): String {
-        if(workers.none { it.isActive }) error("Cinemana runtimes could not initialize")
-        val result=CompletableDeferred<String>()
-        requests.send(CinemaCall(url,result))
-        return try { withTimeout(190_000) { result.await() } } finally { if(result.isActive) result.cancel() }
+        // Catalogue discovery and full searches can occupy both general workers.
+        val dedicated = url.startsWith("https://cinemana.internal/subtitles/") && subtitleWorker.isActive
+        if (!dedicated && workers.none { it.isActive }) error("Cinemana runtimes could not initialize")
+        val queue = if (dedicated) subtitleRequests else requests
+        val result = CompletableDeferred<String>()
+        return try {
+            withTimeout(190_000) {
+                queue.send(CinemaCall(url, result))
+                result.await()
+            }
+        } finally {
+            if (result.isActive) result.cancel()
+        }
     }
 }
 internal actual suspend fun fetchBuiltinCinemana(url: String): String = CinemaRuntime.fetch(url)
