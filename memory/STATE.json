@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_home_layout_verified",
+  "phase": "cinemana_home_polish_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -27,7 +27,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-05_cinemana_home_layout.md",
+  "latest_session": "memory/sessions/2026-12-05_cinemana_home_polish.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "واجهة سينمانا متحققة على الهاتف ومختبرة في Android. حزمة 31a18a3 اجتازت فحوص الاستئناف وMKV والاستعادة وتسجيل خطأ HTTP 418 على ARM64.",
+  "next_step": "تابع 47450685377 و47450685303 لتأكيد حركة مؤشر القسم المميز، فتح التفاصيل من الغلاف وخيار العنوان. تحقق بصريًا من الحزمة المثبتة قبل تسجيل اعتماد المظهر الجديد.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -488,5 +488,12 @@
     "android_runtime_status": "success",
     "android_previous_runtime_run": 47447641003,
     "android_runtime_job": 145445999924
+  },
+  "cinemana_home_polish": {
+    "source_sha": "64d363f2e2da9657280dc558cce568a459b60a95",
+    "android_build_run": 47450685377,
+    "android_host_run": 47450685303,
+    "status": "ci_pending",
+    "approved_previous_home_source": "31a18a3bdd8494445e3af54f16e888879055f64a"
   }
 }
