@@ -13,3 +13,5 @@
 - صدرت [حزمة ARM64 ‏15811897293](https://github.com/alwansan/CN/actions/runs/47271789631/artifacts/15811897293) من `d9a7455`، ونجح Rust وAndroid host. [الاختبار الفعلي للحزمة نفسها](https://github.com/alwansan/CN/actions/runs/47273732431) يراقب الملفات داخل work ويختبر التنظيف والاسترداد.
 
 - أول تشغيل 47273732431 توقف قبل اختبار التطبيق: احتاجت خطوة تجهيز حساب الحاوية إلى تشغيل adb root قبلها. صححت ترتيب الإعداد في fixture فقط وأعدت اختبار الحزمة نفسها في [47274038942](https://github.com/alwansan/CN/actions/runs/47274038942). وصل الهاتف عبر ADB ولم يكن CN مثبّتًا عند الفحص. حفظنا APK المطابق في `Download/ADM/c/cn/CN_ARM64_Work_d9a7455.apk`، ورفض MIUI تثبيت ADB بـ`INSTALL_FAILED_USER_RESTRICTED`؛ يحتاج تأكيدًا يدويًا.
+
+- [47274038942](https://github.com/alwansan/CN/actions/runs/47274038942/job/144843401135): بعد الإذن ظهر `video.mp4.part` وملفا SRT في `Download/cn/work`، واستأنف من 753664 بايت وأنتج MKV بصوت وفيديو وترجمتين. توقف Python في فحص التنظيف لأن المتغير `subtitles` استُعمل بأكثر من نوع؛ صُحح في `3cc65f9` وأعدنا [التشغيل على الحزمة نفسها](https://github.com/alwansan/CN/actions/runs/47274461053). الهاتف ظل بلا نسخة مثبتة وقت آخر قراءة.

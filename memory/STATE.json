@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تشغيل 47274038942 يستخدم نفس الحزمة بعد تصحيح ترتيب إعداد الحاوية. على الهاتف لم تكن CN مثبّتة؛ MIUI رفض ADB بـINSTALL_FAILED_USER_RESTRICTED، وAPK محفوظ في Download/ADM/c/cn/CN_ARM64_Work_d9a7455.apk.",
+  "next_step": "الحزمة 15811897293 أثبتت كتابة الجزئي والترجمات في work والاستئناف وإنتاج MKV. سكربت التحقق توقف بعد الدمج بسبب تعارض متغير؛ صُحح في 3cc65f9 واختبار التنظيف والاستعادة يجري في 47274461053. الهاتف يحتاج تثبيت CN_ARM64_Work_d9a7455.apk يدويًا.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -333,11 +333,16 @@
       "apk_sha256": "6c7bc2078c1abec0518010346db0e4bd65d62d381403451adfdae43b428fc191",
       "rust_status": "success",
       "host_status": "success",
-      "runtime_run": 47274038942,
+      "runtime_run": 47274461053,
       "initial_runtime_run": 47273732431,
       "initial_runtime_failure": "fixture permissions before profile seed",
       "apk_certificate_sha256": "54b7fc13681c2f27859b7714005da231e6cb04c8ed8bce25977f651187504bdd",
-      "physical_install": "user_confirmation_required"
+      "physical_install": "user_confirmation_required",
+      "partial_runtime_run": 47274038942,
+      "partial_runtime_job": 144843401135,
+      "verified_shared_mp4_and_subtitles": true,
+      "resumed_at_bytes": 753664,
+      "verified_mkv_mux": true
     }
   }
 }
