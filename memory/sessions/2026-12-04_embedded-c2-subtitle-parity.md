@@ -17,3 +17,5 @@
 - تحققت المقارنة المباشرة مع مصدر C2 المحلي من مسارين متطابقين بالهوية واللغة والرابط في `subtitles` وفي جميع جودات `stream`: ست للشعوذة، وخمس لجوجو، وخمس لناروتو. جلب محتوى SRT وASS نفسه نجح. أضيف خيار `live_cinemana_player` لاختبار قائمة مشغّل الحزمة الموقعة على Android على GitHub دون Termux.
 
 - نجح [بناء الإصلاح ARM64](https://github.com/alwansan/CN/actions/runs/47370714543/artifacts/15860511098) من `14edf0f`، ونجحت [اختبارات Android](https://github.com/alwansan/CN/actions/runs/47370936536/artifacts/15858068789). [تشغيل الحزمة نفسها على Android 15 بدون Termux](https://github.com/alwansan/CN/actions/runs/47373273272) قيد التنفيذ مع خيار فحص قائمة المشغّل.
+
+- فشل [التشغيل الأول](https://github.com/alwansan/CN/actions/runs/47373273272) عند انتظار إيقاف عملية Android بعد تنزيل أجزاء الملف؛ لم يصل إلى فحص المشغّل. أعيد التشغيل في [47375021189](https://github.com/alwansan/CN/actions/runs/47375021189) بعد جعل فحص المشغّل مستقلاً. شهادة APK الجديد `7efeb09f…` تختلف عن شهادة الحزمة المثبّتة `897dcbf8…`، فلا يمكن ترقيتها فوق النسخة الموجودة بنفس بيانات التطبيق.

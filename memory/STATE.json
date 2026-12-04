@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "بناء 47370714543 وفحص Android 47370936536 نجحا. تابع اختبار Android الفعلي 47373273272 للحزمة نفسها، وقارن الشهادة بالنسخة الموجودة على الهاتف قبل تثبيت تحديث.",
+  "next_step": "الحزمة 15860511098 موقّعة بشهادة مختلفة عن fd2191f المثبّتة؛ لا تحذف بيانات الهاتف. تحقق من إعادة فحص المشغّل والتحميل في 47375021189؛ محاولة 47373273272 توقفت عند انتظار إيقاف عملية Android قبل الوصول إلى المشغّل.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -433,7 +433,13 @@
       "host_artifact_id": 15858068789,
       "apk_artifact_id": 15860511098,
       "apk_sha256": "7edb1946af0851c5f3668b5a252e586d1c30ab463814458a7709632775f983f4",
-      "runtime_run": 47373273272
+      "runtime_run": 47375021189,
+      "apk_certificate_sha256": "7efeb09f15be4aa5852c1d8c7bfcb32e948310c785e589d44117fd7e5b9ff6fe",
+      "prior_runtime_attempt": {
+        "run": 47373273272,
+        "status": "force_stop_timeout_before_player_test"
+      },
+      "phone_upgrade_status": "blocked_mismatched_signatures"
     }
   }
 }
