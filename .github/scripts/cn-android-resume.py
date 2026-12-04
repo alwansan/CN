@@ -450,6 +450,9 @@ def verify_shared_storage_restore(directory, output, apk, server):
     open_downloads()
     assert "android-arm64-resume-fixture" not in shell(f"cat {downloads} 2>/dev/null || true")
     grant_storage()
+    wait_for("profile staged from account.bin.bak", lambda: shell(
+        f"test -s {DATA}/files/cn-profile-import.bin && echo yes || true",
+    ))
     shell(f"am force-stop {PACKAGE}")
     open_downloads()
     wait_for("restored local profile from account.bin", lambda: shell(
