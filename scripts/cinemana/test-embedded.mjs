@@ -98,3 +98,38 @@ test('embedded subtitle endpoints return signed ASS and native languages without
   assert.deepEqual(episode.map(sub=>sub.id), nativeSubtitles(records[3072530], options).map(sub=>sub.id));
   assert.deepEqual(calls,['allVideoInfo/id/101909','allVideoInfo/id/3072530']);
 });
+
+test('embedded Cinemana Home uses native landscape banners and ordered mixed shelves', async () => {
+  const bundle = await readFile(new URL('../../composeApp/src/androidMain/assets/cinemana/bundle.js', import.meta.url), 'utf8');
+  const poster = 'https://media.example/11_poster.jpg';
+  const cover = 'https://media.example/11_cover.jpg';
+  const context = createContext({
+    __cinema_hash: bridgeHash,
+    __cinema_get: async (path, encoded) => {
+      const query = JSON.parse(encoded);
+      const mixed = [video(11), video(12, '2')];
+      if (path === 'banner/level/0') return JSON.stringify([video(11, '1', {imgObjUrl:cover, imgMediumThumbObjUrl:poster})]);
+      if (path === 'newlyVideosItems/level/0/offset/12/') return JSON.stringify(mixed);
+      if (path === 'videoGroups/lang/ar/level/0') {
+        return JSON.stringify({groups:[
+          {groupsID:'51', title:'مختارات سينمانا', hasPagination:1, content:mixed},
+          {groupsID:'50', title:'أعمال أخرى', hasPagination:0, content:[video(12, '2')]},
+        ]});
+      }
+      if (path === 'videoListPagination') {
+        assert.equal(query.groupID, '51');
+        return JSON.stringify(query.page === 0 ? mixed : []);
+      }
+      throw Error(`Unexpected fixture route ${path}`);
+    },
+  });
+  runInContext(bundle, context);
+  const request = async path => JSON.parse(await context.cinemaRequest(`https://cinemana.internal/${path}`));
+  const home = await request('native/home.json');
+  assert.equal(home.hero[0].banner, cover);
+  assert.equal(home.hero[0].poster, poster);
+  assert.deepEqual(home.groups.map(group => group.name), ['مختارات سينمانا', 'أعمال أخرى']);
+  assert.deepEqual(home.recent.metas.map(item => item.type), ['movie', 'series']);
+  const opened = await request(`catalog/mixed/${home.groups[0].id}.json`);
+  assert.deepEqual(opened.metas.map(item => item.id), home.groups[0].metas.map(item => item.id));
+});

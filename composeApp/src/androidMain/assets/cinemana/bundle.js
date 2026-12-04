@@ -257,7 +257,7 @@ class Pager {
         for(const row of output) {
           const item=preview(row,opts);
           if(!item){this.log({event:'invalid_catalog_row',nativeId:String(row?.nb||''),kind:String(row?.kind||'')});continue;}
-          if(item.type!==type||cursor.seen.has(item.id)) continue;
+          if((type!=='mixed'&&item.type!==type)||cursor.seen.has(item.id)) continue;
           cursor.seen.add(item.id);cursor.rows.push(item);
         }
         cursor.page++;
@@ -427,16 +427,120 @@ function buildManifest(index, opts, baseUrl, bootstrap=false) {
 
 Object.assign(exports,{buildManifest});
 };
+factories['home'] = exports => {
+const { assert }=require('errors');
+const { slug, validRef }=require('discovery');
+const { array, httpUrl, preview, text }=require('mapping');
+
+const HOME_GROUP_PREFIX = 'cinemana-home-group-';
+const HOME_RECENT_ID = 'cinemana-home-recent';
+const HOME_TTL_MS = 4 * 60 * 1000;
+
+function previews(rows, opts) {
+  const seen = new Set();
+  return array(rows).flatMap(row => {
+    const item = preview(row, opts);
+    if (!item || seen.has(item.id)) return [];
+    seen.add(item.id);
+    return [item];
+  });
+}
+
+class CinemanaHome {
+  constructor(api, cache, pager) {
+    this.api = api;
+    this.cache = cache;
+    this.pager = pager;
+  }
+
+  async groups(opts) {
+    return this.cache.get(`home-groups:${opts.language}:${opts.level}`, HOME_TTL_MS, async () => {
+      const home = await this.api.home(opts.language, opts.level);
+      assert(Array.isArray(home?.groups), 'UPSTREAM_SHAPE', 'Invalid Cinemana home groups', 502);
+      const groups = new Map();
+      for (const group of home.groups) {
+        const nativeId = text(group?.groupsID);
+        const name = text(group?.title);
+        if (!validRef(nativeId) || !name || groups.has(nativeId)) continue;
+        groups.set(nativeId, {
+          id: HOME_GROUP_PREFIX + slug(nativeId),
+          nativeId,
+          name,
+          paginated: Number(group.hasPagination) === 1,
+          rows: array(group.content),
+        });
+      }
+      return [...groups.values()];
+    });
+  }
+
+  async recent(opts) {
+    return this.cache.get(`home-recent:${opts.level}`, HOME_TTL_MS, async () => {
+      const rows = await this.api.newly(opts.level);
+      assert(Array.isArray(rows), 'UPSTREAM_SHAPE', 'Invalid Cinemana recent titles', 502);
+      return rows;
+    });
+  }
+
+  async featured(opts) {
+    return this.cache.get(`home-featured:${opts.language}:${opts.level}`, HOME_TTL_MS, async () => {
+      const rows = await this.api.banner(opts.level);
+      assert(Array.isArray(rows), 'UPSTREAM_SHAPE', 'Invalid Cinemana banners', 502);
+      const seen = new Set();
+      return rows.flatMap(row => {
+        // The banner feed supplies cover art in imgObjUrl. Its medium thumb is a portrait poster.
+        const banner = httpUrl(row?.imgObjUrl) || httpUrl(row?.imgThumbObjUrl) || httpUrl(row?.imgThumb);
+        const item = preview(row, opts);
+        if (!banner || !item || seen.has(item.id)) return [];
+        seen.add(item.id);
+        return [{ ...item, banner }];
+      }).slice(0, 10);
+    });
+  }
+
+  async load(opts) {
+    const results = await Promise.allSettled([this.featured(opts), this.groups(opts), this.recent(opts)]);
+    if (results.every(result => result.status === 'rejected')) throw results[0].reason;
+    const [hero, groups, recent] = results.map(result => result.status === 'fulfilled' ? result.value : null);
+    const shelves = groups?.map(({ id, name, paginated, rows }) => ({
+      id, name, paginated, metas: previews(rows, opts),
+    }));
+    const latest = recent === null ? undefined : {
+      id: HOME_RECENT_ID,
+      name: opts.language === 'ar' ? 'أضيف مؤخراً' : 'Recently added',
+      paginated: false,
+      metas: previews(recent, opts),
+    };
+    return { hero: hero ?? undefined, groups: shelves, recent: latest };
+  }
+
+  async catalog(id, skip, opts) {
+    if (id === HOME_RECENT_ID) {
+      return { metas: skip === 0 ? previews(await this.recent(opts), opts) : [] };
+    }
+    const group = (await this.groups(opts)).find(group => group.id === id);
+    assert(group, 'CATALOG', 'Unknown Cinemana home group', 404);
+    if (!group.paginated) return { metas: skip === 0 ? previews(group.rows, opts) : [] };
+    const key = JSON.stringify([group.id, opts.language, opts.level]);
+    const metas = await this.pager.page(key, skip, 'mixed', opts, page => this.api.group(group.nativeId, opts.level, page));
+    return { metas };
+  }
+}
+
+Object.assign(exports,{HOME_GROUP_PREFIX,HOME_RECENT_ID,CinemanaHome});
+};
 factories['addon'] = exports => {
 const { assert }=require('errors');
 const { Discovery, catalogDefinitions, SORTS, mapLimit, validRef }=require('discovery');
 const { Pager }=require('pager');
 const { AsyncCache }=require('cache');
 const { buildManifest }=require('manifest');
+const { CinemanaHome, HOME_GROUP_PREFIX, HOME_RECENT_ID }=require('home');
 const { decodeId, encodeId, PREFIX, text, array, localized, mediaType, meta, streams, subtitles }=require('mapping');
 class CinemanaAddon {
   constructor(api, config, {log=()=>{}}={}) {
     this.api=api;this.config=config;this.discovery=new Discovery(api,config,log);this.pager=new Pager(config,log);this.cache=new AsyncCache(256);
+    this.home=new CinemanaHome(api,this.cache,this.pager);
   }
   async manifest(opts,baseUrl) { return buildManifest(await this.discovery.get(opts),opts,baseUrl); }
   async detail(id) {
@@ -447,6 +551,14 @@ class CinemanaAddon {
     });
   }
   async handle(resource,type,id,extras,opts) {
+    if(resource==='catalog'&&type==='mixed') {
+      assert(id===HOME_RECENT_ID||id.startsWith(HOME_GROUP_PREFIX),'CATALOG','Unknown Cinemana home catalog',404);
+      assert(Object.keys(extras).every(key=>key==='skip') && (extras.skip===undefined||/^\d+$/.test(extras.skip)),
+        'OFFSET','Invalid home catalog offset');
+      const skip=Number(extras.skip||0);
+      assert(Number.isSafeInteger(skip),'OFFSET','Invalid home catalog offset');
+      return this.home.catalog(id,skip,opts);
+    }
     assert(['movie','series'].includes(type),'TYPE','Unsupported content type',404);
     if(resource==='catalog') return this.catalog(type,id,extras,opts);
     if(resource==='subtitles'&&!id.startsWith(PREFIX)) {
@@ -587,5 +699,6 @@ const api=new (require('api').CinemanaApi)(config);const addon=new(require('addo
 async function cinemaRequest(url){const base='https://cinemana.internal';if(!url.startsWith(base+'/'))throw Error('Foreign URL');const p=url.slice(base.length+1);const opts=typeof __cinema_options==='function'?JSON.parse(__cinema_options()):{language:'ar',level:'0',subtitleMode:'labels',quality:'all'};
 if(p==='diagnostics.json')return JSON.stringify({version:'0.1.1',runtime:'embedded',sourcePagesStartAt:0,ready:true});
 if(p==='manifest.json')return JSON.stringify(await addon.manifest(opts,base));
+if(p==='native/home.json')return JSON.stringify(await addon.home.load(opts));
 const parts=p.replace(/\.json$/,'').split('/');if(parts.length<3||parts.length>4)throw Error('Invalid resource');const extras={};for(const pair of (parts[3]||'').split('&')){if(!pair)continue;const n=pair.indexOf('=');extras[decodeURIComponent(pair.slice(0,n))]=decodeURIComponent(pair.slice(n+1));}
 return JSON.stringify(await addon.handle(parts[0],parts[1],decodeURIComponent(parts[2]),extras,opts));}

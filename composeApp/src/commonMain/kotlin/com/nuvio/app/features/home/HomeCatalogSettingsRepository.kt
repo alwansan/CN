@@ -1,7 +1,10 @@
 package com.nuvio.app.features.home
 
 import androidx.compose.ui.text.intl.Locale
+import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.ManagedAddon
+import com.nuvio.app.features.cinemana.CINEMANA_MANIFEST
+import com.nuvio.app.features.cinemana.builtinCinemanaAvailable
 import com.nuvio.app.features.collection.Collection
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.servers.ServerCatalog
@@ -42,6 +45,7 @@ data class HomeCatalogSettingsUiState(
     val hideUnreleasedContent: Boolean = false,
     val followAddonsOrder: Boolean = false,
     val items: List<HomeCatalogSettingsItem> = emptyList(),
+    val cinemanaHome: CinemanaHomeOptions = CinemanaHomeOptions(),
 ) {
     val signature: String
         get() = buildString {
@@ -91,6 +95,7 @@ private data class StoredHomeCatalogSettingsPayload(
     val hideUnreleasedContent: Boolean = false,
     val followAddonsOrder: Boolean = false,
     val items: List<StoredHomeCatalogPreference> = emptyList(),
+    val cinemanaHome: CinemanaHomeOptions = CinemanaHomeOptions(),
 )
 
 object HomeCatalogSettingsRepository {
@@ -119,6 +124,7 @@ object HomeCatalogSettingsRepository {
     private var showCatalogType = true
     private var hideUnreleasedContent = false
     private var followAddonsOrder = false
+    private var cinemanaHome = CinemanaHomeOptions()
 
     fun onProfileChanged() {
         hasLoaded = false
@@ -127,6 +133,7 @@ object HomeCatalogSettingsRepository {
         showCatalogType = true
         hideUnreleasedContent = false
         followAddonsOrder = false
+        cinemanaHome = CinemanaHomeOptions()
         definitions = emptyList()
         collectionDefinitions = emptyList()
         lastCatalogSync = null
@@ -145,6 +152,7 @@ object HomeCatalogSettingsRepository {
         showCatalogType = true
         hideUnreleasedContent = false
         followAddonsOrder = false
+        cinemanaHome = CinemanaHomeOptions()
         _uiState.value = HomeCatalogSettingsUiState()
     }
 
@@ -212,6 +220,26 @@ object HomeCatalogSettingsRepository {
         publish()
         persist()
         HomeRepository.applyCurrentSettings()
+    }
+
+    internal fun updateCinemanaHome(value: CinemanaHomeOptions) {
+        ensureLoaded()
+        val wasEnabled = cinemanaHome.enabled
+        cinemanaHome = value
+        publish()
+        persist()
+        if (wasEnabled == value.enabled) return
+        if (value.enabled) {
+            HomeRepository.clear()
+            AddonRepository.setAddonEnabled(CINEMANA_MANIFEST, true)
+        } else {
+            HomeRepository.refresh(AddonRepository.uiState.value.addons)
+        }
+    }
+
+    internal fun isCinemanaHomeEnabled(): Boolean {
+        ensureLoaded()
+        return builtinCinemanaAvailable && cinemanaHome.enabled
     }
 
     fun setShowCatalogType(enabled: Boolean) {
@@ -347,6 +375,7 @@ object HomeCatalogSettingsRepository {
             showCatalogType = parsedPayload.showCatalogType
             hideUnreleasedContent = parsedPayload.hideUnreleasedContent
             followAddonsOrder = parsedPayload.followAddonsOrder
+            cinemanaHome = parsedPayload.cinemanaHome
             preferences = parsedPayload.items.associateBy { it.key }
             publish()
             return
@@ -452,6 +481,7 @@ object HomeCatalogSettingsRepository {
             hideUnreleasedContent = hideUnreleasedContent,
             followAddonsOrder = followAddonsOrder,
             items = items,
+            cinemanaHome = cinemanaHome,
         )
     }
 
@@ -464,6 +494,7 @@ object HomeCatalogSettingsRepository {
                     hideUnreleasedContent = hideUnreleasedContent,
                     followAddonsOrder = followAddonsOrder,
                     items = preferences.values.sortedBy { it.order },
+                    cinemanaHome = cinemanaHome,
                 ),
             ),
         )

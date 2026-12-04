@@ -11,7 +11,7 @@ const join=(...v)=>v.join('/'); const mkdir=async()=>{};
 const readFile=async p=>__cinema_file('read',p,''); const writeFile=async(p,v)=>__cinema_file('write',p,String(v)); const rename=async(a,b)=>__cinema_file('rename',a,b);
 class URL {constructor(v){const m=/^(https?):\\/\\/([^/;?#]+)([^?#]*)(?:\\?([^#]*))?(?:#.*)?$/.exec(String(v));if(!m)throw Error('Invalid URL');this.protocol=m[1]+':';this.hostname=m[2].split(':')[0];this.origin=m[1]+'://'+m[2];this.pathname=m[3]||'/';this.href=String(v);this.username=m[2].includes('@')?'invalid':'';this.password='';this.searchParams={get:k=>{for(const p of (m[4]||'').split('&')){const a=p.split('=');if(decodeURIComponent(a[0])===k)return decodeURIComponent(a.slice(1).join('='));}return null;}};}}
 '''
- for name in ['errors','cache','api','mapping','pager','discovery','manifest','addon']:
+ for name in ['errors','cache','api','mapping','pager','discovery','manifest','home','addon']:
   code=(source/f'{name}.js').read_text()
   if name=='discovery':
    needle='return this.cache.get(key,this.config.catalogTtl,async()=>{'
@@ -46,6 +46,7 @@ const api=new (require('api').CinemanaApi)(config);const addon=new(require('addo
 async function cinemaRequest(url){const base='https://cinemana.internal';if(!url.startsWith(base+'/'))throw Error('Foreign URL');const p=url.slice(base.length+1);const opts=typeof __cinema_options==='function'?JSON.parse(__cinema_options()):{language:'ar',level:'0',subtitleMode:'labels',quality:'all'};
 if(p==='diagnostics.json')return JSON.stringify({version:'0.1.1',runtime:'embedded',sourcePagesStartAt:0,ready:true});
 if(p==='manifest.json')return JSON.stringify(await addon.manifest(opts,base));
+if(p==='native/home.json')return JSON.stringify(await addon.home.load(opts));
 const parts=p.replace(/\\.json$/,'').split('/');if(parts.length<3||parts.length>4)throw Error('Invalid resource');const extras={};for(const pair of (parts[3]||'').split('&')){if(!pair)continue;const n=pair.indexOf('=');extras[decodeURIComponent(pair.slice(0,n))]=decodeURIComponent(pair.slice(n+1));}
 return JSON.stringify(await addon.handle(parts[0],parts[1],decodeURIComponent(parts[2]),extras,opts));}
 '''

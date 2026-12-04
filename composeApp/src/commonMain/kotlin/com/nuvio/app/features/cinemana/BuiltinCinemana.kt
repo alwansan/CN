@@ -6,3 +6,4 @@ internal const val CINEMANA_STREAM_ADDON_ID = "addon:$CINEMANA_ADDON_ID:$CINEMAN
 private val cinemanaVideoId = Regex("""alwan\.cinemana:[1-9][0-9]*""")
 internal fun isCinemanaVideoId(id: String): Boolean = cinemanaVideoId.matches(id)
 internal expect suspend fun fetchBuiltinCinemana(url: String): String
+internal expect val builtinCinemanaAvailable: Boolean

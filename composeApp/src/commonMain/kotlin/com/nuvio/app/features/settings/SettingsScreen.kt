@@ -412,6 +412,7 @@ fun SettingsScreen(
                         traktCommentsEnabled = traktCommentsEnabled,
                         mdbListConnected = mdbListConnected,
                         trackingSettingsUiState = trackingSettingsUiState,
+                        cinemanaHomeEnabled = homescreenSettingsUiState.cinemanaHome.enabled,
                         homescreenHeroEnabled = homescreenSettingsUiState.heroEnabled,
                         homescreenShowCatalogType = homescreenSettingsUiState.showCatalogType,
                         homescreenHideUnreleasedContent = homescreenSettingsUiState.hideUnreleasedContent,
@@ -458,6 +459,7 @@ fun SettingsScreen(
                         traktCommentsEnabled = traktCommentsEnabled,
                         mdbListConnected = mdbListConnected,
                         trackingSettingsUiState = trackingSettingsUiState,
+                        cinemanaHomeEnabled = homescreenSettingsUiState.cinemanaHome.enabled,
                         homescreenHeroEnabled = homescreenSettingsUiState.heroEnabled,
                         homescreenShowCatalogType = homescreenSettingsUiState.showCatalogType,
                         homescreenHideUnreleasedContent = homescreenSettingsUiState.hideUnreleasedContent,
@@ -516,6 +518,7 @@ private fun MobileSettingsScreen(
     traktCommentsEnabled: Boolean,
     mdbListConnected: Boolean,
     trackingSettingsUiState: TrackingSettingsUiState,
+    cinemanaHomeEnabled: Boolean,
     homescreenHeroEnabled: Boolean,
     homescreenShowCatalogType: Boolean,
     homescreenHideUnreleasedContent: Boolean,
@@ -767,6 +770,7 @@ private fun MobileSettingsScreen(
                 SettingsPage.Plugins -> if (AppFeaturePolicy.pluginsEnabled) pluginsSettingsContent() else addonsSettingsContent(addonListRows)
                 SettingsPage.Homescreen -> homescreenSettingsContent(
                     isTablet = false,
+                    cinemanaHomeEnabled = cinemanaHomeEnabled,
                     heroEnabled = homescreenHeroEnabled,
                     showCatalogType = homescreenShowCatalogType,
                     hideUnreleasedContent = homescreenHideUnreleasedContent,
@@ -881,6 +885,7 @@ private fun TabletSettingsScreen(
     traktCommentsEnabled: Boolean,
     mdbListConnected: Boolean,
     trackingSettingsUiState: TrackingSettingsUiState,
+    cinemanaHomeEnabled: Boolean,
     homescreenHeroEnabled: Boolean,
     homescreenShowCatalogType: Boolean,
     homescreenHideUnreleasedContent: Boolean,
@@ -1186,6 +1191,7 @@ private fun TabletSettingsScreen(
                     SettingsPage.Plugins -> if (AppFeaturePolicy.pluginsEnabled) pluginsSettingsContent() else addonsSettingsContent(addonListRows)
                     SettingsPage.Homescreen -> homescreenSettingsContent(
                         isTablet = true,
+                        cinemanaHomeEnabled = cinemanaHomeEnabled,
                         heroEnabled = homescreenHeroEnabled,
                         showCatalogType = homescreenShowCatalogType,
                         hideUnreleasedContent = homescreenHideUnreleasedContent,

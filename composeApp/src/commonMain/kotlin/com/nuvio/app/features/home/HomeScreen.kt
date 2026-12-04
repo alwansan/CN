@@ -98,6 +98,9 @@ import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.watching.domain.WatchingContentRef
 import com.nuvio.app.features.watching.domain.isReleasedBy
 import com.nuvio.app.features.collection.CollectionRepository
+import com.nuvio.app.features.cinemana.builtinCinemanaAvailable
+import com.nuvio.app.features.home.components.CinemanaHomeGroups
+import com.nuvio.app.features.home.components.CinemanaHomeHero
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.home.components.HomeCollectionRowSection
 import kotlinx.coroutines.Dispatchers
@@ -149,8 +152,7 @@ fun HomeScreen(
     val addonSignals by AddonRepository.uiState.collectMappedAsState { state ->
         state.addons.enabledAddons().toHomeAddonSignals()
     }
-    val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
-    HomeHeroMetaLoadEffect(homeUiState.heroItems)
+    val nuvioHomeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
     val homeSettingsUiState by remember {
         HomeCatalogSettingsRepository.snapshot()
         HomeCatalogSettingsRepository.uiState
@@ -329,6 +331,21 @@ fun HomeScreen(
     }
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val activeProfileId = profileState.activeProfile?.profileIndex ?: 1
+    val cinemanaOptions = homeSettingsUiState.cinemanaHome
+    val useCinemanaHome = builtinCinemanaAvailable && cinemanaOptions.enabled
+    var cinemanaRetry by remember { mutableStateOf(0) }
+    val cinemanaFeed = rememberCinemanaHomeFeed(useCinemanaHome, activeProfileId, cinemanaRetry)
+    val cinemanaHero = if (cinemanaOptions.featured) cinemanaFeed.hero else emptyList()
+    val cinemanaGroups = if (cinemanaOptions.groups) cinemanaFeed.groups else emptyList()
+    val cinemanaShelves = if (cinemanaOptions.shelves) cinemanaFeed.shelves(cinemanaOptions.groups) else emptyList()
+    val homeUiState = if (useCinemanaHome) HomeUiState(
+        isLoading = cinemanaFeed.loading && (cinemanaOptions.featured || cinemanaOptions.shelves || cinemanaOptions.groups),
+        heroItems = cinemanaHero,
+        sections = cinemanaShelves,
+    ) else nuvioHomeUiState
+    HomeHeroMetaLoadEffect(
+        if (useCinemanaHome && !cinemanaOptions.featuredMetadata) emptyList() else homeUiState.heroItems,
+    )
     val cwCacheGeneration by ContinueWatchingEnrichmentCache.generation.collectAsStateWithLifecycle()
     var hasUserScrolledContinueWatching by remember(activeProfileId) { mutableStateOf(false) }
     var hasUserScrolledUpcoming by remember(activeProfileId) { mutableStateOf(false) }
@@ -880,13 +897,16 @@ fun HomeScreen(
         ServerRepository.uiState
     }.collectAsStateWithLifecycle()
     val hasServerLibraries = serversUiState.enabledConnections.any { it.selectedLibraries.isNotEmpty() }
-    val addonManifestsLoading = addonSignals.manifestsLoading
+    val addonManifestsLoading = !useCinemanaHome && addonSignals.manifestsLoading
     val addonManifestErrorMessage = addonSignals.manifestErrorMessage
     val isResolvingHeroSources = addonManifestsLoading || homeUiState.isLoading
     var firstCatalogReported by remember { mutableStateOf(false) }
 
-    LaunchedEffect(homeUiState.sections.firstOrNull()?.key, onFirstCatalogRendered) {
-        if (firstCatalogReported || homeUiState.sections.isEmpty()) return@LaunchedEffect
+    val firstHomeItem = homeUiState.sections.firstOrNull()?.key
+        ?: cinemanaGroups.firstOrNull()?.key?.takeIf { useCinemanaHome }
+        ?: homeUiState.heroItems.firstOrNull()?.id?.takeIf { useCinemanaHome }
+    LaunchedEffect(firstHomeItem, onFirstCatalogRendered) {
+        if (firstCatalogReported || firstHomeItem == null) return@LaunchedEffect
         firstCatalogReported = true
         onFirstCatalogRendered?.invoke()
     }
@@ -928,13 +948,14 @@ fun HomeScreen(
             resolvedBadgeInputs.value = inputs
         }
     }
-    val hasRenderableCollectionRows = remember(enabledHomeItems, collectionsMap) {
+    val hasRenderableCollectionRows = !useCinemanaHome && remember(enabledHomeItems, collectionsMap) {
         enabledHomeItems.any { item ->
             item.isCollection && collectionsMap[item.key] != null
         }
     }
-    val hasRenderableHomeRows = homeUiState.sections.isNotEmpty() || hasRenderableCollectionRows
-    val showHeroSlot = shouldShowHomeHeroSlot(
+    val hasRenderableHomeRows = homeUiState.sections.isNotEmpty() || hasRenderableCollectionRows ||
+        (useCinemanaHome && cinemanaGroups.isNotEmpty())
+    val showHeroSlot = if (useCinemanaHome) cinemanaHero.isNotEmpty() else shouldShowHomeHeroSlot(
         heroEnabled = homeSettingsUiState.heroEnabled,
         hasHeroItems = homeUiState.heroItems.isNotEmpty(),
         isResolvingHeroSources = isResolvingHeroSources,
@@ -989,7 +1010,7 @@ fun HomeScreen(
         }
 
         val heroStretchState = rememberHeroStretchState(homeListState)
-        val heroStretchModifier = if (showHeroSlot) {
+        val heroStretchModifier = if (showHeroSlot && !useCinemanaHome) {
             Modifier.nestedScroll(heroStretchState.nestedScrollConnection)
         } else {
             Modifier
@@ -1001,7 +1022,15 @@ fun HomeScreen(
             topPadding = if (showHeroSlot) 0.dp else null,
             listState = homeListState,
         ) {
-            if (showHeroSlot) {
+            if (showHeroSlot && useCinemanaHome) {
+                item(key = "home_hero", contentType = "hero") {
+                    CinemanaHomeHero(
+                        state = rememberHomeHeroState(cinemanaHero),
+                        showMetadata = cinemanaOptions.featuredMetadata,
+                        onItemClick = onPosterClick,
+                    )
+                }
+            } else if (showHeroSlot) {
                 item(key = "home_hero", contentType = "hero") {
                     val homeHeroState = rememberHomeHeroState(homeUiState.heroItems)
                     Crossfade(
@@ -1065,7 +1094,7 @@ fun HomeScreen(
                     }
                 }
 
-                !hasActiveAddons && !hasServerLibraries && !hasRenderableCollectionRows -> {
+                !useCinemanaHome && !hasActiveAddons && !hasServerLibraries && !hasRenderableCollectionRows -> {
                     homeContinueWatchingSections(
                         preferences = continueWatchingPreferences,
                         continueWatchingItems = continueWatchingItems,
@@ -1116,7 +1145,7 @@ fun HomeScreen(
                     }
                 }
 
-                homeUiState.sections.isEmpty() && homeUiState.heroItems.isEmpty() &&
+                !useCinemanaHome && homeUiState.sections.isEmpty() && homeUiState.heroItems.isEmpty() &&
                     (!continueWatchingPreferences.isVisible || !hasContinueWatchingRows) &&
                     !hasRenderableCollectionRows -> {
                     item(key = "home_empty", contentType = "empty") {
@@ -1171,7 +1200,43 @@ fun HomeScreen(
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                     )
 
-                    keyedEnabledHomeItems.forEach { keyedSettingsItem ->
+                    if (useCinemanaHome) {
+                        cinemanaShelves.forEach { section ->
+                            item(key = section.key, contentType = "catalog") {
+                                HomeCatalogRowSection(
+                                    section = section,
+                                    entries = section.items.take(HOME_CATALOG_PREVIEW_LIMIT),
+                                    modifier = Modifier.padding(bottom = 12.dp),
+                                    sectionPadding = homeSectionPadding,
+                                    onViewAllClick = onCatalogClick?.let { { it(section) } },
+                                    viewAllLabel = stringResource(Res.string.cn_home_more),
+                                    watchedKeys = watchedUiState.watchedKeys,
+                                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                    onPosterClick = onPosterClick,
+                                    onPosterLongClick = onPosterLongClick,
+                                )
+                            }
+                        }
+                        if (cinemanaGroups.isNotEmpty()) {
+                            item(key = "cn_home_groups", contentType = "collection") {
+                                CinemanaHomeGroups(cinemanaGroups, homeSectionPadding, onCatalogClick)
+                            }
+                        }
+                        if (cinemanaFeed.failed && !hasRenderableHomeRows && cinemanaHero.isEmpty()) {
+                            item(key = "cn_home_error", contentType = "empty") {
+                                HomeEmptyStateCard(
+                                    modifier = Modifier.padding(horizontal = homeSectionPadding),
+                                    title = stringResource(Res.string.home_load_failed_title),
+                                    message = stringResource(Res.string.cn_home_feed_unavailable),
+                                    actionLabel = stringResource(Res.string.action_retry),
+                                    onActionClick = { cinemanaRetry++ },
+                                )
+                            }
+                        }
+                    }
+
+                    // Cinemana supplies its own catalog and group order in this mode.
+                    if (!useCinemanaHome) keyedEnabledHomeItems.forEach { keyedSettingsItem ->
                         val settingsItem = keyedSettingsItem.value
                         if (settingsItem.isCollection) {
                             val collection = collectionsMap[settingsItem.key]

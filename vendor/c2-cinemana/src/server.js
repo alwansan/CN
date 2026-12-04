@@ -55,9 +55,10 @@ export function createServer(config, {addon,log=()=>{}}={}) {
         // Never includes secrets or complete request/media URLs.
         send(200,{version:'0.1.1',discovery:addon.discovery.status,options:opts,apiHost:new URL(config.apiBase).hostname,apiAuthorizationConfigured:Boolean(config.authorization),pagination:'browse: 100 output items; search: all results; native starts at 0 and scans until empty; retryable budget',limitations:['network reachability required','client owns playback/downloading','unknown dates use marked epoch placeholder']});return;
       }
+      if(pathname==='/native/home.json') {resource='home';send(200,await addon.home.load(opts));return;}
       const native=/^\/native\/(index|details|episodes|transcodes|comments|staff)(?:\/([^/]+))?\.json$/.exec(pathname);
       if(native) {resource='native';send(200,await addon.native(native[1],native[2]?decodeURIComponent(native[2]):undefined,opts));return;}
-      const match=/^\/(catalog|meta|stream|subtitles)\/(movie|series)\/([^/]+)(?:\/([^/]+))?\.json$/.exec(pathname);
+      const match=/^\/(catalog|meta|stream|subtitles)\/(movie|series|mixed)\/([^/]+)(?:\/([^/]+))?\.json$/.exec(pathname);
       assert(match,'ROUTE','Unknown endpoint',404);resource=match[1];type=match[2];
       const id=decodeURIComponent(match[3]),extra=parseExtra(match[4],url.search);
       assert(resource==='catalog'||resource==='subtitles'||Object.keys(extra).length===0,'EXTRAS','Extras unsupported for this resource');

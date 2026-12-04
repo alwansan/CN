@@ -1,4 +1,14 @@
 <resources>
+    <string name="cn_home_cinemana">Cinemana Home</string>
+    <string name="cn_home_cinemana_description">Use Cinemana’s live banners, shelves and groups.</string>
+    <string name="cn_home_cinemana_active">Cinemana is managing Home. Your custom catalog settings are saved.</string>
+    <string name="cn_home_cinemana_enable">Restore the Cinemana layout</string>
+    <string name="cn_home_featured_details">Show featured title information</string>
+    <string name="cn_home_shelves">Show Cinemana shelves</string>
+    <string name="cn_home_groups">Groups</string>
+    <string name="cn_home_show_fewer_groups">Show fewer groups</string>
+    <string name="cn_home_feed_unavailable">Cinemana Home could not be loaded.</string>
+    <string name="cn_home_more">More</string>
     <string name="theme_gold">Gold</string>
     <string name="theme_jade">Jade</string>
     <string name="theme_rose_gold">Rose Gold</string>

@@ -75,6 +75,7 @@ fun HomescreenSettingsScreen(
         }
         homescreenSettingsContent(
             isTablet = false,
+            cinemanaHomeEnabled = homescreenSettingsUiState.cinemanaHome.enabled,
             heroEnabled = homescreenSettingsUiState.heroEnabled,
             showCatalogType = homescreenSettingsUiState.showCatalogType,
             hideUnreleasedContent = homescreenSettingsUiState.hideUnreleasedContent,

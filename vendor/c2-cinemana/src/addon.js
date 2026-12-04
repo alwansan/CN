@@ -3,10 +3,12 @@ import { Discovery, catalogDefinitions, SORTS, mapLimit, validRef } from './disc
 import { Pager } from './pager.js';
 import { AsyncCache } from './cache.js';
 import { buildManifest } from './manifest.js';
+import { CinemanaHome, HOME_GROUP_PREFIX, HOME_RECENT_ID } from './home.js';
 import { decodeId, encodeId, PREFIX, text, array, localized, mediaType, meta, streams, subtitles } from './mapping.js';
 export class CinemanaAddon {
   constructor(api, config, {log=()=>{}}={}) {
     this.api=api;this.config=config;this.discovery=new Discovery(api,config,log);this.pager=new Pager(config,log);this.cache=new AsyncCache(256);
+    this.home=new CinemanaHome(api,this.cache,this.pager);
   }
   async manifest(opts,baseUrl) { return buildManifest(await this.discovery.get(opts),opts,baseUrl); }
   async detail(id) {
@@ -17,6 +19,14 @@ export class CinemanaAddon {
     });
   }
   async handle(resource,type,id,extras,opts) {
+    if(resource==='catalog'&&type==='mixed') {
+      assert(id===HOME_RECENT_ID||id.startsWith(HOME_GROUP_PREFIX),'CATALOG','Unknown Cinemana home catalog',404);
+      assert(Object.keys(extras).every(key=>key==='skip') && (extras.skip===undefined||/^\d+$/.test(extras.skip)),
+        'OFFSET','Invalid home catalog offset');
+      const skip=Number(extras.skip||0);
+      assert(Number.isSafeInteger(skip),'OFFSET','Invalid home catalog offset');
+      return this.home.catalog(id,skip,opts);
+    }
     assert(['movie','series'].includes(type),'TYPE','Unsupported content type',404);
     if(resource==='catalog') return this.catalog(type,id,extras,opts);
     if(resource==='subtitles'&&!id.startsWith(PREFIX)) {

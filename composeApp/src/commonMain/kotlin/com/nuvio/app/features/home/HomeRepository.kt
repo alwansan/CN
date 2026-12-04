@@ -52,6 +52,7 @@ object HomeRepository {
         force: Boolean = false,
         definitions: List<HomeCatalogDefinition>? = null,
     ) {
+        if (HomeCatalogSettingsRepository.isCinemanaHomeEnabled()) return
         val activeAddons = addons.enabledAddons()
         val requests = definitions ?: buildHomeCatalogDefinitions(activeAddons)
         currentDefinitions = requests
@@ -164,6 +165,7 @@ object HomeRepository {
     }
 
     fun applyCurrentSettings() {
+        if (HomeCatalogSettingsRepository.isCinemanaHomeEnabled()) return
         publishCurrentState(
             isLoading = _uiState.value.isLoading,
             requestKey = currentRequestKey,

@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="cn_home_cinemana">واجهة سينمانا</string>
+    <string name="cn_home_cinemana_description">اعرض القسم المميز والأدراج والمجموعات كما يرسلها سينمانا.</string>
+    <string name="cn_home_cinemana_active">سينمانا يدير عرض الرئيسية. تنسيق كتالوجاتك السابق محفوظ.</string>
+    <string name="cn_home_cinemana_enable">استعادة واجهة سينمانا</string>
+    <string name="cn_home_featured_details">إظهار معلومات الأعمال المميزة</string>
+    <string name="cn_home_shelves">إظهار أدراج سينمانا</string>
+    <string name="cn_home_groups">المجموعات</string>
+    <string name="cn_home_show_fewer_groups">عرض مجموعات أقل</string>
+    <string name="cn_home_feed_unavailable">تعذّر تحميل واجهة سينمانا.</string>
+    <string name="cn_home_more">المزيد</string>
     <string name="theme_gold">ذهبي</string>
     <string name="theme_jade">يشمي</string>
     <string name="theme_rose_gold">ذهبي وردي</string>

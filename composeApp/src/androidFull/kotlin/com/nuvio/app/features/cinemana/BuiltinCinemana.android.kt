@@ -126,3 +126,4 @@ private object CinemaRuntime {
     }
 }
 internal actual suspend fun fetchBuiltinCinemana(url: String): String = CinemaRuntime.fetch(url)
+internal actual val builtinCinemanaAvailable: Boolean = true

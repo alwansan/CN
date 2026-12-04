@@ -34,7 +34,7 @@ export class Pager {
         for(const row of output) {
           const item=preview(row,opts);
           if(!item){this.log({event:'invalid_catalog_row',nativeId:String(row?.nb||''),kind:String(row?.kind||'')});continue;}
-          if(item.type!==type||cursor.seen.has(item.id)) continue;
+          if((type!=='mixed'&&item.type!==type)||cursor.seen.has(item.id)) continue;
           cursor.seen.add(item.id);cursor.rows.push(item);
         }
         cursor.page++;
