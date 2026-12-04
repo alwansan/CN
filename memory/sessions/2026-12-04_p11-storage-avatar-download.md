@@ -1,0 +1,8 @@
+# بلاغ هاتف: تخزين P11.1 وصور الملفات الشخصية وفشل التنزيل | 4 ديسمبر 2026
+
+- قورنت الشجرتان المحليتان دون رفع المرفقات: `AlwanCinema/work/data/nuvio-state.zip` (3043483 بايت) و`work/logs/performance.log` (18477 بايت)، مقابل `c/Cinemana/work/data/cn_library` و`work/log` دون ملفات. أرشيف P11.1 يحمل 42 إدخال صورة مساراتها نسبية لخادم الصور؛ لا يحتوي ملفات الصور.
+- هاتف Xiaomi Android 15 عبر ADB: بصمة الحزمة المثبتة طابقت APK السابق `f62f23d1…`، وإذن CN المحفوظ كان لشجرة `Download/c`، وهي تختلف عن `Download/ADM/c/cn/AlwanCinema`. شاشة الهاتف مقفلة عند محاولة قراءة الواجهة. لم يُحذف التطبيق أو أي ملف.
+- نافذة سماح تخزين اختيارية في البداية مع السماح/المتابعة، واستخدام نفس منتقي SAF عند أول طلب تنزيل من التفاصيل. يحترم `CinemanaDocuments` الاسمين `AlwanCinema` و`Cinemana`، ويستخدم داخل الأول `work/logs` على نمط P11.1. استعادة الحساب تقبل `nuvio-state.zip` عبر آلية الاستوراد المقيدة.
+- على أثر أدلة CP (`DOWNLOAD_IDLE_RESOURCE_POLICY_AR.md`) الكتابة مرتبطة بحدث النقل والنتيجة، ولا تحتاج إلى إنتاج MKV كي تظهر. سجل Android يحفظ رمز HTTP وفئة الخطأ بلا URL أو headers وينسخ آثار Rust المحدودة إلى المجلد الممنوح. حساب CN ينشئ نسخة تلقائية عند منح شجرة التنزيل المحلية.
+- تجربة FFmpeg محلية: `-metadata:s:s:0 language=und` نتج عنها `tags: {}` في ffprobe. أصلحنا الرفض الخاطئ في Rust، وحافظنا على التحقق الصارم للغات المعروفة مع حالات اختبار RT عبر JNI.
+- [Android](https://github.com/alwansan/CN/actions/runs/47251010025) · [Rust](https://github.com/alwansan/CN/actions/runs/47251010307) · [APK](https://github.com/alwansan/CN/actions/runs/47251010069) للمصدر `62383bc1383fdc712615aae4822e3c92c422709f` عند بدء التحقق.

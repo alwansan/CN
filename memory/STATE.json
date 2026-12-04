@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_arm64_restore_verified_pending_physical_phone",
+  "phase": "cinemana_phone_report_storage_avatar_and_mkv_fixes_ci",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -27,7 +27,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-04_cinemana-saf-reinstall.md",
+  "latest_session": "memory/sessions/2026-12-04_p11-storage-avatar-download.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "جرّب APK رقم 15777275409 على هاتف ARM64 متصل بشبكة سينمانا، مع ملفات CP الأصلية وقياس السلاسة. ثبت على Android 15 المستضاف إلغاء/منح SAF والنشر وإعادة التثبيت واستعادة ملف CN وملف CP و46 ثانية من تقدم المشاهدة.",
+  "next_step": "تحقق من بناء 47251010069 والفحوص، ثم افحص الـAPK نفسه على CI وعلى الهاتف إذا كان مفتوحاً وتوقيعه يقبل التحديث. اختر مجلد AlwanCinema نفسه بدل أب مختلف.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -128,9 +128,9 @@
       "backup_folder": true
     },
     "android_latest": {
-      "source_sha": "7c2ab76cfaaa070f926fddd061f2e6b43095633a",
-      "run_id": 47207159700,
-      "status": "success"
+      "source_sha": "62383bc1383fdc712615aae4822e3c92c422709f",
+      "run_id": 47251010069,
+      "status": "in_progress"
     },
     "android_host_test_run": 47207159725,
     "android_verified_apk": {
@@ -205,6 +205,12 @@
       "cp_previous_archive_recovered": true,
       "cp_without_path_proof_rejected": true,
       "cp_watch_position_ms": 46000
+    },
+    "android_phone_report_ci": {
+      "android_run_id": 47251010025,
+      "rust_run_id": 47251010307,
+      "release_run_id": 47251010069,
+      "previous_runtime_artifact_id": 15777275409
     }
   }
 }
