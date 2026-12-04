@@ -77,10 +77,17 @@ export function subtitles(row, opts) {
   const records = array(row.translations).filter(sub => sub && typeof sub === 'object');
   const origin = records.map(sub => httpUrl(sub.file)).find(Boolean)
     || [row.arTranslationFilePath, row.enTranslationFilePath].map(httpUrl).find(Boolean);
+  function legacyFile(path, filename) {
+    const named = text(filename);
+    // Older detail rows may contain only a sibling filename beside the absolute Arabic path.
+    return httpUrl(path) || httpUrl(named) || (origin && /^[^/\\?#]+\.(srt|ass|ssa|vtt)$/i.test(named)
+      ? new URL(origin).origin + new URL(origin).pathname.replace(/[^/]*$/, '') + encodeURIComponent(named)
+      : undefined);
+  }
   const legacy = [
-    {id:'legacy-ar', name:'arabic', type:'ar', file:row.arTranslationFilePath},
-    {id:'legacy-en', name:'english', type:'en', file:row.enTranslationFilePath},
-    {id:'legacy-sp', name:'special', type:'sp', file:row.spTranslationFilePath},
+    {id:'legacy-ar', name:'arabic', type:'ar', file:legacyFile(row.arTranslationFilePath,row.arTranslationFile)},
+    {id:'legacy-en', name:'english', type:'en', file:legacyFile(row.enTranslationFilePath,row.enTranslationFile)},
+    {id:'legacy-sp', name:'special', type:'sp', file:legacyFile(row.spTranslationFilePath,row.spTranslationFile)},
   ];
   const unique = new Set();
   const files = new Set();

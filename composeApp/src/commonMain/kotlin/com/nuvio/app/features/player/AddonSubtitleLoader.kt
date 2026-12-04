@@ -151,7 +151,7 @@ private suspend fun parseAddonSubtitles(response: String, request: SubtitleAddon
                 request.addonName,
             ),
             addonName = request.addonName,
-            label = if (cinemana) obj.stringValue("name") else addonProvidedId?.takeIf { it != language && it != url },
+            label = if (cinemana) format?.uppercase() else addonProvidedId?.takeIf { it != language && it != url },
             title = obj.stringValue("label"),
         )
     }

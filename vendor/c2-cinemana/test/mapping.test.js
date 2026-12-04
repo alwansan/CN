@@ -44,6 +44,14 @@ test('legacy translations fill missing valid languages without duplicating moder
   assert.deepEqual(list.map(sub=>[sub.cinemana.language,sub.cinemana.extension]),[['ara','srt'],['und','ass'],['eng','srt'],['eng','srt']]);
   assert.equal(list[1].url,'https://subs.example/special.ass?signature=abc');
   assert.equal(subtitles(row,{...opts,hideVtt:false}).filter(sub=>sub.cinemana.extension==='vtt').length,1);
+  const onlyLegacy=video(2,'1',{
+    arTranslationFilePath:'https://subs.example/episode/arabic.srt',
+    enTranslationFile:'eng.srt',
+    spTranslationFile:'styles.ass',
+  });
+  assert.deepEqual(subtitles(onlyLegacy,opts).map(sub=>sub.url),[
+    'https://subs.example/episode/arabic.srt','https://subs.example/episode/eng.srt','https://subs.example/episode/styles.ass',
+  ]);
 });
 test('quality preference preserves all variants, picks next higher then highest lower',()=>{
   const rows=[480,1080,720].map(n=>({resolution:`${n}p`,container:'mp4',name:'Quality',videoUrl:`https://media.example/${n}.mp4`}));

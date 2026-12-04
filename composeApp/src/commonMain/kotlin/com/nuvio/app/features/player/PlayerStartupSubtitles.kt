@@ -21,6 +21,7 @@ internal fun StreamSubtitle.toAddonSubtitle(): AddonSubtitle = AddonSubtitle(
     display = name?.takeIf { it.isNotBlank() } ?: language,
     addonName = if (providerTrackId != null) "Cinemana" else name,
     title = name.takeIf { providerTrackId != null },
+    label = subtitleFormat?.uppercase().takeIf { providerTrackId != null },
 )
 
 internal fun mergeStreamAndAddonSubtitles(
