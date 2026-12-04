@@ -8,6 +8,7 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.components.filterEpisodesByNumber
 import com.nuvio.app.features.streams.StreamParser
+import com.nuvio.app.features.streams.StreamSubtitle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -59,6 +60,34 @@ class CinemanaDownloadSelectionTest {
                 episode(7, 1, 1).copy(available = false), episode(8, 1, 2).copy(id = "foreign")),
         )
         assertEquals(listOf(first, second), meta.cinemanaDownloadEpisodes())
+    }
+
+    @Test
+    fun renewsTheLegacyTrackUrlWithoutChangingTheSavedMuxPlan() {
+        val old = StreamSubtitle(
+            url = "https://example.com/ar.srt?token=old",
+            language = "ara",
+            providerTrackId = "alwan.cinemana:subtitle:8d80ed939ab547c55ce1b",
+            containerLanguage = "ara",
+            subtitleFormat = "srt",
+        )
+        val fresh = old.copy(
+            url = "https://example.com/ar.srt?token=new",
+            providerTrackId = "alwan.cinemana:subtitle:corrected",
+        )
+        val english = fresh.copy(url = "https://example.com/en.srt", language = "eng", containerLanguage = "eng")
+        assertEquals(
+            listOf(old.copy(url = fresh.url)),
+            refreshCinemanaSubtitleSources("alwan.cinemana:101909", listOf(old), listOf(fresh, english)),
+        )
+        assertNull(
+            refreshCinemanaSubtitleSources("alwan.cinemana:101909", listOf(old), listOf(english)),
+        )
+        assertNull(
+            refreshCinemanaSubtitleSources(
+                "alwan.cinemana:101909", listOf(old), listOf(fresh, fresh.copy(providerTrackId = "another")),
+            ),
+        )
     }
 
     private fun episode(id: Int, season: Int, number: Int?) =
