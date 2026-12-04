@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "p11_storage_permission_verified_arm64",
+  "phase": "download_cn_account_store_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -27,7 +27,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-04_p11-storage-permission.md",
+  "latest_session": "memory/sessions/2026-12-04_download-cn-account-store.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجحت الحزمة 15808052353 على Android 15 ARM64 في الإذن المباشر وإنشاء Cinemana والنشر والنسخ والاسترداد. اختلاف شهادة التطبيق المثبت يمنع التحديث الموضعي على الهاتف. يتطلب القبول على الهاتف توقيعًا مطابقًا أو موافقة على نسخة اختبار منفصلة.",
+  "next_step": "تحقق من بناء ARM64 وفحوص Android وRust على فرع التكامل. ثم شغّل اختبار ARM64 على رقم البناء نفسه: إنشاء Download/cn، وحساب CNML، وقراءة .bak بعد إعادة التثبيت، ونشر MKV والسجل.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -270,6 +270,16 @@
       "verified_local_account_backup": true,
       "verified_http_failure_log": true,
       "verified_reinstall_watch_progress_ms": 46000
+    },
+    "download_cn_account_store": {
+      "root": "/storage/emulated/0/Download/cn",
+      "account": "work/data/local-account/account.bin",
+      "previous": "work/data/local-account/account.bin.bak",
+      "format": "CNML v3",
+      "cp_reference": "c68c0d80722765409f8544d499938a656217967b",
+      "state": "ci_pending",
+      "phone_old_root": "/storage/emulated/0/Cinemana",
+      "phone_previous_retry_reason": "unknown"
     }
   }
 }

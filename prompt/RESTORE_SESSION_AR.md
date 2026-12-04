@@ -30,4 +30,4 @@
 - CN يستخدم جذر Cinemana فقط، يحافظ على المخرجات القديمة، ويستورد الاسم والصورة من حساب CP دون الكتابة فوقه. [عقد الهيكلة](../docs/RUST_DOWNLOADS_PLAN_AR.md#هيكلة-التخزين-المعتمدة-من-cp) · [سجل الجلسة](../memory/sessions/2026-12-04_cp-storage-contract.md).
 
 ## نقطة المتابعة
-نجح اختبار الإذن والكتابة والاسترداد على Android 15 ARM64 في GitHub. على الهاتف تمنع شهادة التوقيع المختلفة التحديث فوق CN المثبت. بقي تنزيل حي واستعادة صورة الحساب على الهاتف بعد توفير تحديث بتوقيع مطابق أو الموافقة على نسخة اختبار منفصلة. [سجل الجلسة](../memory/sessions/2026-12-04_p11-storage-permission.md).
+آخر تعديل للمالك: الجذر التلقائي هو `/storage/emulated/0/Download/cn`، والحساب بصيغة CP `CNML` في `work/data/local-account/account.bin`. رابط APK السابق أعلاه يخص مسار Cinemana القديم. تابع أرقام التحقق في `memory/STATE.json`. [سجل الجلسة](../memory/sessions/2026-12-04_download-cn-account-store.md).

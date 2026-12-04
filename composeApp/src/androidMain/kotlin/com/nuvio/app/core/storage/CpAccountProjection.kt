@@ -40,12 +40,11 @@ internal object CpAccountProjection {
         val progress = account.lists[CpLocalAccount.Section.PROGRESS].orEmpty().filter { it.id.matches(numeric) && it.positionMs > 0 }
             .mapNotNull { row ->
                 val metadata = Metadata(row)
-                val rawDuration = metadata.data.optLong("duration")
-                val duration = when {
-                    rawDuration >= row.positionMs -> rawDuration
-                    rawDuration in 1..86_400 && rawDuration * 1000 >= row.positionMs -> rawDuration * 1000
-                    else -> return@mapNotNull null
-                }
+                // CP stores the catalogue duration in seconds (including fractions), and the resume position in milliseconds.
+                val seconds = metadata.data.optDouble("duration")
+                if (!seconds.isFinite() || seconds <= 0 || seconds > 86_400) return@mapNotNull null
+                val duration = (seconds * 1000).toLong()
+                if (row.positionMs > duration) return@mapNotNull null
                 WatchProgressEntry(
                     contentType = metadata.type, parentMetaId = metadata.parentId, parentMetaType = metadata.type,
                     videoId = prefix + row.id, title = metadata.title, poster = metadata.poster,
