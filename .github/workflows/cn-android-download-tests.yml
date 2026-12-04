@@ -8,6 +8,8 @@ on:
       - 'composeApp/src/androidMain/**/core/storage/*.kt'
       - 'composeApp/src/androidMain/**/MainActivity.kt'
       - 'composeApp/src/**/streams/StreamParser*.kt'
+      - 'composeApp/src/**/addons/AddonManifestParser.kt'
+      - 'composeApp/src/**/addons/AddonModelsTest.kt'
       - 'composeApp/src/**/player/AddonSubtitleLoader.kt'
       - 'composeApp/src/**/player/PlayerScreenRuntimeSubtitleActions.kt'
       - 'composeApp/src/**/player/CinemanaSubtitleRequestsTest.kt'
@@ -50,7 +52,8 @@ jobs:
             --tests 'com.nuvio.app.features.downloads.*' \
             --tests 'com.nuvio.app.features.profiles.AvatarPickerTest' \
             --tests 'com.nuvio.app.features.streams.StreamParserTest' \
-            --tests com.nuvio.app.features.player.CinemanaSubtitleRequestsTest
+            --tests com.nuvio.app.features.player.CinemanaSubtitleRequestsTest \
+            --tests com.nuvio.app.features.addons.AddonModelsTest
 
       - name: Upload the Android host test results
         if: always()

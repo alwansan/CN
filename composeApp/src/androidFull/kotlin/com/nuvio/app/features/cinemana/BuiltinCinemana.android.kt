@@ -83,7 +83,7 @@ private object CinemaRuntime {
                 if ((args[0] as? Number)?.toLong() != activeSerial) return@function null
                 val error=args[2]?.toString()
                 if(error!=null) completion?.completeExceptionally(IllegalStateException(error))
-                else completion?.complete(args[1].toString().replace("https://cinemana.internal/logo.png", "file:///android_asset/cinemana/logo.png"))
+                else completion?.complete(args[1].toString())
                 null
             }
             val bundle = withContext(Dispatchers.IO) {
