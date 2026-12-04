@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_phone_report_storage_avatar_and_mkv_fixes_ci",
+  "phase": "cp_storage_contract_build_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -27,7 +27,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-04_p11-storage-avatar-download.md",
+  "latest_session": "memory/sessions/2026-12-04_cp-storage-contract.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق من حزمة إصدار 47253667178 ثم شغّل اختبار مجلد AlwanCinema على رقم هذا البناء. نجحت الدفعة السابقة في ظهور طلب الإذن ودمج ترجمة غير محددة؛ صححنا MIME كتابة ملفات ‎.log‎ للجولة الحالية.",
+  "next_step": "تحقق من أحدث بناء Rust وAPK وفحوص Android على فرع CN. اختبر اختيار Cinemana في منتقي Android واستيراد حساب CP القديم وترتيب المخرجات باسم العمل والموسم.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
