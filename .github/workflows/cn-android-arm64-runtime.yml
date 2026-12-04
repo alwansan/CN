@@ -146,6 +146,7 @@ jobs:
           if docker inspect cn-android-arm64 > /dev/null 2>&1; then
             docker inspect -f "state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}" cn-android-arm64
             docker logs --tail 80 cn-android-arm64
+            adb -s 127.0.0.1:5555 logcat -d -s CNDownloads CNProfileFolder | tail -n 50 || true
           fi
           sudo dmesg | grep -Ei 'binder|ashmem|memfd|redroid|init:|selinux' | tail -n 100 || true
       - name: Stop disposable Android container

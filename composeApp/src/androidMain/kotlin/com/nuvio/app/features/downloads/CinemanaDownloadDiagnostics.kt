@@ -2,6 +2,7 @@ package com.nuvio.app.features.downloads
 
 import android.content.Context
 import android.util.AtomicFile
+import android.webkit.MimeTypeMap
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -37,8 +38,10 @@ internal object CinemanaDownloadDiagnostics {
                 val folder = documents.logFolder()
                 for (source in listOf(file, File(log, "cn-downloads.log"), File(log, "cn-downloads.previous.log"))) {
                     if (!source.isFile || source.length() !in 1L..(limit * 2L)) continue
+                    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(source.extension)
+                        ?: "application/octet-stream"
                     val target = documents.find(folder, source.name)?.uri
-                        ?: documents.createFile(folder, "text/plain", source.name)
+                        ?: documents.createFile(folder, mime, source.name)
                     checkNotNull(documents.resolver.openOutputStream(target, "wt")).use { output ->
                         source.inputStream().use { it.copyTo(output) }
                     }
