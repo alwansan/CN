@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجح البناء 47268569162 (الحزمة 15810792038) وفحص Android 47268569187. تابع اختبار نفس الحزمة 47269778685 لإنشاء Download/cn وحساب CNML والرجوع إلى .bak.",
+  "next_step": "الـAPK من 13d04fd مثبت على الهاتف. تحققنا من Download/cn وCNML v3 وaccount.bin.bak وسجل الإذن. تابع اختبار GitHub 47269778685 والتنزيل الحي من الهاتف.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -289,7 +289,18 @@
       "host_artifact": 15809089289,
       "artifact_id": 15810792038,
       "apk_sha256": "dcd80a2256fd0632bf4fb9768eeb3f9a81f2a827fc7e2f22590ce9b493ad66fe",
-      "runtime_run": 47269778685
+      "runtime_run": 47269778685,
+      "apk_certificate_sha256": "d857ec8710d2eb8dcee3ef1a0027ca7acd1dbdcced97995194ac4a48adf9c8b6",
+      "physical_phone": {
+        "apk_sha256_matches": true,
+        "all_files_granted": true,
+        "root_created": true,
+        "account_cnml_version": 3,
+        "previous_account_observed": true,
+        "log_storage_granted": true,
+        "new_zip_files": 0,
+        "new_mkv_files": 0
+      }
     }
   }
 }
