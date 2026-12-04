@@ -139,7 +139,7 @@ impl Pipeline {
         Self::open_at(root, false)
     }
 
-    #[cfg(any(test, feature = "android-jni"))]
+    #[cfg(feature = "android-jni")]
     pub(crate) fn open_shared(root: PathBuf) -> Result<Self, PipelineError> {
         Self::open_at(root, true)
     }
@@ -344,6 +344,16 @@ impl Pipeline {
         // Append to the name so that subtitle extensions stay unique.
         let stage = path.with_extension(format!("{}.part", path.extension().and_then(|x| x.to_str()).unwrap_or("media")));
         let checkpoint = stage.with_extension("validator");
+        if self.shared {
+            for file in [&stage, &checkpoint] {
+                match fs::symlink_metadata(file) {
+                    Ok(meta) if !meta.is_file() => return Err(PipelineError::InvalidPlan),
+                    Ok(_) => {}
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                    Err(error) => return Err(error.into()),
+                }
+            }
+        }
         let _permit = self.permit(task, cancel).await?;
         let lease = match self.begin(token, task, &stage, path, cancel)? {
             Next::Done(receipt) => return Ok(receipt),

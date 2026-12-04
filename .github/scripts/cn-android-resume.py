@@ -19,6 +19,8 @@ from urllib.parse import unquote, urlparse
 
 PACKAGE = "com.nuvio.cn"
 DATA = f"/data/user/0/{PACKAGE}"
+SHARED = "/sdcard/Download/cn"
+RECOVERY = f"{SHARED}/work/data/cnm_recovery/cn"
 SOURCE_TAG = '"cn-arm64-fixture"'
 MOVIE_NAME = "cn-arm64-fixture.mp4"
 
@@ -188,9 +190,9 @@ def launch():
     assert "Status: ok" in result, result
 
 
-def private_part_size():
+def shared_part_size():
     command = (
-        f"find {DATA}/files/Cinemana/work -name video.input.part -type f "
+        f"find {SHARED}/work -name video.mp4.part -type f "
         "-exec stat -c %s '{}' ';' 2>/dev/null; true"
     )
     out = shell(command)
@@ -204,12 +206,18 @@ def test_resume(server, directory):
     launch()
 
     before = wait_for("written video bytes before force stop", lambda: (
-        size if (size := private_part_size()) >= 512 * 1024 else None
+        size if (size := shared_part_size()) >= 512 * 1024 else None
     ))
     assert before < len(server.media)
+    subtitles = shell(f"find {SHARED}/work -name 'subtitle-*.srt' -type f")
+    assert len(subtitles.splitlines()) == 2, subtitles
+    assert not shell(f"find {DATA}/files/Cinemana/work -name 'video.input.part' 2>/dev/null || true")
+    print("Video partial and both subtitle files are in Download/cn/work", flush=True)
     shell(f"am force-stop {PACKAGE}")
+    capsule, = shell(f"find {RECOVERY} -maxdepth 1 -name '*.json' -type f").splitlines()
+    journal = json.loads(shell(f"cat {shlex.quote(capsule)}"))
     assert not shell(f"pidof {PACKAGE} || true"), "Force stop did not terminate the APK process"
-    retained = private_part_size()
+    retained = shared_part_size()
     assert before <= retained < len(server.media), (before, retained)
     print(f"Android force stop retained {retained} partial bytes", flush=True)
     launch()
@@ -222,8 +230,8 @@ def test_resume(server, directory):
     uri = item["localFileUri"]
     assert uri.startswith("file:"), uri
     file = shell(f"realpath {shlex.quote(unquote(urlparse(uri).path))}")
-    roots = (f"{DATA}/files/Cinemana", f"/data/data/{PACKAGE}/files/Cinemana")
-    assert any(pathlib.PurePosixPath(file).is_relative_to(root) for root in roots) and file.endswith(".mkv"), file
+    root = shell(f"realpath {SHARED}")
+    assert pathlib.PurePosixPath(file).is_relative_to(root) and file.endswith(".mkv"), file
     assert pathlib.PurePosixPath(file).parts[-3:-1] == ("Cinemana CI fixture", "Season 2 Cinemana CI fixture"), file
     output = directory / "result.mkv"
     adb("pull", file, str(output))
@@ -241,7 +249,12 @@ def test_resume(server, directory):
         f"and {subtitle['tags']['language']} subtitle '{subtitle['tags']['title']}'",
         flush=True,
     )
-    recover_mkv_checkpoint(server, directory, record, item, output)
+    wait_for("remove temporary video, subtitles and recovery only after the MKV receipt", lambda: (
+        not shell(f"test -d {shlex.quote(str(pathlib.PurePosixPath(subtitles.splitlines()[0]).parent))} && echo still")
+        and not shell(f"test -f {shlex.quote(capsule)} && echo still")
+    ))
+    print("CN committed the final shared MKV and cleaned its temporary MP4 and subtitles", flush=True)
+    recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal)
     adb("reverse", "--remove", f"tcp:{port}")
     return output
 
@@ -253,18 +266,17 @@ def completed(record):
     return item if item["status"] == "Completed" else None
 
 
-def recover_mkv_checkpoint(server, directory, record, item, output):
-    # Simulate the durable state after publication but before the native journal
-    # and Android acknowledge it. The MP4 source and temporary MKV are gone.
+def recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal):
+    # Recreate a process death after the rename and before the library receipt.
     shell(f"am force-stop {PACKAGE}")
-    root = f"{DATA}/files/Cinemana/work/data/cnm_recovery"
-    capsule, = shell(f"find {root} -maxdepth 1 -name '*.json' -type f").splitlines()
     capsule_arg = shlex.quote(capsule)
-    journal = json.loads(shell(f"cat {capsule_arg}"))
-    receipt = journal["mux"]["Done"]["receipt"]
-    assert receipt["sha256"] == hashlib.sha256(output.read_bytes()).hexdigest()
+    receipt = {"bytes": output.stat().st_size, "sha256": hashlib.sha256(output.read_bytes()).hexdigest()}
     journal["mux"] = {"Prepared": {"attempt": journal["next_attempt"] - 1, "receipt": receipt}}
-    write_private_json(directory, capsule, journal)
+    source = directory / "capsule.json"
+    source.write_text(json.dumps(journal))
+    adb("push", str(source), capsule)
+    index = hashlib.sha256(item["id"].encode()).hexdigest() + ".json"
+    shell(f"rm {SHARED}/work/data/cn_library/{index}")
     transfer = json.loads(shell(f"cat {record}"))
     transfer["item"].update(status="Downloading", localFileUri=None, downloadedBytes=0)
     write_private_json(directory, record, transfer)
@@ -273,8 +285,10 @@ def recover_mkv_checkpoint(server, directory, record, item, output):
     launch()
     recovered = wait_for("recovery adopts the existing MKV", lambda: completed(record))
     assert recovered["localFileUri"] == item["localFileUri"]
-    saved = json.loads(shell(f"cat {capsule_arg}"))
-    assert saved["mux"] == {"Done": {"receipt": receipt}}
+    wait_for("recovery commits the library receipt before cleanup", lambda: (
+        shell(f"test -s {SHARED}/work/data/cn_library/{index} && echo indexed")
+        and not shell(f"test -e {capsule_arg} && echo pending")
+    ))
     assert tuple(server.offsets) == requests_before, "Recovery needlessly downloaded the video again"
     print("Android ARM64 committed an interrupted MKV publication without re-downloading", flush=True)
 
@@ -409,23 +423,28 @@ def write_cp_fixture(directory, output, shared):
     adb("push", str(archive), f"{shared}/work/data/{archive.name}")
 
 
-def verify_shared_storage_restore(directory, output, apk, server):
-    shared = "/sdcard/Download/cn"
-    downloads = f"{DATA}/shared_prefs/nuvio_downloads.xml"
-    watch = f"{DATA}/shared_prefs/nuvio_watch_progress.xml"
+def open_downloads():
+    shell(f"am start -W -a android.intent.action.VIEW -d nuvio://downloads -p {PACKAGE}")
+
+
+def prepare_shared_storage(directory):
     shell(f"am force-stop {PACKAGE}")
     seed_local_profile(directory)
-    def open_downloads():
-        shell(f"am start -W -a android.intent.action.VIEW -d nuvio://downloads -p {PACKAGE}")
-
     open_downloads()
     open_storage_settings()
     print("CN's first-run button opened the app's Android all-files permission screen", flush=True)
     leave_storage_settings()
-    assert not shell(f"test -e {shared} && echo exists || true")
+    assert not shell(f"test -e {SHARED} && echo exists || true")
     print("Leaving the permission off did not create the Download/cn root", flush=True)
     grant_storage()
-    wait_for("publication of the private CN MKV and its receipt", lambda: shell(
+    wait_for("automatic shared work creation", lambda: shell(f"test -d {SHARED}/work && echo yes || true"))
+
+
+def verify_shared_storage_restore(directory, output, apk, server):
+    shared = SHARED
+    downloads = f"{DATA}/shared_prefs/nuvio_downloads.xml"
+    watch = f"{DATA}/shared_prefs/nuvio_watch_progress.xml"
+    wait_for("publication of the shared CN MKV and its receipt", lambda: shell(
         f"find {shared}/work/data/cn_library -name '*.json' 2>/dev/null || true",
     ))
     assert shell(f"test -d {shlex.quote(shared + '/Cinemana CI fixture/Season 2 Cinemana CI fixture')} && echo yes") == "yes"
@@ -503,6 +522,7 @@ def main():
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()
             try:
+                prepare_shared_storage(directory)
                 output = test_resume(server, directory)
                 verify_shared_storage_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)
             finally:
