@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-03",
   "timezone": "Asia/Baghdad",
-  "phase": "cp_shared_workspace_validation",
+  "phase": "cp_shared_workspace_verified_on_phone",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "الحزمة 15811897293 أثبتت كتابة الجزئي والترجمات في work والاستئناف وإنتاج MKV. سكربت التحقق توقف بعد الدمج بسبب تعارض متغير؛ صُحح في 3cc65f9 واختبار التنظيف والاستعادة يجري في 47274461053. الهاتف يحتاج تثبيت CN_ARM64_Work_d9a7455.apk يدويًا.",
+  "next_step": "تنزيل سينمانا حي نجح على هاتف المالك بالحزمة 15811897293. تأكد من نتيجة اختبار الاسترداد 47274896573؛ التحقق من الصورة الأصلية غير مشمول.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -134,19 +134,19 @@
     },
     "android_host_test_run": 47262848518,
     "android_verified_apk": {
-      "source_sha": "13d04fd05fc4a7e97c57cfb8bb88575a419cf652",
-      "run_id": 47268569162,
-      "job_id": 144825382037,
-      "artifact_id": 15810792038,
       "file": "CN_Cinemana_arm64.apk",
+      "status": "physical_live_download_pass",
+      "source_sha": "d9a745515d5053073d86c102ff1989083d41a2f3",
+      "run_id": 47271789631,
+      "artifact_id": 15811897293,
+      "job_id": 144836083653,
       "abi": "arm64-v8a",
-      "status": "success",
-      "apk_sha256": "dcd80a2256fd0632bf4fb9768eeb3f9a81f2a827fc7e2f22590ce9b493ad66fe",
-      "apk_certificate_sha256": "d857ec8710d2eb8dcee3ef1a0027ca7acd1dbdcced97995194ac4a48adf9c8b6",
+      "apk_sha256": "6c7bc2078c1abec0518010346db0e4bd65d62d381403451adfdae43b428fc191",
+      "apk_certificate_sha256": "54b7fc13681c2f27859b7714005da231e6cb04c8ed8bce25977f651187504bdd",
       "apk_signature_verified": true,
-      "artifact_zip_sha256": "35ce7d1167cccf8b65b23198647fa681ab7c1ba0838c8496ef2361c178f21401",
-      "artifact_zip_bytes": 67996379,
-      "artifact_expires_at": "2026-12-18T04:51:44Z"
+      "artifact_zip_bytes": 68011194,
+      "artifact_zip_sha256": "468a6fefd10c5b8ebddc12dfee1f26f7a56deae485a39af829bdd4edff2851dd",
+      "artifact_expires_at": "2026-12-18T05:23:59Z"
     },
     "android_runtime_smoke": {
       "source_run_id": 47207159700,
@@ -320,7 +320,7 @@
       "build_run": 47271789631,
       "rust_run": 47271789888,
       "host_run": 47271424417,
-      "state": "runtime_pending",
+      "state": "physical_live_download_pass",
       "device_probe": {
         "file_write": "ok",
         "file_fsync": "ok",
@@ -333,16 +333,33 @@
       "apk_sha256": "6c7bc2078c1abec0518010346db0e4bd65d62d381403451adfdae43b428fc191",
       "rust_status": "success",
       "host_status": "success",
-      "runtime_run": 47274461053,
+      "runtime_run": 47274896573,
       "initial_runtime_run": 47273732431,
       "initial_runtime_failure": "fixture permissions before profile seed",
       "apk_certificate_sha256": "54b7fc13681c2f27859b7714005da231e6cb04c8ed8bce25977f651187504bdd",
-      "physical_install": "user_confirmation_required",
+      "physical_install": "installed_sha256_matches",
       "partial_runtime_run": 47274038942,
       "partial_runtime_job": 144843401135,
       "verified_shared_mp4_and_subtitles": true,
       "resumed_at_bytes": 753664,
-      "verified_mkv_mux": true
+      "verified_mkv_mux": true,
+      "physical_phone": {
+        "architecture": "arm64-v8a",
+        "permission_granted": true,
+        "video_and_subtitle_observed_in_work": true,
+        "mux_observed_in_work": true,
+        "completed_mkv_bytes": 36759112,
+        "ebml_verified": true,
+        "receipt_sha256_verified": true,
+        "ffprobe": [
+          "h264",
+          "aac",
+          "subrip:ara"
+        ],
+        "temporary_media_remaining": 0,
+        "recovery_capsules_remaining": 0,
+        "account_cnml_version": 3
+      }
     }
   }
 }
