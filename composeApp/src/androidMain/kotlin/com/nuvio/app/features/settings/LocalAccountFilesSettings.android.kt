@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.nuvio.app.core.storage.CinemanaStorage
 import com.nuvio.app.core.storage.LocalProfileFiles
 import com.nuvio.app.core.storage.LocalProfileFolder
 import kotlinx.coroutines.Dispatchers
@@ -98,9 +99,20 @@ internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
                 enabled = !busy,
                 isTablet = isTablet,
                 onClick = {
-                    restoreFolder = false
-                    selectFolder.launch(null)
-                },
+                    if (CinemanaStorage.allowed(context)) {
+                        scope.launch {
+                            busy = true
+                            result = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    LocalProfileFolder.attach(context, CinemanaStorage.location, restore = false)
+                                }.fold({ Res.string.cn_profile_folder_saved }, { Res.string.cn_local_files_error })
+                            }
+                            busy = false
+                        }
+                    } else {
+                        restoreFolder = false
+                        selectFolder.launch(null)
+                    }                },
             )
             SettingsGroupDivider(isTablet = isTablet)
             SettingsNavigationRow(

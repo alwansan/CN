@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import com.nuvio.app.core.storage.CinemanaDocuments
+import com.nuvio.app.core.storage.CinemanaStorage
 import com.nuvio.app.core.storage.LocalProfileFolder
 import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
 import java.io.File
@@ -21,7 +22,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** Publishes complete Rust output to SAF; a receipt under work/data is the commit marker. */
+/** Publishes complete Rust output to shared storage; a receipt under work/data is the commit marker. */
 internal object CinemanaMediaLibrary {
     private const val PREFS = "cn_cinemana_media_folder"
     private const val ROOT = "tree_uri"
@@ -50,37 +51,49 @@ internal object CinemanaMediaLibrary {
         }.getOrNull()
     }
 
-    suspend fun select(context: Context, tree: Uri) = withContext(Dispatchers.IO) {
-        require(DocumentsContract.isTreeUri(tree))
+    suspend fun select(context: Context, location: Uri) = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
-        resolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        val direct = location == CinemanaStorage.location
+        if (direct) {
+            check(CinemanaStorage.allowed(context))
+        } else {
+            require(DocumentsContract.isTreeUri(location))
+            resolver.takePersistableUriPermission(location, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
         lock.withLock {
-            val storage = CinemanaDocuments(resolver, tree)
+            val storage = CinemanaDocuments(resolver, location)
             storage.folder(indexParts, create = true)
+            storage.folder(listOf("work", "data", "local-account"), create = true)
             storage.logFolder()
-            check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(ROOT, tree.toString()).commit())
+            if (!direct) {
+                check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(ROOT, location.toString()).commit())
+            }
             paths.clear()
         }
     }
 
     suspend fun restore(context: Context, profile: Int, verifyBytes: Boolean): List<DownloadItem> =
         withContext(Dispatchers.IO) {
-            val selected = storage(context) ?: return@withContext emptyList()
-            val folder = try {
-                selected.folder(indexParts, create = false)
-            } catch (_: IOException) {
-                return@withContext emptyList()
-            }
-            val entries = selected.children(folder).filter { it.name.matches(Regex("[a-f0-9]{64}\\.json")) }
             buildList {
-                for (entry in entries) {
-                    ensureActive()
-                    val indexed = read(selected, entry.uri, verifyBytes, profile) ?: continue
-                    if (entry.name != nameFor(indexed.record.item.id)) continue
-                    paths[indexed.uri.toString()] = indexed
-                    add(indexed.record.item.copy(localFileUri = indexed.uri.toString()))
+                for (root in listOfNotNull(location(context), grantedTree(context)).distinct()) {
+                    val selected = CinemanaDocuments(context.contentResolver, root)
+                    val entries = try {
+                        selected.children(selected.folder(indexParts, create = false))
+                    } catch (_: IOException) {
+                        continue
+                    } catch (_: SecurityException) {
+                        continue
+                    }
+                    for (entry in entries) {
+                        ensureActive()
+                        if (!entry.name.matches(Regex("[a-f0-9]{64}\\.json"))) continue
+                        val indexed = read(selected, entry.uri, verifyBytes, profile) ?: continue
+                        if (entry.name != nameFor(indexed.record.item.id)) continue
+                        paths[indexed.uri.toString()] = indexed
+                        add(indexed.record.item.copy(localFileUri = indexed.uri.toString()))
+                    }
                 }
-            }
+            }.distinctBy { it.id }
         }
 
     suspend fun previous(context: Context, item: DownloadItem): DownloadItem? = withContext(Dispatchers.IO) {
@@ -116,7 +129,7 @@ internal object CinemanaMediaLibrary {
                     return@withLock existing.uri.toString()
                 }
                 if (existing != null) throw IOException("Different media already uses this library entry")
-                DocumentsContract.deleteDocument(selected.resolver, reply.uri)
+                selected.delete(reply.uri)
             }
             val existing = selected.find(folder, name)
             val finalUri = if (existing != null) {
@@ -127,7 +140,7 @@ internal object CinemanaMediaLibrary {
             } else {
                 val stagingName = ".cn-${nameFor(item.id).removeSuffix(".json")}.part"
                 selected.find(folder, stagingName)?.let {
-                    DocumentsContract.deleteDocument(selected.resolver, it.uri)
+                    selected.delete(it.uri)
                 }
                 val staged = selected.createFile(folder, "application/octet-stream", stagingName)
                 try {
@@ -148,7 +161,7 @@ internal object CinemanaMediaLibrary {
                         throw IOException("Cinemana media copy did not match its proof")
                     }
                     if (selected.find(folder, name) != null) throw IOException("Cinemana output appeared during publication")
-                    val renamed = DocumentsContract.renameDocument(selected.resolver, staged, name)
+                    val renamed = selected.rename(staged, name)
                         ?: throw IOException("The selected provider cannot finalize Cinemana media")
                     val final = selected.find(folder, name)
                     if (final == null || final.uri != renamed || !matches(selected, renamed, output.receipt, verifyBytes = false)) {
@@ -156,7 +169,7 @@ internal object CinemanaMediaLibrary {
                     }
                     renamed
                 } catch (error: Exception) {
-                    runCatching { DocumentsContract.deleteDocument(selected.resolver, staged) }
+                    runCatching { selected.delete(staged) }
                     throw error
                 }
             }
@@ -182,7 +195,7 @@ internal object CinemanaMediaLibrary {
                 paths[finalUri.toString()] = saved
                 finalUri.toString()
             } catch (error: Exception) {
-                runCatching { DocumentsContract.deleteDocument(selected.resolver, entry) }
+                runCatching { selected.delete(entry) }
                 throw error
             }
         }
@@ -190,13 +203,15 @@ internal object CinemanaMediaLibrary {
 
     fun delete(context: Context, value: String): Boolean {
         val index = paths[value] ?: return false
-        val resolver = context.contentResolver
+        val root = if (index.uri.scheme == "file") CinemanaStorage.location
+            else grantedTree(context) ?: return false
+        val documents = CinemanaDocuments(context.contentResolver, root)
         return runCatching {
             // The record is the portable visibility boundary. Remove the video first so a
             // dead process cannot make a deleted download reappear at the next import.
-            if (!DocumentsContract.deleteDocument(resolver, index.uri)) return false
+            if (!documents.delete(index.uri)) return false
             paths.remove(value)
-            runCatching { DocumentsContract.deleteDocument(resolver, index.recordUri) }
+            runCatching { documents.delete(index.recordUri) }
             true
         }.getOrDefault(false)
     }
@@ -281,11 +296,13 @@ internal object CinemanaMediaLibrary {
         it.uri == tree && it.isReadPermission && it.isWritePermission
     }
 
-    fun grantedTree(context: Context): Uri? = tree(context)?.takeIf { granted(context, it) }
+    private fun grantedTree(context: Context): Uri? = tree(context)?.takeIf { granted(context, it) }
+
+    fun location(context: Context): Uri? = if (CinemanaStorage.allowed(context)) CinemanaStorage.location
+        else grantedTree(context)
 
     fun storage(context: Context): CinemanaDocuments? =
-        grantedTree(context)?.let { CinemanaDocuments(context.contentResolver, it) }
-
+        location(context)?.let { CinemanaDocuments(context.contentResolver, it) }
     private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
         val buffer = ByteArray(8192)
         val output = java.io.ByteArrayOutputStream()

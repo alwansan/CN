@@ -6,7 +6,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -18,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.storage.LocalProfileFolder
+import com.nuvio.app.core.storage.CinemanaStorage
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
@@ -52,16 +58,31 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal actual fun CinemanaDownloadControls() {
+    val context = LocalContext.current.applicationContext
+    val direct = remember(context) { CinemanaStorage.supportsDirectAccess(context) }
+    var directAllowed by remember { mutableStateOf(CinemanaStorage.allowed(context)) }
+    val requestStorage = rememberCinemanaStorageRequest()
     val chooseFolder = rememberCinemanaFolderPicker()
     val limits by CinemanaDownloadLimits.values.collectAsStateWithLifecycle()
     SettingsSection(title = stringResource(Res.string.cn_download_controls), isTablet = false) {
         SettingsGroup(isTablet = false) {
-            SettingsNavigationRow(
-                title = stringResource(Res.string.cn_download_pick_folder),
-                description = stringResource(Res.string.cn_download_pick_folder_description),
-                isTablet = false,
-                onClick = { chooseFolder {} },
-            )
+            if (direct) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.cn_storage_allow),
+                    description = stringResource(Res.string.cn_storage_message),
+                    isTablet = false,
+                    onClick = { requestStorage { directAllowed = true } },
+                )
+            }
+            if (!directAllowed) {
+                if (direct) SettingsGroupDivider(isTablet = false)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.cn_download_pick_folder),
+                    description = stringResource(Res.string.cn_download_pick_folder_description),
+                    isTablet = false,
+                    onClick = { chooseFolder {} },
+                )
+            }
             if (!AndroidRustTransfer.available) return@SettingsGroup
             SettingsGroupDivider(isTablet = false)
             SettingsChipRow(
@@ -98,10 +119,78 @@ internal actual fun CinemanaDownloadControls() {
 @Composable
 internal actual fun rememberCinemanaDownloadAccess(): ((() -> Unit) -> Unit)? {
     val context = LocalContext.current.applicationContext
-    val pickFolder = rememberCinemanaFolderPicker()
+    val requestStorage = rememberCinemanaStorageRequest()
     return { onGranted ->
-        if (CinemanaMediaLibrary.storage(context) != null) onGranted() else pickFolder(onGranted)
+        if (CinemanaMediaLibrary.storage(context) != null) onGranted() else requestStorage(onGranted)
     }
+}
+
+/** Android 11+ grants the full APK access in Settings, like P11.1; other builds use a folder grant. */
+@Composable
+private fun rememberCinemanaStorageRequest(): (() -> Unit) -> Unit {
+    val context = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    val direct = remember(context) { CinemanaStorage.supportsDirectAccess(context) }
+    val pending = remember { mutableStateOf<(() -> Unit)?>(null) }
+    val pickFolder = rememberCinemanaFolderPicker()
+    val failed = stringResource(Res.string.cn_download_folder_unavailable)
+    fun prepare() {
+        val onGranted = pending.value ?: return
+        if (!CinemanaStorage.allowed(context)) {
+            pending.value = null
+            return
+        }
+        scope.launch {
+            try {
+                prepareCinemanaStorage(context, CinemanaStorage.location, onGranted)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                NuvioToastController.show(failed)
+            } finally {
+                pending.value = null
+            }
+        }
+    }
+    val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { prepare() }
+    val legacy = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { prepare() }
+    return request@{ onGranted ->
+        if (!direct) {
+            pickFolder(onGranted)
+            return@request
+        }
+        if (pending.value != null) return@request
+        pending.value = onGranted
+        if (CinemanaStorage.allowed(context)) {
+            prepare()
+        } else {
+            try {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    try {
+                        settings.launch(Intent(
+                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            Uri.fromParts("package", context.packageName, null),
+                        ))
+                    } catch (_: ActivityNotFoundException) {
+                        settings.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                    }
+                } else {
+                    legacy.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
+                }
+            } catch (_: ActivityNotFoundException) {
+                pending.value = null
+                pickFolder(onGranted)
+            }
+        }
+    }
+}
+
+private suspend fun prepareCinemanaStorage(context: android.content.Context, location: Uri, onGranted: () -> Unit) {
+    CinemanaMediaLibrary.select(context, location)
+    CinemanaDownloadDiagnostics.record(context, "storage_granted")
+    LocalProfileFolder.enableForDownloads(context, location)
+    onGranted()
+    // Folder refresh can hash large files. The user action need not wait for it.
+    DownloadsPlatformDownloader.refreshCinemanaLibrary(context, verifyBytes = true, importCp = true)
 }
 
 @Composable
@@ -118,13 +207,10 @@ private fun rememberCinemanaFolderPicker(): (() -> Unit) -> Unit {
         } else {
             scope.launch {
                 try {
-                    CinemanaMediaLibrary.select(context, uri)
-                    CinemanaDownloadDiagnostics.record(context, "storage_granted")
-                    LocalProfileFolder.enableForDownloads(context, uri)
-                    NuvioToastController.show(selected)
-                    onGranted?.invoke()
-                    // Folder refresh can hash large files. The user action need not wait for it.
-                    DownloadsPlatformDownloader.refreshCinemanaLibrary(context, verifyBytes = true, importCp = true)
+                    prepareCinemanaStorage(context, uri) {
+                        NuvioToastController.show(selected)
+                        onGranted?.invoke()
+                    }
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     NuvioToastController.show(failed)
@@ -147,20 +233,22 @@ private fun rememberCinemanaFolderPicker(): (() -> Unit) -> Unit {
     }
 }
 
-/** Optional first-run prompt for the CP storage layout, using Android's scoped folder access. */
+/** Optional first-run request; a skipped request can be retried when downloading. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CinemanaStoragePrompt() {
     val context = LocalContext.current.applicationContext
     val preferences = remember(context) { context.getSharedPreferences("cn_storage_prompt", 0) }
+    val direct = remember(context) { CinemanaStorage.supportsDirectAccess(context) }
+    val key = if (direct) "direct_access_intro_done" else "shown"
     var open by remember { mutableStateOf(false) }
-    val chooseFolder = rememberCinemanaFolderPicker()
+    val requestStorage = rememberCinemanaStorageRequest()
     LaunchedEffect(context) {
-        open = !preferences.getBoolean("shown", false)
+        open = !CinemanaStorage.allowed(context) && !preferences.getBoolean(key, false)
     }
     if (!open) return
     fun close() {
-        preferences.edit().putBoolean("shown", true).apply()
+        preferences.edit().putBoolean(key, true).apply()
         open = false
     }
     NuvioModalBottomSheet(
@@ -172,13 +260,12 @@ internal fun CinemanaStoragePrompt() {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(Res.string.cn_storage_title))
-            Text(stringResource(Res.string.cn_storage_message))
+            Text(stringResource(if (direct) Res.string.cn_storage_message else Res.string.cn_download_pick_folder_description))
             NuvioPrimaryButton(
                 text = stringResource(Res.string.cn_storage_allow),
                 onClick = {
                     close()
-                    chooseFolder {}
-                },
+                    requestStorage {}                },
             )
             TextButton(onClick = ::close) { Text(stringResource(Res.string.cn_storage_later)) }
         }

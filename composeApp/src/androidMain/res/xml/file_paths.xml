@@ -9,4 +9,6 @@
     <files-path
         name="nuvio_downloads"
         path="downloads/" />
-</paths>
+    <external-path
+        name="cinemana_downloads"
+        path="Cinemana/" /></paths>

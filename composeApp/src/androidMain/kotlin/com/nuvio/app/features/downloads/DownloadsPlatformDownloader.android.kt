@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.core.storage.LocalProfileFolder
+import com.nuvio.app.core.storage.CinemanaStorage
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,13 +39,16 @@ internal actual object DownloadsPlatformDownloader {
         val profiles by ProfileRepository.state.collectAsStateWithLifecycle()
         val profile = profiles.activeProfile?.profileIndex ?: return
         LaunchedEffect(profile, verifyBytes) {
-            val tree = CinemanaMediaLibrary.grantedTree(context) ?: return@LaunchedEffect
+            val location = CinemanaMediaLibrary.location(context) ?: return@LaunchedEffect
             withContext(Dispatchers.IO) {
-                runCatching { LocalProfileFolder.enableForDownloads(context, tree) }
+                runCatching {
+                    if (location == CinemanaStorage.location) CinemanaMediaLibrary.select(context, location)
+                    LocalProfileFolder.enableForDownloads(context, location)
+                }
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                 CinemanaDownloadDiagnostics.record(context, "storage_available")
             }
-            refreshCinemanaLibrary(context, verifyBytes = verifyBytes, importCp = verifyBytes)
+            refreshCinemanaLibrary(context, verifyBytes = verifyBytes, importCp = verifyBytes || location == CinemanaStorage.location)
         }
     }
 
@@ -125,9 +129,10 @@ internal actual object DownloadsPlatformDownloader {
 
     actual fun removeFile(localFileUri: String?): Boolean {
         if (localFileUri.isNullOrBlank()) return false
-        if (localFileUri.startsWith("content://")) {
-            val context = appContext ?: return false
-            if (DownloadsRepository.uiState.value.items.any { it.id.startsWith("cp-") && it.localFileUri == localFileUri }) {
+        val sharedFile = localFileUri.toLocalFileOrNull()?.toPath()
+            ?.startsWith(CinemanaStorage.root.toPath()) == true
+        val context = appContext
+        if (context != null && (localFileUri.startsWith("content://") || sharedFile)) {            if (DownloadsRepository.uiState.value.items.any { it.id.startsWith("cp-") && it.localFileUri == localFileUri }) {
                 return CinemanaCpImport.hide(context, localFileUri)
             }
             val profile = ProfileRepository.activeProfileId

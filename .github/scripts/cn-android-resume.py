@@ -332,39 +332,28 @@ def tap_node(*labels, seconds=40):
     shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
 
 
-def folder_picker_has_focus():
+def settings_has_focus():
     focused = shell("dumpsys window | grep mCurrentFocus || true")
-    return "documentsui" in focused.lower()
+    return "com.android.settings" in focused.lower()
 
 
-def skip_storage_prompt():
-    nodes = list(hierarchy().iter("node"))
-    if any(node.get("text") == "Continue without permission" for node in nodes):
-        assert any(node.get("text") == "Allow storage access" for node in nodes)
-        print("CN offered scoped storage access at launch", flush=True)
-        tap_node("Continue without permission")
+def open_storage_settings():
+    tap_node("Allow storage access")
+    wait_for("Android app file access settings", settings_has_focus, 20)
 
 
-def open_folder_picker():
-    skip_storage_prompt()
-    tap_node("Choose Cinemana folder")
-    wait_for("DocumentsUI window", folder_picker_has_focus, 20)
-
-
-def cancel_folder_picker():
-    open_folder_picker()
+def leave_storage_settings():
     shell("input keyevent BACK")
-    wait_for("CN after dismissing the folder picker", lambda: not folder_picker_has_focus(), 20)
+    wait_for("CN after leaving storage settings", lambda: not settings_has_focus(), 20)
 
 
-def pick_cinemana_folder(folder_name):
-    open_folder_picker()
-    # The picker may remember the last folder after a reinstall.
-    if not any(node.get("text") == folder_name for node in hierarchy().iter("node")):
-        tap_node("Documents")
-    tap_node(folder_name)
-    tap_node("Use this folder", "USE THIS FOLDER")
-    tap_node("Allow", "ALLOW")
+def grant_storage():
+    open_storage_settings()
+    tap_node("Allow access to manage all files", "Allow access to all files")
+    wait_for("all-files grant for CN", lambda: "allow" in shell(
+        f"cmd appops get {PACKAGE} MANAGE_EXTERNAL_STORAGE",
+    ))
+    leave_storage_settings()
 
 
 def write_cp_fixture(directory, output, shared):
@@ -420,26 +409,22 @@ def write_cp_fixture(directory, output, shared):
     adb("push", str(archive), f"{shared}/work/data/{archive.name}")
 
 
-def verify_saf_restore(directory, output, apk, server):
-    folder_name = "Cinemana"
-    shared = f"/sdcard/Documents/{folder_name}"
+def verify_shared_storage_restore(directory, output, apk, server):
+    shared = "/sdcard/Cinemana"
     downloads = f"{DATA}/shared_prefs/nuvio_downloads.xml"
     watch = f"{DATA}/shared_prefs/nuvio_watch_progress.xml"
     shell(f"am force-stop {PACKAGE}")
     seed_local_profile(directory)
-    shell(f"mkdir -p {shared}")
-    write_cp_fixture(directory, output, shared)
-
     def open_downloads():
         shell(f"am start -W -a android.intent.action.VIEW -d nuvio://downloads -p {PACKAGE}")
 
     open_downloads()
-    tap_node("Continue without permission")
-    print("CN showed the first-run storage prompt", flush=True)
-    cancel_folder_picker()
-    assert not shell(f"find {shared} -name cn_library")
-    print("Canceling the Android folder picker left the share unmodified", flush=True)
-    pick_cinemana_folder(folder_name)
+    open_storage_settings()
+    print("CN's first-run button opened the app's Android all-files permission screen", flush=True)
+    leave_storage_settings()
+    assert not shell(f"test -e {shared} && echo exists || true")
+    print("Leaving the permission off did not create the Cinemana root", flush=True)
+    grant_storage()
     wait_for("publication of the private CN MKV and its receipt", lambda: shell(
         f"find {shared}/work/data/cn_library -name '*.json' 2>/dev/null || true",
     ))
@@ -451,6 +436,7 @@ def verify_saf_restore(directory, output, apk, server):
     wait_for("automatic local account backup", lambda: shell(
         f"find {shared}/work/data/local-account -name 'cn-profile-*.zip' 2>/dev/null || true",
     ))
+    write_cp_fixture(directory, output, shared)
 
     assert "Success" in adb("uninstall", PACKAGE)
     assert not shell(f"test -d {DATA} && echo exists || true"), "Private app data survived uninstall"
@@ -458,23 +444,23 @@ def verify_saf_restore(directory, output, apk, server):
     seed_local_profile(directory)
     open_downloads()
     assert "android-arm64-resume-fixture" not in shell(f"cat {downloads} 2>/dev/null || true")
-    pick_cinemana_folder(folder_name)
+    grant_storage()
 
     def downloads_with(identity):
         payload = shell(f"cat {downloads} 2>/dev/null || true")
         return payload if identity in payload else None
 
     wait_for("portable CN download after reinstall", lambda: downloads_with("android-arm64-resume-fixture"))
-    print("Reinstalled APK restored the CN media record with the new SAF grant", flush=True)
+    print("Reinstalled APK restored the CN media record with the new all-files grant", flush=True)
     restored = wait_for("CP download from the previous valid archive", lambda: downloads_with("alwan.cinemana:800101"))
     assert "alwan.cinemana:800102" not in restored, "CP file without a proof was imported"
-    assert "content://" in restored, "Restored downloads did not retain a SAF URI"
+    assert "file:///storage/emulated/" in restored, "Restored downloads did not use the shared filesystem"
     wait_for("watch progress attached to the verified CP episode", lambda: shell(
         f"grep -l 'alwan.cinemana:800101' {watch} 2>/dev/null || true",
     ))
     payload = shell(f"cat {watch}")
     assert "46000" in payload and "alwan.cinemana:800102" not in payload
-    print("Reinstall and a new SAF grant restored CN media, verified CP media and 46000ms of watch progress", flush=True)
+    print("Reinstall and a new permission restored CN media, verified CP media and 46000ms of watch progress", flush=True)
 
     # A failed request must produce a diagnostic even with no MKV to publish.
     shell(f"am force-stop {PACKAGE}")
@@ -505,8 +491,7 @@ def main():
             worker.start()
             try:
                 output = test_resume(server, directory)
-                verify_saf_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)
-            finally:
+                verify_shared_storage_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)            finally:
                 server.shutdown()
                 worker.join()
 

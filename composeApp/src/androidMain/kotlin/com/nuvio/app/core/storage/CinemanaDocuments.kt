@@ -4,11 +4,14 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import java.io.File
 import java.io.IOException
 
-/** Resolve logical paths with the selected document tree, never through guessed Android paths. */
+/** Resolve Cinemana paths in the shared root or a previously granted document tree. */
 internal class CinemanaDocuments(val resolver: ContentResolver, private val tree: Uri) {
     data class Child(val uri: Uri, val name: String, val mime: String)
+
+    private val direct = tree == CinemanaStorage.location
 
     fun folder(parts: List<String>, create: Boolean): Uri =
         parts.fold(mediaRoot(create)) { parent, part -> directory(parent, part, create) }
@@ -16,16 +19,24 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
     fun logFolder(): Uri = folder(listOf("work", "log"), create = true)
 
     private fun mediaRoot(create: Boolean): Uri {
+        if (direct) {
+            val root = CinemanaStorage.root
+            if (root.absoluteFile != root.canonicalFile) throw IOException("Cinemana root is redirected")
+            if (create && !root.isDirectory) root.mkdir()
+            if (!root.isDirectory) throw IOException("Cinemana folder does not exist")
+            return tree
+        }
         val root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val selectedName = name(root) ?: throw IOException("Cannot read the selected folder")
         if (selectedName.equals("AlwanCinema", ignoreCase = true)) {
             throw IOException("Select Cinemana or its parent instead")
         }
-        return if (selectedName == ROOT_NAME) root else directory(root, ROOT_NAME, create)
+        return if (selectedName == CinemanaStorage.ROOT_NAME) root else directory(root, CinemanaStorage.ROOT_NAME, create)
     }
 
     fun find(folder: Uri, name: String): Child? {
         require(validComponent(name))
+        if (direct) return File(localFile(folder), name).takeIf(File::exists)?.let(::child)
         val matches = children(folder).filter { it.name == name }
         if (matches.size > 1) throw IOException("Ambiguous Cinemana document")
         return matches.firstOrNull()
@@ -33,6 +44,11 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
 
     fun createFile(folder: Uri, mime: String, name: String): Uri {
         require(validComponent(name))
+        if (direct) {
+            val file = localFile(Uri.fromFile(File(localFile(folder), name)))
+            if (!file.createNewFile()) throw IOException("Cinemana file already exists")
+            return Uri.fromFile(file)
+        }
         val child = DocumentsContract.createDocument(resolver, folder, mime, name)
             ?: throw IOException("Could not create Cinemana document")
         try {
@@ -45,6 +61,8 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
     }
 
     fun children(directory: Uri): List<Child> {
+        if (direct) return localFile(directory).listFiles()?.mapNotNull(::child)
+            ?: throw IOException("Unable to read Cinemana folder")
         val contents = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(directory))
         val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
         return resolver.query(contents, columns, null, null, null)?.use { cursor ->
@@ -55,6 +73,32 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
                 }
             }
         } ?: throw IOException("Unable to read Cinemana folder")
+    }
+
+    fun delete(uri: Uri): Boolean = if (direct) localFile(uri).delete()
+        else DocumentsContract.deleteDocument(resolver, uri)
+
+    fun rename(uri: Uri, name: String): Uri? {
+        require(validComponent(name))
+        if (!direct) return DocumentsContract.renameDocument(resolver, uri, name)
+        val from = localFile(uri)
+        val to = localFile(Uri.fromFile(File(from.parentFile, name)))
+        if (to.exists()) return null
+        return Uri.fromFile(to).takeIf { from.renameTo(to) }
+    }
+
+    private fun child(file: File): Child? {
+        if (file.canonicalFile != file.absoluteFile) return null
+        return Child(Uri.fromFile(file), file.name, if (file.isDirectory) Document.MIME_TYPE_DIR else "")
+    }
+
+    private fun localFile(uri: Uri): File {
+        val file = File(checkNotNull(uri.path)).absoluteFile
+        val root = CinemanaStorage.root.absoluteFile
+        if (uri.scheme != "file" || !file.toPath().startsWith(root.toPath()) || file.canonicalFile != file) {
+            throw IOException("Path is outside Cinemana")
+        }
+        return file
     }
 
     private fun name(uri: Uri): String? =
@@ -68,6 +112,11 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
             return child.uri
         }
         if (!create) throw IOException("Cinemana folder does not exist")
+        if (direct) {
+            val result = localFile(Uri.fromFile(File(localFile(parent), name)))
+            if (!result.mkdir() && !result.isDirectory) throw IOException("Could not create Cinemana folder")
+            return Uri.fromFile(result)
+        }
         val result = DocumentsContract.createDocument(resolver, parent, Document.MIME_TYPE_DIR, name)
             ?: throw IOException("Could not create Cinemana folder")
         if (name(result) != name) throw IOException("Document provider changed the folder name")
@@ -75,8 +124,6 @@ internal class CinemanaDocuments(val resolver: ContentResolver, private val tree
     }
 
     companion object {
-        private const val ROOT_NAME = "Cinemana"
-
         fun validComponent(value: String): Boolean = value.isNotBlank() && value != "." && value != ".." &&
             !value.any { it == '/' || it == '\\' || it.isISOControl() }
     }
