@@ -13,13 +13,14 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import java.io.OutputStream
-import java.util.zip.ZipEntry
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
 import org.xmlpull.v1.XmlPullParser
 
-/** Portable local profile files. SAF keeps access limited to the file the user picks. */
+/** Local account serialization. Older ZIP files are accepted only for migration. */
 internal object LocalProfileFiles {
     val preferenceNames = setOf(
         "alwan_layout", "episode_shuffle", "nuvio_auth", "nuvio_avatar_cache",
@@ -41,7 +42,7 @@ internal object LocalProfileFiles {
     @Synchronized
     fun needsStartupImport(context: Context): Boolean {
         if (startupChecked) return false
-        val exists = pending(context).baseFile.exists()
+        val exists = pending(context).baseFile.exists() || legacyPending(context).baseFile.exists()
         if (!exists) startupChecked = true
         return exists
     }
@@ -50,8 +51,12 @@ internal object LocalProfileFiles {
     fun applyPending(context: Context) {
         if (startupChecked) return
         val archive = pending(context)
-        val entries = archive.openRead().use(::readArchive)
-        entries[CP_AVATAR_ENTRY]?.let { bytes ->
+        val account = if (archive.baseFile.exists()) archive.openRead().use(CpLocalAccount::read)
+            else legacyPending(context).openRead().use { CpLocalAccount("حسابي").withPreferences(readLegacyArchive(it)) }
+        val entries = preferenceEntries(account)
+        val base = account.withPreferences(emptyMap())
+        writeAtomic(cpData(context), base.encode())
+        account.avatar.takeIf { it.isNotEmpty() }?.let { bytes ->
             val file = AtomicFile(cpAvatarFile(context))
             val output = file.startWrite()
             try {
@@ -77,81 +82,133 @@ internal object LocalProfileFiles {
             check(editor.commit()) { "Unable to save local profile data" }
         }
         archive.delete()
+        legacyPending(context).delete()
         startupChecked = true
     }
 
     fun export(context: Context, uri: Uri) {
-        val directory = File(context.applicationInfo.dataDir, "shared_prefs")
-        val entries = preferenceNames.mapNotNull { name ->
-            val source = File(directory, "$name.xml")
-            if (!source.isFile) null else {
-                require(source.length() <= maxEntryBytes)
-                name to source.readBytes()
-            }
-        }.toMap().toMutableMap()
-        val avatar = cpAvatarFile(context)
-        if (avatar.isFile && avatar.length() in 1..CpLocalAccount.MAX_AVATAR_BYTES.toLong()) {
-            entries[CP_AVATAR_ENTRY] = avatar.readBytes()
-        }
-        require(entries.keys.any { it != CP_AVATAR_ENTRY } && entries.values.sumOf { it.size } <= maxArchiveBytes)
-        requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use {
-            writeArchive(it, entries)
-        }
+        val payload = snapshot(context).encode()
+        checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(payload) }
     }
 
     fun verify(context: Context, uri: Uri) {
-        requireNotNull(context.contentResolver.openInputStream(uri)).use(::readArchive)
+        preferenceEntries(readImport(context, uri))
     }
 
-    @Synchronized
-    fun stageImport(context: Context, uri: Uri) {
-        val entries = requireNotNull(context.contentResolver.openInputStream(uri)).use(::readArchive)
-        stage(context, entries)
+    fun snapshot(context: Context, existing: CpLocalAccount? = null): CpLocalAccount {
+        val base = runCatching { cpData(context).openRead().use(CpLocalAccount::read) }.getOrNull()
+            ?: existing ?: CpLocalAccount("حسابي")
+        val entries = linkedMapOf<String, ByteArray>()
+        for (name in preferenceNames) {
+            val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE).all
+            val selected = if (name == "nuvio_auth") prefs.filterKeys { it == "anonymous_user_id" } else prefs
+            if (selected.isNotEmpty()) entries[name] = preferencesXml(selected)
+        }
+        require(entries.containsKey("nuvio_profile_cache")) { "Local profile is not initialized" }
+        require(entries.values.all { it.size <= maxEntryBytes })
+        val profile = activeProfile(context)
+        val name = profile?.name?.trim()?.filterNot(Char::isISOControl)?.take(80)?.ifBlank { base.name } ?: base.name
+        val avatar = cpAvatarFile(context).takeIf { it.isFile && it.length() in 1..CpLocalAccount.MAX_AVATAR_BYTES.toLong() }
+            ?.readBytes()?.takeIf(CpLocalAccount::isJpeg) ?: base.avatar
+        return base.copy(name = name, avatar = avatar).withPreferences(entries)
     }
+
+    private fun activeProfile(context: Context): NuvioProfile? = runCatching {
+        val prefs = context.getSharedPreferences("nuvio_profile_cache", Context.MODE_PRIVATE)
+        val payload = Json.parseToJsonElement(checkNotNull(prefs.getString("profile_payload", null))).jsonObject
+        val activeIndex = payload["activeProfileIndex"]?.jsonPrimitive?.intOrNull
+        val json = Json { ignoreUnknownKeys = true }
+        val profiles = payload["profiles"]?.jsonArray.orEmpty()
+            .map { json.decodeFromJsonElement(NuvioProfile.serializer(), it) }
+        profiles.firstOrNull { it.profileIndex == activeIndex } ?: profiles.firstOrNull()
+    }.getOrNull()
+
+    @Synchronized
+    fun stageImport(context: Context, uri: Uri) = stageCpAccount(context, readImport(context, uri))
 
     @Synchronized
     fun stageCpAccount(context: Context, account: CpLocalAccount) {
-        val userId = UUID.randomUUID().toString()
-        val profile = NuvioProfile(
-            id = userId, userId = userId, name = account.name,
-            avatarId = CP_AVATAR_ID.takeIf { account.avatar.isNotEmpty() },
-        )
-        val payload = buildJsonObject {
-            put("userId", userId)
-            put("activeProfileIndex", 1)
-            put("hasEverSelectedProfile", true)
-            put("rememberLastProfileEnabled", true)
-            putJsonArray("profiles") { add(Json.encodeToJsonElement(NuvioProfile.serializer(), profile)) }
+        var entries = preferenceEntries(account)
+        if (entries.isEmpty()) {
+            val userId = UUID.randomUUID().toString()
+            val profile = NuvioProfile(
+                id = userId, userId = userId, name = account.name,
+                avatarId = CP_AVATAR_ID.takeIf { account.avatar.isNotEmpty() },
+            )
+            val payload = buildJsonObject {
+                put("userId", userId)
+                put("activeProfileIndex", 1)
+                put("hasEverSelectedProfile", true)
+                put("rememberLastProfileEnabled", true)
+                putJsonArray("profiles") { add(Json.encodeToJsonElement(NuvioProfile.serializer(), profile)) }
+            }
+            entries = mapOf(
+                "nuvio_auth" to preference("anonymous_user_id", userId),
+                "nuvio_profile_cache" to preference("profile_payload", payload.toString()),
+            ) + CpAccountProjection.preferences(account, ::preference)
         }
-        val entries = mutableMapOf(
-            "nuvio_auth" to preference("anonymous_user_id", userId),
-            "nuvio_profile_cache" to preference("profile_payload", payload.toString()),
-        )
-        if (account.avatar.isNotEmpty()) entries[CP_AVATAR_ENTRY] = account.avatar
-        stage(context, entries)
+        writeAtomic(pending(context), account.withPreferences(entries).encode())
     }
 
-    private fun preference(key: String, value: String): ByteArray {
+    internal fun preferenceEntries(account: CpLocalAccount): Map<String, ByteArray> =
+        account.preferences().filterKeys { it in preferenceNames }.onEach { (name, bytes) ->
+            require(bytes.size <= maxEntryBytes)
+            readPreferences(name, bytes)
+        }
+
+    private fun preference(key: String, value: String): ByteArray = preferencesXml(mapOf(key to value))
+
+    private fun preferencesXml(values: Map<String, Any?>): ByteArray {
         val bytes = ByteArrayOutputStream()
         Xml.newSerializer().apply {
             setOutput(bytes, "UTF-8")
             startDocument("UTF-8", true)
             startTag(null, "map")
-            startTag(null, "string")
-            attribute(null, "name", key)
-            text(value)
-            endTag(null, "string")
+            for ((key, value) in values.toSortedMap()) {
+                val tag = when (value) {
+                    is String -> "string"
+                    is Int -> "int"
+                    is Long -> "long"
+                    is Float -> "float"
+                    is Boolean -> "boolean"
+                    is Set<*> -> "set"
+                    else -> continue
+                }
+                startTag(null, tag)
+                attribute(null, "name", key)
+                when (value) {
+                    is String -> text(value)
+                    is Set<*> -> value.filterIsInstance<String>().sorted().forEach {
+                        startTag(null, "string")
+                        text(it)
+                        endTag(null, "string")
+                    }
+                    else -> attribute(null, "value", value.toString())
+                }
+                endTag(null, tag)
+            }
             endTag(null, "map")
             endDocument()
         }
         return bytes.toByteArray()
     }
 
-    private fun stage(context: Context, entries: Map<String, ByteArray>) {
-        val file = pending(context)
+    private fun readImport(context: Context, uri: Uri): CpLocalAccount =
+        checkNotNull(context.contentResolver.openInputStream(uri)).buffered().use { input ->
+            input.mark(4)
+            val legacy = input.read() == 'P'.code && input.read() == 'K'.code
+            input.reset()
+            if (legacy) {
+                val entries = readLegacyArchive(input).toMutableMap()
+                val avatar = entries.remove(CP_AVATAR_ENTRY) ?: byteArrayOf()
+                CpLocalAccount("حسابي", avatar).withPreferences(entries)
+            } else CpLocalAccount.read(input)
+        }
+
+    private fun writeAtomic(file: AtomicFile, bytes: ByteArray) {
         val output = file.startWrite()
         try {
-            writeArchive(output, entries)
+            output.write(bytes)
             file.finishWrite(output)
         } catch (error: Exception) {
             file.failWrite(output)
@@ -159,9 +216,11 @@ internal object LocalProfileFiles {
         }
     }
 
-    private fun pending(context: Context) = AtomicFile(File(context.filesDir, "cn-profile-import.zip"))
+    private fun pending(context: Context) = AtomicFile(File(context.filesDir, "cn-profile-import.bin"))
+    private fun legacyPending(context: Context) = AtomicFile(File(context.filesDir, "cn-profile-import.zip"))
+    private fun cpData(context: Context) = AtomicFile(File(context.filesDir, "cn-local-account-data.bin"))
 
-    private fun readArchive(input: InputStream): Map<String, ByteArray> {
+    private fun readLegacyArchive(input: InputStream): Map<String, ByteArray> {
         val entries = linkedMapOf<String, ByteArray>()
         val buffer = ByteArray(8192)
         var total = 0
@@ -230,19 +289,5 @@ internal object LocalProfileFiles {
             if (name != "nuvio_auth" || key == "anonymous_user_id") put(key, value)
         }
         require(parser.name == "map")
-    }
-
-    private fun writeArchive(output: OutputStream, entries: Map<String, ByteArray>) {
-        // The caller owns the stream, including the AtomicFile commit on import.
-        val wrapper = object : java.io.FilterOutputStream(output) {
-            override fun close() = flush()
-        }
-        ZipOutputStream(wrapper).use { zip ->
-            entries.forEach { (name, bytes) ->
-                zip.putNextEntry(ZipEntry(if (name == CP_AVATAR_ENTRY) name else "shared_prefs/$name.xml"))
-                zip.write(bytes)
-                zip.closeEntry()
-            }
-        }
     }
 }
