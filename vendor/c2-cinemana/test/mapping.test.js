@@ -43,6 +43,11 @@ test('legacy translations fill missing valid languages without duplicating moder
   const list=subtitles(row,opts);
   assert.deepEqual(list.map(sub=>[sub.cinemana.language,sub.cinemana.extension]),[['ara','srt'],['und','ass'],['eng','srt'],['eng','srt']]);
   assert.equal(list[1].url,'https://subs.example/special.ass?signature=abc');
+  const signed=video(2,'2',{
+    translations:[{id:8,name:'special',type:'sp',extention:'ass',file:'https://subs.example/episode/special.ass?signature=abc'}],
+    spTranslationFile:'special.ass',
+  });
+  assert.deepEqual(subtitles(signed,opts).map(sub=>sub.url),['https://subs.example/episode/special.ass?signature=abc']);
   assert.equal(subtitles(row,{...opts,hideVtt:false}).filter(sub=>sub.cinemana.extension==='vtt').length,1);
   const onlyLegacy=video(2,'1',{
     arTranslationFilePath:'https://subs.example/episode/arabic.srt',

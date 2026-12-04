@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.AddonResource
 import com.nuvio.app.features.addons.ManagedAddon
@@ -133,19 +134,27 @@ internal fun addonSubtitleRequests(
     }
 }
 
+private val cinemanaSubtitleLog = Logger.withTag("CinemanaSubtitles")
+
 internal suspend fun loadAddonSubtitles(
     requests: List<SubtitleAddonRequest>,
     onLoaded: (SubtitleAddonRequest, List<AddonSubtitle>) -> Unit = { _, _ -> },
 ): List<AddonSubtitle> = supervisorScope {
     requests.map { request ->
         async {
+            val builtin = request.url.startsWith("https://cinemana.internal/")
             val subtitles = try {
-                val builtin = request.url.startsWith("https://cinemana.internal/")
-                withTimeoutOrNull(if (builtin) 20_000L else 10_000L) {
+                val result = withTimeoutOrNull(if (builtin) 20_000L else 10_000L) {
                     parseAddonSubtitles(fetchAddonResponseText(request.url), request)
-                }.orEmpty()
+                }
+                if (builtin) {
+                    if (result == null) cinemanaSubtitleLog.w { "Embedded lookup timed out" }
+                    else cinemanaSubtitleLog.d { "Embedded lookup returned ${result.size} tracks" }
+                }
+                result.orEmpty()
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
+                if (builtin) cinemanaSubtitleLog.w { "Embedded lookup failed: ${error::class.simpleName}" }
                 emptyList()
             }
             currentCoroutineContext().ensureActive()

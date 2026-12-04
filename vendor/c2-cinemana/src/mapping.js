@@ -108,7 +108,11 @@ export function subtitles(row, opts) {
     const codes = {ar:'ara',en:'eng',tr:'tur',fr:'fra',es:'spa',de:'deu',fa:'fas',ko:'kor',ja:'jpn',ru:'rus',hi:'hin',it:'ita',pt:'por',zh:'zho',ur:'urd',id:'ind',vi:'vie',th:'tha',ms:'msa',uk:'ukr'};
     const inferred = subtitleLanguage(label);
     const language = codes[languageCode] || codes[native] || (/^[a-z]{3}$/.test(languageCode) ? languageCode : inferred);
-    const fileKey = [url,language,extension].join('\0');
+    // Only deduplicate the fallback. A CDN signature changes the URL but
+    // the legacy sibling is still the same file, often with no signature.
+    let pathname = parsed.pathname;
+    try { pathname = decodeURI(pathname); } catch {}
+    const fileKey = [parsed.origin,pathname,language,extension].join('\0');
     if (legacy.includes(sub) && files.has(fileKey)) return [];
     files.add(fileKey);
     const digest = createHash('sha256').update([text(row.nb),text(sub.id),text(sub.type),text(sub.extention),rawLabel || label,text(sub.id)?parsed.origin+parsed.pathname:url].join('\0')).digest('hex').slice(0,20);
