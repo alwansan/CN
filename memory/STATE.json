@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق من بناء ARM64 رقم 47262848571، ثم شغّل اختبار Android على رقم الحزمة نفسه. اختبر على الهاتف شاشة السماح الخاصة بـCN وإنشاء /sdcard/Cinemana والتنزيل الحي، بعد مقارنة شهادة APK قبل أي تحديث.",
+  "next_step": "تحقق من Android ARM64 رقم 47264813167. شهادة الحزمة المثبّتة على الهاتف مختلفة عن البناء الجديد، فلا تحذفها. اختبار الهاتف يحتاج تحديثًا بتوقيعها نفسه أو موافقة على حزمة اختبار مستقلة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -130,7 +130,7 @@
     "android_latest": {
       "source_sha": "bdabd8925ee09aedc3e864473e1a6a42766cfc3f",
       "run_id": 47262848571,
-      "status": "pending"
+      "status": "success"
     },
     "android_host_test_run": 47256710941,
     "android_verified_apk": {
@@ -254,7 +254,14 @@
       "host_run": 47262848518,
       "shared_root": "/sdcard/Cinemana",
       "physical_phone_settings": "com.android.settings/.Settings$AppManageExternalStorageActivity",
-      "status": "pending"
+      "status": "runtime_pending",
+      "artifact_id": 15808052353,
+      "host_artifact": 15806623908,
+      "apk_sha256": "c8c443d88dbc5d6662923ab5985be16418f43fa8a0e3c073872cb279e4d0ce0d",
+      "apk_certificate_sha256": "1ed2d786055d2029ca10d213170b4f94f774db4d3f101cc152cbad2173141c0d",
+      "physical_installed_certificate_sha256": "d58ba3a98134ae1d6cbfa0f6e4c852f8ed302df8628f83f049cd2d68d481a891",
+      "physical_upgrade": "blocked_mismatched_signatures",
+      "runtime_run": 47264813167
     }
   }
 }
