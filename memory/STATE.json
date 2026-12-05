@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "التحقق من التنزيل المتوازي المرتب وفصل عمال MKV واختبار شريطي السحب، ثم تسليم APK ARM64.",
+  "next_step": "نجحت 91 حالة Android وبناء ARM64. اختبار التوازي الحقيقي واستقلال MKV على Android 15 جارٍ.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -836,6 +836,13 @@
     "android_build_run": 47572248725,
     "rust_run": 47572248726,
     "local_rust_tests": 29,
-    "local_rust_clippy": "success"
+    "local_rust_clippy": "success",
+    "rust_conclusion": "success",
+    "android_host_tests": 91,
+    "android_host_conclusion": "success",
+    "android_build_conclusion": "success",
+    "artifact_url": "https://github.com/alwansan/CN/actions/runs/47572248725/artifacts/15953889997",
+    "android_runtime_run": 47573339962,
+    "observed_installed_source": "a5696a697554938e5577b8c807ccebd8e91975f7"
   }
 }
