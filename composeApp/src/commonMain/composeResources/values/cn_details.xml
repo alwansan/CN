@@ -12,6 +12,8 @@
     <string name="cn_details_layout_enabled">Use Cinemana layout</string>
     <string name="cn_details_hero_metadata">Show rating and information above actions</string>
     <string name="cn_details_poster_preview">Tap artwork to enlarge the poster</string>
+    <string name="cn_details_season_presentation">Update details for the selected season</string>
+    <string name="cn_details_season_presentation_description">Show the artwork and information for the season you select in Cinemana.</string>
     <string name="cn_details_action_size">Action buttons size</string>
     <string name="cn_details_text_size">Details text size</string>
     <string name="cn_details_title_size">Work title size</string>

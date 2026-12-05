@@ -124,6 +124,8 @@ fun DetailSeriesContent(
     onEpisodeLongPress: ((MetaVideo) -> Unit)? = null,
     onSeasonLongPress: ((Int) -> Unit)? = null,
     onEpisodeDownload: ((MetaVideo) -> Unit)? = null,
+    selectedSeasonNumber: Int? = null,
+    onSeasonSelect: ((Int) -> Unit)? = null,
 ) {
     val hasVideos = meta.videos.isNotEmpty()
     if (meta.type != "series" && !hasVideos) return
@@ -180,7 +182,7 @@ fun DetailSeriesContent(
         ?.takeIf { it in groupedEpisodes }
         ?: seasons.first()
     var selectedSeasonOverride by rememberSaveable(meta.id) { mutableStateOf<Int?>(null) }
-    val currentSeason = selectedSeasonOverride
+    val currentSeason = (selectedSeasonNumber ?: selectedSeasonOverride)
         ?.takeIf { it in groupedEpisodes }
         ?: defaultSeason
 
@@ -199,7 +201,10 @@ fun DetailSeriesContent(
                 currentSeason = currentSeason,
                 sizing = sizing,
                 horizontalScrollPadding = horizontalScrollPadding,
-                onSelect = { selectedSeasonOverride = it },
+                onSelect = {
+                    selectedSeasonOverride = it
+                    onSeasonSelect?.invoke(it)
+                },
                 onLongPress = onSeasonLongPress,
             )
 

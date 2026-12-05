@@ -8,6 +8,7 @@ data class CinemanaDetailsOptions(
     val similarEnabled: Boolean = true,
     val layoutEnabled: Boolean = true,
     val posterPreviewEnabled: Boolean = true,
+    val seasonDetailsEnabled: Boolean = true,
     val showHeroMetadata: Boolean = false,
     val actionPercent: Int = 100,
     val contentFontPercent: Int = 100,

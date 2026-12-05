@@ -12,6 +12,8 @@
     <string name="cn_details_layout_enabled">استخدام تخطيط سينمانا</string>
     <string name="cn_details_hero_metadata">إظهار التقييم والمعلومات فوق الأزرار</string>
     <string name="cn_details_poster_preview">تكبير الملصق عند الضغط على الصورة</string>
+    <string name="cn_details_season_presentation">عرض تفاصيل الموسم المحدد</string>
+    <string name="cn_details_season_presentation_description">يتبدّل الغلاف والمعلومات حسب الموسم الذي تختاره في سينمانا.</string>
     <string name="cn_details_action_size">حجم أزرار الإجراءات</string>
     <string name="cn_details_text_size">حجم خط التفاصيل</string>
     <string name="cn_details_title_size">حجم خط عنوان العمل</string>

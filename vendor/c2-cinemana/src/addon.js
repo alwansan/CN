@@ -69,6 +69,12 @@ export class CinemanaAddon {
     }
     const detail=await this.detail(native);
     assert(mediaType(detail)===type,'IDENTITY','Cinemana media type mismatch',502);
+    if (resource === 'season-details' && type === 'series') {
+      const root = text(detail.rootSeries);
+      const season = text(detail.season);
+      assert(/^\d+$/.test(season) && Number.isSafeInteger(Number(season)), 'IDENTITY', 'Invalid Cinemana season', 502);
+      return {meta:meta(detail, [], opts), season:Number(season), seriesId:encodeId(root && root !== '0' ? root : native)};
+    }
     if(resource==='meta') {
       let rootDetail=detail;
       if(type==='series' && /^[1-9][0-9]*$/.test(text(detail.rootSeries)) && text(detail.rootSeries)!==native) {

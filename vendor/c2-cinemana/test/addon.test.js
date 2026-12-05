@@ -64,6 +64,26 @@ test('opening an episode catalog card resolves its verified series root and corr
   const addon=new CinemanaAddon(api,config);const {meta}=await addon.handle('meta','series','alwan.cinemana:201',{},opts);
   assert.equal(meta.id,'alwan.cinemana:201');assert.equal(meta.cinemana.nativeId,'200');assert.equal(meta.behaviorHints.defaultVideoId,'alwan.cinemana:201');assert(api.calls.some(c=>c.resource==='episodes'&&c.id==='200'));
 });
+test('season artwork is inline and lazy season details retain the series and episode identities',async t=>{
+  const config = await fixture(t), api = new FakeApi();
+  const first = video(200,'2',{rootSeries:'0',season:'1',episodeNummer:'1',year:'2022'});
+  const second = video(210,'2',{
+    rootSeries:'200',season:'2',episodeNummer:'1',year:'2025',ar_content:'وصف الموسم الثاني',
+    imgObjUrl:'https://media.example/season-2.jpg', actorsInfo:[{nb:'31',name:'Season 2 actor'}],
+  });
+  api.details = async id => id === '210' ? second : first;
+  api.episodeRows = [second, first, video(999,'2',{rootSeries:'777',season:'2',episodeNummer:'1'})];
+  const addon = new CinemanaAddon(api, config);
+  const {meta} = await addon.handle('meta','series','alwan.cinemana:200',{},opts);
+  assert.equal(meta.cinemanaSeasonPreviews[2].background, 'https://media.example/season-2.jpg');
+  assert.equal(meta.cinemanaSeasonPreviews[2].episodeId, 'alwan.cinemana:210');
+  assert.equal(meta.cinemanaSeasonPreviews[2].releaseInfo, '2025');
+  const season = await addon.handle('season-details','series','alwan.cinemana:210',{},opts);
+  assert.equal(season.seriesId,'alwan.cinemana:200');
+  assert.equal(season.season,2);
+  assert.deepEqual(season.meta.cast,['Season 2 actor']);
+  assert.deepEqual(season.meta.videos,[]);
+});
 test('subtitle hash requests require the exact owned videoID and never match unrelated titles',async t=>{
   const config=await fixture(t),api=new FakeApi();api.details=async id=>video(id,'1',{translations:[{id:1,name:'Arabic',file:'https://subs.example/ar.srt'}]});const addon=new CinemanaAddon(api,config);
   assert.deepEqual(await addon.handle('subtitles','movie','hash123',{},opts),{subtitles:[]});

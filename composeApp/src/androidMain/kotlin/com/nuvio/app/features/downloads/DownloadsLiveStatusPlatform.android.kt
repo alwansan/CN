@@ -34,6 +34,7 @@ internal actual object DownloadsLiveStatusPlatform {
     private const val CHANNEL = "downloads_live_status"
     private const val ACTIVE = 841101
     private const val COMPLETED = 841102
+    private const val BATTERY = 841103
     private const val MAX_LINES = 5
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val refreshes = Channel<Unit>(Channel.CONFLATED)
@@ -55,7 +56,7 @@ internal actual object DownloadsLiveStatusPlatform {
             val manager = app.getSystemService(NotificationManager::class.java)
             if (Build.VERSION.SDK_INT >= 26) {
                 manager.activeNotifications.filter { notification ->
-                    notification.notification.channelId == CHANNEL && notification.id !in listOf(ACTIVE, COMPLETED)
+                    notification.notification.channelId == CHANNEL && notification.id !in listOf(ACTIVE, COMPLETED, BATTERY)
                 }.forEach { manager.cancel(it.id) }
             }
             for (ignored in refreshes) {
@@ -100,6 +101,28 @@ internal actual object DownloadsLiveStatusPlatform {
 
     internal fun refresh() {
         refreshes.trySend(Unit)
+    }
+
+    internal fun requireBatterySettings(context: Context) {
+        initialize(context)
+        if (!canPostNotifications()) return
+        ensureChannel(context)
+        val intent = CinemanaDownloadPower.settings(context)
+        val target = if (intent.resolveActivity(context.packageManager) != null) intent else CinemanaDownloadPower.appDetails(context)
+        val open = PendingIntent.getActivity(context, BATTERY, target, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val text = context.getString(R.string.cn_notice_battery_message)
+        val alert = base(context, context.getString(R.string.cn_notice_battery_title), text)
+            .setContentIntent(open)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .build()
+        runCatching {
+            context.getSystemService(NotificationManager::class.java).notify(BATTERY, alert)
+        }
+    }
+
+    internal fun clearBatteryReminder(context: Context) {
+        context.getSystemService(NotificationManager::class.java).cancel(BATTERY)
     }
 
     actual suspend fun requestDownloadPermission() = requestPermission()

@@ -61,6 +61,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -200,6 +201,7 @@ import com.nuvio.app.features.watching.application.WatchingState
 import com.kmpalette.rememberDominantColorState
 import com.kmpalette.extensions.painter.rememberPainterDominantColorState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
@@ -237,7 +239,7 @@ fun MetaDetailsScreen(
         shuffleWasInactive = !active
     }
     val uiState by MetaDetailsRepository.uiState.collectAsStateWithLifecycle()
-    val displayedMeta = uiState.meta?.takeIf { it.type == type && it.id == id }
+    val baseMeta = uiState.meta?.takeIf { it.type == type && it.id == id }
         ?: MetaDetailsRepository.peek(type, id)
     val storedDetailsSettings by remember {
         MetaScreenSettingsRepository.ensureLoaded()
@@ -248,6 +250,35 @@ fun MetaDetailsScreen(
         storedDetailsSettings.forDetails(isCinemanaDetails)
     }
     val cinemanaOptions = metaScreenSettingsUiState.cinemana
+    var selectedCinemanaSeason by rememberSaveable(type, id) { mutableStateOf<Int?>(null) }
+    val seasonDetails = remember(type, id) { mutableStateMapOf<Int, MetaDetails>() }
+    val defaultSeasonNumber = remember(baseMeta) {
+        baseMeta?.let { series ->
+            series.videos.firstOrNull { it.id == series.defaultVideoId }?.season
+                ?: series.cinemanaSeasonPreviews.keys.minByOrNull(::seasonSortKey)
+        }
+    }
+    val seasonNumber = selectedCinemanaSeason ?: defaultSeasonNumber
+    val seasonPreview = if (isCinemanaDetails && cinemanaOptions.seasonDetailsEnabled) {
+        seasonNumber?.let { baseMeta?.cinemanaSeasonPreviews?.get(it) }
+    } else null
+    val seasonSeriesId = baseMeta?.let { it.cinemanaSeriesId ?: it.id }
+    LaunchedEffect(seasonSeriesId, seasonNumber, seasonPreview?.episodeId) {
+        val seriesId = seasonSeriesId ?: return@LaunchedEffect
+        val season = seasonNumber ?: return@LaunchedEffect
+        val episodeId = seasonPreview?.episodeId ?: return@LaunchedEffect
+        if (episodeId == seriesId || seasonDetails.containsKey(season)) return@LaunchedEffect
+        try {
+            loadCinemanaSeasonDetails(seriesId, season, episodeId)?.let { seasonDetails[season] = it }
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            // The season list already supplies the artwork and overview.
+        }
+    }
+    val loadedSeason = seasonNumber?.let(seasonDetails::get)
+    val displayedMeta = remember(baseMeta, seasonPreview, loadedSeason) {
+        baseMeta?.withCinemanaSeason(seasonPreview, loadedSeason)
+    }
     val useCinemanaLayout = cinemanaOptions.layoutEnabled
     val posterPreviewAvailable = isCinemanaDetails && cinemanaOptions.posterPreviewEnabled
     val previewImage = if (posterPreviewAvailable) {
@@ -740,6 +771,7 @@ fun MetaDetailsScreen(
                 val downloadEpisode: ((MetaVideo) -> Unit)? = if (downloadableEpisodes.isNotEmpty()) {
                     { episode ->
                         if (episode.supportsCinemanaDownload()) {
+                            episode.season?.let { selectedCinemanaSeason = it }
                             downloadAccess?.invoke {
                                 selectedDownloadEpisodeId = episode.id
                                 showDownloadSheet = true
@@ -776,9 +808,15 @@ fun MetaDetailsScreen(
                 val defaultEpisodeListSeason = seriesAction?.seasonNumber
                     ?.takeIf { it in episodeListGroupedEpisodes }
                     ?: episodeListSeasons.firstOrNull()
-                val currentEpisodeListSeason = selectedEpisodeListSeason
+                val currentEpisodeListSeason = (selectedCinemanaSeason ?: selectedEpisodeListSeason)
                     ?.takeIf { it in episodeListGroupedEpisodes }
                     ?: defaultEpisodeListSeason
+                LaunchedEffect(meta.id, seriesAction?.seasonNumber) {
+                    val preferred = seriesAction?.seasonNumber
+                    if (isCinemanaDetails && selectedCinemanaSeason == null &&
+                        preferred != null && preferred in meta.cinemanaSeasonPreviews
+                    ) selectedCinemanaSeason = preferred
+                }
                 val hasProductionSection = remember(meta) {
                     meta.productionCompanies.isNotEmpty() || meta.networks.isNotEmpty()
                 }
@@ -985,6 +1023,7 @@ fun MetaDetailsScreen(
                         }
                     }
                 val onEpisodePlayClick: (MetaVideo) -> Unit = { video ->
+                    if (isCinemanaDetails) video.season?.let { selectedCinemanaSeason = it }
                     val season = video.season
                     val episode = video.episode
                     val playbackVideoId = buildPlaybackVideoId(
@@ -1408,8 +1447,11 @@ fun MetaDetailsScreen(
                                         episodeImdbRatings = episodeImdbRatings,
                                         episodeListGroupedEpisodes = episodeListGroupedEpisodes,
                                         episodeListSeasons = episodeListSeasons,
-                                        episodeListCurrentSeason = currentEpisodeListSeason,
-                                        onEpisodeListSeasonSelect = { selectedEpisodeListSeason = it },
+                                        episodeListCurrentSeason = currentEpisodeListSeason ?: selectedCinemanaSeason,
+                                        onEpisodeListSeasonSelect = { season ->
+                                            if (isCinemanaDetails) selectedCinemanaSeason = season
+                                            else selectedEpisodeListSeason = season
+                                        },
                                         onRetryComments = {
                                             detailsScope.launch {
                                                 isCommentsLoading = true
@@ -2236,6 +2278,8 @@ private fun LazyListScope.configuredMetaSectionItems(
                     showManualPlayOption = showManualPlayOption,
                     preferredEpisodeSeasonNumber = preferredEpisodeSeasonNumber,
                     preferredEpisodeNumber = preferredEpisodeNumber,
+                    selectedSeason = episodeListCurrentSeason.takeIf { isCinemanaDetails },
+                    onSeasonSelect = onEpisodeListSeasonSelect.takeIf { isCinemanaDetails },
                     hasProductionSection = hasProductionSection,
                     hasTrailersSection = hasTrailersSection,
                     hasEpisodes = hasEpisodes,
@@ -2525,6 +2569,8 @@ private fun ConfiguredMetaSections(
     showManualPlayOption: Boolean,
     preferredEpisodeSeasonNumber: Int?,
     preferredEpisodeNumber: Int?,
+    selectedSeason: Int?,
+    onSeasonSelect: ((Int) -> Unit)?,
     hasProductionSection: Boolean,
     hasTrailersSection: Boolean,
     hasEpisodes: Boolean,
@@ -2671,6 +2717,8 @@ private fun ConfiguredMetaSections(
                             onEpisodeLongPress = onEpisodeLongPress,
                             onEpisodeDownload = onEpisodeDownload,
                             onSeasonLongPress = onSeasonLongPress,
+                            selectedSeasonNumber = selectedSeason,
+                            onSeasonSelect = onSeasonSelect,
                         )
                     }
                 }

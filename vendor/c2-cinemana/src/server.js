@@ -58,7 +58,7 @@ export function createServer(config, {addon,log=()=>{}}={}) {
       if(pathname==='/native/home.json') {resource='home';send(200,await addon.home.load(opts));return;}
       const native=/^\/native\/(index|details|episodes|transcodes|comments|staff)(?:\/([^/]+))?\.json$/.exec(pathname);
       if(native) {resource='native';send(200,await addon.native(native[1],native[2]?decodeURIComponent(native[2]):undefined,opts));return;}
-      const match=/^\/(catalog|meta|stream|subtitles|related|person|qualities|download-sources)\/(movie|series|mixed|person)\/([^/]+)(?:\/([^/]+))?\.json$/.exec(pathname);
+      const match=/^\/(catalog|meta|stream|subtitles|related|person|qualities|download-sources|season-details)\/(movie|series|mixed|person)\/([^/]+)(?:\/([^/]+))?\.json$/.exec(pathname);
       assert(match,'ROUTE','Unknown endpoint',404);resource=match[1];type=match[2];
       const id=decodeURIComponent(match[3]),extra=parseExtra(match[4],url.search);
       assert(resource==='catalog'||resource==='subtitles'||Object.keys(extra).length===0,'EXTRAS','Extras unsupported for this resource');

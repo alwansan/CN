@@ -9,3 +9,6 @@ internal expect fun CinemanaDownloadControls()
 // after Android grants the tree (or immediately when a grant is still valid).
 @Composable
 internal expect fun rememberCinemanaDownloadAccess(): ((() -> Unit) -> Unit)?
+
+@Composable
+internal expect fun rememberCinemanaPowerAccess(): ((() -> Unit) -> Unit)?

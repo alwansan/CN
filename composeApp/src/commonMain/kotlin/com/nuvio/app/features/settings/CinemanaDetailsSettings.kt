@@ -51,6 +51,14 @@ internal fun CinemanaDetailsLayoutSettings(options: CinemanaDetailsOptions, isTa
             isTablet = isTablet,
             onCheckedChange = { update(options.copy(posterPreviewEnabled = it)) },
         )
+        SettingsGroupDivider(isTablet = isTablet)
+        SettingsSwitchRow(
+            title = stringResource(Res.string.cn_details_season_presentation),
+            description = stringResource(Res.string.cn_details_season_presentation_description),
+            checked = options.seasonDetailsEnabled,
+            isTablet = isTablet,
+            onCheckedChange = { update(options.copy(seasonDetailsEnabled = it)) },
+        )
         DetailsSizeSlider(Res.string.cn_details_title_size, options.titleFontPercent, 50..175, options.layoutEnabled) {
             update(options.copy(titleFontPercent = it))
         }

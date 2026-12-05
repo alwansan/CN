@@ -54,6 +54,12 @@
     <string name="cn_download_batch_save_failed">تعذّر حفظ دفعة التنزيل. حاول مرة أخرى.</string>
     <string name="cn_download_batch_waiting">فُحصت %1$d من %2$d. بانتظار إعادة محاولة الروابط المتبقية.</string>
     <string name="cn_download_network_auto">إدارة الإنترنت الذكية</string>
+    <string name="cn_download_network_share">أولوية سرعة التنزيل</string>
+    <string name="cn_download_network_share_description">النسبة المستهدفة من سرعة الاتصال المقدّرة لكل التنزيلات مجتمعة، مع ترك سرعة للتشغيل والتصفح عند الحاجة.</string>
+    <string name="cn_download_network_share_value">%1$d٪</string>
+    <string name="cn_download_battery_title">السماح بالتنزيل في الخلفية</string>
+    <string name="cn_download_battery_message">من إعدادات بطارية Android، اختر «لا توجد قيود» لتطبيق Nuvio قبل بدء تنزيلات سينمانا أو استئنافها.</string>
+    <string name="cn_download_battery_open">فتح إعدادات البطارية</string>
     <string name="cn_download_network_auto_description">يوازن فحص الروابط وتنزيل الفيديو مع التصفح والتشغيل. عند انتهاء بقية العمليات، يمكن للتنزيل استخدام كامل السرعة المتاحة.</string>
     <string name="cn_download_network_video_rate">السرعة الإجمالية لتنزيل الفيديو</string>
     <string name="cn_download_network_video_rate_description">تشترك جميع فيديوهات سينمانا التي يجري تنزيلها في هذا الحد.</string>

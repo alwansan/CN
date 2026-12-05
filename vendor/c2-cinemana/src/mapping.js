@@ -84,6 +84,7 @@ export function meta(row, episodes, opts) {
   if (youtube && /^[A-Za-z0-9_-]{11}$/.test(youtube)) result.trailers = [{source:youtube,type:'Trailer'}];
   result.cinemana = { ...row, nativeId:text(row.nb) }; // Lossless source fields, including cast images, skips, and all translation variants.
   if (result.type==='series') {
+    result.cinemanaSeriesId = result.id;
     const seen = new Set(); const rejected = [];
     result.videos = array(episodes).flatMap(episode => {
       const root = text(episode.rootSeries), id = text(episode.nb);
@@ -98,6 +99,19 @@ export function meta(row, episodes, opts) {
         cinemana:{...episode,releaseDateUnknown:!released,releaseDateTimezone:released?'UTC assumed for timezone-less API values':undefined},
       })];
     }).sort((a,b)=>a.season-b.season || a.episode-b.episode);
+    const seasonPreviews = {};
+    for (const video of result.videos) {
+      if (Object.hasOwn(seasonPreviews, video.season)) continue;
+      const representative = video.id === result.id ? row : video.cinemana;
+      const art = httpUrl(representative.imgObjUrl);
+      const presentation = preview({...representative, kind:'2'}, opts);
+      seasonPreviews[video.season] = compact({
+        episodeId:video.id, background:art, poster:presentation?.poster,
+        description:presentation?.description, releaseInfo:presentation?.releaseInfo,
+        runtime:presentation?.runtime, imdbRating:presentation?.imdbRating,
+      });
+    }
+    result.cinemanaSeasonPreviews = seasonPreviews;
     result.cinemana.rejectedEpisodeIds = rejected;
     result.cinemana.nativeEpisodes = episodes;
   }

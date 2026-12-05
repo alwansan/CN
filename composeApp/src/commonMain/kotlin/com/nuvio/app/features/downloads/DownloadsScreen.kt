@@ -66,6 +66,11 @@ fun DownloadsScreen(
     var selectedShowId by rememberSaveable(initialShowId) { mutableStateOf(initialShowId) }
     var downloadPendingDeletionId by rememberSaveable { mutableStateOf<String?>(null) }
     val openDownloadsDirectoryFailedText = stringResource(Res.string.downloads_open_directory_failed)
+    val requestPower = rememberCinemanaPowerAccess()
+    val resumeDownload: (DownloadItem) -> Unit = { item ->
+        val resume = { DownloadsRepository.resumeDownload(item.id) }
+        if (item.isCinemanaTransfer && requestPower != null) requestPower(resume) else resume()
+    }
 
     val completedEpisodes = remember(uiState.items) {
         uiState.completedItems
@@ -144,6 +149,7 @@ fun DownloadsScreen(
                     onNavigateToShow?.invoke(showId, title) ?: run { selectedShowId = showId }
                 },
                 onDeleteDownload = { downloadPendingDeletionId = it },
+                onResumeDownload = resumeDownload,
             )
         } else {
             downloadsShowContent(
@@ -151,6 +157,7 @@ fun DownloadsScreen(
                 episodes = completedEpisodes,
                 onOpenDownload = onOpenDownload,
                 onDeleteDownload = { downloadPendingDeletionId = it },
+                onResumeDownload = resumeDownload,
             )
         }
     }
@@ -178,6 +185,7 @@ private fun LazyListScope.downloadsRootContent(
     onOpenDownload: (DownloadItem) -> Unit,
     onOpenShow: (showId: String, title: String) -> Unit,
     onDeleteDownload: (String) -> Unit,
+    onResumeDownload: (DownloadItem) -> Unit,
 ) {
     val activeItems = uiState.activeItems
     val completedMovies = uiState.completedItems.filterNot(DownloadItem::isEpisode)
@@ -203,8 +211,8 @@ private fun LazyListScope.downloadsRootContent(
                 item = item,
                 onOpen = { onOpenDownload(item) },
                 onPause = { DownloadsRepository.pauseDownload(item.id) },
-                onResume = { DownloadsRepository.resumeDownload(item.id) },
-                onRetry = { DownloadsRepository.retryDownload(item.id) },
+                onResume = { onResumeDownload(item) },
+                onRetry = { onResumeDownload(item) },
                 onDelete = { onDeleteDownload(item.id) },
             )
         }
@@ -222,8 +230,8 @@ private fun LazyListScope.downloadsRootContent(
                 item = item,
                 onOpen = { onOpenDownload(item) },
                 onPause = { DownloadsRepository.pauseDownload(item.id) },
-                onResume = { DownloadsRepository.resumeDownload(item.id) },
-                onRetry = { DownloadsRepository.retryDownload(item.id) },
+                onResume = { onResumeDownload(item) },
+                onRetry = { onResumeDownload(item) },
                 onDelete = { onDeleteDownload(item.id) },
             )
         }
@@ -302,6 +310,7 @@ private fun LazyListScope.downloadsShowContent(
     episodes: List<DownloadItem>,
     onOpenDownload: (DownloadItem) -> Unit,
     onDeleteDownload: (String) -> Unit,
+    onResumeDownload: (DownloadItem) -> Unit,
 ) {
     val showEpisodes = episodes
         .filter { it.parentMetaId == showId }
@@ -355,8 +364,8 @@ private fun LazyListScope.downloadsShowContent(
                 item = item,
                 onOpen = { onOpenDownload(item) },
                 onPause = { DownloadsRepository.pauseDownload(item.id) },
-                onResume = { DownloadsRepository.resumeDownload(item.id) },
-                onRetry = { DownloadsRepository.retryDownload(item.id) },
+                onResume = { onResumeDownload(item) },
+                onRetry = { onResumeDownload(item) },
                 onDelete = { onDeleteDownload(item.id) },
             )
         }

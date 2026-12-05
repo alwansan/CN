@@ -66,6 +66,11 @@ import nuvio.composeapp.generated.resources.cn_download_network_no_limit
 import nuvio.composeapp.generated.resources.cn_download_network_mib_rate
 import nuvio.composeapp.generated.resources.cn_download_network_metadata_limit
 import nuvio.composeapp.generated.resources.cn_download_network_metadata_limit_description
+import nuvio.composeapp.generated.resources.cn_download_network_share
+import nuvio.composeapp.generated.resources.cn_download_network_share_description
+import nuvio.composeapp.generated.resources.cn_download_network_share_value
+import nuvio.composeapp.generated.resources.cn_download_battery_title
+import nuvio.composeapp.generated.resources.cn_download_battery_message
 import nuvio.composeapp.generated.resources.cn_download_order_batch
 import nuvio.composeapp.generated.resources.cn_download_order_batch_description
 
@@ -77,8 +82,18 @@ internal actual fun CinemanaDownloadControls() {
     val requestStorage = rememberCinemanaStorageRequest()
     val chooseFolder = rememberCinemanaFolderPicker()
     val limits by CinemanaDownloadLimits.values.collectAsStateWithLifecycle()
+    val requestPower = rememberCinemanaPowerAccess()
     SettingsSection(title = stringResource(Res.string.cn_download_controls), isTablet = false) {
         SettingsGroup(isTablet = false) {
+            if (requestPower != null && !CinemanaDownloadPower.allowed(context)) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.cn_download_battery_title),
+                    description = stringResource(Res.string.cn_download_battery_message),
+                    isTablet = false,
+                    onClick = { requestPower {} },
+                )
+                SettingsGroupDivider(isTablet = false)
+            }
             if (direct) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.cn_storage_allow),
@@ -113,7 +128,22 @@ internal actual fun CinemanaDownloadControls() {
                 isTablet = false,
                 onCheckedChange = { CinemanaDownloadLimits.update(automatic = it) },
             )
-            if (!limits.automatic) {
+            if (limits.automatic) {
+                SettingsGroupDivider(isTablet = false)
+                SettingsChipRow(
+                    title = stringResource(Res.string.cn_download_network_share),
+                    description = stringResource(Res.string.cn_download_network_share_description),
+                    isTablet = false,
+                ) {
+                    for (percent in 100 downTo 25 step 5) {
+                        FilterChip(
+                            selected = limits.downloadShare == percent,
+                            onClick = { CinemanaDownloadLimits.update(downloadShare = percent) },
+                            label = { Text(stringResource(Res.string.cn_download_network_share_value, percent)) },
+                        )
+                    }
+                }
+            } else {
                 SettingsGroupDivider(isTablet = false)
                 SettingsChipRow(
                     title = stringResource(Res.string.cn_download_network_video_rate),
@@ -188,6 +218,7 @@ internal actual fun rememberCinemanaDownloadAccess(): ((() -> Unit) -> Unit)? {
     val requestStorage = rememberCinemanaStorageRequest()
     val direct = remember(context) { CinemanaStorage.supportsDirectAccess(context) }
     val scope = rememberCoroutineScope()
+    val requestPower = rememberCinemanaPowerAccess()
     return { onGranted ->
         val allowed = if (direct) CinemanaStorage.allowed(context) else CinemanaMediaLibrary.storage(context) != null
         val begin: () -> Unit = {
@@ -196,7 +227,8 @@ internal actual fun rememberCinemanaDownloadAccess(): ((() -> Unit) -> Unit)? {
                 onGranted()
             }
         }
-        if (allowed) begin() else requestStorage(begin)
+        val storage: () -> Unit = { if (allowed) begin() else requestStorage(begin) }
+        if (requestPower != null) requestPower(storage) else storage()
     }
 }
 

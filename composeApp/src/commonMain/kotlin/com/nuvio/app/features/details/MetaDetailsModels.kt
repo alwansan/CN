@@ -41,6 +41,18 @@ data class MetaDetails(
     val seasonPosters: Map<Int, String> = emptyMap(),
     val videos: List<MetaVideo> = emptyList(),
     val cinemanaOriginalArtwork: String? = null,
+    val cinemanaSeasonPreviews: Map<Int, CinemanaSeasonPreview> = emptyMap(),
+    val cinemanaSeriesId: String? = null,
+)
+
+data class CinemanaSeasonPreview(
+    val episodeId: String,
+    val background: String? = null,
+    val poster: String? = null,
+    val description: String? = null,
+    val releaseInfo: String? = null,
+    val runtime: String? = null,
+    val imdbRating: String? = null,
 )
 
 enum class MoreLikeThisSource {

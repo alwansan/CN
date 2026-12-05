@@ -17,6 +17,8 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.downloads.DownloadEnqueueResult
 import com.nuvio.app.features.downloads.CinemanaDownloadLimits
+import com.nuvio.app.features.downloads.CinemanaDownloadPower
+import com.nuvio.app.features.downloads.DownloadsLiveStatusPlatform
 import com.nuvio.app.features.downloads.DownloadsPlatformDownloader
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -164,6 +166,10 @@ internal actual object CinemanaBatchDownloads {
     private suspend fun prepare(app: Context, profile: Int, batchId: String): Boolean {
         // Keep account-scoped admission suspended until this profile has been restored by the app.
         if (context == null || !active(profile)) return false
+        if (!CinemanaDownloadPower.allowed(app)) {
+            DownloadsLiveStatusPlatform.requireBatterySettings(app)
+            return false
+        }
         val saved = files.withLock { load(app, profile) }?.takeIf { it.id == batchId } ?: return true
         if (!saved.progress.isRunning) {
             if (saved.orderEpisodes) DownloadsPlatformDownloader.scheduler(app).scheduleOrderedTransfers()

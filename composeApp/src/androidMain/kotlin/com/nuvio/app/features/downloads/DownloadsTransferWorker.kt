@@ -17,6 +17,10 @@ class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : 
         val transfer = scheduler.store.get(fileName)?.takeIf { it.generation == generation } ?: return Result.success()
         if (!scheduler.isActive(transfer)) return Result.success()
         DownloadsLiveStatusPlatform.initialize(applicationContext)
+        if (transfer.item.isCinemanaTransfer && !CinemanaDownloadPower.allowed(applicationContext)) {
+            DownloadsLiveStatusPlatform.requireBatterySettings(applicationContext)
+            return Result.retry()
+        }
         try {
             if (AppFeaturePolicy.downloadForegroundServiceEnabled && !transfer.item.isCinemanaTransfer) {
                 try {

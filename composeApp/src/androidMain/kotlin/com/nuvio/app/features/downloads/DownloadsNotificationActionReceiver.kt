@@ -18,6 +18,10 @@ class DownloadsNotificationActionReceiver : BroadcastReceiver() {
             when (action) {
                 actionPause -> scheduler.pause(transfer.item.fileName)
                 actionResume -> if (transfer.item.status == DownloadStatus.Paused || transfer.item.status == DownloadStatus.Failed) {
+                    if (transfer.item.isCinemanaTransfer && !CinemanaDownloadPower.allowed(context)) {
+                        DownloadsLiveStatusPlatform.requireBatterySettings(context)
+                        return
+                    }
                     scheduler.enqueue(transfer.item)
                     DownloadsRepository.reattachBackgroundDownload(downloadId)
                 }

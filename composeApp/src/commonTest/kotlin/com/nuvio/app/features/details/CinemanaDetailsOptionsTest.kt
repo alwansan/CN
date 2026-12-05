@@ -94,6 +94,7 @@ class CinemanaDetailsOptionsTest {
         val old = Json.decodeFromString<CinemanaDetailsOptions>("""{"sectionsEnabled":true,"similarPreviewCount":8}""")
         assertTrue(old.hiddenSections.isEmpty())
         assertNull(old.episodeCardStyle)
+        assertTrue(old.seasonDetailsEnabled)
         val options = old.copy(
             hiddenSections = setOf(MetaScreenSectionKey.TRAILERS),
             episodeCardStyle = MetaEpisodeCardStyle.List,
@@ -161,6 +162,37 @@ class CinemanaDetailsOptionsTest {
         assertEquals(-1, seasonSlideDirection(seasons, 2, 4, rtl = true))
         assertEquals(1, seasonSlideDirection(seasons, 2, 4, rtl = false))
         assertEquals(1, seasonSlideDirection(seasons, 4, 2, rtl = true))
+    }
+
+    @Test
+    fun seasonPresentationReplacesArtworkAndCastWithoutChangingPlaybackIdentity() {
+        val series = MetaDetailsParser.parse(
+            """
+            {"meta":{"id":"alwan.cinemana:200","type":"series","name":"Wednesday","releaseInfo":"2022",
+              "behaviorHints":{"defaultVideoId":"alwan.cinemana:200"},
+              "videos":[{"id":"alwan.cinemana:200","title":"First","season":1,"episode":1},
+                        {"id":"alwan.cinemana:210","title":"Second","season":2,"episode":1}],
+              "cinemanaSeasonPreviews":{"2":{"episodeId":"alwan.cinemana:210","releaseInfo":"2025",
+                "background":"https://example.test/season2.jpg","description":"Season two"},
+                "3":{"episodeId":"alwan.cinemana:210","releaseInfo":"2030"}}}}
+            """.trimIndent(),
+        )
+        assertNull(series.cinemanaSeasonPreviews[3])
+        val preview = series.cinemanaSeasonPreviews.getValue(2)
+        val payload = """
+            {"seriesId":"alwan.cinemana:200","season":2,
+             "meta":{"id":"alwan.cinemana:210","type":"series","name":"Episode","cast":["New actor"]}}
+        """.trimIndent()
+        val season = requireNotNull(parseCinemanaSeasonDetails(payload, series.id, 2, preview.episodeId))
+        assertNull(parseCinemanaSeasonDetails(payload, series.id, 1, preview.episodeId))
+        val displayed = series.withCinemanaSeason(preview, season)
+        assertEquals(series.id, displayed.id)
+        assertEquals(series.defaultVideoId, displayed.defaultVideoId)
+        assertEquals(series.videos, displayed.videos)
+        assertEquals("2025", displayed.releaseInfo)
+        assertEquals("https://example.test/season2.jpg", displayed.background)
+        assertEquals("Season two", displayed.description)
+        assertEquals("New actor", displayed.cast.single().name)
     }
 
     @Test

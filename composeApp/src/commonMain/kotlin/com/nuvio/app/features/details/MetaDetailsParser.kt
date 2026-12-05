@@ -39,6 +39,8 @@ internal object MetaDetailsParser {
             poster = meta.string("poster"),
             background = meta.string("background") ?: meta.string("landscapePoster")?.takeIf(String::isNotBlank),
             cinemanaOriginalArtwork = meta.string("originalArtwork")?.takeIf(String::isNotBlank),
+            cinemanaSeasonPreviews = meta.cinemanaSeasonPreviews(videos),
+            cinemanaSeriesId = meta.string("cinemanaSeriesId")?.takeIf(::isCinemanaVideoId),
             logo = meta.string("logo"),
             description = meta.string("description"),
             releaseInfo = meta.string("releaseInfo"),
@@ -62,6 +64,26 @@ internal object MetaDetailsParser {
             seasonPosters = meta.seasonPosters(videos),
             videos = videos,
         )
+    }
+
+    private fun JsonObject.cinemanaSeasonPreviews(videos: List<MetaVideo>): Map<Int, CinemanaSeasonPreview> {
+        if (!isCinemanaVideoId(string("id").orEmpty())) return emptyMap()
+        val episodes = videos.associateBy { it.id }
+        return this["cinemanaSeasonPreviews"].asJsonObjectOrNull().orEmpty().mapNotNull { (key, value) ->
+            val number = key.toIntOrNull() ?: return@mapNotNull null
+            val item = value.asJsonObjectOrNull() ?: return@mapNotNull null
+            val id = item.string("episodeId") ?: return@mapNotNull null
+            if (episodes[id]?.season != number) return@mapNotNull null
+            number to CinemanaSeasonPreview(
+                episodeId = id,
+                background = item.string("background"),
+                poster = item.string("poster"),
+                description = item.string("description"),
+                releaseInfo = item.string("releaseInfo"),
+                runtime = item.string("runtime"),
+                imdbRating = item.string("imdbRating"),
+            )
+        }.toMap()
     }
 
     private fun JsonObject.requiredString(name: String): String =

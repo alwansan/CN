@@ -6,11 +6,12 @@ const MIB: f64 = 1024.0 * 1024.0;
 const SAMPLE: Duration = Duration::from_millis(700);
 const INTERACTIVE: Duration = Duration::from_secs(4);
 const PROBE_INTERVAL: Duration = Duration::from_secs(18);
-const FOREGROUND_PROBE_INTERVAL: Duration = Duration::from_secs(6);
+const DEFAULT_DOWNLOAD_SHARE: u8 = 85;
 
 struct State {
     automatic: bool,
     manual_video: u64,
+    download_share: u8,
     active_metadata: usize,
     foreground_until: Instant,
     sample_start: Instant,
@@ -23,6 +24,7 @@ struct State {
     last_sample: Instant,
     next_probe: Instant,
     probe_until: Instant,
+    competing: bool,
     next_write: Instant,
     metadata_parallel: usize,
     retry_after: Instant,
@@ -33,6 +35,7 @@ impl State {
         Self {
             automatic: true,
             manual_video: 0,
+            download_share: DEFAULT_DOWNLOAD_SHARE,
             active_metadata: 0,
             foreground_until: now,
             sample_start: now,
@@ -43,8 +46,9 @@ impl State {
             priority_bytes: 0,
             priority_rate: 0.0,
             last_sample: now,
-            next_probe: now + PROBE_INTERVAL,
+            next_probe: now,
             probe_until: now,
+            competing: false,
             next_write: now,
             metadata_parallel: 16,
             retry_after: now,
@@ -56,13 +60,15 @@ impl State {
             return self.manual_video as f64;
         }
         let interactive = self.foreground_until > now;
-        if !interactive && self.active_metadata == 0 {
+        let competing = interactive || self.active_metadata != 0;
+        let observed = self.observed_priority(now);
+        if !competing && (self.download_share == 100 || self.measured_video == 0.0) {
             return 0.0;
         }
         if !interactive && self.probe_until > now {
             return 0.0;
         }
-        let share = if interactive { 0.62 } else { 0.80 };
+        let share = f64::from(self.download_share) / 100.0;
         let estimate = if self.measured_video > 0.0
             && now.duration_since(self.last_sample) < Duration::from_secs(90)
         {
@@ -70,19 +76,36 @@ impl State {
         } else {
             1.25 * MIB
         };
-        let observed = if now.duration_since(self.priority_started) < INTERACTIVE {
+        // Priority traffic can itself demonstrate more capacity than a previous idle sample.
+        let estimate = estimate.max(observed);
+        let reserve = if competing { (estimate * 0.15).max(observed * 1.10) } else { 0.0 };
+        let target = estimate * share;
+        target.min((estimate - reserve).max((estimate * 0.12).max(24.0 * 1024.0)))
+    }
+
+    fn observed_priority(&self, now: Instant) -> f64 {
+        if (self.foreground_until > now || self.active_metadata > 0)
+            && now.duration_since(self.priority_started) < INTERACTIVE
+        {
             self.priority_rate
         } else {
             0.0
-        };
-        // Priority traffic can itself demonstrate more capacity than a previous idle sample.
-        let estimate = estimate.max(observed);
-        let reserve = (estimate * (1.0 - share)).max(observed * 1.10);
-        let video = (estimate - reserve).max(estimate * 0.16).max(24.0 * 1024.0);
-        if interactive && self.probe_until > now {
-            (video + estimate * 0.16).min(estimate * share).max(video)
-        } else {
-            video
+        }
+    }
+
+    fn update_probe(&mut self, now: Instant) {
+        let interactive = self.foreground_until > now;
+        let competing = interactive || self.active_metadata > 0;
+        if self.competing && !competing {
+            self.next_probe = now;
+        }
+        self.competing = competing;
+        if self.automatic && !interactive && now >= self.next_probe {
+            self.next_probe = now + PROBE_INTERVAL;
+            self.probe_until = now + SAMPLE;
+            self.sample_start = now;
+            self.sample_bytes = 0;
+            self.sample_limited = false;
         }
     }
 
@@ -106,11 +129,7 @@ impl State {
         if elapsed >= SAMPLE {
             if elapsed < Duration::from_secs(5) && self.sample_bytes > 0 && self.automatic {
                 let delivered_video = self.sample_bytes as f64 / elapsed.as_secs_f64();
-                let priority = if now.duration_since(self.priority_started) < SAMPLE * 2 {
-                    self.priority_rate
-                } else {
-                    0.0
-                };
+                let priority = self.observed_priority(now);
                 let measured = delivered_video + priority;
                 // A capped sample cannot prove that the connection got faster. It can show a drop.
                 if !self.sample_limited
@@ -136,19 +155,17 @@ impl State {
 
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(|| Mutex::new(State::new(Instant::now())));
 
-pub fn set_network_policy(automatic: bool, manual_video: u64) {
+pub fn set_network_policy(automatic: bool, manual_video: u64, download_share: u8) {
     let mut state = STATE.lock().unwrap_or_else(|error| error.into_inner());
     state.automatic = automatic;
     state.manual_video = manual_video;
+    state.download_share = download_share.clamp(25, 100);
     state.next_write = Instant::now();
 }
 
 pub fn foreground_activity(bytes: u64) {
     let now = Instant::now();
     let mut state = STATE.lock().unwrap_or_else(|error| error.into_inner());
-    if state.foreground_until <= now {
-        state.next_probe = state.next_probe.min(now + FOREGROUND_PROBE_INTERVAL);
-    }
     state.foreground_until = now + INTERACTIVE;
     state.observe_priority(now, bytes);
 }
@@ -239,24 +256,7 @@ pub(crate) async fn pace_video(bytes: usize, cancel: &CancellationToken) -> bool
         let (wait, rate, amount) = {
             let now = Instant::now();
             let mut state = STATE.lock().unwrap_or_else(|error| error.into_inner());
-            let foreground = now < state.foreground_until;
-            if state.automatic
-                && (state.active_metadata > 0 || foreground)
-                && now >= state.next_probe
-            {
-                state.next_probe = now
-                    + if foreground {
-                        FOREGROUND_PROBE_INTERVAL
-                    } else {
-                        PROBE_INTERVAL
-                    };
-                state.probe_until = now + if foreground { SAMPLE } else { SAMPLE * 2 };
-                if !foreground {
-                    state.sample_start = now;
-                    state.sample_bytes = 0;
-                    state.sample_limited = false;
-                }
-            }
+            state.update_probe(now);
             let rate = state.video_rate(now);
             if rate == 0.0 {
                 state.observe_video(now, rate, remaining);
@@ -287,23 +287,45 @@ mod tests {
     use super::*;
 
     #[test]
-    fn automatic_releases_the_entire_rate_when_priority_work_finishes() {
+    fn automatic_uses_the_configured_aggregate_share_and_reserves_active_traffic() {
         let now = Instant::now();
         let mut state = State::new(now);
         state.measured_video = 10.0 * MIB;
-        assert_eq!(state.video_rate(now), 0.0);
+        assert_eq!(state.video_rate(now), 8.5 * MIB);
         state.active_metadata = 1;
-        assert!((state.video_rate(now) - 8.0 * MIB).abs() < 1.0);
+        assert_eq!(state.video_rate(now), 8.5 * MIB);
         state.foreground_until = now + INTERACTIVE;
-        assert!((state.video_rate(now) - 6.2 * MIB).abs() < 1.0);
+        assert_eq!(state.video_rate(now), 8.5 * MIB);
         state.priority_rate = 5.0 * MIB;
         assert!((state.video_rate(now) - 4.5 * MIB).abs() < 1.0);
         state.priority_rate = 12.0 * MIB;
-        assert!(state.video_rate(now) > 1.5 * MIB);
+        assert!(state.video_rate(now) > MIB);
         state.active_metadata = 0;
+        assert_eq!(state.video_rate(now + INTERACTIVE), 8.5 * MIB);
+        state.download_share = 25;
+        assert_eq!(state.video_rate(now + INTERACTIVE), 2.5 * MIB);
+        state.download_share = 100;
         assert_eq!(state.video_rate(now + INTERACTIVE), 0.0);
         state.automatic = false;
         state.manual_video = 2 * 1024 * 1024;
         assert_eq!(state.video_rate(now), 2.0 * MIB);
+    }
+
+    #[test]
+    fn finishing_foreground_work_remeasures_the_combined_video_rate_immediately() {
+        let now = Instant::now();
+        let mut state = State::new(now);
+        state.measured_video = 2.0 * MIB;
+        state.foreground_until = now + INTERACTIVE;
+        state.next_probe = now + PROBE_INTERVAL;
+        state.update_probe(now);
+        let idle = now + INTERACTIVE;
+        state.update_probe(idle);
+        assert_eq!(state.video_rate(idle), 0.0);
+        state.observe_video(idle, 0.0, 3 * 1024 * 1024);
+        state.observe_video(idle, 0.0, 2 * 1024 * 1024);
+        let next = idle + Duration::from_secs(1);
+        state.observe_video(next, 0.0, 0);
+        assert!((state.video_rate(next) - 3.3575 * MIB).abs() < 1.0);
     }
 }

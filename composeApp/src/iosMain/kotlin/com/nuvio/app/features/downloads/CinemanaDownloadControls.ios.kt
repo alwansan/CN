@@ -7,3 +7,6 @@ internal actual fun CinemanaDownloadControls() = Unit
 
 @Composable
 internal actual fun rememberCinemanaDownloadAccess(): ((() -> Unit) -> Unit)? = null
+
+@Composable
+internal actual fun rememberCinemanaPowerAccess(): ((() -> Unit) -> Unit)? = null
