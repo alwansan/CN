@@ -9,3 +9,5 @@
 - فحص `6b0ac80` وصل إلى تنفيذ الاختبارات لكنه أظهر أن ساعة الاختبار الافتراضية يمكن أن تنهي مهلة الشبكة أثناء معالجة JSON على `Dispatchers.Default`. فُصل حدّ انتظار طلب الشبكة عن تحليل النتيجة في `c552d8b`. [بناء الإصلاح](https://github.com/alwansan/CN/actions/runs/47459178718) و[فحصه](https://github.com/alwansan/CN/actions/runs/47459178726).
 
 - نجح [بناء APK ‏ARM64](https://github.com/alwansan/CN/actions/runs/47459178718/artifacts/15907356323) و[فحص Android](https://github.com/alwansan/CN/actions/runs/47459178726/job/145480178946) من `c552d8b`. نجح اختبار إعادة إنشاء الرئيسية من شاشة التفاصيل: بقي الرف رقم 8 والإزاحة 32px ولم يتكرر طلب القائمة، ونجحت اختبارات موضع الزر والفراغ أسفل المؤشر. لم يُنفَّذ فحص بصري على هاتف المالك بهذه الحزمة.
+
+- فُحص توقيع وبصمتا ZIP وAPK وحُفظت الحزمة في `Download/ADM/c/cn/CN_ARM64_Cinemana_Home_Scroll_c552d8b.apk`. لم يكن CN مثبتًا عند فحص ADB الأخير.

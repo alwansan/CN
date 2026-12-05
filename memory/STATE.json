@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجح بناء c552d8b وفحص الرجوع لنفس الرف والإزاحة دون طلب جديد، واختبار موضع المؤشر. التحقق البصري على الهاتف لم يُنفّذ.",
+  "next_step": "APK c552d8b محفوظ وبصمته وتوقيعه صحيحان. فحص الرجوع لنفس الرف والإزاحة نجح على Android في GitHub. لم تُرصد هذه الحزمة مثبّتة على الهاتف.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -517,6 +517,10 @@
     "android_host_job": 145480178946,
     "android_host_artifact_id": 15905548434,
     "apk_artifact_id": 15907356323,
-    "apk_sha256": "189d0e3f07aa07caca12495e0f587086e48eea69cdae51f1d163f74ee5c66376"
+    "apk_sha256": "189d0e3f07aa07caca12495e0f587086e48eea69cdae51f1d163f74ee5c66376",
+    "apk_path": "/storage/emulated/0/Download/ADM/c/cn/CN_ARM64_Cinemana_Home_Scroll_c552d8b.apk",
+    "apk_certificate_sha256": "60d9137cd726e441572d70c87bde773d92fb1afe945e64080d0c2d2c089c05b5",
+    "apk_signature_verified": true,
+    "phone_install_status": "apk_saved_not_observed_installed"
   }
 }
