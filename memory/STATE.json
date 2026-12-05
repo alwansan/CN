@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-06",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_bandwidth_battery_seasons_verification",
+  "phase": "cinemana_bandwidth_battery_seasons_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجح بناء ARM64 و92 اختبار Android وRust/JNI. اختبار منع التنزيل تحت قيود البطارية واستمراره بعد الإعفاء جارٍ على Android 15.",
+  "next_step": "حُفظ APK 8498853 ونجحت فحوص Rust/JNI وC2 وAndroid 15. الجهاز المعزول منع النقل قبل إعفاء البطارية وأكمله بعده؛ لم تُقَس سرعة شبكة هاتف المالك ولم يُحدّث التطبيق عليه.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -872,6 +872,10 @@
     "apk_filename": "CN_ARM64_Cinemana_Bandwidth_Seasons_1.0.1_8498853.apk",
     "apk_sha256": "abaf5a60c8fcf9519e572cd95b991ac141cb3233bf06cda9ae7f0e04bc68829c",
     "apk_cert_sha256": "930ac2091230c7f508eaaa8b4e7a5e6a7dc2af80173c9773337300bc457ff8ea",
-    "matches_previous_delivery_certificate": false
+    "matches_previous_delivery_certificate": false,
+    "android_runtime_conclusion": "success",
+    "android_runtime_job": 145862178202,
+    "battery_gate_before_first_request": true,
+    "transfer_after_battery_exemption": true
   }
 }
