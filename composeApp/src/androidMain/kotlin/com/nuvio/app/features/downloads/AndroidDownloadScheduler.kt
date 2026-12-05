@@ -11,6 +11,8 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -19,6 +21,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
+import com.nuvio.app.features.cinemana.CinemanaBatchDownloads
 import com.nuvio.app.core.storage.CinemanaStorage
 import java.io.File
 import java.io.IOException
@@ -26,14 +29,19 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.ConnectionPool
 
@@ -42,6 +50,8 @@ internal class AndroidDownloadScheduler(val context: Context) {
     val directory = File(context.filesDir, "downloads")
     private val locks = ConcurrentHashMap<String, Mutex>()
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val cinemanaRuns = mutableMapOf<String, Deferred<Boolean>>()
+    private val pipelineWorkers = Semaphore(10)
 
     fun enqueue(item: DownloadItem): AndroidDownloadTransfer {
         val previous = store.get(item.fileName)
@@ -55,7 +65,8 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     "Android could not start the download. Open the app and try again."
                 }
             } else {
-                enqueueWorker(transfer, keepExisting = existing)
+                if (transfer.item.cinemanaOrderedBatch == null) enqueueWorker(transfer, keepExisting = existing)
+                else if (previous != null) scheduleOrderedTransfers()
             }
         } catch (error: Exception) {
             if (item.providerAddonId == CINEMANA_STREAM_ADDON_ID) {
@@ -110,6 +121,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     } else transfer
                 } ?: continue
                 if (!isActive(restored)) continue
+                if (restored.item.cinemanaOrderedBatch != null) continue
                 try {
                     if (Build.VERSION.SDK_INT >= 34 && jobScheduler().getPendingJob(restored.jobId) != null) continue
                     // KEEP retains pending work and allows a new ticket if the previous one finished.
@@ -122,6 +134,67 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     CinemanaDownloadDiagnostics.record(context, "job_recovery_schedule_failed")
                 }
             }
+            scheduleOrderedTransfers()
+        }
+    }
+
+    fun scheduleOrderedTransfers() {
+        cleanupScope.launch {
+            val batches = store.transfers.value.values.filter {
+                it.item.isCinemanaTransfer && it.item.cinemanaOrderedBatch != null && isActive(it)
+            }.groupBy { it.item.cinemanaOrderedBatch }
+            for (batch in batches.values) {
+                val next = synchronized(cinemanaRuns) { orderedCinemanaHead(batch, cinemanaRuns.keys) } ?: continue
+                try {
+                    if (!isOrderedBatchPreparing(next)) enqueueWorker(next, keepExisting = true)
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    CinemanaDownloadDiagnostics.record(context, "job_recovery_schedule_failed")
+                }
+            }
+        }
+    }
+
+    private fun isOrderedBatchPreparing(transfer: AndroidDownloadTransfer): Boolean {
+        val batch = transfer.item.cinemanaOrderedBatch ?: return false
+        val profile = transfer.item.cinemanaProfile ?: return false
+        return CinemanaBatchDownloads.isPreparingOrderedBatch(context, profile, batch)
+    }
+
+    suspend fun runCinemanaWorker(
+        transfer: AndroidDownloadTransfer,
+        onProgress: (AndroidDownloadTransfer) -> Unit,
+    ): Boolean {
+        if (isOrderedBatchPreparing(transfer)) return false
+        val id = transfer.generation
+        val run = synchronized(cinemanaRuns) {
+            cinemanaRuns[id] ?: run {
+                val batch = transfer.item.cinemanaOrderedBatch
+                if (batch != null) {
+                    val ready = store.transfers.value.values.filter { it.item.cinemanaOrderedBatch == batch && isActive(it) }
+                    if (orderedCinemanaHead(ready, cinemanaRuns.keys)?.generation != id) return false
+                }
+                cleanupScope.async(start = CoroutineStart.LAZY) {
+                    pipelineWorkers.withPermit { execute(transfer, onProgress = onProgress) }
+                }.also { started ->
+                    cinemanaRuns[id] = started
+                    started.invokeOnCompletion {
+                        synchronized(cinemanaRuns) { cinemanaRuns.remove(id, started) }
+                        notifyCurrent(transfer.item.fileName)
+                        if (batch != null) scheduleOrderedTransfers()
+                    }
+                }
+            }
+        }
+        try {
+            return run.await()
+        } catch (cancelled: CancellationException) {
+            // JobScheduler can withdraw its duplicate WorkManager execution while the
+            // app is visible. The transfer belongs to the app until it leaves the screen.
+            if (!isActive(transfer) || !ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                run.cancel()
+            }
+            throw cancelled
         }
     }
 
@@ -187,6 +260,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
             it.copy(item = it.item.copy(status = DownloadStatus.Paused, errorMessage = null))
         }
         cancelScheduled(transfer)
+        if (transfer.item.cinemanaOrderedBatch != null) scheduleOrderedTransfers()
         paused?.let { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
     }
 
@@ -194,6 +268,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
         val transfer = store.get(fileName)
         store.remove(fileName)
         transfer?.let(::cancelScheduled)
+        if (transfer?.item?.cinemanaOrderedBatch != null) scheduleOrderedTransfers()
         transfer?.let { DownloadsLiveStatusPlatform.removeNotification(it.item.id) }
         cleanupScope.launch {
             lock(fileName).withLock {
@@ -207,6 +282,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
     }
 
     private fun cancelScheduled(transfer: AndroidDownloadTransfer) {
+        synchronized(cinemanaRuns) { cinemanaRuns[transfer.generation] }?.cancel()
         if (Build.VERSION.SDK_INT >= 34) jobScheduler().cancel(transfer.jobId)
         if (Build.VERSION.SDK_INT < 34 || transfer.item.providerAddonId == CINEMANA_STREAM_ADDON_ID) {
             WorkManager.getInstance(context).cancelUniqueWork(workName(transfer))
@@ -232,7 +308,9 @@ internal class AndroidDownloadScheduler(val context: Context) {
         } else downloadHttpClient
         try {
             if (network == null && AndroidRustTransfer.supportsPipeline(context, transfer.item)) {
-                updateActive(transfer, durable = false) { it.copy(item = it.item.copy(cinemanaRetrying = false)) }
+                updateActive(transfer, durable = false) {
+                    it.copy(item = it.item.copy(cinemanaQueued = false, cinemanaRetrying = false))
+                }
                 val previous = CinemanaMediaLibrary.previous(context, transfer.item)
                 if (previous != null) {
                     if (updateActive(transfer) { it.copy(item = previous) } != null) {
@@ -277,6 +355,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                         errorMessage = null,
                         cinemanaConverting = false,
                         cinemanaRetrying = false,
+                        cinemanaQueued = false,
                         cinemanaOutput = if (shared == null) CinemanaSavedOutput(
                             output.relativePath, output.receipt.bytes, output.receipt.sha256,
                         ) else null,
@@ -381,6 +460,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 retryOnRecovery = retryOnRecovery,
             )
         }
+        if (transfer.item.cinemanaOrderedBatch != null) scheduleOrderedTransfers()
     }
 
     fun notifyCurrent(fileName: String) {
@@ -440,6 +520,16 @@ internal class AndroidDownloadScheduler(val context: Context) {
         const val JOB_NAMESPACE = "nuvio-downloads"
     }
 }
+
+internal fun orderedCinemanaHead(
+    eligible: Collection<AndroidDownloadTransfer>,
+    running: Set<String>,
+): AndroidDownloadTransfer? =
+    eligible.firstOrNull { it.generation in running } ?: eligible.minWithOrNull(
+        compareBy<AndroidDownloadTransfer> { it.item.seasonNumber ?: Int.MAX_VALUE }
+            .thenBy { it.item.episodeNumber ?: Int.MAX_VALUE }
+            .thenBy { it.jobId },
+    )
 
 internal fun shouldRetryAndroidDownload(error: Exception, retries: Int): Boolean =
     retries < 4 && when (error) {

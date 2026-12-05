@@ -43,6 +43,7 @@ object DownloadsRepository {
             current.copy(
                 cinemanaConverting = item.cinemanaConverting,
                 cinemanaRetrying = item.cinemanaRetrying,
+                cinemanaQueued = item.cinemanaQueued,
                 cinemanaOutput = item.cinemanaOutput,
             )
         }
@@ -164,6 +165,7 @@ object DownloadsRepository {
         episodeTitle: String?,
         episodeThumbnail: String?,
         stream: StreamItem,
+        cinemanaOrderedBatch: String? = null,
     ): DownloadEnqueueResult {
         ensureLoaded()
 
@@ -202,6 +204,8 @@ object DownloadsRepository {
                 mutateItem(same.id) {
                     it.copy(
                         sourceUrl = sourceUrl,
+                        cinemanaOrderedBatch = cinemanaOrderedBatch ?: it.cinemanaOrderedBatch,
+                        cinemanaQueued = cinemanaOrderedBatch != null,
                         sourceHeaders = sanitizeRequestHeaders(stream.behaviorHints.proxyHeaders?.request),
                         sourceSubtitles = it.sourceSubtitles.map { previous ->
                             updatedTracks[previous.providerTrackId] ?: previous
@@ -265,6 +269,8 @@ object DownloadsRepository {
             cinemanaVariantKey = cinemanaVariant,
             cinemanaHeight = stream.cinemanaHeight.takeIf { cinemanaVariant != null },
             cinemanaProfile = cinemanaProfile,
+            cinemanaOrderedBatch = cinemanaOrderedBatch,
+            cinemanaQueued = cinemanaOrderedBatch != null,
             localFileUri = null,
             fileName = fileName,
             status = DownloadStatus.Downloading,
@@ -334,11 +340,10 @@ object DownloadsRepository {
     internal fun reattachBackgroundDownload(downloadId: String) {
         if (!hasLoaded) return
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
-        activeHandles.remove(downloadId)?.cancel()
         val restored = DownloadsPlatformDownloader.restoreItem(item)
         replaceItem(restored)
         persist()
-        if (restored.status == DownloadStatus.Downloading) startDownload(restored)
+        if (restored.status == DownloadStatus.Downloading && downloadId !in activeHandles) startDownload(restored)
     }
 
     fun cancelDownload(downloadId: String) {

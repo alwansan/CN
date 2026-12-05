@@ -126,7 +126,7 @@ internal actual object DownloadsLiveStatusPlatform {
             return
         }
         val active = DownloadsPlatformDownloader.managedTransfers().asSequence().map { it.item }
-            .filter { it.isCinemanaTransfer && it.status == DownloadStatus.Downloading }.toList()
+            .filter { it.isCinemanaTransfer && it.status == DownloadStatus.Downloading && !it.cinemanaQueued }.toList()
         val now = SystemClock.elapsedRealtime()
         samples.keys.retainAll(active.mapTo(hashSetOf()) { it.id })
         val ordered = active.sortedWith(

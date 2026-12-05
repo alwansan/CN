@@ -66,6 +66,8 @@ import nuvio.composeapp.generated.resources.cn_download_network_no_limit
 import nuvio.composeapp.generated.resources.cn_download_network_mib_rate
 import nuvio.composeapp.generated.resources.cn_download_network_metadata_limit
 import nuvio.composeapp.generated.resources.cn_download_network_metadata_limit_description
+import nuvio.composeapp.generated.resources.cn_download_order_batch
+import nuvio.composeapp.generated.resources.cn_download_order_batch_description
 
 @Composable
 internal actual fun CinemanaDownloadControls() {
@@ -94,6 +96,14 @@ internal actual fun CinemanaDownloadControls() {
                     onClick = { chooseFolder {} },
                 )
             }
+            SettingsGroupDivider(isTablet = false)
+            SettingsSwitchRow(
+                title = stringResource(Res.string.cn_download_order_batch),
+                description = stringResource(Res.string.cn_download_order_batch_description),
+                checked = limits.orderBatchEpisodes,
+                isTablet = false,
+                onCheckedChange = { CinemanaDownloadLimits.update(orderBatchEpisodes = it) },
+            )
             if (!AndroidRustTransfer.available) return@SettingsGroup
             SettingsGroupDivider(isTablet = false)
             SettingsSwitchRow(

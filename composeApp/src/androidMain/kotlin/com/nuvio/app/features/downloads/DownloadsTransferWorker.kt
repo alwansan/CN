@@ -8,8 +8,6 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.nuvio.app.core.build.AppFeaturePolicy
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 
 class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
@@ -34,7 +32,7 @@ class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : 
             }
             val progress: (AndroidDownloadTransfer) -> Unit = { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
             val retry = if (transfer.item.isCinemanaTransfer) {
-                pipelineWorkers.withPermit { scheduler.execute(transfer, onProgress = progress) }
+                scheduler.runCinemanaWorker(transfer, progress)
             } else {
                 scheduler.execute(transfer, onProgress = progress)
             }
@@ -47,10 +45,5 @@ class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : 
             scheduler.notifyCurrent(fileName)
             return Result.failure()
         }
-    }
-
-    companion object {
-        // Queued jobs suspend here instead of each holding a blocked JNI thread.
-        private val pipelineWorkers = Semaphore(10)
     }
 }

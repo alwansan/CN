@@ -16,6 +16,7 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.downloads.DownloadEnqueueResult
+import com.nuvio.app.features.downloads.CinemanaDownloadLimits
 import com.nuvio.app.features.downloads.DownloadsPlatformDownloader
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -83,6 +84,7 @@ private data class SavedBatch(
     val logo: String?,
     val requests: List<EpisodeRequest>,
     val waitingToRetry: Boolean = false,
+    val orderEpisodes: Boolean = false,
 ) {
     val meta get() = MetaDetails(metaId, type, title, poster = poster, background = background, logo = logo)
     val progress get() = CinemanaBatchProgress(
@@ -144,6 +146,7 @@ internal actual object CinemanaBatchDownloads {
                     val batch = SavedBatch(
                         UUID.randomUUID().toString(), profile, meta.id, meta.type, meta.name,
                         meta.poster, meta.background, meta.logo, requests,
+                        orderEpisodes = CinemanaDownloadLimits.values.value.orderBatchEpisodes,
                     )
                     save(app, batch)
                     schedule(app, batch)
@@ -155,11 +158,17 @@ internal actual object CinemanaBatchDownloads {
     internal suspend fun work(app: Context, profile: Int, batchId: String): Boolean =
         admissionLocks.getOrPut(profile) { Mutex() }.withLock { prepare(app, profile, batchId) }
 
+    internal fun isPreparingOrderedBatch(app: Context, profile: Int, batchId: String): Boolean =
+        load(app, profile)?.let { it.id == batchId && it.orderEpisodes && it.requests.any { request -> request.outcome == Outcome.Pending } } == true
+
     private suspend fun prepare(app: Context, profile: Int, batchId: String): Boolean {
         // Keep account-scoped admission suspended until this profile has been restored by the app.
         if (context == null || !active(profile)) return false
         val saved = files.withLock { load(app, profile) }?.takeIf { it.id == batchId } ?: return true
-        if (!saved.progress.isRunning) return true
+        if (!saved.progress.isRunning) {
+            if (saved.orderEpisodes) DownloadsPlatformDownloader.scheduler(app).scheduleOrderedTransfers()
+            return true
+        }
         val meta = saved.meta
         val requests = saved.requests.associateByTo(linkedMapOf()) { it.id }
         var waitingToRetry = false
@@ -197,7 +206,7 @@ internal actual object CinemanaBatchDownloads {
                         status == 404 || status == 410 -> Outcome.Unavailable
                         status != 200 -> Outcome.Pending
                         stream == null -> Outcome.Unavailable
-                        else -> admit(profile, meta, episode, stream)
+                        else -> admit(profile, meta, episode, stream, saved.id.takeIf { saved.orderEpisodes })
                     }
                     if (!active(profile) && outcome == Outcome.Pending) return@resolveCinemanaDownloadWave
                     record(request, outcome)
@@ -221,7 +230,12 @@ internal actual object CinemanaBatchDownloads {
             }
         } finally {
             waitingToRetry = requests.values.any { it.outcome == Outcome.Pending }
-            withContext(NonCancellable) { checkpoint(force = waitingToRetry) }
+            withContext(NonCancellable) {
+                checkpoint(force = waitingToRetry)
+                if (saved.orderEpisodes && !waitingToRetry) {
+                    DownloadsPlatformDownloader.scheduler(app).scheduleOrderedTransfers()
+                }
+            }
         }
         return !waitingToRetry
     }
@@ -233,6 +247,7 @@ internal actual object CinemanaBatchDownloads {
         meta: MetaDetails,
         episode: MetaVideo,
         stream: StreamItem,
+        orderedBatch: String?,
     ): Outcome = withContext(Dispatchers.Main.immediate) {
         if (!active(profile)) return@withContext Outcome.Pending
         try {
@@ -241,7 +256,7 @@ internal actual object CinemanaBatchDownloads {
             if (managed != null) {
                 DownloadsRepository.mergePortableDownloads(listOf(managed))
                 Outcome.Existing
-            } else when (enqueueCinemana(meta, episode, stream)) {
+            } else when (enqueueCinemana(meta, episode, stream, orderedBatch)) {
                 DownloadEnqueueResult.Started, DownloadEnqueueResult.Replaced -> Outcome.Queued
                 DownloadEnqueueResult.AlreadySaved -> Outcome.Existing
                 else -> Outcome.Unavailable

@@ -136,6 +136,18 @@ class AndroidDownloadTransferTest {
         assertFalse(canReplaceCinemanaSource(CinemanaPipelineException("resume_unconfirmed", "range rejected", recoverable = true), 2048))
         assertTrue(shouldRetryAndroidDownload(CinemanaPipelineException("resume_unconfirmed", "range rejected", recoverable = true), 0))
     }
+
+    @Test
+    fun orderedBatchStartsWithTheLowestEpisodeWithoutPreemptingAnActiveTransfer() {
+        val laterSeason = AndroidDownloadTransfer(downloadItem().copy(seasonNumber = 2, episodeNumber = 1), 1, "season-2")
+        val episode50 = AndroidDownloadTransfer(downloadItem().copy(seasonNumber = 1, episodeNumber = 50), 2, "episode-50")
+        val episode1 = AndroidDownloadTransfer(downloadItem().copy(seasonNumber = 1, episodeNumber = 1), 3, "episode-1")
+        val eligible = listOf(laterSeason, episode50, episode1)
+        assertEquals(episode1, orderedCinemanaHead(eligible, emptySet()))
+        assertEquals(episode50, orderedCinemanaHead(eligible, setOf(episode50.generation)))
+        assertEquals(episode50, orderedCinemanaHead(eligible - episode1, emptySet()))
+        assertNull(orderedCinemanaHead(emptyList(), emptySet()))
+    }
 }
 
 internal fun downloadItem(url: String = "https://example.com/video.mkv", id: String = "test-download") = DownloadItem(

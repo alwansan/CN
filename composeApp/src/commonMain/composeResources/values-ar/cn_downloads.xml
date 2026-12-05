@@ -12,6 +12,9 @@
     <string name="cn_download_folder_unavailable">تعذّر فتح مجلد سينمانا المختار.</string>
     <string name="cn_download_converting">جارٍ تجهيز MKV…</string>
     <string name="cn_download_waiting_to_resume">بانتظار الاستئناف · حُفظ %1$s</string>
+    <string name="cn_download_queued_in_order">في الطابور حسب ترتيب الحلقات</string>
+    <string name="cn_download_order_batch">تنزيل الدفعات حسب ترتيب الحلقات</string>
+    <string name="cn_download_order_batch_description">للدفعات الجديدة: بعد إضافة الروابط، تُنزَّل حلقة واحدة كل مرة حسب ترتيب الموسم والحلقة.</string>
     <string name="cn_download_episode">تنزيل الحلقة</string>
     <string name="cn_download_movie">تنزيل الفيلم</string>
     <string name="cn_download_batch">تنزيل الحلقات</string>

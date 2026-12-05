@@ -94,6 +94,7 @@ internal fun enqueueCinemana(
     meta: MetaDetails,
     episode: MetaVideo?,
     stream: StreamItem,
+    orderedBatch: String? = null,
 ): DownloadEnqueueResult = DownloadsRepository.enqueueFromStream(
     contentType = meta.type,
     videoId = episode?.id ?: meta.defaultVideoId ?: meta.id,
@@ -108,6 +109,7 @@ internal fun enqueueCinemana(
     episodeTitle = episode?.title,
     episodeThumbnail = episode?.thumbnail,
     stream = stream,
+    cinemanaOrderedBatch = orderedBatch,
 )
 
 internal data class CinemanaBatchChoice(
