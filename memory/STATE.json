@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "التحقق من تثبيت مصدر الفيديو بعد أول بايت، وحفظ الملف الجزئي أثناء إعادة المحاولة، ثم تسليم APK ARM64.",
+  "next_step": "نجح فحص Rust المحلي. بناء 04cf955 وفحوص Android على GitHub جارية.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -769,5 +769,16 @@
       "completed_with_permission_denied"
     ],
     "recovered_old_foreground_denial": true
+  },
+  "cinemana_sticky_resume": {
+    "source_sha": "04cf955ec304e8c252c78adf5a293865aa0982e0",
+    "rust_run": 47553918949,
+    "android_host_run": 47553918946,
+    "android_build_run": 47553919034,
+    "local_rust_tests": 29,
+    "local_rust_clippy": "success",
+    "observed_installed_source": "ab74f6442fa82601178b219a4cb200043e73a8ea",
+    "observed_interruptions": 3,
+    "observed_mkv_publications": 1
   }
 }
