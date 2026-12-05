@@ -39,3 +39,7 @@
 نجح [بناء APK ‏ARM64 على 1.0.1](https://github.com/alwansan/CN/actions/runs/47465493855/artifacts/15908969499) وفحص [71 حالة Android](https://github.com/alwansan/CN/actions/runs/47465493843/job/145501119267) على `fb4a1c3`. تابع [حالة التشغيل](../memory/sessions/2026-12-05_nuvio_stable_1.0.1.md) لهذا الإصدار؛ نتائج الفروع السابقة للتاريخ.
 أثبت [فحص Android 15 ARM64](https://github.com/alwansan/CN/actions/runs/47464548220/job/145508800826) الاستئناف والدمج والاستعادة على الحزمة نفسها. اختلاف التوقيع منع الترقية على هاتف المالك؛ الحزمة محفوظة باسم `CN_ARM64_Nuvio_1.0.1_fb4a1c3.apk` في مجلد `Download/ADM/c/cn`.
 [تشخيص اختبار سينمانا الحي](https://github.com/alwansan/CN/actions/runs/47469205075/job/145513406414) أثبت تعذّر الوصول إلى الخادم من بيئة GitHub قبل التشغيل؛ لم يُختبر عرض الترجمات الحية على الحزمة بعد.
+
+## دفعة تفاصيل سينمانا
+
+[سجل الدفعة](../memory/sessions/2026-12-05_cinemana_details.md) يشرح افتراضيات الرئيسية وخياري ترتيب الأقسام والتخطيط وتكبير الملصق، ومصدر الأعمال المشابهة من سينمانا. [فحوص Android](https://github.com/alwansan/CN/actions/runs/47474669016) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47474668945).
