@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.player.SubtitleRequestExtras
 import com.nuvio.app.features.player.addonSubtitleRequests
 import com.nuvio.app.features.streams.StreamItem
@@ -33,6 +35,43 @@ object DownloadsRepository {
 
     fun onProfileChanged() {
         loadFromDisk()
+    }
+
+    internal fun updateCinemanaDownloadPresentation(item: DownloadItem) {
+        if (item.cinemanaVariantKey == null) return
+        mutateItem(item.id) { current ->
+            current.copy(
+                cinemanaConverting = item.cinemanaConverting,
+                cinemanaOutput = item.cinemanaOutput,
+            )
+        }
+    }
+
+    internal fun mergePortableDownloads(items: List<DownloadItem>) {
+        if (items.isEmpty()) return
+        ensureLoaded()
+        val existing = _uiState.value.items
+        val restored = items.associateBy(DownloadItem::id)
+        val currentIds = existing.mapTo(hashSetOf(), DownloadItem::id)
+        val refreshed = existing.map { current ->
+            val candidate = restored[current.id]
+            if (candidate != null && current.status == DownloadStatus.Completed &&
+                candidate.status == DownloadStatus.Completed && current.videoId == candidate.videoId &&
+                current.parentMetaId == candidate.parentMetaId && current.cinemanaProfile == candidate.cinemanaProfile &&
+                current.cinemanaVariantKey != null && current.cinemanaVariantKey == candidate.cinemanaVariantKey
+            ) {
+                current.copy(
+                    localFileUri = candidate.localFileUri,
+                    cinemanaOutput = null,
+                    downloadedBytes = candidate.downloadedBytes,
+                    totalBytes = candidate.totalBytes,
+                )
+            } else current
+        } + items.filter { it.id !in currentIds }
+        if (refreshed != existing) {
+            publish(refreshed.sortedByDescending(DownloadItem::createdAtEpochMs))
+            persist()
+        }
     }
 
     fun markCompletedSeen() {
@@ -145,7 +184,34 @@ object DownloadsRepository {
 
         var replacedExisting = false
         val currentItems = _uiState.value.items.toMutableList()
-        val existing = currentItems.firstOrNull { it.logicalContentKey == logicalKey }
+        val cinemanaVariant = stream.cinemanaVariantKey.takeIf { stream.addonId == CINEMANA_STREAM_ADDON_ID }
+        val cinemanaProfile = ProfileRepository.activeProfileId.takeIf { cinemanaVariant != null }
+        val existing = if (cinemanaVariant == null) {
+            currentItems.firstOrNull { it.logicalContentKey == logicalKey }
+        } else {
+            val same = currentItems.firstOrNull {
+                it.videoId == videoId && it.parentMetaId == parentMetaId &&
+                    it.cinemanaVariantKey == cinemanaVariant && it.cinemanaProfile == cinemanaProfile
+            }
+            if (same != null) {
+                if (same.status == DownloadStatus.Downloading || same.isPlayable) {
+                    return DownloadEnqueueResult.AlreadySaved
+                }
+                val updatedTracks = stream.externalSubtitles.associateBy { it.providerTrackId }
+                mutateItem(same.id) {
+                    it.copy(
+                        sourceUrl = sourceUrl,
+                        sourceHeaders = sanitizeRequestHeaders(stream.behaviorHints.proxyHeaders?.request),
+                        sourceSubtitles = it.sourceSubtitles.map { previous ->
+                            updatedTracks[previous.providerTrackId] ?: previous
+                        },
+                    )
+                }
+                resumeDownload(same.id)
+                return DownloadEnqueueResult.Started
+            }
+            null
+        }
         if (existing != null) {
             replacedExisting = true
             activeHandles.remove(existing.id)?.cancel()
@@ -191,7 +257,12 @@ object DownloadsRepository {
                 videoId = videoId,
                 extras = SubtitleRequestExtras.from(stream.behaviorHints, sourceUrl),
             ),
-            sourceSubtitles = stream.externalSubtitles,
+            sourceSubtitles = stream.externalSubtitles.filter {
+                stream.addonId != CINEMANA_STREAM_ADDON_ID ||
+                    com.nuvio.app.features.cinemana.includeCinemanaSubtitle(it.url, it.subtitleFormat)
+            },
+            cinemanaVariantKey = cinemanaVariant,
+            cinemanaProfile = cinemanaProfile,
             localFileUri = null,
             fileName = fileName,
             status = DownloadStatus.Downloading,
@@ -274,7 +345,7 @@ object DownloadsRepository {
 
         activeHandles.remove(downloadId)?.cancel()
         DownloadsPlatformDownloader.removeFile(playableLocalFileUri(item) ?: item.localFileUri)
-        DownloadsPlatformDownloader.removePartialFile(item.fileName)
+        if (!item.id.startsWith("cp-")) DownloadsPlatformDownloader.removePartialFile(item.fileName)
 
         publish(_uiState.value.items.filterNot { it.id == downloadId })
         persist()

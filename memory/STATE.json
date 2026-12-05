@@ -1,0 +1,532 @@
+{
+  "schema_version": 1,
+  "repository": "alwansan/CN",
+  "branch": "integration/nuvio-stable-1.0.1",
+  "updated_on": "2026-12-05",
+  "timezone": "Asia/Baghdad",
+  "phase": "nuvio_stable_port_pending_verification",
+  "upstream": {
+    "repository": "NuvioMedia/NuvioMobile",
+    "tag": "1.0.1",
+    "observed_sha": "3cfc311b494f25213f5b95a3afdfa619b83ceb50",
+    "accepted_baseline_sha": "3cfc311b494f25213f5b95a3afdfa619b83ceb50",
+    "imported_sha": "3cfc311b494f25213f5b95a3afdfa619b83ceb50"
+  },
+  "stable_migration": {
+    "previous_branch": "integration/nuvio-initial",
+    "previous_head": "061aa701d4fbd121bd72bce843e5c342037e0b98",
+    "previous_baseline": "228e1fab929194ae7f3df5273165d080ca9115ee",
+    "android_build_status": "pending",
+    "android_host_status": "pending"
+  },
+  "download_engine_direction": "rust",
+  "font_scale_percent": {
+    "minimum": 10,
+    "default": 100,
+    "maximum": 200
+  },
+  "tabs": [
+    "home",
+    "categories",
+    "search",
+    "downloads",
+    "account"
+  ],
+  "restore_path": "prompt/RESTORE_SESSION_AR.md",
+  "latest_session": "memory/sessions/2026-12-05_nuvio_stable_1.0.1.md",
+  "validation": {
+    "cn_android_build": {
+      "status": "success",
+      "variant": "fullRelease",
+      "abi": "arm64-v8a",
+      "source_sha": "4e9ca622068f2a822464f867bb8da6a99c630ca3",
+      "run_id": 47153486170,
+      "artifact_id": 15750513033,
+      "job_id": 144421048679,
+      "apk_file": "CN_Cinemana_arm64.apk",
+      "apk_bytes": 68699682,
+      "apk_sha256": "5c79e7ebfa96c3fa66ed2b93751922aa547a9f7260cb3fb8d07fbe71615171c7",
+      "apk_signature_verified": true,
+      "apk_integrity_verified": true,
+      "artifact_expires_at": "2026-12-17T16:55:01Z"
+    },
+    "cn_android_device_test": null,
+    "reference_p11_1_build_run": 38238264886,
+    "reference_p11_1_build_job": 114774211522,
+    "nuvio_baseline_build": {
+      "status": "success",
+      "variant": "fullDebug",
+      "source_sha": "4b0e23882fbd74981183cf3d18abd0db6bea1bf5",
+      "run_id": 47145259788,
+      "job_id": 144391446025,
+      "artifact_id": 15746188733,
+      "apk_file": "CN_Nuvio_Baseline_fullDebug.apk",
+      "apk_integrity_verified": true,
+      "apk_signature_verified": true,
+      "artifact_size_bytes": 243367943,
+      "artifact_expires_at": "2026-12-17T16:06:40Z",
+      "artifact_zip_digest": "sha256:fca11afc7ea0bc407bb5720042fb22e6c82b8abdc7c269f7a806f0d67c4e75d2"
+    },
+    "baseline_apk_size": {
+      "apk_bytes": 251592242,
+      "non_arm64_native_bytes": 145078718
+    },
+    "consumer_network_probe": "build_workspace_connect_timeout_no_response"
+  },
+  "next_step": "تشغيل بناء ARM64 وفحوص Android على فرع 1.0.1 المستقر. فحوص c552d8b تخص القاعدة السابقة.",
+  "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
+  "cinemana_provider": {
+    "repository": "alwansan/C2",
+    "branch": "main",
+    "embedded_revision": "fc5722c39ea5a5e4bcd144db1ecaaa0d42a46671",
+    "sync_interval_hours": 6,
+    "sync_workflow_commit": "9f7065ee47a047975cd0ad287f1885b539fd7b8d",
+    "initial_sync_run": 47152934326,
+    "initial_sync_result": "already_current",
+    "node_contract_tests": 47,
+    "pin_path": "vendor/c2-cinemana/UPSTREAM_COMMIT"
+  },
+  "local_profile_fix": {
+    "source_sha": "1a9e128f0fd15a74150df74e0bb7311f48167dd5",
+    "run_id": 47172454502,
+    "status": "built_awaiting_device_validation",
+    "build": {
+      "status": "success",
+      "variant": "fullRelease",
+      "abi": "arm64-v8a",
+      "source_sha": "ca9f2826fa4e9c471decc2670c00bac5d516cbe9",
+      "run_id": 47173844154,
+      "job_id": 144494358415,
+      "artifact_id": 15761100836,
+      "apk_file": "CN_Cinemana_arm64.apk",
+      "artifact_zip_bytes": 61840185,
+      "apk_signature_verified": true,
+      "apk_integrity_verified": true,
+      "artifact_expires_at": "2026-12-17T18:38:03Z",
+      "device_test": null
+    },
+    "folder_backup": {
+      "path": "composeApp/src/androidMain/kotlin/com/nuvio/app/core/storage/LocalProfileFolder.kt",
+      "apk_run_id": 47177876889,
+      "device_test": null
+    }
+  },
+  "download_engine_design": {
+    "path": "docs/RUST_DOWNLOADS_PLAN_AR.md",
+    "cp_reference_sha": "c68c0d80722765409f8544d499938a656217967b",
+    "host_validation": {
+      "source_sha": "881d36cfd4b767adeb381458036b2855d76d424c",
+      "status": "success",
+      "run_id": 47186952367,
+      "job_id": 144541464446,
+      "rust_tests": 20,
+      "checks": [
+        "cargo test --all-targets --features android-jni",
+        "cargo clippy --all-targets --features android-jni -- -D warnings",
+        "JVM calls into the native transfer bridge",
+        "FFmpeg checks for video, audio, original and added subtitle streams and attachment"
+      ]
+    },
+    "android_preview": {
+      "source_sha": "8238df5bd6766c19269c59476b722aa5c08f3ed1",
+      "run_id": 47177876889,
+      "status": "in_progress",
+      "backup_folder": true
+    },
+    "android_latest": {
+      "source_sha": "14edf0fe4383bc09b426eb759191acc9458184e2",
+      "run_id": 47370714543,
+      "status": "success"
+    },
+    "android_host_test_run": 47262848518,
+    "android_verified_apk": {
+      "file": "CN_Cinemana_arm64.apk",
+      "status": "runtime_success",
+      "source_sha": "57e1da9e59e85a253dda4a1e3c126ab769ae060c",
+      "run_id": 47357841307,
+      "artifact_id": 15854037290,
+      "job_id": 145127834601,
+      "abi": "arm64-v8a",
+      "apk_sha256": "b42a68b2355b385ed05ae08f8faf91f27bda59b7ab43656c787199b05bc04cf7",
+      "apk_certificate_sha256": "7d656f72e7fd5120968dd11032e0f78a29a1a83450bbb826b54ad9a9bc983581",
+      "apk_signature_verified": true,
+      "artifact_zip_bytes": 68015239,
+      "artifact_zip_sha256": "5f171f9df5664f1c18a4c0171dce603caee98983d4a331ba074c84fc3e9a6dfa",
+      "artifact_expires_at": "2026-12-18T15:00:38Z"
+    },
+    "android_runtime_smoke": {
+      "source_run_id": 47207159700,
+      "source_artifact_id": 15777275409,
+      "run_id": 47209890807,
+      "job_id": 144624253896,
+      "android_version": 15,
+      "abi": "arm64-v8a",
+      "environment": "container_on_github_arm64",
+      "status": "success",
+      "checks": [
+        "APK SHA-256",
+        "install",
+        "two cold starts separated by force-stop"
+      ]
+    },
+    "android_runtime_resume": {
+      "run_id": 47209890807,
+      "job_id": 144624253896,
+      "source_run_id": 47207159700,
+      "source_artifact_id": 15777275409,
+      "android_version": 15,
+      "abi": "arm64-v8a",
+      "status": "success",
+      "retained_partial_bytes": 753664,
+      "http_range_start": 753664,
+      "verified_mkv_bytes": 10813,
+      "subtitle_language": "ara",
+      "subtitle_title": "عربية محسنة",
+      "recovered_mux_without_redownload": true
+    },
+    "android_details_tests": {
+      "source_sha": "7c2ab76cfaaa070f926fddd061f2e6b43095633a",
+      "run_id": 47207159725,
+      "job_id": 144614579220,
+      "artifact_id": 15776886189,
+      "passed": 53,
+      "failed": 0,
+      "skipped": 0
+    },
+    "cp_reference_verification": {
+      "workflow_run_id": 47197471191,
+      "job_id": 144579498865,
+      "archive_commit": "9abb911ac52a369312d7665b0c4c6eac7f71e104",
+      "completed_transfer_receipts": 105,
+      "matching_unique_path_proofs": 105,
+      "media_file_verification": "pending_on_device",
+      "physical_phone_metadata": {
+        "inventory_rows": 25,
+        "proof_paths": 25,
+        "size_and_ebml_verified": 25
+      }
+    },
+    "android_saf_reinstall": {
+      "run_id": 47209890807,
+      "job_id": 144624253896,
+      "status": "success",
+      "fixture": "synthetic media and Portable123 CP archive",
+      "picker_cancel_left_folder_untouched": true,
+      "cn_media_recovered": true,
+      "cp_previous_archive_recovered": true,
+      "cp_without_path_proof_rejected": true,
+      "cp_watch_position_ms": 46000
+    },
+    "android_phone_report_ci": {
+      "android_run_id": 47253667097,
+      "rust_run_id": 47251010307,
+      "release_run_id": 47253667178,
+      "pre_log_mime_fix_run_id": 47251010069,
+      "pre_log_mime_fix_artifact_id": 15802776835
+    },
+    "cp_storage_contract": {
+      "reference_sha": "c68c0d80722765409f8544d499938a656217967b",
+      "rust_run_id": 47254850186,
+      "android_host_run_id": 47256710941,
+      "apk_run_id": 47255434860,
+      "local_fixture": {
+        "media_files": 25,
+        "proof_files": 25,
+        "previous_snapshots": 3,
+        "cp_account_version": 3,
+        "embedded_jpeg_bytes": 30601
+      },
+      "android_host_artifact_id": 15805741447,
+      "android_runtime_run_id": 47257684457,
+      "android_runtime_job_id": 144789090441,
+      "status": "success",
+      "verified_shared_season_folder": true,
+      "verified_local_account_backup": true,
+      "verified_http_failure_log": true,
+      "physical_phone": {
+        "android_version": 15,
+        "abi": "arm64-v8a",
+        "apk_sha256_verified": true,
+        "install_status": "INSTALL_FAILED_USER_RESTRICTED",
+        "provider_quality_http": 200,
+        "direct_qualities": 5,
+        "media_range_http": 206,
+        "media_probe_bytes": 65536,
+        "cn_download_and_profile_restore": "pending_install_confirmation"
+      }
+    },
+    "p11_storage_permission": {
+      "source_sha": "bdabd8925ee09aedc3e864473e1a6a42766cfc3f",
+      "arm64_build": 47262848571,
+      "host_run": 47262848518,
+      "shared_root": "/sdcard/Cinemana",
+      "physical_phone_settings": "com.android.settings/.Settings$AppManageExternalStorageActivity",
+      "status": "success",
+      "artifact_id": 15808052353,
+      "host_artifact": 15806623908,
+      "apk_sha256": "c8c443d88dbc5d6662923ab5985be16418f43fa8a0e3c073872cb279e4d0ce0d",
+      "apk_certificate_sha256": "1ed2d786055d2029ca10d213170b4f94f774db4d3f101cc152cbad2173141c0d",
+      "physical_installed_certificate_sha256": "d58ba3a98134ae1d6cbfa0f6e4c852f8ed302df8628f83f049cd2d68d481a891",
+      "physical_upgrade": "blocked_mismatched_signatures",
+      "runtime_run": 47264813167,
+      "runtime_job": 144812802735,
+      "verified_settings_screen": true,
+      "verified_no_root_without_permission": true,
+      "verified_automatic_shared_root": true,
+      "verified_local_account_backup": true,
+      "verified_http_failure_log": true,
+      "verified_reinstall_watch_progress_ms": 46000
+    },
+    "download_cn_account_store": {
+      "root": "/storage/emulated/0/Download/cn",
+      "account": "work/data/local-account/account.bin",
+      "previous": "work/data/local-account/account.bin.bak",
+      "format": "CNML v3",
+      "cp_reference": "c68c0d80722765409f8544d499938a656217967b",
+      "state": "ci_pass_phone_storage_pass_live_download_pending",
+      "phone_old_root": "/storage/emulated/0/Cinemana",
+      "phone_previous_retry_reason": "unknown",
+      "source_sha": "13d04fd05fc4a7e97c57cfb8bb88575a419cf652",
+      "android_run": 47268569187,
+      "arm64_build": 47268569162,
+      "rust_run": 47267862613,
+      "rust_status": "success",
+      "host_status": "success",
+      "host_artifact": 15809089289,
+      "artifact_id": 15810792038,
+      "apk_sha256": "dcd80a2256fd0632bf4fb9768eeb3f9a81f2a827fc7e2f22590ce9b493ad66fe",
+      "runtime_run": 47269778685,
+      "apk_certificate_sha256": "d857ec8710d2eb8dcee3ef1a0027ca7acd1dbdcced97995194ac4a48adf9c8b6",
+      "physical_phone": {
+        "apk_sha256_matches": true,
+        "all_files_granted": true,
+        "root_created": true,
+        "account_cnml_version": 3,
+        "previous_account_observed": true,
+        "log_storage_granted": true,
+        "new_zip_files": 0,
+        "new_mkv_files": 0,
+        "live_transfer": "transfer_retry_storage"
+      },
+      "runtime_job": 144829318708,
+      "automatic_backup_restore_verified": true
+    },
+    "android_private_publication": {
+      "source_sha": "61a9e7dfc6500c5e5efa816a28fac8ddd816ff9c",
+      "rust_run": 47270346905,
+      "build_run": 47270346786,
+      "live_failure": "transfer_retry_storage",
+      "cause_status": "unconfirmed",
+      "status": "ci_pending"
+    },
+    "cp_shared_workspace": {
+      "source_sha": "d9a745515d5053073d86c102ff1989083d41a2f3",
+      "root": "/storage/emulated/0/Download/cn/work",
+      "recovery": "work/data/cnm_recovery/cn",
+      "build_run": 47271789631,
+      "rust_run": 47271789888,
+      "host_run": 47271424417,
+      "state": "physical_live_download_pass",
+      "device_probe": {
+        "file_write": "ok",
+        "file_fsync": "ok",
+        "directory_fsync": "ok",
+        "flock": "ENOSYS",
+        "rename_noreplace": "ok"
+      },
+      "artifact_id": 15811897293,
+      "build_job": 144836083653,
+      "apk_sha256": "6c7bc2078c1abec0518010346db0e4bd65d62d381403451adfdae43b428fc191",
+      "rust_status": "success",
+      "host_status": "success",
+      "runtime_run": 47274896573,
+      "initial_runtime_run": 47273732431,
+      "initial_runtime_failure": "fixture permissions before profile seed",
+      "apk_certificate_sha256": "54b7fc13681c2f27859b7714005da231e6cb04c8ed8bce25977f651187504bdd",
+      "physical_install": "installed_sha256_matches",
+      "partial_runtime_run": 47274038942,
+      "partial_runtime_job": 144843401135,
+      "verified_shared_mp4_and_subtitles": true,
+      "resumed_at_bytes": 753664,
+      "verified_mkv_mux": true,
+      "physical_phone": {
+        "architecture": "arm64-v8a",
+        "permission_granted": true,
+        "video_and_subtitle_observed_in_work": true,
+        "mux_observed_in_work": true,
+        "completed_mkv_bytes": 36759112,
+        "ebml_verified": true,
+        "receipt_sha256_verified": true,
+        "ffprobe": [
+          "h264",
+          "aac",
+          "subrip:ara"
+        ],
+        "temporary_media_remaining": 0,
+        "recovery_capsules_remaining": 0,
+        "account_cnml_version": 3
+      }
+    },
+    "cp_media_names_and_subtitles": {
+      "source_sha": "57e1da9e59e85a253dda4a1e3c126ab769ae060c",
+      "build_run": 47357841307,
+      "rust_run": 47357451865,
+      "rust_status": "success",
+      "host_run": 47357452108,
+      "status": "runtime_success",
+      "physical_prior_media_count": 28,
+      "physical_prior_receipt_paths_verified": 28,
+      "physical_prior_partials": 0,
+      "vtt_hidden_by_default": true,
+      "host_status": "success",
+      "artifact_id": 15854037290,
+      "apk_sha256": "b42a68b2355b385ed05ae08f8faf91f27bda59b7ab43656c787199b05bc04cf7",
+      "runtime_run": 47360153863,
+      "runtime_job": 145135266991,
+      "apk_certificate_sha256": "7d656f72e7fd5120968dd11032e0f78a29a1a83450bbb826b54ad9a9bc983581",
+      "verified_ass_and_arabic_srt": true,
+      "verified_clean_filename_and_no_sub": true,
+      "verified_resume_bytes": 786432,
+      "verified_reinstall_watch_progress_ms": 46000,
+      "physical_upgrade": "blocked_mismatched_signatures"
+    },
+    "embedded_c2_subtitle_parity": {
+      "reference_c2": "fc5722c39ea5a5e4bcd144db1ecaaa0d42a46671",
+      "phone_installed_source": "14edf0fe4383bc09b426eb759191acc9458184e2",
+      "live_verified_ids": [
+        101909,
+        3072530,
+        5785
+      ],
+      "status": "phone_embedded_lookup_success",
+      "source_sha": "14edf0fe4383bc09b426eb759191acc9458184e2",
+      "build_run": 47370714543,
+      "host_run": 47370936536,
+      "js_tests_passed": 48,
+      "live_comparison": {
+        "conjuring": [
+          "ara:srt",
+          "eng:srt"
+        ],
+        "jojo_s09e06": [
+          "ara:srt",
+          "und:ass"
+        ],
+        "naruto_s01e116": [
+          "ara:srt",
+          "und:ass"
+        ],
+        "matched_native_ids": true,
+        "matched_source_paths": true
+      },
+      "host_status": "success",
+      "previous_apk": {
+        "run_id": 47365361579,
+        "artifact_id": 15857671501,
+        "apk_sha256": "cde6795caae9586352cb9320c1f87f76075ce59f463619d6543159f6881ff450",
+        "certificate_sha256": "897dcbf874315f0b54e8eb226c7a53a731236222e90c90fa2e9f77b0c34aafec",
+        "runtime_run": 47368924919,
+        "runtime_passed": true,
+        "live_embedded_tracks": 1
+      },
+      "quickjs_hash_fix_source": "14630090c56b166374cf0c2ffa5f7036bc5c13d4",
+      "runtime_player_fixture": "92187c53b67b5f88667f791cc09888e7a30584e4",
+      "verified_stream_qualities": {
+        "5785": 5,
+        "101909": 6,
+        "3072530": 5
+      },
+      "host_artifact_id": 15858068789,
+      "apk_artifact_id": 15860511098,
+      "apk_sha256": "7edb1946af0851c5f3668b5a252e586d1c30ab463814458a7709632775f983f4",
+      "runtime_run": 47375021189,
+      "apk_certificate_sha256": "7efeb09f15be4aa5852c1d8c7bfcb32e948310c785e589d44117fd7e5b9ff6fe",
+      "prior_runtime_attempt": {
+        "run": 47373273272,
+        "status": "force_stop_timeout_before_player_test"
+      },
+      "phone_upgrade_status": "new_apk_installed_observed",
+      "phone_playback": {
+        "cinemana_id": 101909,
+        "standalone_c2_reachable": false,
+        "embedded_subtitle_count": 2,
+        "player_rail_observed": false
+      },
+      "runtime_download_status": "success",
+      "runtime_live_player_status": "blocked_runner_network",
+      "apk_path": "/storage/emulated/0/Download/ADM/c/cn/CN_ARM64_Embedded_C2_14edf0f.apk"
+    }
+  },
+  "cinemana_home_layout": {
+    "source_sha": "31a18a3bdd8494445e3af54f16e888879055f64a",
+    "status": "verified",
+    "android_build_run": 47444899736,
+    "android_host_run": 47447497615,
+    "cp_reference": "c68c0d80722765409f8544d499938a656217967b",
+    "cl_reference": "https://github.com/alwansan/CL/tree/main/imgs",
+    "live_contract": {
+      "hero_count": 10,
+      "native_groups": 11,
+      "recent_titles": 12,
+      "first_banner_width": 1350,
+      "first_banner_height": 490,
+      "first_group_more_titles": 33
+    },
+    "node_tests_passed": 49,
+    "device_visual_check": {
+      "apk_matches": true,
+      "landscape_banner": true,
+      "details_right": true,
+      "metadata_inline": true,
+      "continue_watching": true,
+      "native_shelf_titles": true
+    },
+    "android_build_status": "success",
+    "apk_artifact_id": 15901391205,
+    "apk_sha256": "ed7579f421e83c2dc380f660da9b6b086276debb61ed9cf604ce2c157eb040ef",
+    "android_host_source_sha": "5c5838fa23a01a51a3a24a14429feb9b74d6bc7e",
+    "apk_path": "/storage/emulated/0/Download/ADM/c/cn/CN_ARM64_Cinemana_Home_31a18a3.apk",
+    "apk_certificate_sha256": "4386b5a4751145408584945e26b7f759c0a18a2da7507df634ed6ee7d44d82fb",
+    "android_runtime_run": 47449079781,
+    "phone_install_result": "matching_apk_observed",
+    "android_host_status": "success",
+    "android_host_artifact_id": 15899939484,
+    "android_runtime_status": "success",
+    "android_previous_runtime_run": 47447641003,
+    "android_runtime_job": 145445999924
+  },
+  "cinemana_home_polish": {
+    "source_sha": "64d363f2e2da9657280dc558cce568a459b60a95",
+    "android_build_run": 47450685377,
+    "android_host_run": 47450685303,
+    "status": "built_and_android_host_verified",
+    "approved_previous_home_source": "31a18a3bdd8494445e3af54f16e888879055f64a",
+    "android_build_status": "success",
+    "android_host_status": "success",
+    "apk_artifact_id": 15902704488,
+    "apk_sha256": "2ce831e2db9fc584b1f3aa3940f98998121e4b5330b243252bde61466ddc2d0d",
+    "apk_path": "/storage/emulated/0/Download/ADM/c/cn/CN_ARM64_Cinemana_Home_Polish_64d363f.apk",
+    "apk_certificate_sha256": "5773415b2ca4980b18597ff7740d46fe5c878e7e46baee6c1a8d4af6d8349955",
+    "phone_install_status": "matching_apk_observed",
+    "phone_installed_source": "31a18a3bdd8494445e3af54f16e888879055f64a",
+    "android_host_artifact_id": 15903975184,
+    "android_host_job": 145457631501
+  },
+  "cinemana_home_scroll": {
+    "source_sha": "c552d8b80915602e9c494e7500d37989b2be93ac",
+    "status": "apk_built_and_android_host_verified",
+    "android_host_run": 47459178726,
+    "android_build_run": 47459178718,
+    "phone_installed_source": "64d363f2e2da9657280dc558cce568a459b60a95",
+    "android_build_status": "success",
+    "android_host_status": "success",
+    "android_host_job": 145480178946,
+    "android_host_artifact_id": 15905548434,
+    "apk_artifact_id": 15907356323,
+    "apk_sha256": "189d0e3f07aa07caca12495e0f587086e48eea69cdae51f1d163f74ee5c66376",
+    "apk_path": "/storage/emulated/0/Download/ADM/c/cn/CN_ARM64_Cinemana_Home_Scroll_c552d8b.apk",
+    "apk_certificate_sha256": "60d9137cd726e441572d70c87bde773d92fb1afe945e64080d0c2d2c089c05b5",
+    "apk_signature_verified": true,
+    "phone_install_status": "apk_saved_not_observed_installed"
+  }
+}

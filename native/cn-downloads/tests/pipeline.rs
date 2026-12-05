@@ -1,0 +1,108 @@
+use cn_downloads::mux::Ffmpeg;
+use cn_downloads::pipeline::{Input, Pipeline};
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::process::Command;
+use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
+use std::thread;
+use std::time::Duration;
+use tempfile::tempdir;
+use tokio_util::sync::CancellationToken;
+
+#[tokio::test]
+async fn stages_network_inputs_publishes_mkv_and_reuses_the_receipt_after_restart() {
+    run_case(false).await;
+}
+
+#[tokio::test]
+async fn failed_subtitle_does_not_interrupt_video_and_restart_only_retries_that_track() {
+    run_case(true).await;
+}
+
+async fn run_case(fail_subtitle_once: bool) {
+    let sandbox = tempdir().unwrap();
+    let movie = sandbox.path().join("fixture.mp4");
+    let library = sandbox.path().join("Cinemana");
+    assert!(Command::new("ffmpeg").args([
+        "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:r=10",
+        "-f", "lavfi", "-i", "sine=frequency=330", "-t", "1", "-c:v", "mpeg4", "-c:a", "aac",
+    ]).arg(&movie).status().unwrap().success());
+    let bytes = std::fs::read(movie).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let collected = Arc::clone(&requests);
+    let done = Arc::new(AtomicBool::new(false));
+    let stopping = Arc::clone(&done);
+    let server = thread::spawn(move || {
+        let mut failure = fail_subtitle_once;
+        while !stopping.load(Ordering::Relaxed) {
+            let Ok((mut socket, _)) = listener.accept() else {
+                thread::sleep(Duration::from_millis(5));
+                continue;
+            };
+            socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let mut reader = BufReader::new(&mut socket);
+            let mut request = String::new();
+            reader.read_line(&mut request).unwrap();
+            loop {
+                let mut line = String::new();
+                if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" { break; }
+            }
+            let target = request.split_whitespace().nth(1).unwrap().to_owned();
+            let body = if target == "/clip" { &bytes[..] } else {
+                b"1\n00:00:00,000 --> 00:00:00,700\nOffline subtitle\n"
+            };
+            collected.lock().unwrap().push(target.clone());
+            if target == "/sub" && failure {
+                failure = false;
+                socket.write_all(b"HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+                continue;
+            }
+            write!(socket, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).unwrap();
+            socket.write_all(body).unwrap();
+        }
+    });
+    let input = || -> Input {
+        serde_json::from_value(serde_json::json!({
+            "spec": {
+                "identity": { "provider": "cinemana", "work": "work", "video": "episode", "variant": "720p" },
+                "title": "Fixture Series", "season": 2, "episode": 3, "export_mkv": true,
+                "subtitles": [{ "provider": "cinemana", "track": "s1", "language": "ara" }]
+            },
+            "video": { "url": format!("{base}/clip") },
+            "subtitles": [{ "source": { "url": format!("{base}/sub") }, "format": "srt" }]
+        })).unwrap()
+    };
+    let tools = Ffmpeg::new("ffmpeg", "ffprobe");
+    if fail_subtitle_once {
+        let pipeline = Pipeline::open(library.clone()).unwrap();
+        assert!(pipeline.run(input(), &tools, &CancellationToken::new(), |_| Ok(()), || panic!("mux too early")).await.is_err());
+        drop(pipeline);
+    }
+    let pipeline = Pipeline::open(library.clone()).unwrap();
+    let completed = pipeline.run(input(), &tools, &CancellationToken::new(), |_| {
+        assert!(!fail_subtitle_once, "the finished video must not download again");
+        Ok(())
+    }, || Ok(())).await.unwrap();
+    assert!(completed.path.is_file());
+    assert!(completed.relative_path.starts_with("Fixture Series/Season 2 Fixture Series"));
+    let retry_work = library.join("work").join(input().spec.identity.token());
+    assert!(!retry_work.exists());
+    std::fs::create_dir_all(&retry_work).unwrap();
+    std::fs::write(retry_work.join("leftover.part"), b"stale staging bytes").unwrap();
+
+    drop(pipeline);
+    let pipeline = Pipeline::open(library).unwrap();
+    let recovered = pipeline.run(input(), &tools, &CancellationToken::new(), |_| panic!("video re-run"),
+        || panic!("mux re-run")).await.unwrap();
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
+    assert_eq!(completed.receipt, recovered.receipt);
+    assert_eq!(completed.path, recovered.path);
+    assert!(!retry_work.exists());
+    let mut got = requests.lock().unwrap().clone();
+    got.sort();
+    assert_eq!(got, if fail_subtitle_once { vec!["/clip", "/sub", "/sub"] } else { vec!["/clip", "/sub"] });
+}

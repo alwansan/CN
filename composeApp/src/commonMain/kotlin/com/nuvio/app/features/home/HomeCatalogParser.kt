@@ -62,6 +62,7 @@ internal object HomeCatalogParser {
                     landscapePoster = landscapePoster,
                     runtime = meta.string("runtime")?.trim()?.takeIf { it.isNotBlank() },
                     status = meta.string("status")?.trim()?.takeIf { it.isNotBlank() },
+                    language = meta.string("language")?.trim()?.takeIf { it.isNotBlank() },
                 )
                 if (seenKeys.add(item.stableKey())) {
                     add(item)

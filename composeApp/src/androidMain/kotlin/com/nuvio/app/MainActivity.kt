@@ -10,11 +10,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
 import com.nuvio.app.core.auth.AuthStorage
 import com.nuvio.app.core.network.ServerConfigurationStorage
 import com.nuvio.app.core.diagnostics.SentryInitializer
 import com.nuvio.app.core.deeplink.handleAppUrl
 import com.nuvio.app.core.storage.PlatformLocalAccountDataCleaner
+import com.nuvio.app.core.storage.AlwanSearchPreferences
+import com.nuvio.app.core.storage.LocalProfileFiles
+import com.nuvio.app.core.storage.LocalProfileFolder
 import com.nuvio.app.core.sync.SyncClientIdentityStorage
 import com.nuvio.app.features.addons.AddonHttpClientProvider
 import com.nuvio.app.features.addons.AddonStorage
@@ -22,6 +26,7 @@ import com.nuvio.app.features.collection.CollectionMobileSettingsStorage
 import com.nuvio.app.features.collection.CollectionStorage
 import com.nuvio.app.features.debrid.DebridSettingsStorage
 import com.nuvio.app.features.downloads.DownloadsLiveStatusPlatform
+import com.nuvio.app.features.downloads.CinemanaStoragePrompt
 import com.nuvio.app.features.downloads.DownloadsPlatformDownloader
 import com.nuvio.app.features.downloads.DownloadsStorage
 import com.nuvio.app.features.library.LibraryDisplaySettingsStorage
@@ -42,6 +47,8 @@ import com.nuvio.app.features.p2p.P2pSettingsStorage
 import com.nuvio.app.features.p2p.P2pStreamingEngine
 import com.nuvio.app.features.plugins.PluginStorage
 import com.nuvio.app.features.profiles.AvatarStorage
+import com.nuvio.app.features.profiles.AvatarRepository
+import com.nuvio.app.features.profiles.AvatarCatalogItem
 import com.nuvio.app.features.profiles.ProfilePinCacheStorage
 import com.nuvio.app.features.profiles.ProfileStorage
 import com.nuvio.app.features.details.SeasonViewModeStorage
@@ -72,29 +79,57 @@ import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentStorage
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesStorage
 import com.nuvio.app.features.watchprogress.ResumePromptStorage
 import com.nuvio.app.features.watchprogress.WatchProgressStorage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 open class MainActivity : AppCompatActivity() {
     private var pipRemoteActionReceiver: PipRemoteActionReceiver? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splash = installSplashScreen()
         enableEdgeToEdge(
             navigationBarStyle = SystemBarStyle.dark(
                 scrim = 0xFF020404.toInt(),
             ),
         )
+        super.onCreate(savedInstanceState)
+        val pendingImport = LocalProfileFiles.needsStartupImport(applicationContext)
+        if (pendingImport || LocalProfileFolder.shouldRestoreAtStartup(applicationContext)) {
+            var restoring = true
+            splash.setKeepOnScreenCondition { restoring }
+            lifecycleScope.launch {
+                val restoredAccount = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val ready = pendingImport || LocalProfileFolder.stageAtStartup(applicationContext)
+                        if (ready) LocalProfileFiles.applyPending(applicationContext)
+                        ready
+                    }
+                        .onFailure { android.util.Log.w("CNProfileFiles", "Unable to apply staged local profile archive") }
+                        .getOrDefault(false)
+                }
+                startApplication(restoredAccount)
+                restoring = false
+            }
+        } else {
+            startApplication()
+        }
+    }
+
+    private fun startApplication(restoredAccount: Boolean = false) {
         ThemeSettingsStorage.initialize(applicationContext)
         AppIconPlatform.initialize(applicationContext)
         SentrySettingsStorage.initialize(applicationContext)
         SentryInitializer.start(application)
-        super.onCreate(savedInstanceState)
         AutoSyncPreferencesAndroid.initialize(applicationContext) // AutoSync hook
         window.setBackgroundDrawableResource(R.color.nuvio_background)
         pipRemoteActionReceiver = PipRemoteActionReceiver.register(this)
         SyncClientIdentityStorage.initialize(applicationContext)
         AddonHttpClientProvider.initialize(applicationContext)
+        AlwanSearchPreferences.restore(applicationContext)
         AddonStorage.initialize(applicationContext)
         AuthStorage.initialize(applicationContext)
+        LocalProfileFolder.initialize(applicationContext)
         ServerConfigurationStorage.initialize(applicationContext)
         LibraryStorage.initialize(applicationContext)
         WatchedStorage.initialize(applicationContext)
@@ -109,6 +144,16 @@ open class MainActivity : AppCompatActivity() {
         SubtitleFileCache.initialize(applicationContext)
         ProfileStorage.initialize(applicationContext)
         AvatarStorage.initialize(applicationContext)
+        val cpAvatar = LocalProfileFiles.cpAvatarFile(applicationContext)
+        AvatarRepository.installLocalAvatars(
+            cinemanaAvatars + listOfNotNull(cpAvatar.takeIf { it.isFile }?.let {
+                AvatarCatalogItem(
+                    id = LocalProfileFiles.CP_AVATAR_ID,
+                    displayName = "Cinemana",
+                    localImageUrl = it.toURI().toString(),
+                )
+            }),
+        )
         ProfilePinCacheStorage.initialize(applicationContext)
         MemberAssetStorage.initialize(applicationContext)
         DiscoverSelectionStorage.initialize(applicationContext)
@@ -151,8 +196,15 @@ open class MainActivity : AppCompatActivity() {
         handleIncomingAppIntent(intent)
 
         setContent {
+            DownloadsPlatformDownloader.RestoreCinemanaDownloads(verifyBytes = restoredAccount)
             App()
+            CinemanaStoragePrompt()
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        LocalProfileFolder.requestSync()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -201,3 +253,23 @@ open class MainActivity : AppCompatActivity() {
         handleAppUrl(appUrl)
     }
 }
+
+// Android asset URLs let the existing Coil-based profile picker display images offline.
+private val cinemanaAvatars = listOf(
+    AvatarCatalogItem(id = "cn:fox", displayName = "Fox", bgColor = "#A54928", sortOrder = 0,
+        localImageUrl = "file:///android_asset/cn-avatars/fox.svg"),
+    AvatarCatalogItem(id = "cn:cat", displayName = "Cat", bgColor = "#53538A", sortOrder = 1,
+        localImageUrl = "file:///android_asset/cn-avatars/cat.svg"),
+    AvatarCatalogItem(id = "cn:owl", displayName = "Owl", bgColor = "#3F6258", sortOrder = 2,
+        localImageUrl = "file:///android_asset/cn-avatars/owl.svg"),
+    AvatarCatalogItem(id = "cn:bear", displayName = "Bear", bgColor = "#6B463F", sortOrder = 3,
+        localImageUrl = "file:///android_asset/cn-avatars/bear.svg"),
+    AvatarCatalogItem(id = "cn:rabbit", displayName = "Rabbit", bgColor = "#7A4973", sortOrder = 4,
+        localImageUrl = "file:///android_asset/cn-avatars/rabbit.svg"),
+    AvatarCatalogItem(id = "cn:robot", displayName = "Robot", bgColor = "#35678F", sortOrder = 5,
+        localImageUrl = "file:///android_asset/cn-avatars/robot.svg"),
+    AvatarCatalogItem(id = "cn:panda", displayName = "Panda", bgColor = "#41647A", sortOrder = 6,
+        localImageUrl = "file:///android_asset/cn-avatars/panda.svg"),
+    AvatarCatalogItem(id = "cn:frog", displayName = "Frog", bgColor = "#3B756B", sortOrder = 7,
+        localImageUrl = "file:///android_asset/cn-avatars/frog.svg"),
+)

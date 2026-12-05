@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import android.app.job.JobInfo
+import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
 import org.robolectric.RuntimeEnvironment
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -61,10 +62,59 @@ class AndroidDownloadLifecycleTest {
     }
 
     @Test
+    fun portableImportRebindsAnExistingDownloadAfterTheFolderGrantChanges() {
+        val current = downloadItem().copy(
+            status = DownloadStatus.Completed,
+            localFileUri = "content://documents/tree/parent/document/episode",
+            providerAddonId = CINEMANA_STREAM_ADDON_ID,
+            cinemanaProfile = 1,
+            cinemanaVariantKey = "variant",
+            episodeThumbnail = "https://example.com/fixture.png",
+        )
+        val regranted = current.copy(
+            localFileUri = "content://documents/tree/cinemana/document/episode",
+            episodeThumbnail = null,
+            downloadedBytes = 5000,
+            totalBytes = 5000,
+        )
+        DownloadsRepository.clearLocalState()
+        try {
+            DownloadsRepository.mergePortableDownloads(listOf(current))
+            DownloadsRepository.mergePortableDownloads(listOf(regranted.copy(cinemanaProfile = 2)))
+            assertEquals(current, DownloadsRepository.uiState.value.items.single())
+
+            DownloadsRepository.mergePortableDownloads(listOf(regranted))
+            val restored = DownloadsRepository.uiState.value.items.single()
+            assertEquals(regranted.localFileUri, restored.localFileUri)
+            assertEquals(regranted.totalBytes, restored.totalBytes)
+            assertEquals(current.episodeThumbnail, restored.episodeThumbnail)
+        } finally {
+            DownloadsRepository.clearLocalState()
+        }
+    }
+
+    @Test
     fun missingSystemJobIsPausedInsteadOfSilentlyRescheduling() {
         val scheduler = AndroidDownloadScheduler(RuntimeEnvironment.getApplication())
         val transfer = scheduler.store.begin(downloadItem().copy(fileName = "stopped.mkv"))
 
+        assertEquals(DownloadStatus.Paused, scheduler.restore(transfer.item).status)
+    }
+
+    @Test
+    fun missingCinemanaSystemJobKeepsTheOriginalGenerationForRecovery() {
+        val scheduler = AndroidDownloadScheduler(RuntimeEnvironment.getApplication())
+        val transfer = scheduler.store.begin(downloadItem().copy(
+            fileName = "cinemana-interrupted.mp4",
+            providerAddonId = CINEMANA_STREAM_ADDON_ID,
+        ))
+
+        assertEquals(DownloadStatus.Downloading, scheduler.restore(transfer.item).status)
+        assertEquals(transfer.generation, scheduler.store.get(transfer.item.fileName)?.generation)
+
+        scheduler.store.update(transfer.item.fileName, transfer.generation) {
+            it.copy(item = it.item.copy(status = DownloadStatus.Paused))
+        }
         assertEquals(DownloadStatus.Paused, scheduler.restore(transfer.item).status)
     }
 

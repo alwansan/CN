@@ -1,6 +1,7 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.ui.AppTheme
+import com.nuvio.app.core.ui.FontSizeSettingsRepository
 import com.nuvio.app.core.ui.CustomThemeColors
 import com.nuvio.app.core.ui.NativeTabBridge
 import com.nuvio.app.core.ui.ThemeColors
@@ -53,6 +54,7 @@ object ThemeSettingsRepository {
     }
 
     fun onProfileChanged() {
+        FontSizeSettingsRepository.reload()
         loadFromDisk()
     }
 

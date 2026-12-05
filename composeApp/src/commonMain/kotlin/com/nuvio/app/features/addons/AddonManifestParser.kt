@@ -1,5 +1,6 @@
 package com.nuvio.app.features.addons
 
+import com.nuvio.app.features.cinemana.CINEMANA_MANIFEST
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -25,13 +26,18 @@ internal object AddonManifestParser {
         val root = json.parseToJsonElement(payload).jsonObject
         val defaultTypes = root.stringList("types")
         val defaultPrefixes = root.stringList("idPrefixes")
+        val logo = root.optionalString("logo")?.resolveAgainstManifest(manifestUrl)
 
         return AddonManifest(
             id = root.requiredString("id"),
             name = root.requiredString("name"),
             description = root.optionalString("description").orEmpty(),
             version = root.requiredString("version"),
-            logoUrl = root.optionalString("logo")?.resolveAgainstManifest(manifestUrl),
+            logoUrl = if (manifestUrl == CINEMANA_MANIFEST && logo == "https://cinemana.internal/logo.png") {
+                "file:///android_asset/cinemana/logo.png"
+            } else {
+                logo
+            },
             resources = root.resources(defaultTypes, defaultPrefixes),
             types = defaultTypes,
             idPrefixes = defaultPrefixes,

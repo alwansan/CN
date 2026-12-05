@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.PlaylistAddCheckCircle
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -115,6 +116,15 @@ import com.nuvio.app.features.details.components.DetailProductionSection
 import com.nuvio.app.features.details.components.DetailSeriesContent
 import com.nuvio.app.features.details.components.DetailSeriesListEpisode
 import com.nuvio.app.features.details.components.DetailSeriesListHeader
+import com.nuvio.app.features.details.components.EPISODE_PREVIEW_COUNT
+import com.nuvio.app.features.details.components.EpisodeLookup
+import com.nuvio.app.features.cinemana.CinemanaBatchDownloadSheet
+import com.nuvio.app.features.cinemana.CinemanaSingleDownloadSheet
+import com.nuvio.app.features.cinemana.cinemanaDownloadEpisodes
+import com.nuvio.app.features.cinemana.supportsCinemanaDownload
+import com.nuvio.app.features.downloads.rememberCinemanaDownloadAccess
+import nuvio.composeapp.generated.resources.cn_download_movie
+import nuvio.composeapp.generated.resources.cn_download_batch
 import com.nuvio.app.features.details.components.DetailTrailersSection
 import com.nuvio.app.features.details.components.EpisodeWatchedActionSheet
 import com.nuvio.app.features.details.components.RatingSheet
@@ -685,6 +695,31 @@ fun MetaDetailsScreen(
                     seriesActionVideo?.id?.takeIf { it.isNotBlank() } ?: action.videoId
                 }
                 val hasEpisodes = meta.videos.any { it.season != null || it.episode != null }
+                val downloadAccess = if (meta.supportsCinemanaDownload()) rememberCinemanaDownloadAccess() else null
+                val downloadableEpisodes = remember(meta.videos, downloadAccess != null) {
+                    if (downloadAccess != null && meta.type == "series") meta.cinemanaDownloadEpisodes() else emptyList()
+                }
+                var showDownloadSheet by rememberSaveable(meta.id) { mutableStateOf(false) }
+                var selectedDownloadEpisodeId by rememberSaveable(meta.id) { mutableStateOf<String?>(null) }
+                val downloadEpisode: ((MetaVideo) -> Unit)? = if (downloadableEpisodes.isNotEmpty()) {
+                    { episode ->
+                        if (episode.supportsCinemanaDownload()) {
+                            downloadAccess?.invoke {
+                                selectedDownloadEpisodeId = episode.id
+                                showDownloadSheet = true
+                            }
+                        }
+                    }
+                } else null
+                if (showDownloadSheet && downloadAccess != null) {
+                    val episode = downloadableEpisodes.firstOrNull { it.id == selectedDownloadEpisodeId }
+                    val dismiss = { showDownloadSheet = false }
+                    if (episode != null || meta.type == "movie") {
+                        CinemanaSingleDownloadSheet(meta, episode, downloadAccess, dismiss)
+                    } else if (downloadableEpisodes.isNotEmpty()) {
+                        CinemanaBatchDownloadSheet(meta, downloadableEpisodes, downloadAccess, dismiss)
+                    }
+                }
                 val episodeListGroupedEpisodes = remember(
                     meta.videos,
                     meta.type,
@@ -1226,6 +1261,27 @@ fun MetaDetailsScreen(
                                         }
                                     }
 
+                                    if (downloadAccess != null && (meta.type == "movie" || downloadableEpisodes.isNotEmpty())) {
+                                        item(key = "cinemana-download") {
+                                            DetailSectionContainer(
+                                                horizontalPadding = contentHorizontalPadding,
+                                                contentMaxWidth = if (isTablet && !useTabletLayout) contentMaxWidth else Dp.Unspecified,
+                                            ) {
+                                                NuvioPrimaryButton(
+                                                    text = stringResource(
+                                                        if (meta.type == "movie") Res.string.cn_download_movie else Res.string.cn_download_batch,
+                                                    ),
+                                                    onClick = {
+                                                        downloadAccess {
+                                                            selectedDownloadEpisodeId = null
+                                                            showDownloadSheet = true
+                                                        }
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+
                                     configuredMetaSectionItems(
                                         settings = if (useTabletLayout) {
                                             metaScreenSettingsUiState.copy(
@@ -1312,6 +1368,7 @@ fun MetaDetailsScreen(
                                             selectedEpisodeZoomAnchor = PosterZoomAnchorHolder.consume()
                                             selectedEpisodeForActions = video
                                         },
+                                        onEpisodeDownload = downloadEpisode,
                                         onSeasonLongPress = { season -> selectedSeasonForActions = season },
                                         onOpenMeta = onOpenMeta,
                                         onCastClick = onCastClick,
@@ -2020,6 +2077,7 @@ private fun LazyListScope.configuredMetaSectionItems(
     blurUnwatchedEpisodes: Boolean,
     onEpisodeClick: (MetaVideo) -> Unit,
     onEpisodeLongPress: (MetaVideo) -> Unit,
+    onEpisodeDownload: ((MetaVideo) -> Unit)?,
     onSeasonLongPress: (Int) -> Unit,
     onOpenMeta: ((MetaPreview) -> Unit)?,
     onCastClick: ((MetaPerson, String?) -> Unit)?,
@@ -2101,6 +2159,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                     blurUnwatchedEpisodes = blurUnwatchedEpisodes,
                     onEpisodeClick = onEpisodeClick,
                     onEpisodeLongPress = onEpisodeLongPress,
+                    onEpisodeDownload = onEpisodeDownload,
                     onSeasonLongPress = onSeasonLongPress,
                     onOpenMeta = onOpenMeta,
                     onCastClick = onCastClick,
@@ -2137,8 +2196,10 @@ private fun LazyListScope.configuredMetaSectionItems(
                 )
             }
         }
+        val showAll = settings.episodeShowAllEnabled && episodes.size > EPISODE_PREVIEW_COUNT
+        val preview = if (showAll) episodes.take(EPISODE_PREVIEW_COUNT) else episodes
         itemsIndexed(
-            items = episodes,
+            items = preview,
             key = { index, episode ->
                 "$key-episode-$currentSeason-${episode.episode}-${episode.id}-$index"
             },
@@ -2147,7 +2208,7 @@ private fun LazyListScope.configuredMetaSectionItems(
             DetailSectionContainer(
                 horizontalPadding = contentHorizontalPadding,
                 contentMaxWidth = contentMaxWidth,
-                bottomPadding = if (index == episodes.lastIndex) 20.dp else 12.dp,
+                bottomPadding = if (index == preview.lastIndex && !showAll) 20.dp else 12.dp,
             ) {
                 DetailSeriesListEpisode(
                     meta = meta,
@@ -2159,7 +2220,29 @@ private fun LazyListScope.configuredMetaSectionItems(
                     blurUnwatchedEpisodes = blurUnwatchedEpisodes,
                     onEpisodeClick = onEpisodeClick,
                     onEpisodeLongPress = onEpisodeLongPress,
+                    onEpisodeDownload = onEpisodeDownload,
                 )
+            }
+        }
+        if (showAll) {
+            item(key = "$key-show-all-$currentSeason") {
+                DetailSectionContainer(
+                    horizontalPadding = contentHorizontalPadding,
+                    contentMaxWidth = contentMaxWidth,
+                ) {
+                    EpisodeLookup(
+                        meta = meta,
+                        episodes = episodes,
+                        progressByVideoId = progressByVideoId,
+                        watchedKeys = watchedKeys,
+                        episodeRatings = episodeImdbRatings,
+                        episodeRatingsVisibility = settings.episodeRatingsVisibility,
+                        blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                        onEpisodeClick = onEpisodeClick,
+                        onEpisodeLongPress = onEpisodeLongPress,
+                        onEpisodeDownload = onEpisodeDownload,
+                    )
+                }
             }
         }
     }
@@ -2330,6 +2413,7 @@ private fun ConfiguredMetaSections(
     blurUnwatchedEpisodes: Boolean,
     onEpisodeClick: (MetaVideo) -> Unit,
     onEpisodeLongPress: (MetaVideo) -> Unit,
+    onEpisodeDownload: ((MetaVideo) -> Unit)?,
     onSeasonLongPress: (Int) -> Unit,
     onOpenMeta: ((MetaPreview) -> Unit)?,
     onCastClick: ((MetaPerson, String?) -> Unit)?,
@@ -2432,6 +2516,7 @@ private fun ConfiguredMetaSections(
                         preferredSeasonNumber = preferredEpisodeSeasonNumber,
                         preferredEpisodeNumber = preferredEpisodeNumber,
                         episodeCardStyle = settings.episodeCardStyle,
+                        episodeShowAllEnabled = settings.episodeShowAllEnabled,
                         progressByVideoId = progressByVideoId,
                         watchedKeys = watchedKeys,
                         episodeRatings = episodeImdbRatings,
@@ -2439,6 +2524,7 @@ private fun ConfiguredMetaSections(
                         blurUnwatchedEpisodes = blurUnwatchedEpisodes,
                         onEpisodeClick = onEpisodeClick,
                         onEpisodeLongPress = onEpisodeLongPress,
+                        onEpisodeDownload = onEpisodeDownload,
                         onSeasonLongPress = onSeasonLongPress,
                     )
                 }

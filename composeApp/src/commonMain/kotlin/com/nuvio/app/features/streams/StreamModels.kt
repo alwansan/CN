@@ -9,7 +9,10 @@ data class StreamSubtitle(
     val url: String,
     val language: String,
     val name: String? = null,
-    val headers: Map<String, String>? = null
+    val headers: Map<String, String>? = null,
+    val providerTrackId: String? = null,
+    val containerLanguage: String? = null,
+    val subtitleFormat: String? = null,
 )
 
 data class StreamItem(
@@ -31,10 +34,12 @@ data class StreamItem(
     val clientResolve: StreamClientResolve? = null,
     val debridCacheStatus: StreamDebridCacheStatus? = null,
     val externalSubtitles: List<StreamSubtitle> = emptyList(),
+    val cinemanaVariantKey: String? = null,
     val badges: List<StreamBadge> = emptyList(),
     val serverTarget: ServerPlaybackTarget? = null,
     /** True when [url] was produced by Nuvio's own debrid resolver, not returned by the add-on. */
     val debridResolved: Boolean = false,
+    val cinemanaHeight: Int? = null,
 ) {
     val streamLabel: String
         get() = name?.takeIf { it.isNotBlank() } ?: "Stream"

@@ -19,6 +19,9 @@ data class ServerConfiguration(
     val discoveryUrl: String? = null,
     val fallbackBackendUrl: String? = null,
 ) {
+    val hasAccountBackend: Boolean
+        get() = backendUrl.isNotBlank() && publishableKey.isNotBlank()
+
     val isSecure: Boolean
         get() = backendUrl.startsWith("https://", ignoreCase = true)
 

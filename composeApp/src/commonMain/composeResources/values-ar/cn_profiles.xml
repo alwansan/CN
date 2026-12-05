@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cn_profile_local_avatar_url_description">الصق رابط صورة، أو اترك الحقل فارغًا لاستخدام الحرف الأول من اسمك باللون المختار.</string>
+    <string name="cn_profile_avatar_color">لون الملف الشخصي</string>
+    <string name="cn_profile_avatar_color_option">لون الملف الشخصي %1$d</string>
+    <string name="cn_profile_avatars_request_failed">تعذّر تحميل الصور الرمزية. تحقّق من الاتصال ثم أعد المحاولة.</string>
+    <string name="cn_profile_avatars_retry">إعادة تحميل الصور</string>
+</resources>

@@ -15,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,6 +59,8 @@ internal fun availableAvatarCatalog(
     hasMemberAccess: Boolean,
 ): List<AvatarCatalogItem> = standardCatalog + if (hasMemberAccess) memberCatalog else emptyList()
 
+internal enum class AvatarLoadProblem { REQUEST_FAILED }
+
 object AvatarRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Logger.withTag("AvatarRepository")
@@ -65,6 +69,12 @@ object AvatarRepository {
     private val _avatars = MutableStateFlow<List<AvatarCatalogItem>>(emptyList())
     val avatars: StateFlow<List<AvatarCatalogItem>> = _avatars.asStateFlow()
 
+    // Keep a user-readable, non-sensitive diagnostic instead of a silent empty grid.
+    private val _loadError = MutableStateFlow<AvatarLoadProblem?>(null)
+    internal val loadError: StateFlow<AvatarLoadProblem?> = _loadError.asStateFlow()
+
+    internal var localAvatars = emptyList<AvatarCatalogItem>()
+        private set
     private var standardCatalog = emptyList<AvatarCatalogItem>()
     private var memberCatalog = emptyList<AvatarCatalogItem>()
     private var memberCatalogMetadata = emptyList<MemberAvatarCatalogItem>()
@@ -92,7 +102,13 @@ object AvatarRepository {
         }
     }
 
+    internal fun installLocalAvatars(items: List<AvatarCatalogItem>) {
+        localAvatars = items
+        publishCatalog()
+    }
+
     suspend fun fetchAvatars() {
+        if (!ServerConfigurationRepository.active.value.hasAccountBackend) return
         hydrateFromCacheIfNeeded()
         ensureMemberAccessObserver()
         if (standardLoaded && standardCatalog.isNotEmpty()) {
@@ -103,6 +119,7 @@ object AvatarRepository {
     }
 
     suspend fun refreshAvatars(force: Boolean = false) {
+        if (!ServerConfigurationRepository.active.value.hasAccountBackend) return
         hydrateFromCacheIfNeeded()
         ensureMemberAccessObserver()
         if (force || isRefreshDue(lastStandardRefresh)) {
@@ -162,20 +179,26 @@ object AvatarRepository {
 
     private suspend fun fetchStandardCatalog() {
         if (standardFetchInFlight) return
+        if (!ServerConfigurationRepository.active.value.hasAccountBackend) return
         standardFetchInFlight = true
+        _loadError.value = null
         try {
             val result = SupabaseProvider.client.postgrest.rpc("get_avatar_catalog")
             val items = result.decodeList<AvatarCatalogItem>()
-            standardCatalog = items.filter { it.isActive }.sortedWith(
+            standardCatalog = items.filter { it.isActive }.distinctBy { it.id }.sortedWith(
                 compareBy({ it.category }, { it.sortOrder }),
             )
             standardLoaded = true
+            _loadError.value = null
             lastStandardRefresh = TimeSource.Monotonic.markNow()
             publishCatalog()
             saveCachedCatalog()
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            // Never clear previously cached avatars or invalidate the auth session
+            // just because the catalog endpoint is temporarily unreachable.
+            _loadError.value = AvatarLoadProblem.REQUEST_FAILED
             log.e(error) { "Failed to fetch avatar catalog" }
         } finally {
             standardFetchInFlight = false
@@ -192,9 +215,12 @@ object AvatarRepository {
             lastMemberRefresh = TimeSource.Monotonic.markNow()
             memberCatalogMetadata = remote
             saveCachedCatalog()
+            // Loading every member avatar concurrently saturated the network and
+            // image cache on large catalogs. Four background downloads is sufficient.
             memberCatalog = coroutineScope {
+                val permits = Semaphore(4)
                 remote.map { item ->
-                    async { loadMemberAvatar(item) }
+                    async { permits.withPermit { loadMemberAvatar(item) } }
                 }.awaitAll().filterNotNull()
             }.sortedWith(compareBy({ it.category }, { it.sortOrder }))
             publishCatalog()
@@ -261,7 +287,7 @@ object AvatarRepository {
 
     private fun publishCatalog() {
         _avatars.value = availableAvatarCatalog(
-            standardCatalog = standardCatalog,
+            standardCatalog = standardCatalog + localAvatars,
             memberCatalog = memberCatalog,
             hasMemberAccess = hasMemberAccess,
         )

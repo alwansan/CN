@@ -22,7 +22,9 @@ actual object ThemeSettingsStorage {
     private const val selectedAppLanguageKey = "selected_app_language"
     private const val NAV_BAR_STYLE_KEY = "nav_bar_style"
     private const val navBarGlowEnabledKey = "nav_bar_glow_enabled"
+    private const val fontSizeOverridesKey = "alwan_font_size_overrides_v1"
     private val profileScopedSyncKeys = listOf(
+        fontSizeOverridesKey,
         selectedThemeKey,
         customThemeColorsKey,
         amoledEnabledKey,
@@ -122,6 +124,13 @@ actual object ThemeSettingsStorage {
         }
     }
 
+    actual fun loadFontSizeOverrides(): String? =
+        preferences?.getString(ProfileScopedKey.of(fontSizeOverridesKey), null)
+
+    actual fun saveFontSizeOverrides(encoded: String) {
+        preferences?.edit()?.putString(ProfileScopedKey.of(fontSizeOverridesKey), encoded)?.apply()
+    }
+
     actual fun loadNavBarStyle(): String? =
         preferences?.getString(ProfileScopedKey.of(NAV_BAR_STYLE_KEY), null)
 
@@ -134,6 +143,7 @@ actual object ThemeSettingsStorage {
 
     actual fun exportToSyncPayload(): JsonObject = buildJsonObject {
         loadSelectedTheme()?.let { put(selectedThemeKey, encodeSyncString(it)) }
+        loadFontSizeOverrides()?.let { put(fontSizeOverridesKey, encodeSyncString(it)) }
         loadCustomThemeColors()?.let { put(customThemeColorsKey, encodeSyncString(it)) }
         loadNavBarGlowEnabled()?.let { put(navBarGlowEnabledKey, encodeSyncBoolean(it)) }
         loadAmoledEnabled()?.let { put(amoledEnabledKey, encodeSyncBoolean(it)) }
@@ -147,6 +157,7 @@ actual object ThemeSettingsStorage {
         }?.apply()
 
         payload.decodeSyncString(selectedThemeKey)?.let(::saveSelectedTheme)
+        payload.decodeSyncString(fontSizeOverridesKey)?.let(::saveFontSizeOverrides)
         payload.decodeSyncString(customThemeColorsKey)?.let(::saveCustomThemeColors)
         payload.decodeSyncBoolean(navBarGlowEnabledKey)?.let(::saveNavBarGlowEnabled)
         payload.decodeSyncBoolean(amoledEnabledKey)?.let(::saveAmoledEnabled)

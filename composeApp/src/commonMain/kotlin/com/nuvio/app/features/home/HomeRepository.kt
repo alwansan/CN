@@ -48,6 +48,7 @@ object HomeRepository {
     private var lastErrorMessage: String? = null
 
     fun refresh(addons: List<ManagedAddon>, force: Boolean = false) {
+        if (HomeCatalogSettingsRepository.isCinemanaHomeEnabled()) return
         val activeAddons = addons.enabledAddons()
         val requests = buildHomeCatalogDefinitions(activeAddons)
         currentDefinitions = requests
@@ -160,6 +161,7 @@ object HomeRepository {
     }
 
     fun applyCurrentSettings() {
+        if (HomeCatalogSettingsRepository.isCinemanaHomeEnabled()) return
         publishCurrentState(
             isLoading = _uiState.value.isLoading,
             requestKey = currentRequestKey,
@@ -173,6 +175,7 @@ object HomeRepository {
     }
 
     fun clear() {
+        cinemanaHomeFeedStore.clear()
         activeJob?.cancel()
         activeJob = null
         activeRequestKey = null

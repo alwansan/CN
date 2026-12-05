@@ -110,6 +110,7 @@ fun DownloadsScreen(
         }
 
         if (selectedShowId == null) {
+            item(key = "cinemana-limits") { CinemanaDownloadControls() }
             downloadsRootContent(
                 uiState = uiState,
                 onOpenDownload = onOpenDownload,
@@ -499,6 +500,9 @@ private fun SectionTitle(title: String) {
 
 @Composable
 private fun statusText(item: DownloadItem): String {
+    if (item.status == DownloadStatus.Downloading && item.cinemanaConverting) {
+        return stringResource(Res.string.cn_download_converting)
+    }
     val size = if (item.totalBytes != null && item.totalBytes > 0L) {
         "${formatBytes(item.downloadedBytes)} / ${formatBytes(item.totalBytes)}"
     } else {

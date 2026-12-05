@@ -50,6 +50,8 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
+import com.nuvio.app.core.ui.FontScaleRegion
+import com.nuvio.app.core.ui.FontArea
 import com.nuvio.app.core.ui.LocalPosterClickAnchor
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.collectMappedAsState
@@ -1676,7 +1678,9 @@ internal fun MainAppContent(
                 }
                 entry<AccountSettingsRoute> { route ->
                     SettingsDestination(route, navController) { onBack ->
-                        AccountSettingsScreen(onBack = onBack)
+                        FontScaleRegion(FontArea.PROFILES) {
+                            AccountSettingsScreen(onBack = onBack)
+                        }
                     }
                 }
                 entry<SupportersContributorsSettingsRoute> { route ->

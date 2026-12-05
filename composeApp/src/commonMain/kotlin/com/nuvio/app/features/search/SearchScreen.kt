@@ -96,6 +96,7 @@ fun SearchScreen(
     searchFocusRequestCount: Int = 0,
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
 ) {
+    val verticalSearch by AlwanSearchSettings.enabled.collectAsStateWithLifecycle()
     val focusRequester = remember { FocusRequester() }
     var isSearchFocused by remember { mutableStateOf(false) }
 
@@ -244,6 +245,7 @@ fun SearchScreen(
             else -> stringResource(Res.string.compose_nav_search)
         }
 
+        val alwanRows = if (verticalSearch) AlwanSearchRows(uiState.sections, onPosterClick, onPosterLongClick) else null
         NuvioScreen(
             horizontalPadding = 0.dp,
             listState = listState,
@@ -373,6 +375,10 @@ fun SearchScreen(
                         }
                     }
 
+                    verticalSearch -> {
+                        alwanRows?.invoke(this)
+                        if(uiState.isLoading) item { HomeSkeletonRow(horizontalPadding=homeSectionPadding) }
+                    }
                     else -> {
                         items(
                             items = uiState.sections.withDuplicateSafeLazyKeys { section -> section.key },

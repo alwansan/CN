@@ -1,11 +1,26 @@
 package com.nuvio.app.features.addons
 
+import com.nuvio.app.features.cinemana.CINEMANA_MANIFEST
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AddonModelsTest {
+    @Test
+    fun builtInCinemanaLogoUsesPackagedAssetAndStandaloneUsesHttp() {
+        val manifest = """
+            {"id":"org.alwan.cinemana","name":"Cinemana","version":"0.1.1","logo":"/logo.png"}
+        """.trimIndent()
+        assertEquals(
+            "file:///android_asset/cinemana/logo.png",
+            AddonManifestParser.parse(CINEMANA_MANIFEST, manifest).logoUrl,
+        )
+        assertEquals(
+            "http://127.0.0.1:7000/logo.png",
+            AddonManifestParser.parse("http://127.0.0.1:7000/manifest.json", manifest).logoUrl,
+        )
+    }
 
     @Test
     fun `disabled addon is installed but not active`() {

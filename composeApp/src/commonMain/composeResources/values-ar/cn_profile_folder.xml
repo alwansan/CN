@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cn_profile_folder_backup">نسخ الحساب إلى مجلد</string>
+    <string name="cn_profile_folder_backup_description">زامن حسابك وملفاتك الشخصية والمشاهدة في Download/cn/work/data/local-account/account.bin.</string>
+    <string name="cn_profile_folder_restore">استعادة الحساب من المجلد</string>
+    <string name="cn_profile_folder_restore_description">استعد حسابك من ملف account.bin الموجود في Download/cn.</string>
+    <string name="cn_profile_folder_saved">تم حفظ مجلد النسخ التلقائي للحساب.</string>
+</resources>

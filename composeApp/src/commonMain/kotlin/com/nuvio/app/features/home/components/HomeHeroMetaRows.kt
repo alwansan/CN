@@ -130,7 +130,7 @@ internal fun HomeHeroMetaRows(
 }
 
 @Composable
-private fun HeroImdbRating(rating: String) {
+internal fun HeroImdbRating(rating: String) {
     val textStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
     Row(verticalAlignment = Alignment.CenterVertically) {
         ImdbRatingSourceLabel(storeTextStyle = textStyle)

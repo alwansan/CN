@@ -5,7 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import nuvio.composeapp.generated.resources.compose_settings_page_font_size
+import nuvio.composeapp.generated.resources.font_size_layout_entry_desc
 import com.nuvio.app.core.ui.floatingNavigationGlowSupported
 import com.nuvio.app.core.ui.labelRes
 import com.nuvio.app.isIos
@@ -42,7 +46,26 @@ internal fun LazyListScope.layoutSettingsContent(
     onCollectionsClick: () -> Unit,
     onContinueWatchingClick: () -> Unit,
     onPosterCustomizationClick: () -> Unit,
+    onFontSizeClick: () -> Unit,
 ) {
+    item {
+        val verticalSearch by com.nuvio.app.features.search.AlwanSearchSettings.enabled.collectAsStateWithLifecycle()
+        val arabic = LocalLayoutDirection.current == LayoutDirection.Rtl
+        SettingsSection(title=if(arabic) "التخطيط" else "Layout",isTablet=isTablet) {
+            SettingsGroup(isTablet=isTablet) {
+                SettingsSwitchRow(title=if(arabic) "البحث العمودي" else "Vertical search",
+                    description=if(arabic) "الكل والأفلام والمسلسلات، مع فلترة النتائج. إيقافه يعيد بحث Nuvio الأصلي." else "All, movies and series with filters. Turn off to restore original Nuvio search.",
+                    checked=verticalSearch,isTablet=isTablet,onCheckedChange=com.nuvio.app.features.search.AlwanSearchSettings::setEnabled)
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.compose_settings_page_font_size),
+                    description = stringResource(Res.string.font_size_layout_entry_desc),
+                    isTablet = isTablet,
+                    onClick = onFontSizeClick,
+                )
+            }
+        }
+    }
     item {
         SettingsSection(
             title = stringResource(Res.string.settings_appearance_section_home),

@@ -1,55 +1,18 @@
-<div align="center">
+# CN — Nuvio لسينمانا
 
-  <img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="Nuvio" width="320" />
+نسخة Android مخصّصة لسينمانا، تبدأ من شيفرة NuvioMobile الأصلية وتستخدم مكوّناتها وتجربة استخدامها. يضيف CN مزوّد سينمانا وميزات التطبيق في وحدات واضحة، مع تكامل محدود يسمح باستيراد تحديثات Nuvio دوريًا ومراجعة أثرها.
 
-  <p>
-    A free, open-source media app for your phone, your desktop, and the TV you already own.
-    <br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
-  </p>
+فرع `integration/nuvio-stable-1.0.1` مبني على [إصدار NuvioMobile المستقر 1.0.1](https://github.com/NuvioMedia/NuvioMobile/releases/tag/1.0.1). نُقلت إليه إضافات CN من الفرع السابق [`integration/nuvio-initial`](https://github.com/alwansan/CN/tree/integration/nuvio-initial).
 
-  [Website](https://nuvio.tv) · [GitHub releases](https://github.com/NuvioMedia/NuvioMobile/releases/latest) · [Support Nuvio](https://nuvio.tv/support)
+[بناء Cinemana ARM64](https://github.com/alwansan/CN/actions/workflows/cn-android-baseline.yml?query=branch%3Aintegration%2Fnuvio-stable-1.0.1) · [الاستضافة ومزامنة C2](docs/C2_SYNC_AR.md) · [رخصة Nuvio](LICENSE)
 
-</div>
-
-## Get Nuvio Mobile
-
-- [Android on Google Play](https://play.google.com/store/apps/details?id=com.nuvio.app)
-- [Android APK](https://github.com/NuvioMedia/NuvioMobile/releases/latest)
-- iOS via AltStore or SideStore: add [this source URL](https://raw.githubusercontent.com/NuvioMedia/NuvioMobile/cmp-rewrite/store.json) in the app's Sources section, then install Nuvio.
-
-## Build from source
-
-```bash
-git clone https://github.com/NuvioMedia/NuvioMobile.git
-cd NuvioMobile
-```
-
-### Android
-
-Android development requires Android Studio and the Android SDK.
-
-```bash
-./gradlew :androidApp:assembleFullDebug
-```
-
-### iOS
-
-iOS development requires macOS and Xcode.
-
-```bash
-env NUVIO_IOS_DISTRIBUTION=full xcodebuild \
-  -project iosApp/iosApp.xcodeproj \
-  -scheme iosApp \
-  -configuration Debug \
-  -sdk iphonesimulator \
-  -derivedDataPath build/ios-derived-full-simulator \
-  CODE_SIGNING_ALLOWED=NO \
-  build
-```
-
-The shared app is built with Kotlin Multiplatform and Compose Multiplatform.
-
-## License
-
-[GNU General Public License v3.0](./LICENSE)
+| الوثيقة | الغرض |
+| --- | --- |
+| [رسالة الاستعادة](prompt/RESTORE_SESSION_AR.md) | الرابط الذي ترسله في جلسة جديدة |
+| [AGENTS.md](AGENTS.md) | قواعد العمل وضوابط الواجهات والدمج |
+| [الأهداف والمتطلبات](docs/OWNER_REQUIREMENTS_AR.md) | ما طلبه المالك وما بقي بحاجة إلى تفصيل |
+| [دليل مزامنة Nuvio](docs/UPSTREAM_SYNC_AR.md) | التأسيس من شيفرة نظيفة وطريقة تحديثها وفحصها |
+| [تصميم التكامل](docs/ARCHITECTURE_AR.md) | حدود المزوّد والبحث والتنزيل والملفات وMKV وRust |
+| [المراجع والأدلة](docs/REFERENCES_AR.md) | الفروع والمواد المرفوعة وما ثبت منها |
+| [الخطة](memory/PLAN_AR.md) · [القضايا المفتوحة](memory/ISSUES_AR.md) | مراحل التنفيذ ومعايير القبول والقرارات المطلوبة |
+| [الذاكرة](memory/MEMORY.md) · [الحالة](memory/STATE.json) · [سجل الجلسات](memory/sessions/) | المعرفة الدائمة ونقطة العمل والأدلة |

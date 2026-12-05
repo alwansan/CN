@@ -2,6 +2,8 @@ package com.nuvio.app.features.addons
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.features.cinemana.CINEMANA_MANIFEST
 import com.nuvio.app.core.diagnostics.SentryNetworkBreadcrumbInterceptor
 import com.nuvio.app.core.network.IPv4FirstDns
 import com.nuvio.app.core.network.NetworkErrorInterceptor
@@ -39,14 +41,21 @@ actual object AddonStorage {
         preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
     }
 
-    actual fun loadInstalledAddonUrls(profileId: Int): List<String> =
-        preferences
-            ?.getString("${addonUrlsKey}_$profileId", null)
+    actual fun loadInstalledAddonUrls(profileId: Int): List<String> {
+        val store = preferences ?: return emptyList()
+        val key = "${addonUrlsKey}_$profileId"
+        val urls = store.getString(key, null)
             .orEmpty()
             .lineSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .toList()
+        val installedKey = "cinemana_provisioned_$profileId"
+        if (!AppFeaturePolicy.pluginsEnabled || store.getBoolean(installedKey, false)) return urls
+        val initial = (listOf(CINEMANA_MANIFEST) + urls).distinct()
+        store.edit().putString(key, initial.joinToString("\n")).putBoolean(installedKey, true).apply()
+        return initial
+    }
 
     actual fun saveInstalledAddonUrls(profileId: Int, urls: List<String>) {
         preferences

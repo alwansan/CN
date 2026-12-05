@@ -1,0 +1,11 @@
+FFmpeg and ffprobe are standalone programs used by the CN Rust download engine.
+
+FFmpeg 7.1.3, commit f46e514491172d15bd74b4abb1814cd2f05a763e
+Copyright (c) the FFmpeg developers.
+Licensed under LGPL 2.1 or later. This build does not enable GPL, nonfree or version3 components.
+Exact corresponding source:
+https://github.com/FFmpeg/FFmpeg/archive/f46e514491172d15bd74b4abb1814cd2f05a763e.tar.gz
+Build script (Android NDK r29):
+https://github.com/alwansan/CN/blob/integration/nuvio-initial/native/cn-downloads/build-ffmpeg-android.sh
+
+These executables are separate from libcn_downloads.so and are called as programs.

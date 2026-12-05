@@ -71,7 +71,8 @@ private fun AccountSettingsBody(
     var isDeletingAccount by remember { mutableStateOf(false) }
     var deleteErrorMessage by remember { mutableStateOf<String?>(null) }
     val deleteAccountFallbackMessage = stringResource(Res.string.auth_account_deletion_failed)
-    val canDeleteAccount = AppFeaturePolicy.accountDeletionEnabled && authState is AuthState.Authenticated
+    val isRemoteAccount = (authState as? AuthState.Authenticated)?.isAnonymous == false
+    val canDeleteAccount = AppFeaturePolicy.accountDeletionEnabled && isRemoteAccount
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         NuvioSurfaceCard {
@@ -112,10 +113,14 @@ private fun AccountSettingsBody(
             }
         }
 
-        NuvioPrimaryButton(
-            text = stringResource(Res.string.settings_account_sign_out),
-            onClick = { showSignOutConfirm = true },
-        )
+        if (isRemoteAccount) {
+            NuvioPrimaryButton(
+                text = stringResource(Res.string.settings_account_sign_out),
+                onClick = { showSignOutConfirm = true },
+            )
+        } else if ((authState as? AuthState.Authenticated)?.isAnonymous == true) {
+            LocalAccountFilesSettings(isTablet = isTablet)
+        }
 
         if (canDeleteAccount) {
             DeleteAccountCard(

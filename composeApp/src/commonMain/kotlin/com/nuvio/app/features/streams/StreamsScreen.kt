@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -71,7 +72,10 @@ import com.nuvio.app.core.ui.backdropControlColor
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.featherArtwork
 import com.nuvio.app.core.ui.rememberArtworkBackdrop
+import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
 import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.downloads.rememberCinemanaDownloadAccess
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -165,6 +169,23 @@ fun StreamsScreen(
     val noDirectStreamLinkText = stringResource(Res.string.streams_no_direct_link)
     var streamActionsTarget by remember(videoId) { mutableStateOf<StreamItem?>(null) }
     val downloadScope = rememberCoroutineScope()
+    val cinemanaAccess = rememberCinemanaDownloadAccess()
+    val downloadError = stringResource(Res.string.download_failed)
+    fun enqueueDownload(stream: StreamItem) = DownloadsRepository.enqueueFromStream(
+        contentType = type,
+        videoId = videoId,
+        parentMetaId = parentMetaId,
+        parentMetaType = parentMetaType,
+        title = title,
+        logo = logo,
+        poster = poster,
+        background = background,
+        seasonNumber = seasonNumber,
+        episodeNumber = episodeNumber,
+        episodeTitle = episodeTitle,
+        episodeThumbnail = episodeThumbnail,
+        stream = stream,
+    )
     var preferredFilterApplied by remember(videoId) { mutableStateOf(false) }
     val episodeProgress = watchProgressUiState.progressForVideo(
         videoId = videoId,
@@ -342,7 +363,20 @@ fun StreamsScreen(
                 }
             },
             onDownload = { stream ->
-                if (DirectDebridPlaybackResolver.shouldResolveToPlayableStream(stream)) {
+                val profile = ProfileRepository.activeProfileId
+                val access = cinemanaAccess.takeIf {
+                    stream.addonId == CINEMANA_STREAM_ADDON_ID && stream.cinemanaVariantKey != null
+                }
+                if (access != null) {
+                    access {
+                        if (profile == ProfileRepository.activeProfileId) {
+                            val result = runCatching {
+                                enqueueDownload(stream)
+                            }.getOrNull()
+                            NuvioToastController.show(result?.toastMessage() ?: downloadError)
+                        }
+                    }
+                } else if (DirectDebridPlaybackResolver.shouldResolveToPlayableStream(stream)) {
                     downloadScope.launch {
                         val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(
                             stream = stream,
@@ -351,21 +385,7 @@ fun StreamsScreen(
                         )
                         when (resolved) {
                             is DirectDebridPlayableResult.Success -> {
-                                val result = DownloadsRepository.enqueueFromStream(
-                                    contentType = type,
-                                    videoId = videoId,
-                                    parentMetaId = parentMetaId,
-                                    parentMetaType = parentMetaType,
-                                    title = title,
-                                    logo = logo,
-                                    poster = poster,
-                                    background = background,
-                                    seasonNumber = seasonNumber,
-                                    episodeNumber = episodeNumber,
-                                    episodeTitle = episodeTitle,
-                                    episodeThumbnail = episodeThumbnail,
-                                    stream = resolved.stream,
-                                )
+                                val result = enqueueDownload(resolved.stream)
                                 NuvioToastController.show(result.toastMessage())
                             }
                             else -> {
@@ -377,21 +397,7 @@ fun StreamsScreen(
                         }
                     }
                 } else {
-                    val result = DownloadsRepository.enqueueFromStream(
-                        contentType = type,
-                        videoId = videoId,
-                        parentMetaId = parentMetaId,
-                        parentMetaType = parentMetaType,
-                        title = title,
-                        logo = logo,
-                        poster = poster,
-                        background = background,
-                        seasonNumber = seasonNumber,
-                        episodeNumber = episodeNumber,
-                        episodeTitle = episodeTitle,
-                        episodeThumbnail = episodeThumbnail,
-                        stream = stream,
-                    )
+                    val result = enqueueDownload(stream)
                     NuvioToastController.show(result.toastMessage())
                 }
             },
@@ -578,9 +584,14 @@ private fun MovieHeroBlock(
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = if (title.any(Char::isWhitespace)) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 20.dp),
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = 17.sp,
+                    maxFontSize = 28.sp,
+                    stepSize = 1.sp,
+                ),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             )
         }
     }

@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="cn_home_cinemana">واجهة سينمانا</string>
+    <string name="cn_home_cinemana_description">اعرض القسم المميز والأدراج والمجموعات كما يرسلها سينمانا.</string>
+    <string name="cn_home_cinemana_active">سينمانا يدير عرض الرئيسية. تنسيق كتالوجاتك السابق محفوظ.</string>
+    <string name="cn_home_cinemana_enable">استعادة واجهة سينمانا</string>
+    <string name="cn_home_featured_details">إظهار معلومات الأعمال المميزة</string>
+    <string name="cn_home_featured_title">إظهار عنوان العمل</string>
+    <string name="cn_home_featured_cover_details">عرض تفاصيل %1$s</string>
+    <string name="cn_home_featured_page">العمل المميز %1$d من %2$d</string>
+    <string name="cn_home_shelves">إظهار أدراج سينمانا</string>
+    <string name="cn_home_groups">المجموعات</string>
+    <string name="cn_home_show_fewer_groups">عرض مجموعات أقل</string>
+    <string name="cn_home_feed_unavailable">تعذّر تحميل واجهة سينمانا.</string>
+    <string name="cn_home_more">المزيد</string>
     <string name="theme_gold">ذهبي</string>
     <string name="theme_jade">يشمي</string>
     <string name="theme_rose_gold">ذهبي وردي</string>
@@ -2527,4 +2540,38 @@
     <string name="subtitle_shadow_opacity">عتامة الظل</string>
     <string name="subtitle_shadow_size">حجم الظل</string>
     <string name="subtitle_reset_appearance">إعادة ضبط المظهر</string>
+    <string name="cn_local_files_title">ملفات الحساب المحلي</string>
+    <string name="cn_local_files_export">تصدير الملف الشخصي والإعدادات</string>
+    <string name="cn_local_files_import">استيراد نسخة احتياطية محلية</string>
+    <string name="cn_local_files_exported">تم حفظ النسخة الاحتياطية المحلية.</string>
+    <string name="cn_local_files_imported">النسخة جاهزة. أغلق التطبيق بالكامل وافتحه مجددًا لتطبيقها.</string>
+    <string name="cn_local_files_error">تعذّرت قراءة ملفات الحساب المحلي أو حفظها.</string>
+    <string name="compose_settings_page_font_size">حجم الخط</string>
+    <string name="font_size_intro">عدّل الخطوط المتشابهة في الشاشات معاً. ١٠٠٪ هو الحجم الأصلي في Nuvio، ويُطبّق التغيير مباشرة.</string>
+    <string name="font_size_all_reset">استعادة الأحجام الافتراضية</string>
+    <string name="font_size_global">الواجهة العامة</string>
+    <string name="font_size_global_desc">شريط التنقل والأزرار والتبويبات والتنبيهات والعناصر المشتركة في التطبيق.</string>
+    <string name="font_size_home">الرئيسية والكتالوجات</string>
+    <string name="font_size_home_desc">أدراج الرئيسية وعناوين الأعمال وقائمة متابعة المشاهدة.</string>
+    <string name="font_size_search">البحث والفلترة</string>
+    <string name="font_size_search_desc">حقل البحث وأزرار التصنيف والفلترة وعناوين النتائج ومعلوماتها.</string>
+    <string name="font_size_details">صفحة التفاصيل</string>
+    <string name="font_size_details_desc">تفاصيل العمل والوصف والممثلون وعناوين المواسم.</string>
+    <string name="font_size_episodes">بطاقات الحلقات</string>
+    <string name="font_size_episodes_desc">عناوين الحلقات وأرقامها وتواريخها وتقييماتها ووصفها داخل البطاقات.</string>
+    <string name="font_size_library">المكتبة والتنزيلات</string>
+    <string name="font_size_library_desc">محتوى المكتبة والمجموعات والتنزيلات وعناوينها.</string>
+    <string name="font_size_settings">الإعدادات والقوائم</string>
+    <string name="font_size_settings_desc">صفحات الإعدادات والعناوين والأوصاف وقوائم الاختيار.</string>
+    <string name="font_size_profiles">الحساب والملفات الشخصية</string>
+    <string name="font_size_profiles_desc">قوائم الحساب والملفات الشخصية وحقولها.</string>
+    <string name="font_size_player">قوائم المشغل</string>
+    <string name="font_size_player_desc">قوائم وأزرار المشغل، وتبقى أحجام الترجمة ضمن إعداداتها المستقلة.</string>
+    <string name="font_size_preview">معاينة: عنوان تجريبي ونص ثانوي</string>
+    <string name="font_size_layout_entry_desc">تحكم مستقل بخط الرئيسية والبحث والحلقات والتفاصيل وبقية الشاشات.</string>
+    <string name="settings_episode_show_all">عرض كل الحلقات</string>
+    <string name="settings_episode_show_all_description">عرض أول 5 حلقات بنمط القائمة، ثم فتح بقية الحلقات في درج مع البحث برقم الحلقة.</string>
+    <string name="episode_show_all">عرض الكل</string>
+    <string name="episode_search_number">بحث برقم الحلقة</string>
+    <string name="episode_no_search_results">لا توجد حلقات بهذا الرقم</string>
 </resources>

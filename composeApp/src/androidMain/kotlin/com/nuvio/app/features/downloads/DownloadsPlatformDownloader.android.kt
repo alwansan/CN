@@ -2,15 +2,25 @@ package com.nuvio.app.features.downloads
 
 import android.content.Context
 import android.content.Intent
+import android.provider.DocumentsContract
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.core.storage.LocalProfileFolder
+import com.nuvio.app.core.storage.CinemanaStorage
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.takeWhile
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import java.io.File
 import java.net.URI
 
@@ -20,7 +30,55 @@ internal actual object DownloadsPlatformDownloader {
     private val observerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     fun initialize(context: Context) {
-        scheduler(context)
+        CinemanaDownloadLimits.initialize(context.applicationContext)
+        scheduler(context).recoverInterruptedCinemana()
+    }
+
+    @Composable
+    internal fun RestoreCinemanaDownloads(verifyBytes: Boolean) {
+        val context = appContext ?: return
+        val profiles by ProfileRepository.state.collectAsStateWithLifecycle()
+        val profile = profiles.activeProfile?.profileIndex ?: return
+        LaunchedEffect(profile, verifyBytes) {
+            val location = CinemanaMediaLibrary.location(context) ?: return@LaunchedEffect
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    if (location == CinemanaStorage.location) CinemanaMediaLibrary.select(context, location)
+                    LocalProfileFolder.enableForDownloads(context, location)
+                }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                CinemanaDownloadDiagnostics.record(context, "storage_available")
+            }
+            refreshCinemanaLibrary(context, verifyBytes = verifyBytes, importCp = verifyBytes || location == CinemanaStorage.location)
+        }
+    }
+
+    internal suspend fun refreshCinemanaLibrary(
+        context: Context,
+        verifyBytes: Boolean,
+        importCp: Boolean = false,
+    ) {
+        val profile = ProfileRepository.activeProfileId
+        val items = withContext(Dispatchers.IO) {
+            if (importCp) downloadScheduler?.publishPendingCinemana(profile)
+            runCatching { CinemanaMediaLibrary.restore(context, profile, verifyBytes) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                .getOrDefault(emptyList())
+        }
+        if (profile != ProfileRepository.activeProfileId) return
+        DownloadsRepository.mergePortableDownloads(items)
+        if (importCp) {
+            val legacy = withContext(Dispatchers.IO) {
+                val selected = CinemanaMediaLibrary.storage(context) ?: return@withContext null
+                runCatching { CinemanaCpImport.read(context, selected, profile) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                    .getOrNull()
+            }
+            if (legacy != null && profile == ProfileRepository.activeProfileId) {
+                DownloadsRepository.mergePortableDownloads(legacy.downloads)
+                WatchProgressRepository.applyExternalProgress(legacy.progress)
+            }
+        }
     }
 
     @Synchronized
@@ -50,6 +108,7 @@ internal actual object DownloadsPlatformDownloader {
                 .takeWhile { current ->
                     if (current == null || current.generation != transfer.generation) return@takeWhile false
                     val item = current.item
+                    DownloadsRepository.updateCinemanaDownloadPresentation(item)
                     when (item.status) {
                         DownloadStatus.Downloading -> onProgress(item.downloadedBytes, item.totalBytes)
                         DownloadStatus.Completed -> onSuccess(checkNotNull(item.localFileUri), item.totalBytes)
@@ -71,6 +130,23 @@ internal actual object DownloadsPlatformDownloader {
 
     actual fun removeFile(localFileUri: String?): Boolean {
         if (localFileUri.isNullOrBlank()) return false
+        val path = localFileUri.toLocalFileOrNull()?.path
+        val sharedFile = path != null && listOf(CinemanaStorage.location, CinemanaStorage.legacyLocation)
+            .any { path.startsWith(checkNotNull(it.path) + File.separator) }
+        val context = appContext
+        if (context != null && (localFileUri.startsWith("content://") || sharedFile)) {
+            if (DownloadsRepository.uiState.value.items.any { it.id.startsWith("cp-") && it.localFileUri == localFileUri }) {
+                return CinemanaCpImport.hide(context, localFileUri)
+            }
+            val profile = ProfileRepository.activeProfileId
+            observerScope.launch(Dispatchers.IO) {
+                if (!CinemanaMediaLibrary.delete(context, localFileUri)) {
+                    CinemanaMediaLibrary.restore(context, profile, verifyBytes = false)
+                    CinemanaMediaLibrary.delete(context, localFileUri)
+                }
+            }
+            return true
+        }
         val file = localFileUri.toLocalFileOrNull() ?: return false
         return runCatching { file.delete() }.getOrDefault(false)
     }
@@ -82,6 +158,9 @@ internal actual object DownloadsPlatformDownloader {
     }
 
     actual fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String): String? {
+        if (localFileUri?.startsWith("content://") == true) {
+            return appContext?.let { CinemanaMediaLibrary.playableUri(it, localFileUri) }
+        }
         localFileUri
             ?.toLocalFileOrNull()
             ?.takeIf { it.exists() }
@@ -101,6 +180,14 @@ internal actual object DownloadsPlatformDownloader {
 
     actual fun openDownloadsDirectory(): Boolean {
         val context = appContext ?: return false
+        if (CinemanaStorage.allowed(context) && CinemanaStorage.root.isDirectory) {
+            val root = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download/cn")
+            val view = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(root, DocumentsContract.Document.MIME_TYPE_DIR)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (runCatching { context.startActivity(view) }.isSuccess) return true
+        }
         val downloadsDir = File(context.filesDir, "downloads").apply { mkdirs() }
         val uri = runCatching {
             FileProvider.getUriForFile(

@@ -1,0 +1,630 @@
+"""Force-stop and resume a real download in the signed CN ARM64 APK.
+
+This runs only on the disposable Android release-test container on GitHub.
+A generated clip and subtitle are served over the adb reverse connection.
+"""
+import argparse
+import hashlib
+import http.server
+import json
+import pathlib
+import re
+import shlex
+import struct
+import subprocess
+import tempfile
+import threading
+import time
+import xml.etree.ElementTree as ET
+from urllib.parse import unquote, urlparse
+
+PACKAGE = "com.nuvio.cn"
+DATA = f"/data/user/0/{PACKAGE}"
+SHARED = "/sdcard/Download/cn"
+RECOVERY = f"{SHARED}/work/data/cnm_recovery/cn"
+SOURCE_TAG = '"cn-arm64-fixture"'
+MOVIE_NAME = "cn-arm64-fixture.mp4"
+
+
+def run(*arguments):
+    return subprocess.run(arguments, check=True, text=True, capture_output=True, timeout=40).stdout.strip()
+
+
+def adb(*arguments):
+    return run("adb", "-s", "127.0.0.1:5555", *arguments)
+
+
+def shell(command):
+    return adb("shell", command)
+
+
+def wait_for(description, predicate, seconds=100):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        result = predicate()
+        if result:
+            return result
+        time.sleep(0.3)
+    raise AssertionError(f"Timed out: {description}")
+
+
+def force_stop():
+    # A pending WorkManager SystemJobService bind can race with the first stop.
+    # Keep the package stopped until the background launch has settled.
+    for _ in range(4):
+        shell(f"am force-stop --user 0 {PACKAGE}")
+        time.sleep(0.5)
+        if not shell(f"pidof {PACKAGE} || true"):
+            return
+    raise AssertionError(f"Android restarted CN while force-stopping: {shell(f'pidof {PACKAGE} || true')}")
+
+
+class MediaFixture(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+    def do_GET(self):
+        if self.path in ("/subtitle.srt", "/subtitle.ass"):
+            body = "1\n00:00:00,000 --> 00:00:00,900\nأهلاً\n".encode()
+            if self.path.endswith(".ass"):
+                body = self.server.ass
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if self.path == "/failure":
+            self.send_error(418)
+            self.server.failure_requested.set()
+            return
+        if self.path != "/media.mp4":
+            self.send_error(404)
+            return
+        media = self.server.media
+        requested = self.headers.get("Range", "")
+        offset = 0
+        if requested:
+            match = re.fullmatch(r"bytes=(\d+)-", requested)
+            if match is None or self.headers.get("If-Range") != SOURCE_TAG:
+                self.send_error(412)
+                return
+            offset = int(match.group(1))
+            if not 0 < offset < len(media):
+                self.send_error(416)
+                return
+        self.server.offsets.append(offset)
+        print(f"Fixture HTTP {'206' if offset else '200'}; start={offset}", flush=True)
+        self.send_response(206 if offset else 200)
+        if offset:
+            self.send_header("Content-Range", f"bytes {offset}-{len(media)-1}/{len(media)}")
+        self.send_header("ETag", SOURCE_TAG)
+        self.send_header("Content-Length", str(len(media) - offset))
+        self.end_headers()
+        try:
+            for position in range(offset, len(media), 32768):
+                self.wfile.write(media[position:position + 32768])
+                self.wfile.flush()
+                time.sleep(0.03)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+
+def prepare_media(path):
+    run(
+        "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=96x64:r=10",
+        "-f", "lavfi", "-i", "sine=frequency=330", "-t", "1",
+        "-c:v", "mpeg4", "-c:a", "aac", str(path),
+    )
+    # A valid MP4 free-space atom makes the transfer long enough to interrupt
+    # on CI without needing a large media fixture in the repository.
+    padding = 10 * 1024 * 1024
+    with path.open("ab") as output:
+        output.write(struct.pack(">I4s", padding + 8, b"free"))
+        output.write(bytes(padding))
+    return path.read_bytes()
+
+
+def write_private_text(directory, path, text):
+    owner = shell(f"stat -c %u {DATA}")
+    assert owner.isdecimal(), owner
+    local = directory / "device-record.json"
+    local.write_text(text, encoding="utf-8")
+    remote_tmp = "/data/local/tmp/cn-fixture-record.json"
+    destination = shlex.quote(path)
+    parent = shlex.quote(str(pathlib.PurePosixPath(path).parent))
+    adb("push", str(local), remote_tmp)
+    shell(
+        f"mkdir -p {parent} && cp {remote_tmp} {destination} && "
+        f"chown {owner}:{owner} {parent} {destination} && "
+        f"chmod 600 {destination} && restorecon -RF {parent} && rm {remote_tmp}"
+    )
+
+
+def write_private_json(directory, path, data):
+    write_private_text(directory, path, json.dumps(data, ensure_ascii=False))
+
+
+def require_fixture_root():
+    if shell("id -u") != "0":
+        adb("root")
+        adb("wait-for-device")
+    assert shell("id -u") == "0", "Fixture seeding requires a disposable Android runtime with root adb"
+
+
+def seed_task(directory, port, file_name=MOVIE_NAME, job_id=8137):
+    force_stop()
+    relative = hashlib.sha256(file_name.encode()).hexdigest() + ".json"
+    record = f"{DATA}/files/download-transfers/{relative}"
+    task = {
+        "item": {
+            "id": "android-arm64-resume-fixture",
+            "contentType": "series",
+            "parentMetaId": "alwan.cinemana:800001",
+            "parentMetaType": "series",
+            "videoId": "alwan.cinemana:800002",
+            "seasonNumber": 2,
+            "episodeNumber": 3,
+            "title": "Cinemana CI fixture",
+            "streamTitle": "Fixture",
+            "providerName": "Cinemana",
+            "providerAddonId": "addon:org.alwan.cinemana:https://cinemana.internal/manifest.json",
+            "sourceUrl": f"http://127.0.0.1:{port}/media.mp4",
+            "sourceSubtitles": [{
+                "providerTrackId": "cn-arm64-ar",
+                "containerLanguage": "ara",
+                "language": "ara",
+                "name": "عربية محسنة",
+                "subtitleFormat": "srt",
+                "url": f"http://127.0.0.1:{port}/subtitle.srt",
+            }, {
+                "providerTrackId": "cn-arm64-und",
+                "containerLanguage": "und",
+                "language": "und",
+                "name": "special",
+                "subtitleFormat": "ass",
+                "url": f"http://127.0.0.1:{port}/subtitle.ass",
+            }],
+            "fileName": file_name,
+            "status": "Downloading",
+            "createdAtEpochMs": 1000,
+            "updatedAtEpochMs": 1000,
+            "cinemanaVariantKey": "cn-arm64-720p",
+            "cinemanaProfile": 1,
+        },
+        "jobId": job_id,
+        "generation": "8b7aa193-f6ec-4eab-8960-07dc02d60716",
+    }
+    write_private_json(directory, record, task)
+    return record
+
+
+def launch():
+    component = shell(
+        f"cmd package resolve-activity --brief -a android.intent.action.MAIN "
+        f"-c android.intent.category.LAUNCHER {PACKAGE}"
+    ).splitlines()[-1]
+    assert component.startswith(PACKAGE + "/"), component
+    result = shell(f"am start -W -n {shlex.quote(component)}")
+    assert "Status: ok" in result, result
+
+
+def shared_part_size():
+    command = (
+        f"find {SHARED}/work -name video.mp4.part -type f "
+        "-exec stat -c %s '{}' ';' 2>/dev/null; true"
+    )
+    out = shell(command)
+    return int(out) if out.isdecimal() else 0
+
+
+def test_resume(server, directory):
+    port = server.server_address[1]
+    record = seed_task(directory, port)
+    adb("reverse", f"tcp:{port}", f"tcp:{port}")
+    launch()
+
+    before = wait_for("written video bytes before force stop", lambda: (
+        size if (size := shared_part_size()) >= 512 * 1024 else None
+    ))
+    assert before < len(server.media)
+    staged_subtitles = wait_for("both named subtitle files in shared work", lambda: (
+        paths if len(paths := shell(f"find {SHARED}/work -name '*subtitle for*' -type f").splitlines()) == 2 else None
+    ))
+    assert len(staged_subtitles) == 2, staged_subtitles
+    assert any(path.endswith(".ass") for path in staged_subtitles)
+    work_dir = shlex.quote(str(pathlib.PurePosixPath(staged_subtitles[0]).parent))
+    assert not shell(f"find {DATA}/files/Cinemana/work -name 'video.input.part' 2>/dev/null || true")
+    print("Video partial and both subtitle files are in Download/cn/work", flush=True)
+    force_stop()
+    capsule, = shell(f"find {RECOVERY} -maxdepth 1 -name '*.json' -type f").splitlines()
+    journal = json.loads(shell(f"cat {shlex.quote(capsule)}"))
+    retained = shared_part_size()
+    assert before <= retained < len(server.media), (before, retained)
+    print(f"Android force stop retained {retained} partial bytes", flush=True)
+    launch()
+    offset = wait_for("a nonzero HTTP range after app reopen", lambda: next(
+        (value for value in list(server.offsets) if value > 0), None
+    ))
+    assert offset == retained, (offset, retained)
+
+    item = wait_for("the APK to publish the remuxed MKV", lambda: completed(record))
+    uri = item["localFileUri"]
+    assert uri.startswith("file:"), uri
+    file = shell(f"realpath {shlex.quote(unquote(urlparse(uri).path))}")
+    root = shell(f"realpath {SHARED}")
+    assert pathlib.PurePosixPath(file).is_relative_to(root) and file.endswith(".mkv"), file
+    assert pathlib.PurePosixPath(file).parts[-3:-1] == ("Cinemana CI fixture", "Season 2 Cinemana CI fixture"), file
+    assert pathlib.PurePosixPath(file).name == "Cinemana CI fixture S02 E03.mkv", file
+    output = directory / "result.mkv"
+    adb("pull", file, str(output))
+    streams = json.loads(run(
+        "ffprobe", "-v", "error", "-show_streams", "-of", "json", str(output),
+    ))["streams"]
+    assert {stream["codec_type"] for stream in streams} == {"video", "audio", "subtitle"}
+    subtitles = {stream["tags"]["title"]: stream for stream in streams if stream["codec_type"] == "subtitle"}
+    assert set(subtitles) == {"عربية محسنة", "special"}, subtitles
+    subtitle = subtitles["عربية محسنة"]
+    assert subtitle["tags"]["language"] == "ara", subtitle
+    assert subtitles["special"]["tags"].get("language", "und") == "und"
+    assert subtitles["special"]["codec_name"] == "ass", subtitles
+    print(
+        f"Android ARM64 verified {output.stat().st_size} bytes of MKV with video, audio "
+        f"and {subtitle['tags']['language']} subtitle '{subtitle['tags']['title']}'",
+        flush=True,
+    )
+    wait_for("remove temporary video, subtitles and recovery only after the MKV receipt", lambda: (
+        not shell(f"test -d {work_dir} && echo still || true")
+        and not shell(f"test -f {shlex.quote(capsule)} && echo still || true")
+    ))
+    print("CN committed the final shared MKV and cleaned its temporary MP4 and subtitles", flush=True)
+    journal["output"] = str(pathlib.PurePosixPath(file).relative_to(root))
+    recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal)
+    verify_no_sub(directory, port)
+    adb("reverse", "--remove", f"tcp:{port}")
+    return output
+
+
+def completed(record):
+    item = json.loads(shell(f"cat {record}"))["item"]
+    if item["status"] == "Failed":
+        raise AssertionError(f"Transfer failed: {item.get('errorMessage')}")
+    return item if item["status"] == "Completed" else None
+
+
+def verify_no_sub(directory, port):
+    record = seed_task(directory, port)
+    transfer = json.loads(shell(f"cat {record}"))
+    transfer["item"].update(
+        id="android-arm64-unsubtitled",
+        cinemanaVariantKey="cn-arm64-no-sub",
+        sourceSubtitles=[],
+    )
+    write_private_json(directory, record, transfer)
+    launch()
+    item = wait_for("unsubtitled Cinemana episode", lambda: completed(record))
+    path = pathlib.PurePosixPath(unquote(urlparse(item["localFileUri"]).path))
+    assert path.parts[-3:] == (
+        "Cinemana CI fixture", "Season 2 (No Sub) Cinemana CI fixture",
+        "(No Sub) Cinemana CI fixture S02 E03.mkv",
+    ), path
+    print("Unsubtitled episode used a separate CP-style No Sub season folder", flush=True)
+
+
+def recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal):
+    # Recreate a process death after the rename and before the library receipt.
+    force_stop()
+    capsule_arg = shlex.quote(capsule)
+    receipt = {"bytes": output.stat().st_size, "sha256": hashlib.sha256(output.read_bytes()).hexdigest()}
+    journal["mux"] = {"Prepared": {"attempt": journal["next_attempt"] - 1, "receipt": receipt}}
+    source = directory / "capsule.json"
+    source.write_text(json.dumps(journal))
+    adb("push", str(source), capsule)
+    index = hashlib.sha256(item["id"].encode()).hexdigest() + ".json"
+    shell(f"rm {SHARED}/work/data/cn_library/{index}")
+    transfer = json.loads(shell(f"cat {record}"))
+    transfer["item"].update(status="Downloading", localFileUri=None, downloadedBytes=0)
+    write_private_json(directory, record, transfer)
+
+    requests_before = tuple(server.offsets)
+    launch()
+    recovered = wait_for("recovery adopts the existing MKV", lambda: completed(record))
+    assert recovered["localFileUri"] == item["localFileUri"]
+    wait_for("recovery commits the library receipt before cleanup", lambda: (
+        shell(f"test -s {SHARED}/work/data/cn_library/{index} && echo indexed || true")
+        and not shell(f"test -e {capsule_arg} && echo pending || true")
+    ))
+    assert tuple(server.offsets) == requests_before, "Recovery needlessly downloaded the video again"
+    print("Android ARM64 committed an interrupted MKV publication without re-downloading", flush=True)
+
+
+def seed_local_profile(directory):
+    user_id = "8b7aa193-f6ec-4eab-8960-07dc02d60716"
+    profile = {
+        "id": user_id, "user_id": user_id, "profile_index": 1,
+        "name": "CI profile", "avatar_color_hex": "#16A085",
+    }
+    payload = {
+        "userId": user_id, "profiles": [profile], "activeProfileIndex": 1,
+        "hasEverSelectedProfile": True, "rememberLastProfileEnabled": True,
+    }
+    for file, key, value in (
+        ("nuvio_auth", "anonymous_user_id", user_id),
+        ("nuvio_profile_cache", "profile_payload", json.dumps(payload)),
+    ):
+        prefs = ET.Element("map")
+        ET.SubElement(prefs, "string", {"name": key}).text = value
+        data = ET.tostring(prefs, encoding="unicode")
+        write_private_text(directory, f"{DATA}/shared_prefs/{file}.xml", data)
+
+
+def hierarchy():
+    # The system can return no hierarchy during splash or picker transitions.
+    xml = shell(
+        "rm -f /data/local/tmp/cn-ui.xml; "
+        "uiautomator dump /data/local/tmp/cn-ui.xml >/dev/null 2>&1 && "
+        "cat /data/local/tmp/cn-ui.xml 2>/dev/null || true"
+    )
+    return ET.fromstring(xml) if xml else ET.Element("hierarchy")
+
+
+def tap_node(*labels, seconds=40):
+    last_nodes = []
+
+    def visible_node():
+        nonlocal last_nodes
+        last_nodes = list(hierarchy().iter("node"))
+        for node in last_nodes:
+            if any(node.get(attr) in labels for attr in ("text", "content-desc", "resource-id")):
+                bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
+                if len(bounds) == 4 and bounds[0] < bounds[2] and bounds[1] < bounds[3]:
+                    return bounds
+        return None
+
+    try:
+        left, top, right, bottom = wait_for(f"Android control {labels}", visible_node, seconds)
+    except AssertionError:
+        for node in last_nodes:
+            if node.get("text") or node.get("content-desc"):
+                print(node.get("package"), node.get("text"), node.get("content-desc"), flush=True)
+        raise
+    shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+
+
+def settings_has_focus():
+    focused = shell("dumpsys window | grep mCurrentFocus || true")
+    return "com.android.settings" in focused.lower()
+
+
+def open_storage_settings():
+    tap_node("Allow storage access")
+    wait_for("Android app file access settings", settings_has_focus, 20)
+
+
+def leave_storage_settings():
+    shell("input keyevent BACK")
+    wait_for("CN after leaving storage settings", lambda: not settings_has_focus(), 20)
+
+
+def grant_storage():
+    open_storage_settings()
+    tap_node("Allow access to manage all files", "Allow access to all files")
+    wait_for("all-files grant for CN", lambda: "allow" in shell(
+        f"cmd appops get {PACKAGE} MANAGE_EXTERNAL_STORAGE",
+    ))
+    leave_storage_settings()
+
+
+def write_cp_fixture(directory, output, shared):
+    def number(value):
+        return struct.pack(">i", value)
+
+    def text(value):
+        encoded = value.encode()
+        return number(len(encoded)) + encoded
+
+    def value(field):
+        return b"\x03" + text(field) if isinstance(field, str) else b"\x06" + number(field)
+
+    def table(database, name, columns, rows):
+        return (
+            text(database) + text(name) + number(len(columns)) + b"".join(map(text, columns))
+            + number(len(rows)) + b"".join(value(field) for row in rows for field in row)
+        )
+
+    legacy = f"{shared}/CP fixture/Season 1"
+    proofs = f"{shared}/work/data/mkv-proofs"
+    shell(f"mkdir -p {shlex.quote(legacy)} {proofs}")
+    media_bytes = output.stat().st_size
+    paths = [f"{legacy}/Episode {episode}.mkv" for episode in (1, 2)]
+    # CP proofs refer to their original Cinemana root, even if the media was moved.
+    stable_paths = [f"/storage/emulated/0/Cinemana/{path.removeprefix(shared + '/')}" for path in paths]
+    for path in paths:
+        adb("push", str(output), path)
+    proof = directory / "cncpfixture01.path"
+    proof.write_text(stable_paths[0] + "\n")
+    adb("push", str(proof), f"{proofs}/{proof.name}")
+
+    items = table("local", "CinemanaDownloadItem",
+                  ("id", "rootEpisode", "title", "season", "episodeNumber", "qualityName", "path", "downloadTaskId"),
+                  [(str(800100 + episode), "800100", "CP fixture", "1", str(episode), "720p", path, -episode)
+                   for episode, path in enumerate(stable_paths, 1)])
+    transfers = table("downloads", "Downloads", ("external_id", "task_id", "path", "status", "size_bytes"),
+                      [(str(800100 + episode), -episode, path, -3, media_bytes)
+                       for episode, path in enumerate(stable_paths, 1)])
+    archive = directory / "library.v1.bin"
+    prefs = number(1) + text("ca1_continue106") + number(2)
+    for episode, path in enumerate(stable_paths, 1):
+        watch = json.dumps({
+            "version": "1", "position": 46000, "duration": 120000,
+            "updated": int(time.time() * 1000), "local_path": path,
+        })
+        prefs += text(str(800100 + episode)) + value(watch)
+    payload = struct.pack(">qi", int(time.time() * 1000), 1) + number(2) + items + transfers + prefs
+    encoded = b"CNM{" + number(1) + number(len(payload)) + hashlib.sha256(payload).digest() + payload
+    archive.write_bytes(encoded)
+    adb("push", str(archive), f"{shared}/work/data/{archive.name}.previous")
+    archive.write_bytes(encoded[:-4])
+    adb("push", str(archive), f"{shared}/work/data/{archive.name}")
+
+
+def open_downloads():
+    shell(f"am start -W -a android.intent.action.VIEW -d nuvio://downloads -p {PACKAGE}")
+
+
+def prepare_shared_storage(directory):
+    shell(f"am force-stop {PACKAGE}")
+    seed_local_profile(directory)
+    open_downloads()
+    open_storage_settings()
+    print("CN's first-run button opened the app's Android all-files permission screen", flush=True)
+    leave_storage_settings()
+    assert not shell(f"test -e {SHARED} && echo exists || true")
+    print("Leaving the permission off did not create the Download/cn root", flush=True)
+    grant_storage()
+    wait_for("automatic shared work creation", lambda: shell(f"test -d {SHARED}/work && echo yes || true"))
+
+
+def verify_shared_storage_restore(directory, output, apk, server):
+    shared = SHARED
+    downloads = f"{DATA}/shared_prefs/nuvio_downloads.xml"
+    watch = f"{DATA}/shared_prefs/nuvio_watch_progress.xml"
+    wait_for("publication of the shared CN MKV and its receipt", lambda: shell(
+        f"find {shared}/work/data/cn_library -name '*.json' 2>/dev/null || true",
+    ))
+    assert shell(f"test -d {shlex.quote(shared + '/Cinemana CI fixture/Season 2 Cinemana CI fixture')} && echo yes") == "yes"
+    print("Published into the CP-style work and named season hierarchy", flush=True)
+    wait_for("public storage diagnostics", lambda: shell(
+        f"grep storage_granted {shared}/work/log/download-events.log 2>/dev/null || true",
+    ))
+    wait_for("automatic local account backup", lambda: shell(
+        f"test -s {shared}/work/data/local-account/account.bin && echo yes || true",
+    ))
+    account = f"{shared}/work/data/local-account/account.bin"
+    assert shell(f"head -c 4 {account}") == "CNML"
+    assert not shell(f"find {shared}/work/data/local-account -name '*.zip'")
+    print("CN synchronized account.bin in CP CNML format without ZIP", flush=True)
+    write_cp_fixture(directory, output, shared)
+
+    assert "Success" in adb("uninstall", PACKAGE)
+    assert not shell(f"test -d {DATA} && echo exists || true"), "Private app data survived uninstall"
+    shell(f"cp {account} {account}.bak")
+    shell(f"printf corrupt > {account}")
+    assert "Success" in adb("install", str(apk))
+    open_downloads()
+    assert "android-arm64-resume-fixture" not in shell(f"cat {downloads} 2>/dev/null || true")
+    grant_storage()
+    wait_for("profile staged from account.bin.bak", lambda: shell(
+        f"test -s {DATA}/files/cn-profile-import.bin && echo yes || true",
+    ))
+    shell(f"am force-stop {PACKAGE}")
+    open_downloads()
+    wait_for("restored local profile from account.bin", lambda: shell(
+        f"grep -l 'CI profile' {DATA}/shared_prefs/nuvio_profile_cache.xml 2>/dev/null || true",
+    ))
+
+    def downloads_with(identity):
+        payload = shell(f"cat {downloads} 2>/dev/null || true")
+        return payload if identity in payload else None
+
+    wait_for("portable CN download after reinstall", lambda: downloads_with("android-arm64-resume-fixture"))
+    print("Reinstalled APK restored the profile from account.bin.bak and CN media from Download/cn", flush=True)
+    restored = wait_for("CP download from the previous valid archive", lambda: downloads_with("alwan.cinemana:800101"))
+    assert "alwan.cinemana:800102" not in restored, "CP file without a proof was imported"
+    assert "file:///storage/emulated/" in restored, "Restored downloads did not use the shared filesystem"
+    wait_for("watch progress attached to the verified CP episode", lambda: shell(
+        f"grep -l 'alwan.cinemana:800101' {watch} 2>/dev/null || true",
+    ))
+    payload = shell(f"cat {watch}")
+    assert "46000" in payload and "alwan.cinemana:800102" not in payload
+    print("Reinstall and a new permission restored CN media, verified CP media and 46000ms of watch progress", flush=True)
+
+    # A failed request needs its own scheduler identity after importing completed jobs.
+    port = server.server_address[1]
+    adb("reverse", f"tcp:{port}", f"tcp:{port}")
+    record = seed_task(directory, port, file_name="cn-arm64-failure.mp4", job_id=8138)
+    task = json.loads(shell(f"cat {record}"))
+    task["item"]["id"] = "android-arm64-http-failure"
+    task["item"]["parentMetaId"] = "alwan.cinemana:800199"
+    task["item"]["videoId"] = "alwan.cinemana:800199"
+    task["item"]["sourceUrl"] = f"http://127.0.0.1:{port}/failure"
+    task["item"]["sourceSubtitles"] = []
+    write_private_json(directory, record, task)
+    launch()
+    wait_for("the failing transfer to reach its HTTP fixture", server.failure_requested.is_set, seconds=100)
+    wait_for("public HTTP failure diagnostics before any MKV is produced", lambda: shell(
+        f"grep -E 'transfer_failed_http_418' {shared}/work/log/download-events.log 2>/dev/null || true",
+    ))
+    print("Failed HTTP transfer wrote its reason to the chosen folder", flush=True)
+
+
+def test_live_cinemana_player():
+    # The clean test device ships with the embedded provider only.
+    assert not shell("pm path com.termux || true")
+    require_fixture_root()
+    assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
+    with tempfile.TemporaryDirectory(prefix="cn-player-fixture-") as storage:
+        seed_local_profile(pathlib.Path(storage))
+    deep_link = shlex.quote("nuvio://meta?type=movie&id=alwan.cinemana%3A101909")
+    result = shell(f"am start -W -a android.intent.action.VIEW -d {deep_link} -p {PACKAGE}")
+    assert "Status: ok" in result, result
+    tap_node("Play", "تشغيل", seconds=85)
+    tap_node("سينمانا • 360p", "سينمانا • 240p", seconds=65)
+    pid = wait_for("CN after opening the live stream", lambda: shell(f"pidof {PACKAGE}"))
+    wait_for("two tracks from the embedded Android subtitle runtime", lambda: (
+        "Embedded lookup returned 2 tracks" in adb("logcat", "-d", f"--pid={pid}", "-s", "CinemanaSubtitles")
+    ), seconds=32)
+
+    def open_subtitles():
+        nodes = list(hierarchy().iter("node"))
+        for node in nodes:
+            if node.get("content-desc") in ("Subtitles", "الترجمات"):
+                left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds", "")))
+                shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+                return True
+        # Tap the video surface to wake player controls that have faded out.
+        app_nodes = [node for node in nodes if node.get("package") == PACKAGE]
+        if app_nodes:
+            left, top, right, bottom = map(int, re.findall(r"\d+", app_nodes[0].get("bounds", "")))
+            shell(f"input tap {left + (right - left) // 3} {top + (bottom - top) // 2}")
+        return False
+
+    wait_for("player subtitle controls", open_subtitles, seconds=35)
+    for label in ("Arabic", "English"):
+        tap_node(label, {"Arabic": "العربية", "English": "الإنجليزية"}[label], seconds=22)
+        def visible_srt():
+            return len([node for node in hierarchy().iter("node") if node.get("text") == "SRT"]) == 1
+        wait_for(f"one SRT track for {label}", visible_srt, seconds=20)
+    print("The built-in Cinemana player lists one Arabic SRT and one English SRT without Termux", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live-cinemana-player", action="store_true")
+    if parser.parse_args().live_cinemana_player:
+        test_live_cinemana_player()
+        return
+    with tempfile.TemporaryDirectory(prefix="cn-arm64-fixture-") as storage:
+        directory = pathlib.Path(storage)
+        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), MediaFixture) as server:
+            server.media = prepare_media(directory / "fixture.mp4")
+            srt = directory / "fixture.srt"
+            srt.write_text("1\n00:00:00,000 --> 00:00:00,900\nStyled subtitle\n")
+            ass = directory / "fixture.ass"
+            run("ffmpeg", "-v", "error", "-i", str(srt), str(ass))
+            server.ass = ass.read_bytes()
+            server.offsets = []
+            server.failure_requested = threading.Event()
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                require_fixture_root()
+                prepare_shared_storage(directory)
+                output = test_resume(server, directory)
+                verify_shared_storage_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)
+            finally:
+                server.shutdown()
+                worker.join()
+
+
+if __name__ == "__main__":
+    main()

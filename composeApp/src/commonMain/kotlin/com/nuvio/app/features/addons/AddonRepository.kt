@@ -1,8 +1,11 @@
 package com.nuvio.app.features.addons
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.auth.AuthRepository
+import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.sync.putSyncOriginClientId
+import com.nuvio.app.features.cinemana.CINEMANA_MANIFEST
 import com.nuvio.app.features.profiles.ProfileRepository
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
@@ -129,7 +132,9 @@ object AddonRepository {
                 }
             }
 
-            val urls = rowsByUrl.keys.toList()
+            val localBuiltin = AddonStorage.loadInstalledAddonUrls(currentProfileId).filter { it == CINEMANA_MANIFEST }
+            val urls = localBuiltin + rowsByUrl.keys.filterNot { it == CINEMANA_MANIFEST }
+            val localEnabled = AddonStorage.loadAddonEnabledStates(currentProfileId)[CINEMANA_MANIFEST]
             log.i { "pullFromServer() — server returned ${rows.size} addons" }
             urls.forEachIndexed { i, u -> log.d { "  server[$i]: $u" } }
 
@@ -140,7 +145,7 @@ object AddonRepository {
                     existingByUrl[url].toPendingAddon(
                         manifestUrl = url,
                         userSetName = row?.name?.takeIf { it.isNotBlank() },
-                        enabled = row?.enabled,
+                        enabled = if (url == CINEMANA_MANIFEST) localEnabled else row?.enabled,
                     )
                 },
             )
@@ -342,6 +347,7 @@ object AddonRepository {
         if (isUsingPrimaryAddonsFromSecondaryProfile()) return
         val profileId = currentProfileId
         val addons = _uiState.value.addons
+            .filterNot { it.manifestUrl == CINEMANA_MANIFEST }
             .distinctBy { it.manifestUrl }
             .mapIndexed { index, addon ->
                 AddonPushItem(

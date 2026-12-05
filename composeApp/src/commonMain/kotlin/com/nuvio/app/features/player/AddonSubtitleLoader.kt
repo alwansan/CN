@@ -1,11 +1,17 @@
 package com.nuvio.app.features.player
 
+import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.AddonResource
+import com.nuvio.app.features.addons.ManagedAddon
+import com.nuvio.app.features.cinemana.CINEMANA_ADDON_ID
+import com.nuvio.app.features.cinemana.CINEMANA_MANIFEST
+import com.nuvio.app.features.cinemana.isCinemanaVideoId
 import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.encodeAddonPathSegment
 import com.nuvio.app.features.addons.fetchAddonResponseText
+import com.nuvio.app.features.cinemana.includeCinemanaSubtitle
 import com.nuvio.app.features.servers.ServerItemRef
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import kotlinx.coroutines.CancellationException
@@ -91,22 +97,44 @@ internal fun addonSubtitleRequests(
     type: String,
     videoId: String,
     extras: SubtitleRequestExtras? = null,
+): List<SubtitleAddonRequest> = addonSubtitleRequests(type, videoId, extras, AddonRepository.uiState.value.addons)
+
+internal fun addonSubtitleRequests(
+    type: String,
+    videoId: String,
+    extras: SubtitleRequestExtras?,
+    addons: List<ManagedAddon>,
 ): List<SubtitleAddonRequest> {
     if (ServerItemRef.isServerId(videoId)) return emptyList()
     val requestType = canonicalSubtitleType(type)
-    return AddonRepository.uiState.value.addons.enabledAddons().mapNotNull { addon ->
+    val cinemana = isCinemanaVideoId(videoId) && requestType in setOf("movie", "series")
+    return addons.enabledAddons().mapNotNull { addon ->
+        // Subtitle discovery only needs the native ID. It does not depend on
+        // completion of manifest/catalogue discovery or on a video hash.
+        if (addon.manifestUrl == CINEMANA_MANIFEST && cinemana) {
+            return@mapNotNull SubtitleAddonRequest(
+                url = buildSubtitleRequestUrl(CINEMANA_MANIFEST, requestType, videoId),
+                addonId = CINEMANA_ADDON_ID,
+                addonName = addon.manifest?.let { addon.displayTitle } ?: "سينمانا • Cinemana",
+            )
+        }
         val manifest = addon.manifest ?: return@mapNotNull null
         if (manifest.resources.none { resource ->
                 (resource.name.equals("subtitles", true) || resource.name.equals("subtitle", true)) &&
                     resource.supportsSubtitleType(requestType, videoId)
             }) return@mapNotNull null
         SubtitleAddonRequest(
-            url = buildSubtitleRequestUrl(manifest.transportUrl, requestType, videoId, extras),
+            url = buildSubtitleRequestUrl(
+                manifest.transportUrl, requestType, videoId,
+                extras.takeUnless { cinemana && manifest.id == CINEMANA_ADDON_ID },
+            ),
             addonId = manifest.id,
             addonName = addon.displayTitle,
         )
     }
 }
+
+private val cinemanaSubtitleLog = Logger.withTag("CinemanaSubtitles")
 
 internal suspend fun loadAddonSubtitles(
     requests: List<SubtitleAddonRequest>,
@@ -114,12 +142,19 @@ internal suspend fun loadAddonSubtitles(
 ): List<AddonSubtitle> = supervisorScope {
     requests.map { request ->
         async {
+            val builtin = request.url.startsWith("https://cinemana.internal/")
             val subtitles = try {
-                withTimeoutOrNull(10_000L) {
+                val result = withTimeoutOrNull(if (builtin) 20_000L else 10_000L) {
                     parseAddonSubtitles(fetchAddonResponseText(request.url), request)
-                }.orEmpty()
+                }
+                if (builtin) {
+                    if (result == null) cinemanaSubtitleLog.w { "Embedded lookup timed out" }
+                    else cinemanaSubtitleLog.d { "Embedded lookup returned ${result.size} tracks" }
+                }
+                result.orEmpty()
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
+                if (builtin) cinemanaSubtitleLog.w { "Embedded lookup failed: ${error::class.simpleName}" }
                 emptyList()
             }
             currentCoroutineContext().ensureActive()
@@ -137,6 +172,9 @@ private suspend fun parseAddonSubtitles(response: String, request: SubtitleAddon
         val language = listOf("lang", "language", "languageCode", "locale", "label")
             .firstNotNullOfOrNull(obj::stringValue) ?: "unknown"
         val addonProvidedId = obj.stringValue("id")
+        val cinemana = addonProvidedId?.startsWith("alwan.cinemana:subtitle:") == true
+        val format = (obj["cinemana"] as? JsonObject)?.stringValue("extension")
+        if (cinemana && !includeCinemanaSubtitle(url, format)) return@mapIndexedNotNull null
         AddonSubtitle(
             id = addonProvidedId ?: "${request.addonId}_$index",
             url = url,
@@ -147,7 +185,8 @@ private suspend fun parseAddonSubtitles(response: String, request: SubtitleAddon
                 request.addonName,
             ),
             addonName = request.addonName,
-            label = addonProvidedId?.takeIf { it != language && it != url },
+            label = if (cinemana) format?.uppercase() else addonProvidedId?.takeIf { it != language && it != url },
+            title = obj.stringValue("label"),
         )
     }
 }

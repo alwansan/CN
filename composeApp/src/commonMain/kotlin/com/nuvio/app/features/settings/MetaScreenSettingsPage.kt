@@ -64,6 +64,8 @@ import com.nuvio.app.features.details.MetaScreenSectionKey
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsUiState
 import com.nuvio.app.supportsPosterNavigationMotion
+import nuvio.composeapp.generated.resources.settings_episode_show_all
+import nuvio.composeapp.generated.resources.settings_episode_show_all_description
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_reorder
 import nuvio.composeapp.generated.resources.action_reset
@@ -198,6 +200,14 @@ internal fun LazyListScope.metaScreenSettingsContent(
                     isTablet = isTablet,
                     selectedStyle = uiState.episodeCardStyle,
                     onStyleSelected = MetaScreenSettingsRepository::setEpisodeCardStyle,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_episode_show_all),
+                    description = stringResource(Res.string.settings_episode_show_all_description),
+                    checked = uiState.episodeShowAllEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = MetaScreenSettingsRepository::setEpisodeShowAllEnabled,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(

@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import com.nuvio.app.core.ui.FontArea
+import com.nuvio.app.core.ui.FontScaleRegion
 import com.nuvio.app.features.details.MetaDetailsScreen
 import com.nuvio.app.features.details.PersonDetailScreen
 import com.nuvio.app.features.details.TmdbEntityBrowseScreen
@@ -78,7 +80,8 @@ internal fun DetailsDestination(
     val directorRole = stringResource(Res.string.person_role_director)
     val writerRole = stringResource(Res.string.person_role_writer)
     val creatorRole = stringResource(Res.string.person_role_creator)
-    MetaDetailsScreen(
+    FontScaleRegion(FontArea.DETAILS) {
+        MetaDetailsScreen(
         type = route.type,
         id = route.id,
         onBack = onBack,
@@ -123,6 +126,7 @@ internal fun DetailsDestination(
         animatedVisibilityScope = animatedVisibilityScope,
         modifier = Modifier.fillMaxSize(),
     )
+    }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -134,7 +138,8 @@ internal fun PersonDestination(
     animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
-    PersonDetailScreen(
+    FontScaleRegion(FontArea.DETAILS) {
+        PersonDetailScreen(
         personId = route.personId,
         personName = route.personName,
         initialProfilePhoto = route.personPhoto,
@@ -146,6 +151,7 @@ internal fun PersonDestination(
         animatedVisibilityScope = animatedVisibilityScope,
         modifier = Modifier.fillMaxSize(),
     )
+    }
 }
 
 @Composable
@@ -154,7 +160,8 @@ internal fun EntityDestination(
     navController: NuvioNavigator,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
-    TmdbEntityBrowseScreen(
+    FontScaleRegion(FontArea.DETAILS) {
+        TmdbEntityBrowseScreen(
         entityKind = TmdbEntityKind.fromRouteValue(route.entityKind),
         entityId = route.entityId,
         entityName = route.entityName,
@@ -163,4 +170,5 @@ internal fun EntityDestination(
         onOpenMeta = rememberOpenMeta(navController),
         modifier = Modifier.fillMaxSize(),
     )
+    }
 }

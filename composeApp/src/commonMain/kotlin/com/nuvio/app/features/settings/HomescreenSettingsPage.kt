@@ -34,16 +34,26 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioActionLabel
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.cinemana.builtinCinemanaAvailable
 import com.nuvio.app.features.home.HomeCatalogSettingsItem
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.action_reset
+import nuvio.composeapp.generated.resources.cn_home_cinemana
+import nuvio.composeapp.generated.resources.cn_home_cinemana_active
+import nuvio.composeapp.generated.resources.cn_home_cinemana_description
+import nuvio.composeapp.generated.resources.cn_home_cinemana_enable
+import nuvio.composeapp.generated.resources.cn_home_featured_details
+import nuvio.composeapp.generated.resources.cn_home_featured_title
+import nuvio.composeapp.generated.resources.cn_home_groups
+import nuvio.composeapp.generated.resources.cn_home_shelves
 import nuvio.composeapp.generated.resources.layout_hide_unreleased
 import nuvio.composeapp.generated.resources.layout_hide_unreleased_sub
 import nuvio.composeapp.generated.resources.layout_catalog_type
@@ -72,6 +82,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 internal fun LazyListScope.homescreenSettingsContent(
     isTablet: Boolean,
+    cinemanaHomeEnabled: Boolean,
     heroEnabled: Boolean,
     showCatalogType: Boolean,
     hideUnreleasedContent: Boolean,
@@ -79,6 +90,12 @@ internal fun LazyListScope.homescreenSettingsContent(
     isCatalogLoading: Boolean,
     catalogErrorMessage: String?,
 ) {
+    if (builtinCinemanaAvailable) {
+        item(key = "cn-home-layout") {
+            CinemanaHomeSettings(isTablet)
+        }
+        if (cinemanaHomeEnabled) return
+    }
     val selectedHeroSourceCount = items.count { it.heroSourceEnabled }
     val enabledCatalogCount = items.count { it.enabled }
     item {
@@ -191,6 +208,79 @@ internal fun LazyListScope.homescreenSettingsContent(
                         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         NuvioToastController.show(pinToMoveToast)
                     },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CinemanaHomeSettings(isTablet: Boolean) {
+    val state by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
+    val options = state.cinemanaHome
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val update = HomeCatalogSettingsRepository::updateCinemanaHome
+
+    SettingsGroup(isTablet = isTablet) {
+        SettingsNavigationRow(
+            title = stringResource(Res.string.cn_home_cinemana),
+            description = stringResource(
+                if (options.enabled) Res.string.cn_home_cinemana_active
+                else Res.string.cn_home_cinemana_description,
+            ),
+            isTablet = isTablet,
+            trailingContent = {
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                )
+            },
+            onClick = { expanded = !expanded },
+        )
+        AnimatedVisibility(visible = expanded) {
+            Column {
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.cn_home_cinemana_enable),
+                    checked = options.enabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { update(options.copy(enabled = it)) },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_homescreen_show_hero),
+                    checked = options.featured,
+                    enabled = options.enabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { update(options.copy(featured = it)) },
+                )
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.cn_home_featured_title),
+                    checked = options.featuredTitle,
+                    enabled = options.enabled && options.featured,
+                    isTablet = isTablet,
+                    onCheckedChange = { update(options.copy(featuredTitle = it)) },
+                )
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.cn_home_featured_details),
+                    checked = options.featuredMetadata,
+                    enabled = options.enabled && options.featured,
+                    isTablet = isTablet,
+                    onCheckedChange = { update(options.copy(featuredMetadata = it)) },
+                )
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.cn_home_shelves),
+                    checked = options.shelves,
+                    enabled = options.enabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { update(options.copy(shelves = it)) },
+                )
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.cn_home_groups),
+                    checked = options.groups,
+                    enabled = options.enabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { update(options.copy(groups = it)) },
                 )
             }
         }

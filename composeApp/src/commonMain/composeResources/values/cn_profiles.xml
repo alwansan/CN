@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cn_profile_local_avatar_url_description">Paste an image URL, or leave this field blank to use your initial and the selected color.</string>
+    <string name="cn_profile_avatar_color">Profile color</string>
+    <string name="cn_profile_avatar_color_option">Profile color %1$d</string>
+    <string name="cn_profile_avatars_request_failed">Couldn’t load avatars. Check your connection and try again.</string>
+    <string name="cn_profile_avatars_retry">Retry avatars</string>
+</resources>

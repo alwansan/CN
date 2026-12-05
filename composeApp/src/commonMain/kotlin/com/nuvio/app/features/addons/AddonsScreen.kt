@@ -54,6 +54,8 @@ import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioStatusModal
+import com.nuvio.app.features.cinemana.CINEMANA_MANIFEST
+import com.nuvio.app.features.cinemana.CinemanaBuiltinSettingsDialog
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
@@ -94,6 +96,8 @@ internal fun AddonsSettingsPageContent(
     var formMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var installModalState by remember { mutableStateOf<AddonInstallModalState?>(null) }
     var addonPendingDeletionUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var builtinSettingsOpen by rememberSaveable { mutableStateOf(false) }
+    if (builtinSettingsOpen) CinemanaBuiltinSettingsDialog { builtinSettingsOpen = false }
     val enterAddonUrlMessage = stringResource(Res.string.addons_error_enter_url)
     val usePersonalMediaCopy = AppFeaturePolicy.personalMediaAddonCopyEnabled
 
@@ -173,8 +177,10 @@ internal fun AddonsSettingsPageContent(
                     },
                     onConfigureClick = if (showConfigureAction && !configureUrl.isNullOrBlank()) {
                         {
-                            runCatching {
-                                uriHandler.openUri(configureUrl)
+                            if (addon.manifestUrl == CINEMANA_MANIFEST) {
+                                builtinSettingsOpen = true
+                            } else {
+                                runCatching { uriHandler.openUri(configureUrl) }
                             }
                         }
                     } else {

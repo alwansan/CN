@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import com.nuvio.app.features.streams.StreamSubtitle
+import com.nuvio.app.features.cinemana.includeCinemanaSubtitle
 
 internal fun String.isLocalSubtitleUri(): Boolean {
     val trimmed = trim()
@@ -14,19 +15,24 @@ internal fun String.isLocalSubtitleUri(): Boolean {
 }
 
 internal fun StreamSubtitle.toAddonSubtitle(): AddonSubtitle = AddonSubtitle(
-    id = url,
+    id = providerTrackId ?: url,
     url = url,
     language = language,
     display = name?.takeIf { it.isNotBlank() } ?: language,
-    addonName = name,
+    addonName = if (providerTrackId != null) "Cinemana" else name,
+    title = name.takeIf { providerTrackId != null },
+    label = subtitleFormat?.uppercase().takeIf { providerTrackId != null },
 )
 
 internal fun mergeStreamAndAddonSubtitles(
     addonSubtitles: List<AddonSubtitle>,
     streamSubtitles: List<StreamSubtitle>,
 ): List<AddonSubtitle> {
-    val remoteStreamSubtitles = streamSubtitles.filterNot { it.url.isLocalSubtitleUri() }
+    val remoteStreamSubtitles = streamSubtitles.filter {
+        !it.url.isLocalSubtitleUri() &&
+            (it.providerTrackId == null || includeCinemanaSubtitle(it.url, it.subtitleFormat))
+    }
     if (remoteStreamSubtitles.isEmpty()) return addonSubtitles
     return (remoteStreamSubtitles.map { it.toAddonSubtitle() } + addonSubtitles)
-        .distinctBy { "${it.id}|${it.url}" }
+        .distinctBy { if (it.id.startsWith("alwan.cinemana:subtitle:")) it.id else "${it.id}|${it.url}" }
 }

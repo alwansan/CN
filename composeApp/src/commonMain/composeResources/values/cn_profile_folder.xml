@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cn_profile_folder_backup">Back up account to a folder</string>
+    <string name="cn_profile_folder_backup_description">Sync profiles and watch progress to Download/cn/work/data/local-account/account.bin.</string>
+    <string name="cn_profile_folder_restore">Restore account from folder</string>
+    <string name="cn_profile_folder_restore_description">Restore your local account from account.bin in Download/cn.</string>
+    <string name="cn_profile_folder_saved">Automatic account backup folder saved.</string>
+</resources>

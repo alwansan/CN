@@ -6,14 +6,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,24 +38,24 @@ internal fun AvatarPicker(
     val minAvatarSize = 58.dp
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val columns = ((maxWidth + spacing) / (minAvatarSize + spacing)).toInt().coerceAtLeast(1)
-        Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-            avatars.chunked(columns).forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(spacing),
-                ) {
-                    row.forEach { avatar ->
-                        AvatarChoiceItem(
-                            avatar = avatar,
-                            modifier = Modifier.weight(1f).aspectRatio(1f),
-                            isSelected = avatar.id == selectedAvatarId,
-                            onClick = { onAvatarSelected(avatar) },
-                        )
-                    }
-                    repeat(columns - row.size) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
+        // Bound the nested grid: the profile screen itself is vertically scrollable.
+        // Only decode visible avatars instead of composing every Coil image upfront.
+        val cellSize = (maxWidth - spacing * (columns - 1)) / columns
+        val visibleRows = minOf((avatars.size + columns - 1) / columns, 5)
+        val gridHeight = cellSize * visibleRows + spacing * (visibleRows - 1).coerceAtLeast(0)
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            modifier = Modifier.fillMaxWidth().height(gridHeight),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+            verticalArrangement = Arrangement.spacedBy(spacing),
+        ) {
+            items(avatars, key = { it.id }) { avatar ->
+                AvatarChoiceItem(
+                    avatar = avatar,
+                    modifier = Modifier.aspectRatio(1f),
+                    isSelected = avatar.id == selectedAvatarId,
+                    onClick = { onAvatarSelected(avatar) },
+                )
             }
         }
     }
@@ -79,11 +83,20 @@ private fun AvatarChoiceItem(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        AsyncImage(
-            model = avatarImageUrl(avatar),
-            contentDescription = avatar.displayName,
-            modifier = Modifier.fillMaxSize().clip(CircleShape),
-            contentScale = ContentScale.Crop,
-        )
+        val imageUrl = avatarImageUrl(avatar)
+        if (imageUrl == null) {
+            Icon(
+                imageVector = Icons.Rounded.Person,
+                contentDescription = avatar.displayName,
+                tint = MaterialTheme.colorScheme.surface,
+            )
+        } else {
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = avatar.displayName,
+                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                contentScale = ContentScale.Crop,
+            )
+        }
     }
 }
