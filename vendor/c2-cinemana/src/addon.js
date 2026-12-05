@@ -39,6 +39,9 @@ export class CinemanaAddon {
       else return {subtitles:[]}; // Never attach Cinemana subtitles to unrelated content.
     }
     const native=decodeId(id);
+    if(resource==='qualities') {
+      return {streams:streams(native, await this.api.transcodes(native), {}, {...opts,quality:'all'}, this.config)};
+    }
     if(resource==='related') {
       return this.cache.get(`related:${opts.language}:${native}`,300000,async()=>{
         const response=await this.api.recommendations(native);

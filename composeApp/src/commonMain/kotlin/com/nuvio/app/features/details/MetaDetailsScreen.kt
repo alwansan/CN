@@ -1,5 +1,10 @@
 package com.nuvio.app.features.details
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.runtime.key as compositionKey
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -774,7 +779,6 @@ fun MetaDetailsScreen(
                 val currentEpisodeListSeason = selectedEpisodeListSeason
                     ?.takeIf { it in episodeListGroupedEpisodes }
                     ?: defaultEpisodeListSeason
-                val verticalSeasonOffset = rememberVerticalSeasonOffset(meta.id, episodeListSeasons, currentEpisodeListSeason)
                 val hasProductionSection = remember(meta) {
                     meta.productionCompanies.isNotEmpty() || meta.networks.isNotEmpty()
                 }
@@ -1405,7 +1409,6 @@ fun MetaDetailsScreen(
                                         episodeListGroupedEpisodes = episodeListGroupedEpisodes,
                                         episodeListSeasons = episodeListSeasons,
                                         episodeListCurrentSeason = currentEpisodeListSeason,
-                                        verticalSeasonOffset = verticalSeasonOffset,
                                         onEpisodeListSeasonSelect = { selectedEpisodeListSeason = it },
                                         onRetryComments = {
                                             detailsScope.launch {
@@ -2160,7 +2163,6 @@ private fun LazyListScope.configuredMetaSectionItems(
     episodeListGroupedEpisodes: Map<Int, List<MetaVideo>>,
     episodeListSeasons: List<Int>,
     episodeListCurrentSeason: Int?,
-    verticalSeasonOffset: State<Float>,
     onEpisodeListSeasonSelect: (Int) -> Unit,
     onRetryComments: () -> Unit,
     onLoadMoreComments: () -> Unit,
@@ -2315,42 +2317,31 @@ private fun LazyListScope.configuredMetaSectionItems(
         val preview = if (showAll) episodes.take(EPISODE_PREVIEW_COUNT) else episodes
         itemsIndexed(
             items = preview,
-            key = { index, episode ->
-                "$key-episode-$currentSeason-${episode.episode}-${episode.id}-$index"
-            },
+            key = { index, _ -> "$key-episode-slot-$index" },
             contentType = { _, _ -> "detail-episode" },
         ) { index, episode ->
             DetailSectionContainer(
                 horizontalPadding = contentHorizontalPadding,
                 contentMaxWidth = contentMaxWidth,
                 bottomPadding = if (index == preview.lastIndex && !showAll) 20.dp else 12.dp,
-                modifier = seasonSwipeModifier(episodeListSeasons, currentSeason, onEpisodeListSeasonSelect)
-                    .graphicsLayer { translationX = verticalSeasonOffset.value },
+                modifier = Modifier.animateItem(
+                    fadeInSpec = tween(200),
+                    fadeOutSpec = tween(180),
+                    placementSpec = null,
+                ).then(seasonSwipeModifier(episodeListSeasons, currentSeason, onEpisodeListSeasonSelect)),
             ) {
-                DetailSeriesListEpisode(
-                    meta = meta,
-                    episode = episode,
-                    progressByVideoId = progressByVideoId,
-                    watchedKeys = watchedKeys,
-                    episodeRatings = episodeImdbRatings,
-                    episodeRatingsVisibility = settings.episodeRatingsVisibility,
-                    blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                    onEpisodeClick = onEpisodeClick,
-                    onEpisodeLongPress = onEpisodeLongPress,
-                    onEpisodeDownload = onEpisodeDownload,
-                )
-            }
-        }
-        if (showAll) {
-            item(key = "$key-show-all-$currentSeason") {
-                DetailSectionContainer(
-                    horizontalPadding = contentHorizontalPadding,
-                    contentMaxWidth = contentMaxWidth,
-                    modifier = Modifier.graphicsLayer { translationX = verticalSeasonOffset.value },
-                ) {
-                    EpisodeLookup(
+                val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                AnimatedContent(
+                    targetState = currentSeason to episode,
+                    contentKey = { it.first },
+                    transitionSpec = {
+                        seasonSlide(seasonSlideDirection(episodeListSeasons, initialState.first, targetState.first, rtl))
+                    },
+                    label = "season-episode",
+                ) { (_, displayedEpisode) ->
+                    DetailSeriesListEpisode(
                         meta = meta,
-                        episodes = episodes,
+                        episode = displayedEpisode,
                         progressByVideoId = progressByVideoId,
                         watchedKeys = watchedKeys,
                         episodeRatings = episodeImdbRatings,
@@ -2360,6 +2351,29 @@ private fun LazyListScope.configuredMetaSectionItems(
                         onEpisodeLongPress = onEpisodeLongPress,
                         onEpisodeDownload = onEpisodeDownload,
                     )
+                }
+            }
+        }
+        if (showAll) {
+            item(key = "$key-show-all") {
+                DetailSectionContainer(
+                    horizontalPadding = contentHorizontalPadding,
+                    contentMaxWidth = contentMaxWidth,
+                ) {
+                    compositionKey(currentSeason) {
+                        EpisodeLookup(
+                            meta = meta,
+                            episodes = episodes,
+                            progressByVideoId = progressByVideoId,
+                            watchedKeys = watchedKeys,
+                            episodeRatings = episodeImdbRatings,
+                            episodeRatingsVisibility = settings.episodeRatingsVisibility,
+                            blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                            onEpisodeClick = onEpisodeClick,
+                            onEpisodeLongPress = onEpisodeLongPress,
+                            onEpisodeDownload = onEpisodeDownload,
+                        )
+                    }
                 }
             }
         }

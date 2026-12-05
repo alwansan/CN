@@ -23,7 +23,7 @@
     <string name="cn_download_best_quality">أفضل جودة</string>
     <string name="cn_download_select_shown">تحديد المعروضة</string>
     <string name="cn_download_clear_selection">مسح التحديد</string>
-    <string name="cn_download_episode_range">نطاق الحلقات (مثال: ٣–٨)</string>
+    <string name="cn_download_episode_range">نطاق الحلقات (مثال: 2-7 أو 2 7)</string>
     <string name="cn_download_include_range">إضافة النطاق</string>
     <string name="cn_download_exclude_range">استبعاد النطاق</string>
     <string name="cn_download_preparing">فحص روابط الحلقات: %1$d من %2$d</string>
@@ -31,6 +31,17 @@
     <string name="cn_download_retry_failed">إعادة محاولة الحلقات المتعذّرة</string>
     <string name="cn_download_batch_busy">يجري تجهيز دفعة تنزيل أخرى.</string>
     <string name="cn_download_start_count">تنزيل المحدد (%1$d)</string>
+    <string name="cn_download_quality_format">الجودة: %1$s</string>
+    <string name="cn_download_quality_progress">فُحصت الجودات %1$d/%2$d · المعروضة %3$d</string>
+    <string name="cn_download_quality_pending">جارٍ الفحص…</string>
+    <string name="cn_download_quality_missing">غير متاحة</string>
+    <string name="cn_download_use_batch_quality">استخدام جودة الدفعة</string>
+    <string name="cn_download_unselect_shown">إلغاء تحديد المعروضة</string>
+    <string name="cn_download_advanced">اختيار متقدم</string>
+    <string name="cn_download_select_grid">تحديد الحلقات بالمربعات</string>
+    <string name="cn_download_exclude_grid">استثناء الحلقات بالمربعات</string>
+    <string name="cn_download_grid_hint">اضغط على رقم، أو اسحب بعد الضغط المطوّل لتحديد عدة حلقات.</string>
+    <string name="cn_download_size_summary">حجم الفيديو: %1$s (%2$d من %3$d حلقات)</string>
     <string name="cn_storage_title">حفظ بياناتك وتنزيلاتك</string>
     <string name="cn_storage_message">فعّل الوصول إلى الملفات من إعدادات Android. ينشئ CN مجلد Download/cn تلقائيًا لحفظ التنزيلات والسجلات ونسخ الحساب المحلي. يمكنك التصفح دون الإذن.</string>
     <string name="cn_storage_allow">السماح بالوصول إلى التخزين</string>

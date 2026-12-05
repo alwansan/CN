@@ -1,9 +1,11 @@
 package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
+import com.nuvio.app.features.cinemana.CinemanaBatchChoice
 import com.nuvio.app.features.cinemana.cinemanaDownloadCode
 import com.nuvio.app.features.cinemana.cinemanaDownloadEpisodes
 import com.nuvio.app.features.cinemana.cinemanaEpisodeRange
+import com.nuvio.app.features.cinemana.cinemanaQualityHeights
 import com.nuvio.app.features.cinemana.cinemanaSingleDownloadChoices
 import com.nuvio.app.features.cinemana.pickCinemanaBatchStream
 import com.nuvio.app.features.details.MetaDetails
@@ -28,9 +30,13 @@ class CinemanaDownloadSelectionTest {
     @Test
     fun rangesAcceptLocalizedDigitsAndRejectReversedOrMalformedInput() {
         assertEquals(3..8, cinemanaEpisodeRange("٣–۸"))
+        assertEquals(2..7, cinemanaEpisodeRange(" ٢  ۷ "))
+        assertEquals(2..7, cinemanaEpisodeRange("2 - 7"))
         assertEquals(12..12, cinemanaEpisodeRange("١٢"))
         assertNull(cinemanaEpisodeRange("8-3"))
         assertNull(cinemanaEpisodeRange("2-4-7"))
+        assertNull(cinemanaEpisodeRange("2 4 7"))
+        assertNull(cinemanaEpisodeRange("7 2"))
         assertNull(cinemanaEpisodeRange(""))
     }
 
@@ -50,6 +56,9 @@ class CinemanaDownloadSelectionTest {
         assertNull(pickCinemanaBatchStream(streams, 480))
         assertNull(streams.last().cinemanaHeight)
         assertEquals(3, streams.map { it.cinemanaVariantKey }.distinct().size)
+        assertEquals(listOf(1080, 720), cinemanaQualityHeights((streams + streams).asSequence()))
+        assertNull(CinemanaBatchChoice(episode(1, 1, 1), 900, exactHeight = true).selectStream(streams))
+        assertEquals(720, CinemanaBatchChoice(episode(1, 1, 1), 720, exactHeight = true).selectStream(streams)?.cinemanaHeight)
     }
 
     @Test

@@ -158,6 +158,9 @@ class CinemanaDetailsOptionsTest {
         assertEquals(2, seasonAfterSwipe(seasons, 4, -70f, 48f, rtl = true))
         assertNull(seasonAfterSwipe(seasons, 4, 70f, 48f, rtl = true))
         assertNull(seasonAfterSwipe(seasons, 2, 30f, 48f, rtl = false))
+        assertEquals(-1, seasonSlideDirection(seasons, 2, 4, rtl = true))
+        assertEquals(1, seasonSlideDirection(seasons, 2, 4, rtl = false))
+        assertEquals(1, seasonSlideDirection(seasons, 4, 2, rtl = true))
     }
 
     @Test

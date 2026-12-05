@@ -1,14 +1,12 @@
 package com.nuvio.app.features.details.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,11 +55,16 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -86,6 +89,8 @@ import com.nuvio.app.features.details.formatRuntimeFromMinutes
 import com.nuvio.app.features.details.groupedEpisodesForDisplay
 import com.nuvio.app.features.details.preferredEpisodeNumberForSeason
 import com.nuvio.app.features.details.seasonSortKey
+import com.nuvio.app.features.details.seasonSlide
+import com.nuvio.app.features.details.seasonSlideDirection
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.features.watching.application.WatchingState
@@ -180,6 +185,7 @@ fun DetailSeriesContent(
         ?: defaultSeason
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val sizing = seriesContentSizing(maxWidth.value)
         val containerWidthDp = maxWidth.value
 
@@ -200,13 +206,7 @@ fun DetailSeriesContent(
             AnimatedContent(
                 targetState = currentSeason,
                 transitionSpec = {
-                    val fromIdx = seasons.indexOf(initialState).takeIf { it >= 0 } ?: 0
-                    val toIdx = seasons.indexOf(targetState).takeIf { it >= 0 } ?: 0
-                    val dir = if (toIdx >= fromIdx) 1 else -1
-                    (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { dir * it / 5 })
-                        .togetherWith(
-                            fadeOut(tween(170)) + slideOutHorizontally(tween(170)) { -dir * it / 5 },
-                        )
+                    seasonSlide(seasonSlideDirection(seasons, initialState, targetState, rtl))
                 },
                 label = "season_episodes",
             ) { seasonForContent ->
@@ -511,9 +511,9 @@ private fun SeasonTextChipScrollRow(
     LaunchedEffect(seasons, currentSeason) {
         val currentIndex = seasons.indexOf(currentSeason)
         if (currentIndex >= 0) {
-            if (hasPositionedSeasonRow) {
+            if (hasPositionedSeasonRow && seasonListState.layoutInfo.visibleItemsInfo.none { it.index == currentIndex }) {
                 seasonListState.animateScrollToItem(currentIndex)
-            } else {
+            } else if (!hasPositionedSeasonRow) {
                 seasonListState.scrollToItem(currentIndex)
                 hasPositionedSeasonRow = true
             }
@@ -530,16 +530,21 @@ private fun SeasonTextChipScrollRow(
     ) {
         items(seasons, key = { season -> season }) { season ->
             val isSelected = season == currentSeason
+            val shape = RoundedCornerShape(sizing.seasonChipRadius)
+            val selectedBackground = backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+            val fill by animateColorAsState(if (isSelected) selectedBackground else Color.Transparent, tween(220))
+            val outline by animateColorAsState(
+                if (isSelected) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.60f) else Color.Transparent,
+                tween(220),
+            )
+            val scale by animateFloatAsState(if (isSelected) 1f else 0.96f, tween(220))
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(sizing.seasonChipRadius))
-                    .background(
-                        if (isSelected) {
-                            backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-                        } else {
-                            Color.Transparent
-                        },
-                    )
+                    .graphicsLayer { scaleX = scale; scaleY = scale }
+                    .clip(shape)
+                    .background(fill)
+                    .border(1.dp, outline, shape)
+                    .semantics { selected = isSelected }
                     .combinedClickable(
                         onClick = { onSelect(season) },
                         onLongClick = onLongPress?.let { handler -> { handler(season) } },
@@ -584,9 +589,9 @@ private fun SeasonPosterScrollRow(
     LaunchedEffect(seasons, currentSeason) {
         val currentIndex = seasons.indexOf(currentSeason)
         if (currentIndex >= 0) {
-            if (hasPositionedSeasonRow) {
+            if (hasPositionedSeasonRow && seasonListState.layoutInfo.visibleItemsInfo.none { it.index == currentIndex }) {
                 seasonListState.animateScrollToItem(currentIndex)
-            } else {
+            } else if (!hasPositionedSeasonRow) {
                 seasonListState.scrollToItem(currentIndex)
                 hasPositionedSeasonRow = true
             }
@@ -639,9 +644,15 @@ private fun SeasonPosterButton(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
 ) {
+    val borderWidth by animateDpAsState(if (isSelected) 2.dp else 1.dp, tween(220))
+    val borderColor by animateColorAsState(
+        if (isSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.1f),
+        tween(220),
+    )
     Column(
         modifier = Modifier
             .width(sizing.seasonPosterWidth)
+            .semantics { selected = isSelected }
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
@@ -655,12 +666,8 @@ private fun SeasonPosterButton(
                 .clip(RoundedCornerShape(sizing.seasonPosterRadius))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                 .border(
-                    width = if (isSelected) 2.dp else 1.dp,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        Color.White.copy(alpha = 0.1f)
-                    },
+                    width = borderWidth,
+                    color = borderColor,
                     shape = RoundedCornerShape(sizing.seasonPosterRadius),
                 ),
         ) {

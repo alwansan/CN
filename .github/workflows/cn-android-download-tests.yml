@@ -58,6 +58,7 @@ jobs:
             --tests com.nuvio.app.features.home.CinemanaHomeFeedTest \
             --tests com.nuvio.app.features.home.CinemanaHomeHeroTest \
             --tests com.nuvio.app.features.home.CinemanaHomeScrollTest \
+            --tests com.nuvio.app.core.network.NetworkStatusRepositoryTest \
             --tests com.nuvio.app.features.details.CinemanaDetailsOptionsTest
 
       - name: Upload the Android host test results

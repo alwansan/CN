@@ -1,6 +1,7 @@
 package com.nuvio.app.features.cinemana
 
 import com.nuvio.app.features.addons.buildAddonResourceUrl
+import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.downloads.DownloadEnqueueResult
@@ -31,12 +32,17 @@ internal fun MetaDetails.cinemanaDownloadEpisodes(): List<MetaVideo> =
     videos.filter(MetaVideo::supportsCinemanaDownload).distinctBy(MetaVideo::id)
         .sortedWith(compareBy({ it.season ?: 1 }, { it.episode ?: Int.MAX_VALUE }))
 
-internal suspend fun cinemanaDownloadStreams(meta: MetaDetails, episode: MetaVideo?): List<StreamItem> {
+internal suspend fun cinemanaDownloadStreams(
+    meta: MetaDetails,
+    episode: MetaVideo?,
+    includeSubtitles: Boolean = true,
+): List<StreamItem> {
     val id = episode?.id ?: meta.defaultVideoId ?: meta.id
     if (!meta.supportsCinemanaDownload() || !id.matches(cinemanaId)) return emptyList()
     return try {
         withTimeoutOrNull(35_000L) {
-            val route = buildAddonResourceUrl(CINEMANA_MANIFEST, "stream", meta.type, id)
+            val resource = if (includeSubtitles) "stream" else "qualities"
+            val route = buildAddonResourceUrl(CINEMANA_MANIFEST, resource, meta.type, id)
             StreamParser.parse(fetchBuiltinCinemana(route), "Cinemana", CINEMANA_STREAM_ADDON_ID)
                 .filter { it.cinemanaVariantKey != null && it.playableDirectUrl != null && !it.behaviorHints.hasClearKeys }
                 .groupBy { it.cinemanaVariantKey }
@@ -59,6 +65,30 @@ internal fun pickCinemanaBatchStream(streams: List<StreamItem>, maxHeight: Int?)
 /** The single-download sheet offers one choice per resolution plus the original, if identifiable only as such. */
 internal fun cinemanaSingleDownloadChoices(streams: List<StreamItem>): List<StreamItem> =
     streams.sortedByDescending { it.cinemanaHeight ?: 0 }.distinctBy { it.cinemanaHeight }
+
+internal fun cinemanaQualityHeights(streams: Sequence<StreamItem>): List<Int> =
+    streams.mapNotNull(StreamItem::cinemanaHeight).distinct().sortedDescending().toList()
+
+internal suspend fun cinemanaDownloadSize(stream: StreamItem): Long? {
+    stream.behaviorHints.videoSize?.takeIf { it > 0 }?.let { return it }
+    val url = stream.playableDirectUrl ?: return null
+    val headers = stream.behaviorHints.proxyHeaders?.request.orEmpty()
+        .filterKeys { !it.equals("range", ignoreCase = true) } + ("Range" to "bytes=0-0")
+    return try {
+        withTimeoutOrNull(8_000L) {
+            val response = httpRequestRaw("GET", url, headers, "", maxResponseBodyBytes = 1)
+            val length = when (response.status) {
+                206 -> response.headers["content-range"]?.substringAfterLast('/', "")
+                200 -> response.headers["content-length"]
+                else -> null
+            }
+            length?.trim()?.toLongOrNull()?.takeIf { it > 0 }
+        }
+    } catch (error: Exception) {
+        if (error is CancellationException) throw error
+        null
+    }
+}
 
 internal fun MetaVideo.cinemanaDownloadCode(): String? {
     val number = episode?.takeIf { it >= 0 } ?: return null
@@ -87,7 +117,15 @@ internal fun enqueueCinemana(
     stream = stream,
 )
 
-internal data class CinemanaBatchChoice(val episode: MetaVideo, val maxHeight: Int?)
+internal data class CinemanaBatchChoice(
+    val episode: MetaVideo,
+    val maxHeight: Int?,
+    val exactHeight: Boolean = false,
+) {
+    fun selectStream(streams: List<StreamItem>): StreamItem? =
+        if (exactHeight) streams.firstOrNull { it.cinemanaHeight == maxHeight }
+        else pickCinemanaBatchStream(streams, maxHeight)
+}
 
 internal data class CinemanaBatchProgress(
     val metaId: String,
@@ -119,7 +157,7 @@ internal object CinemanaBatchDownloads {
                 val prepared = coroutineScope {
                     group.map { choice ->
                         async {
-                            pickCinemanaBatchStream(cinemanaDownloadStreams(meta, choice.episode), choice.maxHeight)
+                            choice.selectStream(cinemanaDownloadStreams(meta, choice.episode))
                         }
                     }.awaitAll()
                 }

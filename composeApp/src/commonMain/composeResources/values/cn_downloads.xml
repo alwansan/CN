@@ -23,7 +23,7 @@
     <string name="cn_download_best_quality">Best available</string>
     <string name="cn_download_select_shown">Select shown</string>
     <string name="cn_download_clear_selection">Clear selection</string>
-    <string name="cn_download_episode_range">Episode range (e.g. 3–8)</string>
+    <string name="cn_download_episode_range">Episode range (e.g. 2-7 or 2 7)</string>
     <string name="cn_download_include_range">Add range</string>
     <string name="cn_download_exclude_range">Remove range</string>
     <string name="cn_download_preparing">Checking episode links: %1$d of %2$d</string>
@@ -31,6 +31,17 @@
     <string name="cn_download_retry_failed">Retry failed episodes</string>
     <string name="cn_download_batch_busy">Another download batch is being prepared.</string>
     <string name="cn_download_start_count">Download selected (%1$d)</string>
+    <string name="cn_download_quality_format">Quality: %1$s</string>
+    <string name="cn_download_quality_progress">Checked %1$d/%2$d qualities · %3$d shown</string>
+    <string name="cn_download_quality_pending">Checking…</string>
+    <string name="cn_download_quality_missing">Unavailable</string>
+    <string name="cn_download_use_batch_quality">Use batch quality</string>
+    <string name="cn_download_unselect_shown">Deselect shown</string>
+    <string name="cn_download_advanced">Advanced selection</string>
+    <string name="cn_download_select_grid">Select episodes in the grid</string>
+    <string name="cn_download_exclude_grid">Exclude episodes in the grid</string>
+    <string name="cn_download_grid_hint">Tap a number, or press and drag over several.</string>
+    <string name="cn_download_size_summary">Video size: %1$s (%2$d of %3$d episodes)</string>
     <string name="cn_storage_title">Save your settings and downloads</string>
     <string name="cn_storage_message">Allow file access in Android settings. CN creates Download/cn automatically for downloads, diagnostics and local account backups. You can browse without this permission.</string>
     <string name="cn_storage_allow">Allow storage access</string>

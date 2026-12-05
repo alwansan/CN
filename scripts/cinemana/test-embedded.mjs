@@ -83,6 +83,11 @@ test('embedded C2 routes discovery, search and playback through the Android brid
   assert.deepEqual(actor.metas.map(({type, id}) => [type, id]), [['movie','alwan.cinemana:1'], ['series','alwan.cinemana:30']]);
   await assert.rejects(request('person/person/tt22.json'), /Foreign media ID/);
   assert.equal((await request('stream/movie/alwan.cinemana%3A1.json')).streams[0].url, 'https://media.example/1.mp4');
+  const requestsBeforeQuality = calls.length;
+  const qualities = await request('qualities/movie/alwan.cinemana%3A1.json');
+  assert(qualities.streams.length > 0);
+  assert(qualities.streams.every(item => item.subtitles.length === 0));
+  assert.deepEqual(calls.slice(requestsBeforeQuality).map(item => item.path), ['transcoddedFiles/id/1']);
   const related = await request('related/movie/alwan.cinemana%3A1.json');
   assert.deepEqual(related.metas.map(item => [item.id, item.type]), [
     ['alwan.cinemana:3', 'series'],

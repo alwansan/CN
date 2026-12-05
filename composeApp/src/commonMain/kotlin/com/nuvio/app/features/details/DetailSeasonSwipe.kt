@@ -1,19 +1,18 @@
 package com.nuvio.app.features.details
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -54,24 +53,11 @@ internal fun seasonSwipeModifier(
     }
 }
 
-@Composable
-internal fun rememberVerticalSeasonOffset(
-    metaId: String,
-    seasons: List<Int>,
-    currentSeason: Int?,
-): State<Float> {
-    val offset = remember(metaId) { Animatable(0f) }
-    var previousSeason by remember(metaId) { mutableStateOf<Int?>(null) }
-    val distance = with(LocalDensity.current) { 26.dp.toPx() }
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    LaunchedEffect(currentSeason, seasons, rtl) {
-        val from = previousSeason?.let(seasons::indexOf) ?: -1
-        val to = currentSeason?.let(seasons::indexOf) ?: -1
-        previousSeason = currentSeason
-        if (from < 0 || to < 0 || from == to) return@LaunchedEffect
-        val next = to > from
-        offset.snapTo(if (next == rtl) -distance else distance)
-        offset.animateTo(0f, tween(200))
-    }
-    return offset.asState()
+internal fun seasonSlideDirection(seasons: List<Int>, from: Int, to: Int, rtl: Boolean): Int {
+    val forward = seasons.indexOf(to) > seasons.indexOf(from)
+    return if (forward != rtl) 1 else -1
 }
+
+internal fun seasonSlide(direction: Int): ContentTransform =
+    (slideInHorizontally(tween(310)) { direction * (it * 4 / 5) } + fadeIn(tween(245)))
+        .togetherWith(slideOutHorizontally(tween(280)) { -direction * (it * 4 / 5) } + fadeOut(tween(200)))

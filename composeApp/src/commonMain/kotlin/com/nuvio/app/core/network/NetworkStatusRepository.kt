@@ -2,6 +2,8 @@ package com.nuvio.app.core.network
 
 import androidx.compose.runtime.Composable
 import com.nuvio.app.features.addons.httpRequestRaw
+import com.nuvio.app.features.cinemana.builtinCinemanaAvailable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -61,6 +63,7 @@ object NetworkStatusRepository {
     private const val FOREGROUND_FAILURE_CONFIRM_DELAY_MS = 2_000L
     private const val PUBLIC_PROBE_PRIMARY = "https://www.gstatic.com/generate_204"
     private const val PUBLIC_PROBE_FALLBACK = "https://cloudflare.com/cdn-cgi/trace"
+    private const val CINEMANA_PROBE = "https://cinemana.shabakaty.cc/api/android/categories"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _uiState = MutableStateFlow(NetworkStatusUiState())
@@ -131,22 +134,17 @@ object NetworkStatusRepository {
     }
 
     private suspend fun probeCondition(): NetworkCondition {
-        val internetReachable = probePublicInternet()
-        if (!internetReachable) {
-            return NetworkCondition.NoInternet
+        val backend = ServerConfigurationRepository.active.value
+        val accountBackendReachable = if (backend.hasAccountBackend) {
+            SupabaseEndpointConfig.restEndpointUrls().any { url ->
+                probeReachable(url, headers = mapOf("apikey" to backend.publishableKey))
+            }
+        } else {
+            null
         }
-
-        val supabaseReachable = SupabaseEndpointConfig.restEndpointUrls().any { url ->
-            probeReachable(
-                url = url,
-                headers = mapOf("apikey" to ServerConfigurationRepository.active.value.publishableKey),
-            )
-        }
-        if (!supabaseReachable) {
-            return NetworkCondition.ServersUnreachable
-        }
-
-        return NetworkCondition.Online
+        val internetReachable = accountBackendReachable == true || probePublicInternet() ||
+            (builtinCinemanaAvailable && probeReachable(CINEMANA_PROBE))
+        return networkConditionForReachability(internetReachable, accountBackendReachable)
     }
 
     private suspend fun probePublicInternet(): Boolean =
@@ -157,14 +155,18 @@ object NetworkStatusRepository {
         headers: Map<String, String> = emptyMap(),
     ): Boolean {
         val response = withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
-            runCatching {
+            try {
                 httpRequestRaw(
                     method = "GET",
                     url = url,
                     headers = headers,
                     body = "",
+                    maxResponseBodyBytes = 0,
                 )
-            }.getOrNull()
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                null
+            }
         } ?: return false
 
         return response.status in 100..599
@@ -172,4 +174,13 @@ object NetworkStatusRepository {
 
     private fun NetworkCondition.isOfflineLike(): Boolean =
         this == NetworkCondition.NoInternet || this == NetworkCondition.ServersUnreachable
+}
+
+internal fun networkConditionForReachability(
+    internetReachable: Boolean,
+    accountBackendReachable: Boolean?,
+): NetworkCondition = when {
+    !internetReachable -> NetworkCondition.NoInternet
+    accountBackendReachable == false -> NetworkCondition.ServersUnreachable
+    else -> NetworkCondition.Online
 }
