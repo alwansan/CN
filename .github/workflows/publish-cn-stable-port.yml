@@ -1,0 +1,49 @@
+name: Publish CN on Nuvio 1.0.1
+on:
+  push:
+    branches: [automation/cn-stable-1.0.1-port]
+    paths: [.github/workflows/publish-cn-stable-port.yml]
+permissions:
+  contents: write
+concurrency:
+  group: publish-cn-stable-1.0.1
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'alwansan/CN'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Fetch pinned source and apply the resolved CN delta
+        shell: bash
+        run: |
+          original=3cfc311b494f25213f5b95a3afdfa619b83ceb50
+          patch="$RUNNER_TEMP/cn-port.diff.gz"
+          curl --fail --silent --show-error --retry 3 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/.github/cn-port.diff.gz.b64" | base64 --decode > "$patch"
+          echo "61f57f099c0711afae5c33774d49d18f841334df4856fdaaeeb5645e4ba71b1d  $patch" | sha256sum -c
+          git init
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --no-tags --no-recurse-submodules origin "$original"
+          git checkout --detach "$original"
+          git rm -rq -- .github/workflows
+          gzip -dc "$patch" | git apply --index
+          git diff --cached --check
+          test "$(git write-tree)" = 6a90ec78e1f5d02c9fab9ec31738877a76e248ff
+      - name: Verify the Cinemana provider and its Android bridge
+        run: |
+          generated=$(mktemp)
+          python3 scripts/cinemana/bundle.py --source vendor/c2-cinemana/src --output "$generated"
+          cmp "$generated" composeApp/src/androidMain/assets/cinemana/bundle.js
+          cmp vendor/c2-cinemana/public/logo.png composeApp/src/androidMain/assets/cinemana/logo.png
+          node --test vendor/c2-cinemana/test/*.test.js scripts/cinemana/test-embedded.mjs
+      - name: Publish the new branch with the stable tag as its parent
+        env:
+          CN_PUBLISH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          branch=refs/heads/integration/nuvio-stable-1.0.1
+          test -z "$(git ls-remote --heads origin "$branch")"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com'             commit -m "Port CN from cmp-rewrite to NuvioMobile 1.0.1"
+          authorization=$(printf 'x-access-token:%s' "$CN_PUBLISH_TOKEN" | base64 -w0)
+          echo "::add-mask::$authorization"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $authorization" push origin "HEAD:$branch"
