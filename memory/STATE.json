@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_sticky_resume_verified",
+  "phase": "cinemana_ordered_queue_verification",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-05_cinemana_sticky_resume.md",
+  "latest_session": "memory/sessions/2026-12-05_cinemana_ordered_queue.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "سلّم APK 04cf955 واجتاز Android 15 المعزول: قطع الاتصال، استمرار الملف الجزئي من نفس الرابط، وعدم تكرار MKV عند إعادة الفتح. تحديث الهاتف فوق ab74f64 يحتاج مفتاح توقيعه الأصلي. لم تُعد تجربة دفعة 220 حلقة حية على الهاتف.",
+  "next_step": "اختبار تنزيلات السينمانا أثناء إعادة جدولة Android واختبار ترتيب الدفعة ثم تسليم APK ARM64.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -803,5 +803,11 @@
     "android_runtime_interrupted_bytes": 524288,
     "android_runtime_resume_offset": 458752,
     "android_runtime_no_repeat_after_mkv": true
+  },
+  "cinemana_ordered_queue": {
+    "source_sha": "a5696a697554938e5577b8c807ccebd8e91975f7",
+    "android_host_run": 47561592052,
+    "android_build_run": 47561592062,
+    "observed_phone_source": "04cf955ec304e8c252c78adf5a293865aa0982e0"
   }
 }
