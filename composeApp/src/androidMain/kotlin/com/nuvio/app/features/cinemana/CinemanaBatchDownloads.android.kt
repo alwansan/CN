@@ -29,6 +29,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -177,14 +178,16 @@ internal actual object CinemanaBatchDownloads {
             )
             dirty++
         }
-        try {
-            for (wave in saved.requests.asSequence().filter { it.outcome == Outcome.Pending }.chunked(CINEMANA_METADATA_WAVE)) {
-                if (!active(profile)) break
-                var retry = false
+        suspend fun scanPending(): Boolean {
+            val pending = requests.values.filter { it.outcome == Outcome.Pending }
+            for (wave in pending.chunked(CINEMANA_METADATA_WAVE)) {
+                if (!active(profile)) return false
+                val responses = mutableMapOf<Int, Int>()
                 var rateLimited = false
                 resolveCinemanaDownloadWave(meta, wave.map { it.video }, includeSubtitles = true) { episode, streams, status ->
                     val request = requests.getValue(episode.id)
                     if (!active(profile)) return@resolveCinemanaDownloadWave
+                    responses[status] = (responses[status] ?: 0) + 1
                     if (status == 429) {
                         rateLimited = true
                         return@resolveCinemanaDownloadWave
@@ -197,13 +200,24 @@ internal actual object CinemanaBatchDownloads {
                         else -> admit(profile, meta, episode, stream)
                     }
                     if (!active(profile) && outcome == Outcome.Pending) return@resolveCinemanaDownloadWave
-                    retry = retry || outcome == Outcome.Pending
                     record(request, outcome)
                     if (dirty >= 8) checkpoint()
                 }
                 checkpoint()
-                Log.i(TAG, "Wave: requested=${wave.size}, retry=$retry, limited=$rateLimited")
-                if (rateLimited) break
+                Log.i(TAG, "Wave: requested=${wave.size}, responses=$responses, limited=$rateLimited")
+                if (rateLimited) return true
+            }
+            return false
+        }
+        try {
+            val pendingBefore = requests.values.count { it.outcome == Outcome.Pending }
+            val limited = scanPending()
+            val pendingAfter = requests.values.count { it.outcome == Outcome.Pending }
+            if (!limited && active(profile) && pendingAfter in 1 until pendingBefore) {
+                // Retry isolated failures once in this worker; a fully unavailable server or
+                // HTTP 429 is left to WorkManager's backoff and Rust's provider cooldown.
+                delay(3_000)
+                scanPending()
             }
         } finally {
             waitingToRetry = requests.values.any { it.outcome == Outcome.Pending }

@@ -122,14 +122,13 @@ async fn resolve(
 ) -> (EpisodeMetadata, Option<Duration>) {
     let variants_path = format!("{base}transcoddedFiles/id/{id}");
     let detail_path = format!("{base}allVideoInfo/id/{id}");
-    let (variants, detail) = if with_detail {
-        let (variants, detail) = tokio::join!(
-            get_json(client, &variants_path),
-            get_json(client, &detail_path),
-        );
-        (variants, detail.map(Some))
-    } else {
-        (get_json(client, &variants_path).await, Ok(None))
+    let variants = get_json(client, &variants_path).await;
+    // A missing or rejected transcode list does not justify a second request for subtitles.
+    // Keep one network request per episode in flight, including on HTTP/1 servers.
+    let detail = match &variants {
+        Ok(Value::Array(variants)) if with_detail && !variants.is_empty() =>
+            get_json(client, &detail_path).await.map(Some),
+        _ => Ok(None),
     };
     let (status, variants, detail, retry) = match (variants, detail) {
         (Ok(variants), Ok(detail)) => (200, Some(variants), detail, None),
@@ -246,7 +245,7 @@ mod tests {
         fetch_wave_from(
             &base,
             &ids,
-            false,
+            true,
             100,
             &CancellationToken::new(),
             |episode| {
