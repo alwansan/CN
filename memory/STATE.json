@@ -43,7 +43,12 @@
     "apk_artifact_id": 15908969499,
     "apk_artifact_sha256": "be8763c6763ff96b77e872912af3ccbfeebafa8fa98527b60e63d37202c4cce8",
     "apk_sha256": "8e5630073c0fe0d1200d19ebff39649b0963ca219a8852a1ab4a01d8d1b63872",
-    "android_runtime_attempt": 2
+    "android_runtime_attempt": 2,
+    "apk_path": "/storage/emulated/0/Download/ADM/c/cn/CN_ARM64_Nuvio_1.0.1_fb4a1c3.apk",
+    "apk_certificate_sha256": "c19db8a5fc824c89eed25a66bedb388e3e4869a2dc8a015d7e18646aa12c650a",
+    "installed_previous_apk_sha256": "189d0e3f07aa07caca12495e0f587086e48eea69cdae51f1d163f74ee5c66376",
+    "installed_certificate_sha256": "60d9137cd726e441572d70c87bde773d92fb1afe945e64080d0c2d2c089c05b5",
+    "phone_install_status": "signature_mismatch_previous_app_retained"
   },
   "download_engine_direction": "rust",
   "font_scale_percent": {
@@ -99,7 +104,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجح بناء APK و71 اختبار Android على fb4a1c3. فحص Android ARM64 الفعلي قيد التشغيل على الحزمة.",
+  "next_step": "APK 1.0.1 محفوظ وتم التحقق من بصمته وتوقيعه. شهادة الحزمة تختلف عن النسخة المثبّتة؛ بيانات الهاتف محفوظة. فحص بيئة Android ARM64 قيد التشغيل.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
