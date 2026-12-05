@@ -30,4 +30,4 @@
 - CN يستخدم جذر Cinemana فقط، يحافظ على المخرجات القديمة، ويستورد الاسم والصورة من حساب CP دون الكتابة فوقه. [عقد الهيكلة](../docs/RUST_DOWNLOADS_PLAN_AR.md#هيكلة-التخزين-المعتمدة-من-cp) · [سجل الجلسة](../memory/sessions/2026-12-04_cp-storage-contract.md).
 
 ## نقطة المتابعة
-تحت نقاط واجهة سينمانا امتدت الخلفية المموهة مع تدريج أسود حتى بداية الرف الأول. صارت الأدراج المحملة جاهزة عند العودة من التفاصيل ليرجع Nuvio إلى نفس الرف والموضع من دون طلب جديد داخل مدة الكاش. [سجل العمل](../memory/sessions/2026-12-05_cinemana_home_scroll.md) · حالة البناء والفحص في `memory/STATE.json`.
+نجح [بناء c552d8b](https://github.com/alwansan/CN/actions/runs/47459178718/artifacts/15907356323) و[فحص Android](https://github.com/alwansan/CN/actions/runs/47459178726/job/145480178946) للرجوع إلى نفس الرف والإزاحة دون طلب جديد وامتداد منطقة المؤشرات. [سجل العمل](../memory/sessions/2026-12-05_cinemana_home_scroll.md) · النتائج في `memory/STATE.json`.

@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_home_scroll_validation",
+  "phase": "cinemana_home_scroll_android_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "أُعيد فحص التدرج والرجوع بعد فصل مهلة الشبكة عن تحليل بيانات الرف. النتائج في اختبار 47459178726 وبناء 47459178718.",
+  "next_step": "نجح بناء c552d8b وفحص الرجوع لنفس الرف والإزاحة دون طلب جديد، واختبار موضع المؤشر. التحقق البصري على الهاتف لم يُنفّذ.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -508,9 +508,15 @@
   },
   "cinemana_home_scroll": {
     "source_sha": "c552d8b80915602e9c494e7500d37989b2be93ac",
-    "status": "ci_retry",
+    "status": "apk_built_and_android_host_verified",
     "android_host_run": 47459178726,
     "android_build_run": 47459178718,
-    "phone_installed_source": "64d363f2e2da9657280dc558cce568a459b60a95"
+    "phone_installed_source": "64d363f2e2da9657280dc558cce568a459b60a95",
+    "android_build_status": "success",
+    "android_host_status": "success",
+    "android_host_job": 145480178946,
+    "android_host_artifact_id": 15905548434,
+    "apk_artifact_id": 15907356323,
+    "apk_sha256": "189d0e3f07aa07caca12495e0f587086e48eea69cdae51f1d163f74ee5c66376"
   }
 }
