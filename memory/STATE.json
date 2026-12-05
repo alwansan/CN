@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_sticky_resume_verification",
+  "phase": "cinemana_sticky_resume_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "استئناف HTTP 206 واستعادة نشر MKV اجتازا Android 15. اختبار انقطاع الاتصال ينتظر إعادة التشغيل بعد إصلاح يقظة حاوية الاختبار.",
+  "next_step": "سلّم APK 04cf955 واجتاز Android 15 المعزول: قطع الاتصال، استمرار الملف الجزئي من نفس الرابط، وعدم تكرار MKV عند إعادة الفتح. تحديث الهاتف فوق ab74f64 يحتاج مفتاح توقيعه الأصلي. لم تُعد تجربة دفعة 220 حلقة حية على الهاتف.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -797,6 +797,11 @@
       "first_resumed_progress": 766635
     },
     "android_runtime_prior_run": 47555453114,
-    "android_runtime_prior_conclusion": "force-stop resume and MKV recovery passed; automatic retry fixture timed out before launching CN or making any video request"
+    "android_runtime_prior_conclusion": "force-stop resume and MKV recovery passed; automatic retry fixture timed out before launching CN or making any video request",
+    "android_runtime_conclusion": "success",
+    "android_runtime_job": 145786309159,
+    "android_runtime_interrupted_bytes": 524288,
+    "android_runtime_resume_offset": 458752,
+    "android_runtime_no_repeat_after_mkv": true
   }
 }
