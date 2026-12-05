@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "nuvio_stable_arm64_built",
+  "phase": "nuvio_stable_arm64_runtime_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -25,7 +25,7 @@
     "android_host_run": 47465493843,
     "rust_run": 47464548315,
     "android_runtime_run": 47464548220,
-    "android_runtime_status": "retry_with_first_stable_apk",
+    "android_runtime_status": "success",
     "initial_source_sha": "cba712f1f9725b39229cae8a64b9100ef6a8ba80",
     "android_version_code": 163,
     "rust_status": "success",
@@ -48,7 +48,10 @@
     "apk_certificate_sha256": "c19db8a5fc824c89eed25a66bedb388e3e4869a2dc8a015d7e18646aa12c650a",
     "installed_previous_apk_sha256": "189d0e3f07aa07caca12495e0f587086e48eea69cdae51f1d163f74ee5c66376",
     "installed_certificate_sha256": "60d9137cd726e441572d70c87bde773d92fb1afe945e64080d0c2d2c089c05b5",
-    "phone_install_status": "signature_mismatch_previous_app_retained"
+    "phone_install_status": "signature_mismatch_previous_app_retained",
+    "android_runtime_job": 145508800826,
+    "android_live_subtitles_run": 47468127273,
+    "android_live_subtitles_status": "pending"
   },
   "download_engine_direction": "rust",
   "font_scale_percent": {
@@ -104,7 +107,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "APK 1.0.1 محفوظ وتم التحقق من بصمته وتوقيعه. شهادة الحزمة تختلف عن النسخة المثبّتة؛ بيانات الهاتف محفوظة. فحص بيئة Android ARM64 قيد التشغيل.",
+  "next_step": "نجحت فحوص الاستئناف وMKV واستعادة الحساب على Android 15 ARM64 بالحزمة نفسها. فحص قائمة الترجمات الحي قيد التشغيل. توقيع الحزمة يختلف عن الهاتف.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
