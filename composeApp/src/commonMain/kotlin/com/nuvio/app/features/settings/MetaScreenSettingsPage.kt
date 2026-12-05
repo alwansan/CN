@@ -57,6 +57,7 @@ import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
 import com.nuvio.app.core.ui.Chip
 import com.nuvio.app.core.ui.NuvioActionLabel
+import com.nuvio.app.features.cinemana.builtinCinemanaAvailable
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
 import com.nuvio.app.features.details.MetaScreenBackgroundMode
 import com.nuvio.app.features.details.MetaScreenSectionItem
@@ -174,7 +175,8 @@ internal fun LazyListScope.metaScreenSettingsContent(
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_meta_tab_layout),
                     description = stringResource(Res.string.settings_meta_tab_layout_description),
-                    checked = uiState.tabLayout,
+                    checked = uiState.tabLayout && !uiState.cinemana.sectionsEnabled,
+                    enabled = !uiState.cinemana.sectionsEnabled,
                     isTablet = isTablet,
                     onCheckedChange = { MetaScreenSettingsRepository.setTabLayout(it) },
                 )
@@ -220,23 +222,33 @@ internal fun LazyListScope.metaScreenSettingsContent(
             }
         }
     }
-    item {
-        SettingsSection(
-            title = stringResource(Res.string.settings_meta_section_sections),
-            isTablet = isTablet,
-            actions = {
-                NuvioActionLabel(
-                    text = stringResource(Res.string.action_reset),
-                    onClick = MetaScreenSettingsRepository::resetToDefaults,
-                )
-            },
-        ) {
-            SettingsGroup(isTablet = isTablet) {
-                MetaSectionReorderableList(
-                    items = uiState.items,
-                    isTablet = isTablet,
-                    tabLayout = uiState.tabLayout,
-                )
+    if (builtinCinemanaAvailable) {
+        item(key = "cinemana-details-layout") {
+            CinemanaDetailsLayoutSettings(uiState.cinemana, isTablet)
+        }
+        item(key = "cinemana-details-sections") {
+            CinemanaDetailsSectionSettings(uiState.cinemana, isTablet)
+        }
+    }
+    if (!builtinCinemanaAvailable || !uiState.cinemana.sectionsEnabled) {
+        item {
+            SettingsSection(
+                title = stringResource(Res.string.settings_meta_section_sections),
+                isTablet = isTablet,
+                actions = {
+                    NuvioActionLabel(
+                        text = stringResource(Res.string.action_reset),
+                        onClick = MetaScreenSettingsRepository::resetToDefaults,
+                    )
+                },
+            ) {
+                SettingsGroup(isTablet = isTablet) {
+                    MetaSectionReorderableList(
+                        items = uiState.items,
+                        isTablet = isTablet,
+                        tabLayout = uiState.tabLayout,
+                    )
+                }
             }
         }
     }

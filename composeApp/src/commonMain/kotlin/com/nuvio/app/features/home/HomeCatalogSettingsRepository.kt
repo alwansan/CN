@@ -42,7 +42,7 @@ data class HomeCatalogSettingsUiState(
     val showCatalogType: Boolean = true,
     val hideUnreleasedContent: Boolean = false,
     val items: List<HomeCatalogSettingsItem> = emptyList(),
-    val cinemanaHome: CinemanaHomeOptions = CinemanaHomeOptions(),
+    val cinemanaHome: CinemanaHomeOptions = CinemanaHomeOptions.Default,
 ) {
     val signature: String
         get() = buildString {
@@ -89,7 +89,7 @@ private data class StoredHomeCatalogSettingsPayload(
     val showCatalogType: Boolean = true,
     val hideUnreleasedContent: Boolean = false,
     val items: List<StoredHomeCatalogPreference> = emptyList(),
-    val cinemanaHome: CinemanaHomeOptions = CinemanaHomeOptions(),
+    val cinemanaHome: CinemanaHomeOptions? = null,
 )
 
 object HomeCatalogSettingsRepository {
@@ -117,7 +117,7 @@ object HomeCatalogSettingsRepository {
     private var heroEnabled = true
     private var showCatalogType = true
     private var hideUnreleasedContent = false
-    private var cinemanaHome = CinemanaHomeOptions()
+    private var cinemanaHome = CinemanaHomeOptions.Default
 
     fun onProfileChanged() {
         hasLoaded = false
@@ -125,7 +125,7 @@ object HomeCatalogSettingsRepository {
         heroEnabled = true
         showCatalogType = true
         hideUnreleasedContent = false
-        cinemanaHome = CinemanaHomeOptions()
+        cinemanaHome = CinemanaHomeOptions.Default
         definitions = emptyList()
         collectionDefinitions = emptyList()
         lastCatalogSync = null
@@ -143,7 +143,7 @@ object HomeCatalogSettingsRepository {
         heroEnabled = true
         showCatalogType = true
         hideUnreleasedContent = false
-        cinemanaHome = CinemanaHomeOptions()
+        cinemanaHome = CinemanaHomeOptions.Default
         _uiState.value = HomeCatalogSettingsUiState()
     }
 
@@ -329,7 +329,7 @@ object HomeCatalogSettingsRepository {
             heroEnabled = parsedPayload.heroEnabled
             showCatalogType = parsedPayload.showCatalogType
             hideUnreleasedContent = parsedPayload.hideUnreleasedContent
-            cinemanaHome = parsedPayload.cinemanaHome
+            cinemanaHome = parsedPayload.cinemanaHome ?: CinemanaHomeOptions.Default
             preferences = parsedPayload.items.associateBy { it.key }
             publish()
             return

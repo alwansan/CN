@@ -46,7 +46,11 @@ data class CinemanaHomeOptions(
     val shelves: Boolean = true,
     val groups: Boolean = true,
     val featuredTitle: Boolean = true,
-)
+) {
+    companion object {
+        internal val Default = CinemanaHomeOptions(enabled = true, featuredMetadata = false, featuredTitle = false)
+    }
+}
 
 internal data class CinemanaHomeFeed(
     val hero: List<MetaPreview> = emptyList(),

@@ -4,7 +4,7 @@ import { Pager } from './pager.js';
 import { AsyncCache } from './cache.js';
 import { buildManifest } from './manifest.js';
 import { CinemanaHome, HOME_GROUP_PREFIX, HOME_RECENT_ID } from './home.js';
-import { decodeId, encodeId, PREFIX, text, array, localized, mediaType, meta, streams, subtitles } from './mapping.js';
+import { decodeId, encodeId, PREFIX, text, array, localized, mediaType, meta, preview, streams, subtitles } from './mapping.js';
 export class CinemanaAddon {
   constructor(api, config, {log=()=>{}}={}) {
     this.api=api;this.config=config;this.discovery=new Discovery(api,config,log);this.pager=new Pager(config,log);this.cache=new AsyncCache(256);
@@ -34,6 +34,24 @@ export class CinemanaAddon {
       else return {subtitles:[]}; // Never attach Cinemana subtitles to unrelated content.
     }
     const native=decodeId(id);
+    if(resource==='related') {
+      return this.cache.get(`related:${opts.language}:${native}`,300000,async()=>{
+        const response=await this.api.recommendations(native);
+        assert(text(response?.movieId)===native&&Array.isArray(response?.recommendations),'UPSTREAM_SHAPE','Invalid Cinemana recommendations',502);
+        const seen=new Set([native]);
+        const metas=[];
+        for(const row of response.recommendations) {
+          const candidate=text(row?.nb);
+          if(!/^[1-9][0-9]*$/.test(candidate)||!mediaType(row)||seen.has(candidate)) continue;
+          const item=preview(row,opts);
+          if(!item) continue;
+          seen.add(candidate);
+          metas.push(item);
+          if(metas.length===40) break;
+        }
+        return {metas};
+      });
+    }
     const detail=await this.detail(native);
     assert(mediaType(detail)===type,'IDENTITY','Cinemana media type mismatch',502);
     if(resource==='meta') {

@@ -85,6 +85,9 @@ fun DetailHero(
     onHeroTrailerEnded: () -> Unit = {},
     onHeroTrailerError: () -> Unit = {},
     modifier: Modifier = Modifier,
+    titleFontPercent: Int = 100,
+    showGenres: Boolean = true,
+    onArtworkClick: (() -> Unit)? = null,
 ) {
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
@@ -136,6 +139,13 @@ fun DetailHero(
                                 .align(Alignment.TopCenter)
                                 .fillMaxWidth()
                                 .height(heroHeight)
+                                .then(
+                                    if (onArtworkClick == null) Modifier
+                                    else Modifier.clickable(
+                                        onClickLabel = stringResource(Res.string.cn_details_enlarge_poster),
+                                        onClick = onArtworkClick,
+                                    ),
+                                )
                                 .heroStretchZoom(stretchPx)
                                 .graphicsLayer {
                                     alpha = backdropFocus.revealAlpha
@@ -271,22 +281,24 @@ fun DetailHero(
                             onError = { logoLoadError = true },
                         )
                     } else {
+                        val style = if (isTablet) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayLarge
+                        val titleSize = style.fontSize * (titleFontPercent / 100f)
                         Text(
                             text = meta.name,
-                            style = if (isTablet) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayLarge,
+                            style = style.copy(fontSize = titleSize),
                             color = MaterialTheme.colorScheme.onBackground,
                             textAlign = TextAlign.Center,
                             maxLines = if (meta.name.any(Char::isWhitespace)) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
                             autoSize = TextAutoSize.StepBased(
-                                minFontSize = 18.sp,
-                                maxFontSize = if (isTablet) MaterialTheme.typography.displaySmall.fontSize else MaterialTheme.typography.displayLarge.fontSize,
+                                minFontSize = 18.sp.coerceAtMost(titleSize),
+                                maxFontSize = titleSize,
                                 stepSize = 1.sp,
                             ),
                         )
                     }
 
-                    if (meta.genres.isNotEmpty()) {
+                    if (showGenres && meta.genres.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = meta.genres.take(3).joinToString(" \u2022 "),

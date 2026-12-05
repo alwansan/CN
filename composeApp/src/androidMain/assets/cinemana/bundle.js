@@ -45,6 +45,11 @@ class CinemanaApi {
   }
   async get(path,query={}) { return JSON.parse(await __cinema_get(path,JSON.stringify(query))); }
   categories() { return this.get('categories'); }
+  recommendations(id) {
+    const movieId = Number(nativeId(id));
+    assert(Number.isSafeInteger(movieId), 'IDENTITY', 'Invalid recommendation ID');
+    return __cinema_recommend(movieId).then(JSON.parse);
+  }
   home(language, level) { return this.get(`videoGroups/lang/${language}/level/${level}`); }
   collections(level) { return this.get(`collectionsId/level/${level}`); }
   collection(id, level) { return this.get(`getCollection/collectionID/${encodeURIComponent(nativeRef(id))}/level/${level}`); }
@@ -405,7 +410,7 @@ function buildManifest(index, opts, baseUrl, bootstrap=false) {
     id:'org.alwan.cinemana',version:'0.1.1',name:'سينمانا • Cinemana',
     description:bootstrap?'Bootstrap descriptor only. Install the running service /manifest.json to discover all live Cinemana sections.':'كتالوجات سينمانا الأصلية، البحث الكامل، التفاصيل، الجودات وجميع نسخ الترجمة. يحتاج اتصال الخدمة بشبكة تسمح بالوصول إلى سينمانا.',
     logo:`${baseUrl}/logo.png`,types:TYPES,idPrefixes:[PREFIX],
-    resources:['catalog',...['meta','stream','subtitles'].map(name=>({name,types:TYPES,idPrefixes:[PREFIX]}))],
+    resources:['catalog',...['meta','stream','subtitles','related'].map(name=>({name,types:TYPES,idPrefixes:[PREFIX]}))],
     catalogs:descriptors.map(descriptor=>{
       const supportsFilters=['all','search','category'].includes(descriptor.source);
       const scopedLanguages=descriptor.category?index.categories.filter(c=>text(c.nb)===descriptor.category).flatMap(c=>array(c.langArray)):[];
@@ -536,7 +541,7 @@ const { Pager }=require('pager');
 const { AsyncCache }=require('cache');
 const { buildManifest }=require('manifest');
 const { CinemanaHome, HOME_GROUP_PREFIX, HOME_RECENT_ID }=require('home');
-const { decodeId, encodeId, PREFIX, text, array, localized, mediaType, meta, streams, subtitles }=require('mapping');
+const { decodeId, encodeId, PREFIX, text, array, localized, mediaType, meta, preview, streams, subtitles }=require('mapping');
 class CinemanaAddon {
   constructor(api, config, {log=()=>{}}={}) {
     this.api=api;this.config=config;this.discovery=new Discovery(api,config,log);this.pager=new Pager(config,log);this.cache=new AsyncCache(256);
@@ -566,6 +571,24 @@ class CinemanaAddon {
       else return {subtitles:[]}; // Never attach Cinemana subtitles to unrelated content.
     }
     const native=decodeId(id);
+    if(resource==='related') {
+      return this.cache.get(`related:${opts.language}:${native}`,300000,async()=>{
+        const response=await this.api.recommendations(native);
+        assert(text(response?.movieId)===native&&Array.isArray(response?.recommendations),'UPSTREAM_SHAPE','Invalid Cinemana recommendations',502);
+        const seen=new Set([native]);
+        const metas=[];
+        for(const row of response.recommendations) {
+          const candidate=text(row?.nb);
+          if(!/^[1-9][0-9]*$/.test(candidate)||!mediaType(row)||seen.has(candidate)) continue;
+          const item=preview(row,opts);
+          if(!item) continue;
+          seen.add(candidate);
+          metas.push(item);
+          if(metas.length===40) break;
+        }
+        return {metas};
+      });
+    }
     const detail=await this.detail(native);
     assert(mediaType(detail)===type,'IDENTITY','Cinemana media type mismatch',502);
     if(resource==='meta') {

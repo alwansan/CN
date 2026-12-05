@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,6 +64,7 @@ import com.nuvio.app.core.ui.featherArtwork
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.formatRuntimeForDisplay
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.cn_details_enlarge_poster
 import nuvio.composeapp.generated.resources.detail_logo_content_description
 import nuvio.composeapp.generated.resources.details_season_count
 import nuvio.composeapp.generated.resources.details_director
@@ -281,6 +283,7 @@ fun TabletDetailHero(
     onHeroTrailerMuteToggle: () -> Unit,
     onHeightChanged: (Int) -> Unit,
     actions: (@Composable () -> Unit)?,
+    onArtworkClick: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val space = NuvioTokens.Space
@@ -298,6 +301,14 @@ fun TabletDetailHero(
             .heightIn(min = TabletHeroHeight)
             .onSizeChanged { onHeightChanged(it.height) },
     ) {
+        if (onArtworkClick != null) {
+            Box(
+                Modifier.matchParentSize().clickable(
+                    onClickLabel = stringResource(Res.string.cn_details_enlarge_poster),
+                    onClick = onArtworkClick,
+                ),
+            )
+        }
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)

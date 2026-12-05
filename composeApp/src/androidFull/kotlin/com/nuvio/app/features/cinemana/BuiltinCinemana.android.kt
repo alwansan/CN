@@ -47,6 +47,25 @@ private object CinemaRuntime {
                 require(!response.body.endsWith("...[truncated]")) { "Cinemana response too large" }
                 response.body
             }
+            asyncFunction("__cinema_recommend") { args ->
+                val caller = activeCaller
+                if (caller?.isActive != true) throw CancellationException("Superseded Cinemana request")
+                val id = (args[0] as? Number)?.toLong() ?: error("Missing recommendation ID")
+                require(id in 1L..9_007_199_254_740_991L)
+                val response = httpRequestRaw(
+                    "POST",
+                    "https://recommend.shabakaty.cc/api/recommendation/recommend/",
+                    mapOf("Accept" to "application/json", "Content-Type" to "application/json"),
+                    buildJsonObject { put("movieId", id) }.toString(),
+                    false,
+                    2 * 1024 * 1024,
+                )
+                if (!caller.isActive) throw CancellationException("Superseded Cinemana request")
+                check(response.status in 200..299 && !response.body.endsWith("...[truncated]")) {
+                    "Cinemana recommendations unavailable (HTTP ${response.status})"
+                }
+                response.body
+            }
             function("__cinema_options") { CinemanaBuiltinSettings.serialized() }
             function("__cinema_hash") { args ->
                 // Keep NUL separators escaped until after crossing the QuickJS string bridge.

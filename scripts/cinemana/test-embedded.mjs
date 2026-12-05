@@ -20,6 +20,12 @@ test('embedded C2 routes discovery, search and playback through the Android brid
   const context = createContext({
     __cinema_options: () => JSON.stringify({ language: 'ar', level: '0', subtitleMode: 'labels', quality: 'all' }),
     __cinema_hash: bridgeHash,
+    __cinema_recommend: async movieId => {
+      assert.equal(movieId, 1);
+      return JSON.stringify({
+        movieId, recommendations: [video(1), video(3, '2'), video(3, '2'), video(2), {nb: 'x'}],
+      });
+    },
     __cinema_base64: value => Buffer.from(value).toString('base64url'),
     __cinema_file: (action, path, value) => {
       if (action === 'read') {
@@ -57,6 +63,11 @@ test('embedded C2 routes discovery, search and playback through the Android brid
   assert.equal(calls.find(call => call.path === 'AdvancedSearch').query.videoTitle, 'Arabic title');
   assert.equal((await request('meta/movie/alwan.cinemana%3A1.json')).meta.id, 'alwan.cinemana:1');
   assert.equal((await request('stream/movie/alwan.cinemana%3A1.json')).streams[0].url, 'https://media.example/1.mp4');
+  const related = await request('related/movie/alwan.cinemana%3A1.json');
+  assert.deepEqual(related.metas.map(item => [item.id, item.type]), [
+    ['alwan.cinemana:3', 'series'],
+    ['alwan.cinemana:2', 'movie'],
+  ]);
   await assert.rejects(context.cinemaRequest('https://example.org/manifest.json'), /Foreign URL/);
 });
 

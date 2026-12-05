@@ -33,6 +33,9 @@ class URL {constructor(v){const m=/^(https?):\\/\\/([^/;?#]+)([^?#]*)(?:\\?([^#]
    start=code.index('  async get('); end=code.index('  categories()',start)
    code=code[:start]+'''  async get(path,query={}) { return JSON.parse(await __cinema_get(path,JSON.stringify(query))); }
 '''+code[end:]
+   code,count=re.subn(r"return this\.request\(new URL\('https://recommend\.shabakaty\.cc/api/recommendation/recommend/'\), 'recommendations', \{[\s\S]*?\}\);",
+    "return __cinema_recommend(movieId).then(JSON.parse);",code)
+   assert count==1
   exports=re.findall(r'^export\s+(?:async\s+)?(?:function|class|const)\s+(\w+)',code,re.M)
   def imports(m):
    names,path=m.groups()

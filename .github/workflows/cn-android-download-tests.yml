@@ -17,6 +17,7 @@ on:
       - 'composeApp/src/androidFull/**/cinemana/BuiltinCinemana.android.kt'
       - 'composeApp/src/**/cinemana/CinemanaDownload*.kt'
       - 'composeApp/src/**/details/MetaDetailsScreen.kt'
+      - 'composeApp/src/**/details/CinemanaDetailsOptions*.kt'
       - 'composeApp/src/**/details/components/DetailSeriesContent.kt'
       - 'composeApp/src/**/details/components/EpisodeLookup.kt'
       - 'composeApp/src/androidHostTest/**'
@@ -58,7 +59,8 @@ jobs:
             --tests com.nuvio.app.features.addons.AddonModelsTest \
             --tests com.nuvio.app.features.home.CinemanaHomeFeedTest \
             --tests com.nuvio.app.features.home.CinemanaHomeHeroTest \
-            --tests com.nuvio.app.features.home.CinemanaHomeScrollTest
+            --tests com.nuvio.app.features.home.CinemanaHomeScrollTest \
+            --tests com.nuvio.app.features.details.CinemanaDetailsOptionsTest
 
       - name: Upload the Android host test results
         if: always()

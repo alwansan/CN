@@ -1,0 +1,20 @@
+<resources>
+    <string name="cn_details_sections">Cinemana sections</string>
+    <string name="cn_details_sections_description">Use Cinemana’s section order for its titles. Your manual order and tabs are saved.</string>
+    <string name="cn_details_sections_enabled">Use Cinemana section order</string>
+    <string name="cn_details_similar">Similar titles from Cinemana</string>
+    <string name="cn_details_layout">Cinemana details layout</string>
+    <string name="cn_details_layout_description">Rearrange actions and episodes on Cinemana titles.</string>
+    <string name="cn_details_layout_enabled">Use Cinemana layout</string>
+    <string name="cn_details_hero_metadata">Show rating and information above actions</string>
+    <string name="cn_details_poster_preview">Tap artwork to enlarge the poster</string>
+    <string name="cn_details_action_size">Action buttons size</string>
+    <string name="cn_details_text_size">Details text size</string>
+    <string name="cn_details_title_size">Work title size</string>
+    <string name="cn_details_watch_later">Watch later</string>
+    <string name="cn_details_watch_now">Watch now</string>
+    <string name="cn_details_episode_summary">Season %1$d · Episode %2$d</string>
+    <string name="cn_details_download">Download</string>
+    <string name="cn_details_enlarge_poster">Enlarge poster</string>
+    <string name="cn_details_related_retry">Could not load similar titles</string>
+</resources>

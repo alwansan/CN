@@ -7,9 +7,16 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TestTimeSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CinemanaHomeFeedTest {
+    @Test
+    fun newProfilesUseTheRequestedCinemanaHomeDefaults() {
+        val options = CinemanaHomeOptions.Default
+        assertTrue(options.enabled && options.featured && options.shelves && options.groups)
+        assertFalse(options.featuredTitle || options.featuredMetadata)
+    }
     @Test
     fun refreshesAfterExpiryAndKeepsShelvesIfTheRequestFails() = runTest {
         val clock = TestTimeSource()

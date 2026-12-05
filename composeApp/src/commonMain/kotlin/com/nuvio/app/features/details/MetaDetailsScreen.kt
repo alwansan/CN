@@ -120,11 +120,22 @@ import com.nuvio.app.features.details.components.EPISODE_PREVIEW_COUNT
 import com.nuvio.app.features.details.components.EpisodeLookup
 import com.nuvio.app.features.cinemana.CinemanaBatchDownloadSheet
 import com.nuvio.app.features.cinemana.CinemanaSingleDownloadSheet
+import com.nuvio.app.features.cinemana.builtinCinemanaAvailable
 import com.nuvio.app.features.cinemana.cinemanaDownloadEpisodes
+import com.nuvio.app.features.cinemana.isCinemanaVideoId
 import com.nuvio.app.features.cinemana.supportsCinemanaDownload
+import com.nuvio.app.features.details.components.CinemanaDetailActions
+import com.nuvio.app.features.details.components.CinemanaDetailsTextScale
+import com.nuvio.app.features.details.components.CinemanaHeroSummary
+import com.nuvio.app.features.details.components.CinemanaPosterPreview
+import com.nuvio.app.features.details.components.CinemanaSimilarTitles
+import com.nuvio.app.features.details.components.DetailSectionTitle
 import com.nuvio.app.features.downloads.rememberCinemanaDownloadAccess
 import nuvio.composeapp.generated.resources.cn_download_movie
 import nuvio.composeapp.generated.resources.cn_download_batch
+import nuvio.composeapp.generated.resources.cn_details_episode_summary
+import nuvio.composeapp.generated.resources.cn_details_watch_now
+import nuvio.composeapp.generated.resources.settings_meta_episodes
 import com.nuvio.app.features.details.components.DetailTrailersSection
 import com.nuvio.app.features.details.components.EpisodeWatchedActionSheet
 import com.nuvio.app.features.details.components.RatingSheet
@@ -222,10 +233,16 @@ fun MetaDetailsScreen(
     val uiState by MetaDetailsRepository.uiState.collectAsStateWithLifecycle()
     val displayedMeta = uiState.meta?.takeIf { it.type == type && it.id == id }
         ?: MetaDetailsRepository.peek(type, id)
-    val metaScreenSettingsUiState by remember {
+    val storedDetailsSettings by remember {
         MetaScreenSettingsRepository.ensureLoaded()
         MetaScreenSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
+    val isCinemanaDetails = builtinCinemanaAvailable && isCinemanaVideoId(id) && type in setOf("movie", "series")
+    val metaScreenSettingsUiState = remember(storedDetailsSettings, isCinemanaDetails) {
+        storedDetailsSettings.forDetails(isCinemanaDetails)
+    }
+    val cinemanaOptions = metaScreenSettingsUiState.cinemana
+    val useCinemanaLayout = cinemanaOptions.layoutEnabled
     val mdbListSettings by remember {
         MdbListSettingsRepository.ensureLoaded()
         MdbListSettingsRepository.uiState
@@ -701,6 +718,21 @@ fun MetaDetailsScreen(
                 }
                 var showDownloadSheet by rememberSaveable(meta.id) { mutableStateOf(false) }
                 var selectedDownloadEpisodeId by rememberSaveable(meta.id) { mutableStateOf<String?>(null) }
+                val onCinemanaDownload: (() -> Unit)? = if (downloadAccess != null && (meta.type == "movie" || downloadableEpisodes.isNotEmpty())) {
+                    {
+                        downloadAccess {
+                            selectedDownloadEpisodeId = null
+                            showDownloadSheet = true
+                        }
+                    }
+                } else null
+                val previewImage = (meta.poster ?: meta.background)?.takeIf {
+                    isCinemanaDetails && cinemanaOptions.posterPreviewEnabled
+                }
+                var showPosterPreview by rememberSaveable(meta.id) { mutableStateOf(false) }
+                if (showPosterPreview && previewImage != null) {
+                    CinemanaPosterPreview(previewImage, meta.name, onDismiss = { showPosterPreview = false })
+                }
                 val downloadEpisode: ((MetaVideo) -> Unit)? = if (downloadableEpisodes.isNotEmpty()) {
                     { episode ->
                         if (episode.supportsCinemanaDownload()) {
@@ -757,9 +789,7 @@ fun MetaDetailsScreen(
                 val hasCollectionSection = remember(meta) {
                     meta.collectionName != null && meta.collectionItems.isNotEmpty()
                 }
-                val hasMoreLikeThisSection = remember(meta) {
-                    meta.moreLikeThis.isNotEmpty()
-                }
+                val hasMoreLikeThisSection = if (isCinemanaDetails) cinemanaOptions.similarEnabled else meta.moreLikeThis.isNotEmpty()
                 val hasTrailersSection = remember(meta) {
                     meta.trailers.isNotEmpty()
                 }
@@ -1077,7 +1107,7 @@ fun MetaDetailsScreen(
 
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val colorScheme = MaterialTheme.colorScheme
-                    val useTabletLayout = minOf(maxWidth, maxHeight) >= 600.dp
+                    val useTabletLayout = !useCinemanaLayout && minOf(maxWidth, maxHeight) >= 600.dp
                     val screenHeight = maxHeight
                     val isTablet = useTabletLayout || maxWidth >= 720.dp
                     val contentHorizontalPadding = if (isTablet) 32.dp else 18.dp
@@ -1216,6 +1246,7 @@ fun MetaDetailsScreen(
                                                 heroTrailerMuted = heroTrailerMuted,
                                                 onHeroTrailerMuteToggle = HeroTrailerAudioState::toggleMuted,
                                                 onHeightChanged = { heroHeightPx.intValue = it },
+                                                onArtworkClick = previewImage?.let { { showPosterPreview = true } },
                                                 actions = if (isSectionEnabled(MetaScreenSectionKey.ACTIONS)) {
                                                     {
                                                         DetailActions(
@@ -1257,11 +1288,52 @@ fun MetaDetailsScreen(
                                                 onHeroTrailerReady = onHeroTrailerReady,
                                                 onHeroTrailerEnded = onHeroTrailerFinished,
                                                 onHeroTrailerError = onHeroTrailerFinished,
+                                                titleFontPercent = if (useCinemanaLayout) cinemanaOptions.titleFontPercent else 100,
+                                                showGenres = !useCinemanaLayout,
+                                                onArtworkClick = previewImage?.let { { showPosterPreview = true } },
                                             )
                                         }
                                     }
 
-                                    if (downloadAccess != null && (meta.type == "movie" || downloadableEpisodes.isNotEmpty())) {
+                                    if (useCinemanaLayout && isSectionEnabled(MetaScreenSectionKey.ACTIONS)) {
+                                        item(key = "cinemana-details-actions") {
+                                            DetailSectionContainer(
+                                                horizontalPadding = contentHorizontalPadding,
+                                                contentMaxWidth = contentMaxWidth,
+                                            ) {
+                                                CinemanaDetailsTextScale(cinemanaOptions.contentFontPercent) {
+                                                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                        if (cinemanaOptions.showHeroMetadata && isSectionEnabled(MetaScreenSectionKey.OVERVIEW)) {
+                                                            val season = seriesAction?.seasonNumber
+                                                            val episode = seriesAction?.episodeNumber
+                                                            CinemanaHeroSummary(
+                                                                meta = meta,
+                                                                showRatings = metaScreenSettingsUiState.showOverallRatings,
+                                                                episodeLabel = if (season != null && episode != null) {
+                                                                    stringResource(Res.string.cn_details_episode_summary, season, episode)
+                                                                } else null,
+                                                            )
+                                                        }
+                                                        CinemanaDetailActions(
+                                                            playLabel = if (playButtonLabel == playText) stringResource(Res.string.cn_details_watch_now) else playButtonLabel,
+                                                            playEnabled = isPrimaryPlayEnabled,
+                                                            isSaved = isSaved,
+                                                            isWatched = isWatched,
+                                                            shuffleEnabled = shuffleSettings.enabled,
+                                                            sizePercent = cinemanaOptions.actionPercent,
+                                                            onPlay = onPrimaryPlayClick,
+                                                            onManualPlay = onPrimaryPlayLongClick.takeIf { showManualPlayOption },
+                                                            onSave = toggleSaved,
+                                                            onSaveLong = openLibraryListPicker,
+                                                            onDownload = onCinemanaDownload,
+                                                            onWatched = toggleWatched,
+                                                            onShuffle = onShuffleClick,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    } else if (!useCinemanaLayout && onCinemanaDownload != null) {
                                         item(key = "cinemana-download") {
                                             DetailSectionContainer(
                                                 horizontalPadding = contentHorizontalPadding,
@@ -1271,12 +1343,7 @@ fun MetaDetailsScreen(
                                                     text = stringResource(
                                                         if (meta.type == "movie") Res.string.cn_download_movie else Res.string.cn_download_batch,
                                                     ),
-                                                    onClick = {
-                                                        downloadAccess {
-                                                            selectedDownloadEpisodeId = null
-                                                            showDownloadSheet = true
-                                                        }
-                                                    },
+                                                    onClick = onCinemanaDownload,
                                                 )
                                             }
                                         }
@@ -1287,9 +1354,17 @@ fun MetaDetailsScreen(
                                             metaScreenSettingsUiState.copy(
                                                 items = metaScreenSettingsUiState.items.filterNot { it.key in tabletHeroSectionKeys },
                                             )
+                                        } else if (useCinemanaLayout) {
+                                            metaScreenSettingsUiState.copy(
+                                                items = metaScreenSettingsUiState.items.filterNot { it.key == MetaScreenSectionKey.ACTIONS },
+                                            )
                                         } else {
                                             metaScreenSettingsUiState
                                         },
+                                        isCinemanaDetails = isCinemanaDetails,
+                                        heroSummaryShown = useCinemanaLayout && cinemanaOptions.showHeroMetadata &&
+                                            isSectionEnabled(MetaScreenSectionKey.ACTIONS),
+                                        onCinemanaBatchDownload = onCinemanaDownload.takeIf { useCinemanaLayout && meta.type == "series" },
                                         isMdbListActive = mdbListSettings.isActive,
                                         meta = meta,
                                         isTablet = isTablet,
@@ -2030,6 +2105,9 @@ private fun MetaDetails.toMetaPreview(): MetaPreview =
 
 private fun LazyListScope.configuredMetaSectionItems(
     settings: MetaScreenSettingsUiState,
+    isCinemanaDetails: Boolean,
+    heroSummaryShown: Boolean,
+    onCinemanaBatchDownload: (() -> Unit)?,
     isMdbListActive: Boolean,
     meta: MetaDetails,
     isTablet: Boolean,
@@ -2117,6 +2195,8 @@ private fun LazyListScope.configuredMetaSectionItems(
                         items = sectionItems,
                         tabLayout = forceTabLayout,
                     ),
+                    isCinemanaDetails = isCinemanaDetails,
+                    heroSummaryShown = heroSummaryShown,
                     isMdbListActive = isMdbListActive,
                     meta = meta,
                     isTablet = isTablet,
@@ -2185,15 +2265,30 @@ private fun LazyListScope.configuredMetaSectionItems(
                 contentMaxWidth = contentMaxWidth,
                 bottomPadding = 12.dp,
             ) {
-                DetailSeriesListHeader(
-                    meta = meta,
-                    groupedEpisodes = episodeListGroupedEpisodes,
-                    seasons = episodeListSeasons,
-                    currentSeason = currentSeason,
-                    horizontalScrollPadding = contentHorizontalPadding,
-                    onSeasonSelect = onEpisodeListSeasonSelect,
-                    onSeasonLongPress = onSeasonLongPress,
-                )
+                CinemanaDetailsTextScale(
+                    if (settings.cinemana.layoutEnabled) settings.cinemana.contentFontPercent else 100,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (settings.cinemana.layoutEnabled) {
+                            DetailSectionTitle(stringResource(Res.string.settings_meta_episodes))
+                            if (onCinemanaBatchDownload != null) {
+                                NuvioPrimaryButton(
+                                    text = stringResource(Res.string.cn_download_batch),
+                                    onClick = onCinemanaBatchDownload,
+                                )
+                            }
+                        }
+                        DetailSeriesListHeader(
+                            meta = meta,
+                            groupedEpisodes = episodeListGroupedEpisodes,
+                            seasons = episodeListSeasons,
+                            currentSeason = currentSeason,
+                            horizontalScrollPadding = contentHorizontalPadding,
+                            onSeasonSelect = onEpisodeListSeasonSelect,
+                            onSeasonLongPress = onSeasonLongPress,
+                        )
+                    }
+                }
             }
         }
         val showAll = settings.episodeShowAllEnabled && episodes.size > EPISODE_PREVIEW_COUNT
@@ -2221,6 +2316,8 @@ private fun LazyListScope.configuredMetaSectionItems(
                     onEpisodeClick = onEpisodeClick,
                     onEpisodeLongPress = onEpisodeLongPress,
                     onEpisodeDownload = onEpisodeDownload,
+                    cinemanaLayout = settings.cinemana.layoutEnabled,
+                    fontPercent = if (settings.cinemana.layoutEnabled) settings.cinemana.contentFontPercent else 100,
                 )
             }
         }
@@ -2371,6 +2468,8 @@ private fun metaSectionHasContent(
 @OptIn(ExperimentalSharedTransitionApi::class)
 private fun ConfiguredMetaSections(
     settings: MetaScreenSettingsUiState,
+    isCinemanaDetails: Boolean,
+    heroSummaryShown: Boolean,
     isMdbListActive: Boolean,
     meta: MetaDetails,
     isTablet: Boolean,
@@ -2464,6 +2563,7 @@ private fun ConfiguredMetaSections(
                     showOverallRatings = settings.showOverallRatings,
                     isMdbListActive = isMdbListActive,
                     horizontalScrollPadding = horizontalScrollPadding,
+                    showSummaryRow = !heroSummaryShown,
                 )
             }
             MetaScreenSectionKey.PRODUCTION -> {
@@ -2548,7 +2648,16 @@ private fun ConfiguredMetaSections(
                 }
             }
             MetaScreenSectionKey.MORE_LIKE_THIS -> {
-                if (hasMoreLikeThisSection) {
+                if (isCinemanaDetails && hasMoreLikeThisSection) {
+                    CinemanaSimilarTitles(
+                        meta = meta,
+                        showHeader = showHeader,
+                        showRatings = settings.showOverallRatings,
+                        watchedKeys = watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        onOpen = onOpenMeta,
+                    )
+                } else if (hasMoreLikeThisSection) {
                     val sourceLabel = when (meta.moreLikeThisSource) {
                         MoreLikeThisSource.TMDB -> stringResource(Res.string.detail_more_like_this_powered_by_tmdb)
                         MoreLikeThisSource.TRAKT -> stringResource(Res.string.detail_more_like_this_powered_by_trakt)
@@ -2570,9 +2679,16 @@ private fun ConfiguredMetaSections(
         }
     }
 
+    @Composable
+    fun RenderScaledSection(key: MetaScreenSectionKey, showHeader: Boolean = true) {
+        CinemanaDetailsTextScale(if (settings.cinemana.layoutEnabled) settings.cinemana.contentFontPercent else 100) {
+            RenderSection(key, showHeader)
+        }
+    }
+
     if (!settings.tabLayout) {
         // Standard mode: render sections individually in order
-        enabledItems.forEach { section -> RenderSection(section.key) }
+        enabledItems.forEach { section -> RenderScaledSection(section.key) }
     } else {
         // Tab layout mode: group sections by tabGroup, render grouped ones as tabs
         val processedGroups = mutableSetOf<Int>()
@@ -2581,7 +2697,7 @@ private fun ConfiguredMetaSections(
             val groupId = section.tabGroup
             if (groupId == null) {
                 // Standalone section
-                RenderSection(section.key)
+                RenderScaledSection(section.key)
             } else if (groupId !in processedGroups) {
                 // First encounter of this group — render the whole tabbed group
                 processedGroups.add(groupId)
@@ -2590,12 +2706,12 @@ private fun ConfiguredMetaSections(
                 if (groupMembers.isEmpty()) return@forEach
                 if (groupMembers.size == 1) {
                     // Only one member with content — render standalone
-                    RenderSection(groupMembers.first().key)
+                    RenderScaledSection(groupMembers.first().key)
                 } else {
                     TabbedSectionGroup(
                         tabs = groupMembers.map { it.key to it.title },
                     ) { activeKey ->
-                        RenderSection(activeKey, showHeader = false)
+                        RenderScaledSection(activeKey, showHeader = false)
                     }
                 }
             }

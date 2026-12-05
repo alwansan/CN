@@ -42,8 +42,8 @@ data class MetaScreenSectionItem(
 
 data class MetaScreenSettingsUiState(
     val items: List<MetaScreenSectionItem> = emptyList(),
-    val backgroundMode: MetaScreenBackgroundMode = MetaScreenBackgroundMode.Normal,
-    val cinematicBackground: Boolean = false,
+    val backgroundMode: MetaScreenBackgroundMode = MetaScreenBackgroundMode.Cinematic,
+    val cinematicBackground: Boolean = true,
     val heroTrailerPlayback: Boolean = false,
     val tabLayout: Boolean = false,
     val episodeCardStyle: MetaEpisodeCardStyle = MetaEpisodeCardStyle.Horizontal,
@@ -52,6 +52,7 @@ data class MetaScreenSettingsUiState(
     val posterTransitionEnabled: Boolean = false,
     val showOverallRatings: Boolean = true,
     val episodeRatingsVisibility: EpisodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL,
+    val cinemana: CinemanaDetailsOptions = CinemanaDetailsOptions(),
 )
 
 enum class MetaScreenBackgroundMode {
@@ -124,7 +125,7 @@ private data class StoredMetaScreenSettingsPayload(
     val items: List<StoredMetaScreenSectionPreference> = emptyList(),
     @SerialName("background_mode")
     val backgroundMode: String? = null,
-    val cinematicBackground: Boolean = false,
+    val cinematicBackground: Boolean? = null,
     @SerialName("hero_trailer_playback")
     val heroTrailerPlayback: Boolean = false,
     @SerialName("tvStyleLayout")
@@ -140,6 +141,7 @@ private data class StoredMetaScreenSettingsPayload(
     val showOverallRatings: Boolean = true,
     @SerialName("episode_ratings_visibility")
     val episodeRatingsVisibility: String = EpisodeRatingsVisibility.SHOW_ALL.name,
+    val cinemana: CinemanaDetailsOptions = CinemanaDetailsOptions(),
 )
 
 private data class MetaScreenSectionDefinition(
@@ -212,7 +214,7 @@ object MetaScreenSettingsRepository {
 
     private var hasLoaded = false
     private var preferences: MutableMap<MetaScreenSectionKey, StoredMetaScreenSectionPreference> = mutableMapOf()
-    private var backgroundMode: MetaScreenBackgroundMode = MetaScreenBackgroundMode.Normal
+    private var backgroundMode: MetaScreenBackgroundMode = MetaScreenBackgroundMode.Cinematic
     private var heroTrailerPlayback: Boolean = false
     private var tabLayout: Boolean = false
     private var episodeCardStyle: MetaEpisodeCardStyle = MetaEpisodeCardStyle.Horizontal
@@ -221,6 +223,7 @@ object MetaScreenSettingsRepository {
     private var showOverallRatings: Boolean = true
     private var episodeRatingsVisibility: EpisodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL
     private var posterTransitionEnabled: Boolean = false
+    private var cinemana = CinemanaDetailsOptions()
     private fun localizedString(resource: StringResource): String = runBlocking { getString(resource) }
 
     fun ensureLoaded() {
@@ -234,7 +237,9 @@ object MetaScreenSettingsRepository {
             }.getOrNull()
             if (parsed != null) {
                 backgroundMode = MetaScreenBackgroundMode.parse(parsed.backgroundMode)
-                    ?: MetaScreenBackgroundMode.fromLegacyCinematic(parsed.cinematicBackground)
+                    ?: parsed.cinematicBackground?.let { MetaScreenBackgroundMode.fromLegacyCinematic(it) }
+                    ?: MetaScreenBackgroundMode.Cinematic
+                cinemana = parsed.cinemana.normalized()
                 heroTrailerPlayback = parsed.heroTrailerPlayback
                 tabLayout = parsed.tabLayout
                 episodeCardStyle = MetaEpisodeCardStyle.parse(parsed.episodeCardStyle)
@@ -259,7 +264,8 @@ object MetaScreenSettingsRepository {
     fun onProfileChanged() {
         hasLoaded = false
         preferences.clear()
-        backgroundMode = MetaScreenBackgroundMode.Normal
+        backgroundMode = MetaScreenBackgroundMode.Cinematic
+        cinemana = CinemanaDetailsOptions()
         heroTrailerPlayback = false
         tabLayout = false
         episodeCardStyle = MetaEpisodeCardStyle.Horizontal
@@ -293,6 +299,13 @@ object MetaScreenSettingsRepository {
     fun setTabLayout(enabled: Boolean) {
         ensureLoaded()
         tabLayout = enabled
+        publish()
+        persist()
+    }
+
+    fun setCinemanaOptions(options: CinemanaDetailsOptions) {
+        ensureLoaded()
+        cinemana = options.normalized()
         publish()
         persist()
     }
@@ -355,7 +368,8 @@ object MetaScreenSettingsRepository {
     fun clearLocalState() {
         hasLoaded = false
         preferences.clear()
-        backgroundMode = MetaScreenBackgroundMode.Normal
+        backgroundMode = MetaScreenBackgroundMode.Cinematic
+        cinemana = CinemanaDetailsOptions()
         heroTrailerPlayback = false
         tabLayout = false
         episodeCardStyle = MetaEpisodeCardStyle.Horizontal
@@ -412,7 +426,7 @@ object MetaScreenSettingsRepository {
     fun resetToDefaults() {
         ensureLoaded()
         preferences.clear()
-        backgroundMode = MetaScreenBackgroundMode.Normal
+        backgroundMode = MetaScreenBackgroundMode.Cinematic
         heroTrailerPlayback = false
         tabLayout = false
         episodeCardStyle = MetaEpisodeCardStyle.Horizontal
@@ -494,6 +508,7 @@ object MetaScreenSettingsRepository {
             posterTransitionEnabled = posterTransitionEnabled,
             showOverallRatings = showOverallRatings,
             episodeRatingsVisibility = episodeRatingsVisibility,
+            cinemana = cinemana,
         )
     }
 
@@ -512,6 +527,7 @@ object MetaScreenSettingsRepository {
                     posterTransitionEnabled = posterTransitionEnabled,
                     showOverallRatings = showOverallRatings,
                     episodeRatingsVisibility = episodeRatingsVisibility.name,
+                    cinemana = cinemana,
                 ),
             ),
         )

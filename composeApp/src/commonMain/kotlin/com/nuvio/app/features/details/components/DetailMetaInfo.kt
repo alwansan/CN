@@ -78,6 +78,7 @@ fun DetailMetaInfo(
     horizontalScrollPadding: Dp = 0.dp,
     showOverallRatings: Boolean = true,
     isMdbListActive: Boolean = false,
+    showSummaryRow: Boolean = true,
 ) {
     Column(
         modifier = modifier
@@ -85,11 +86,11 @@ fun DetailMetaInfo(
             .animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val releaseLine = formatMetaReleaseLineForDetails(meta)
-        val runtimeText = formatRuntimeForDisplay(meta.runtime)
+        val releaseLine = formatMetaReleaseLineForDetails(meta).takeIf { showSummaryRow }
+        val runtimeText = formatRuntimeForDisplay(meta.runtime).takeIf { showSummaryRow }
         val ageBadge = meta.ageRating?.trim()?.takeIf { it.isNotBlank() }
         val validImdbRating = meta.imdbRating
-            ?.takeIf { showOverallRatings && !isMdbListActive }
+            ?.takeIf { showSummaryRow && showOverallRatings && !isMdbListActive }
             ?.toDoubleOrNull()
             ?.takeIf { it > 0.0 }
             ?.let(::formatOneDecimal)

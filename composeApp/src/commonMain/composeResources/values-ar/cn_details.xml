@@ -1,0 +1,20 @@
+<resources>
+    <string name="cn_details_sections">أقسام سينمانا</string>
+    <string name="cn_details_sections_description">يعرض أعمال سينمانا بترتيب أقسامها، ويحفظ ترتيبك اليدوي وعلامات التبويب.</string>
+    <string name="cn_details_sections_enabled">استخدام ترتيب أقسام سينمانا</string>
+    <string name="cn_details_similar">أعمال مشابهة من سينمانا</string>
+    <string name="cn_details_layout">تخطيط تفاصيل سينمانا</string>
+    <string name="cn_details_layout_description">إعادة ترتيب الأزرار والحلقات في أعمال سينمانا.</string>
+    <string name="cn_details_layout_enabled">استخدام تخطيط سينمانا</string>
+    <string name="cn_details_hero_metadata">إظهار التقييم والمعلومات فوق الأزرار</string>
+    <string name="cn_details_poster_preview">تكبير الملصق عند الضغط على الصورة</string>
+    <string name="cn_details_action_size">حجم أزرار الإجراءات</string>
+    <string name="cn_details_text_size">حجم خط التفاصيل</string>
+    <string name="cn_details_title_size">حجم خط عنوان العمل</string>
+    <string name="cn_details_watch_later">المشاهدة لاحقًا</string>
+    <string name="cn_details_watch_now">شاهد الآن</string>
+    <string name="cn_details_episode_summary">الموسم %1$d · الحلقة %2$d</string>
+    <string name="cn_details_download">تحميل</string>
+    <string name="cn_details_enlarge_poster">تكبير الملصق</string>
+    <string name="cn_details_related_retry">تعذّر تحميل الأعمال المشابهة</string>
+</resources>

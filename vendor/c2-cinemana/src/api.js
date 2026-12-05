@@ -14,13 +14,14 @@ export class CinemanaApi {
     const pending = this.request(url, path).finally(() => this.inflight.delete(key));
     this.inflight.set(key, pending); return pending;
   }
-  async request(url, path) {
+  async request(url, path, { method = 'GET', body } = {}) {
     const start = Date.now();
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const headers = { Accept: 'application/json', 'Cache-Control': 'no-cache', 'User-Agent': this.config.userAgent };
-        if (this.config.authorization) headers.authorization = this.config.authorization;
-        const response = await this.fetch(url, { headers, signal: AbortSignal.timeout(this.config.timeoutMs), redirect: 'error' });
+        if (this.config.authorization && url.origin === new URL(this.config.apiBase).origin) headers.authorization = this.config.authorization;
+        if (body !== undefined) headers['Content-Type'] = 'application/json';
+        const response = await this.fetch(url, { method, body, headers, signal: AbortSignal.timeout(this.config.timeoutMs), redirect: 'error' });
         if (!response.ok) {
           await response.body?.cancel();
           throw new AddonError(response.status === 401 || response.status === 403 ? 'UPSTREAM_ACCESS' : 'UPSTREAM_HTTP', `Cinemana returned HTTP ${response.status}`, 502, { upstreamStatus: response.status });
@@ -44,6 +45,13 @@ export class CinemanaApi {
     }
   }
   categories() { return this.get('categories'); }
+  recommendations(id) {
+    const movieId = Number(nativeId(id));
+    assert(Number.isSafeInteger(movieId), 'IDENTITY', 'Invalid recommendation ID');
+    return this.request(new URL('https://recommend.shabakaty.cc/api/recommendation/recommend/'), 'recommendations', {
+      method: 'POST', body: JSON.stringify({movieId}),
+    });
+  }
   home(language, level) { return this.get(`videoGroups/lang/${language}/level/${level}`); }
   collections(level) { return this.get(`collectionsId/level/${level}`); }
   collection(id, level) { return this.get(`getCollection/collectionID/${encodeURIComponent(nativeRef(id))}/level/${level}`); }
