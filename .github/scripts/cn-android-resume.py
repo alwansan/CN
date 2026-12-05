@@ -64,7 +64,9 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path in ("/subtitle.srt", "/subtitle.ass"):
+        if self.path in ("/subtitle.srt", "/subtitle.ass", "/ordered/held.srt"):
+            if self.path == "/ordered/held.srt":
+                self.server.ordered_subtitle_release.wait(timeout=45)
             body = "1\n00:00:00,000 --> 00:00:00,900\nأهلاً\n".encode()
             if self.path.endswith(".ass"):
                 body = self.server.ass
@@ -111,9 +113,10 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
             for position in range(offset, end, 32768):
                 self.wfile.write(media[position:position + 32768])
                 self.wfile.flush()
-                if self.path == "/ordered/s1e1.mp4" and position + 32768 == 512 * 1024:
-                    self.server.ordered_stalled.set()
-                    self.server.ordered_release.wait(timeout=15)
+                if self.path in self.server.ordered_video_gates and position + 32768 == 512 * 1024:
+                    stalled, release = self.server.ordered_video_gates[self.path]
+                    stalled.set()
+                    release.wait(timeout=35)
                 time.sleep(0.03)
         except (BrokenPipeError, ConnectionResetError):
             pass
@@ -381,6 +384,11 @@ def verify_ordered_batch(server, directory, port):
             cinemanaOrderedBatch=batch, cinemanaQueued=True, sourceSubtitles=[],
             sourceUrl=f"http://127.0.0.1:{port}/ordered/{key}.mp4",
         )
+        if key == "s1e1":
+            transfer["item"]["sourceSubtitles"] = [{
+                "providerTrackId": "ordered-held", "language": "ara", "containerLanguage": "ara",
+                "name": "Arabic", "subtitleFormat": "srt", "url": f"http://127.0.0.1:{port}/ordered/held.srt",
+            }]
         write_private_json(directory, record, transfer)
         records[key] = record
         requests.append(dict(id=video_id, title=key, season=season, episode=episode,
@@ -397,20 +405,31 @@ def verify_ordered_batch(server, directory, port):
     requests[-1]["outcome"] = "Queued"
     write_private_json(directory, path, admission)
     launch()
-    assert server.ordered_stalled.wait(timeout=25), server.ordered_requests
+    first = "/ordered/s1e1.mp4"
+    second = "/ordered/s1e50.mp4"
+    third = "/ordered/s2e1.mp4"
     try:
-        # A JobScheduler ticket may be stopped while the activity and video socket stay alive.
+        for route in (first, second):
+            assert server.ordered_video_gates[route][0].wait(timeout=25), server.ordered_requests
         stop = shell(f"cmd jobscheduler timeout -u 0 -n androidx.work.systemjobscheduler {PACKAGE} || true")
         print(f"JobScheduler while episode 1 is active: {stop}", flush=True)
         time.sleep(3)
-        assert server.ordered_requests == [("/ordered/s1e1.mp4", 0)], server.ordered_requests
+        assert server.ordered_requests == [(first, 0), (second, 0)], server.ordered_requests
         active = json.loads(shell(f"cat {records['s1e1']}"))["item"]
         assert active["status"] == "Downloading" and not active.get("cinemanaRetrying", False), active
+        server.ordered_video_gates[first][1].set()
+        wait_for("the third video while the first still cannot make MKV", lambda: (third, 0) in server.ordered_requests)
+        assert server.ordered_requests == [(first, 0), (second, 0), (third, 0)], server.ordered_requests
+        assert completed(records["s1e1"]) is None
+        assert not server.ordered_subtitle_release.is_set()
+        print("Two ordered videos ran in parallel; the third began after the first MP4 and before the first MKV", flush=True)
     finally:
-        server.ordered_release.set()
+        for _, release in server.ordered_video_gates.values():
+            release.set()
+        server.ordered_subtitle_release.set()
     wait_for("ordered transfers finishing", lambda: all(completed(record) for record in records.values()))
     assert server.ordered_requests == [(f"/ordered/{key}.mp4", 0) for key in ("s1e1", "s1e50", "s2e1")], server.ordered_requests
-    print("Ordered batch waited for admission, kept a slow episode active, and completed S1E1, S1E50, S2E1 in order", flush=True)
+    print("Ordered batch waited for admission and started S1E1, S1E50, S2E1 in order without restarting either video", flush=True)
 
 
 def recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal):
@@ -752,8 +771,11 @@ def main():
             server.offsets = []
             server.flaky_offsets = []
             server.ordered_requests = []
-            server.ordered_stalled = threading.Event()
-            server.ordered_release = threading.Event()
+            server.ordered_video_gates = {
+                route: (threading.Event(), threading.Event())
+                for route in ("/ordered/s1e1.mp4", "/ordered/s1e50.mp4")
+            }
+            server.ordered_subtitle_release = threading.Event()
             server.failure_requested = threading.Event()
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()
