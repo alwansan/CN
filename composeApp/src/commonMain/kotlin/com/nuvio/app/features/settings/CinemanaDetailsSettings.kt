@@ -18,7 +18,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.Chip
 import com.nuvio.app.features.details.CinemanaDetailsOptions
+import com.nuvio.app.features.details.CinemanaSimilarPreviewCounts
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
@@ -85,6 +87,32 @@ internal fun CinemanaDetailsSectionSettings(options: CinemanaDetailsOptions, isT
             isTablet = isTablet,
             onCheckedChange = { update(options.copy(similarEnabled = it)) },
         )
+        if (options.similarEnabled) {
+            SettingsGroupDivider(isTablet = isTablet)
+            SettingsSwitchRow(
+                title = stringResource(Res.string.cn_details_similar_horizontal),
+                description = stringResource(Res.string.cn_details_similar_horizontal_description),
+                checked = options.similarHorizontal,
+                isTablet = isTablet,
+                onCheckedChange = { update(options.copy(similarHorizontal = it)) },
+            )
+            if (!options.similarHorizontal) {
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsChipRow(
+                    title = stringResource(Res.string.cn_details_similar_count),
+                    description = stringResource(Res.string.cn_details_similar_count_description),
+                    isTablet = isTablet,
+                ) {
+                    CinemanaSimilarPreviewCounts.forEach { count ->
+                        Chip(
+                            label = count.toString(),
+                            selected = options.similarPreviewCount == count,
+                            onClick = { update(options.copy(similarPreviewCount = count)) },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

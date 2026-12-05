@@ -3,6 +3,10 @@
     <string name="cn_details_sections_description">يعرض أعمال سينمانا بترتيب أقسامها، ويحفظ ترتيبك اليدوي وعلامات التبويب.</string>
     <string name="cn_details_sections_enabled">استخدام ترتيب أقسام سينمانا</string>
     <string name="cn_details_similar">أعمال مشابهة من سينمانا</string>
+    <string name="cn_details_similar_count">عدد الأعمال في المعاينة</string>
+    <string name="cn_details_similar_count_description">اختر عدد الأعمال التي تظهر قبل «عرض الكل».</string>
+    <string name="cn_details_similar_horizontal">درج المقترحات الأفقي</string>
+    <string name="cn_details_similar_horizontal_description">عرض كل الأعمال المقترحة في صف قابل للسحب.</string>
     <string name="cn_details_layout">تخطيط تفاصيل سينمانا</string>
     <string name="cn_details_layout_description">إعادة ترتيب الأزرار والحلقات في أعمال سينمانا.</string>
     <string name="cn_details_layout_enabled">استخدام تخطيط سينمانا</string>

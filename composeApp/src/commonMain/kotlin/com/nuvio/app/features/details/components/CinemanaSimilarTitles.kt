@@ -11,14 +11,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioPosterCard
 import com.nuvio.app.core.ui.NuvioPrimaryButton
@@ -47,9 +46,13 @@ internal fun CinemanaSimilarTitles(
     meta: MetaDetails,
     showHeader: Boolean,
     showRatings: Boolean,
+    previewCount: Int,
+    horizontal: Boolean,
+    horizontalScrollPadding: Dp,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String>,
     onOpen: ((MetaPreview) -> Unit)?,
+    onViewAll: ((List<MetaPreview>) -> Unit)?,
 ) {
     var refresh by remember(meta.id) { mutableIntStateOf(0) }
     val result by produceState<SimilarTitles>(SimilarTitles.Loading, meta.id, meta.type, refresh) {
@@ -72,43 +75,80 @@ internal fun CinemanaSimilarTitles(
         when (current) {
             SimilarTitles.Loading -> NuvioLoadingIndicator(Modifier.align(Alignment.CenterHorizontally))
             SimilarTitles.Failed -> {
-                Text(stringResource(Res.string.cn_details_related_retry), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(Res.string.cn_details_related_retry),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
                 NuvioPrimaryButton(text = stringResource(Res.string.action_retry), onClick = { refresh++ })
             }
             is SimilarTitles.Loaded -> {
-                var expanded by rememberSaveable(meta.id) { mutableStateOf(false) }
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val columns = if (maxWidth < 400.dp) 2 else 3
-                    val previewCount = columns * 2
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        val visible = if (expanded) current.items else current.items.take(previewCount)
-                        visible.chunked(columns).forEach { row ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                row.forEach { item ->
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        NuvioPosterCard(
-                                            title = item.name,
-                                            imageUrl = item.poster,
-                                            modifier = Modifier.fillMaxWidth(),
-                                            detailLine = listOfNotNull(item.releaseInfo, item.genres.firstOrNull()).joinToString(" · "),
-                                            isWatched = WatchingState.isPosterWatched(watchedKeys, item, fullyWatchedSeriesKeys),
-                                            onClick = onOpen?.let { open -> { open(item) } },
-                                        )
-                                        if (showRatings) item.imdbRating?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0.0 }?.let { rating ->
-                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                ImdbRatingSourceLabel(MaterialTheme.typography.labelSmall)
-                                                Text(rating, style = MaterialTheme.typography.labelMedium)
-                                            }
-                                        }
-                                    }
+                if (horizontal) {
+                    DetailPosterRailSection(
+                        title = stringResource(Res.string.details_more_like_this),
+                        items = current.items,
+                        watchedKeys = watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        showHeader = false,
+                        horizontalScrollPadding = horizontalScrollPadding,
+                        onPosterClick = onOpen,
+                    )
+                } else {
+                    SimilarPreviewGrid(
+                        items = current.items.take(previewCount),
+                        showRatings = showRatings,
+                        watchedKeys = watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        onOpen = onOpen,
+                    )
+                }
+                if (onViewAll != null && (horizontal || current.items.size > previewCount)) {
+                    NuvioPrimaryButton(
+                        text = stringResource(Res.string.home_view_all),
+                        onClick = { onViewAll(current.items) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimilarPreviewGrid(
+    items: List<MetaPreview>,
+    showRatings: Boolean,
+    watchedKeys: Set<String>,
+    fullyWatchedSeriesKeys: Set<String>,
+    onOpen: ((MetaPreview) -> Unit)?,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth < 400.dp) 2 else 3
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            items.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { item ->
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            NuvioPosterCard(
+                                title = item.name,
+                                imageUrl = item.poster,
+                                modifier = Modifier.fillMaxWidth(),
+                                detailLine = listOfNotNull(item.releaseInfo, item.genres.firstOrNull()).joinToString(" · "),
+                                isWatched = WatchingState.isPosterWatched(watchedKeys, item, fullyWatchedSeriesKeys),
+                                onClick = onOpen?.let { open -> { open(item) } },
+                            )
+                            if (showRatings) item.imdbRating?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0.0 }?.let { rating ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    ImdbRatingSourceLabel(MaterialTheme.typography.labelSmall)
+                                    Text(
+                                        rating,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                    )
                                 }
-                                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
-                        if (!expanded && current.items.size > previewCount) {
-                            NuvioPrimaryButton(text = stringResource(Res.string.home_view_all), onClick = { expanded = true })
-                        }
                     }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

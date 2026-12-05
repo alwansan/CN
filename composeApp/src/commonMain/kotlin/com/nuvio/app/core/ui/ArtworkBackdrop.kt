@@ -81,6 +81,7 @@ internal fun ArtworkBackdrop(
     image: ImageBitmap?,
     modifier: Modifier = Modifier,
     alignment: Alignment = Alignment.Center,
+    scrimOpacity: Float = 1f,
 ) {
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Crossfade(
@@ -98,7 +99,7 @@ internal fun ArtworkBackdrop(
                 )
             }
         }
-        Box(Modifier.fillMaxSize().background(backdropScrim))
+        Box(Modifier.fillMaxSize().background(brush = backdropScrim, alpha = scrimOpacity))
     }
 }
 

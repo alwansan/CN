@@ -1,6 +1,7 @@
 package com.nuvio.app.features.catalog
 
 import com.nuvio.app.features.library.LibrarySortOption
+import com.nuvio.app.features.home.MetaPreview
 import kotlinx.serialization.Serializable
 
 sealed interface CatalogTarget {
@@ -39,6 +40,14 @@ sealed interface CatalogTarget {
         override val contentType: String,
         override val supportsPagination: Boolean = false,
     ) : CatalogTarget
+
+    data class CinemanaRecommendations(
+        val sourceId: String,
+        val items: List<MetaPreview>,
+    ) : CatalogTarget {
+        override val contentType: String = "mixed"
+        override val supportsPagination: Boolean = false
+    }
 }
 
 @Serializable

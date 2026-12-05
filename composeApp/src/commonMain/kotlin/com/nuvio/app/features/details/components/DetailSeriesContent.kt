@@ -36,11 +36,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -337,23 +335,16 @@ internal fun DetailSeriesListEpisode(
     onEpisodeLongPress: ((MetaVideo) -> Unit)?,
     modifier: Modifier = Modifier,
     onEpisodeDownload: ((MetaVideo) -> Unit)? = null,
-    cinemanaLayout: Boolean = false,
-    fontPercent: Int = 100,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val baseSizing = seriesContentSizing(maxWidth.value)
-        val sizing = if (cinemanaLayout) baseSizing.copy(
-            imageWidth = (maxWidth * 0.46f).coerceAtMost(290.dp),
-            cardHeight = (maxWidth * 0.26f).coerceIn(92.dp, 164.dp) * (fontPercent.coerceAtLeast(100) / 100f),
-        ) else baseSizing
+        val sizing = seriesContentSizing(maxWidth.value)
         val episodeVideoId = buildPlaybackVideoId(
             parentMetaId = meta.id,
             seasonNumber = episode.season,
             episodeNumber = episode.episode,
             fallbackVideoId = episode.id,
         )
-        CinemanaDetailsTextScale(fontPercent) {
-            EpisodeListCard(
+        EpisodeListCard(
                 video = episode,
                 fallbackImage = meta.background ?: meta.poster,
                 progressEntry = progressByVideoId[episodeVideoId],
@@ -371,9 +362,7 @@ internal fun DetailSeriesListEpisode(
                 onClick = onEpisodeClick?.let { callback -> { callback(episode) } },
                 onLongPress = onEpisodeLongPress?.let { callback -> { callback(episode) } },
                 onDownload = onEpisodeDownload?.takeIf { episode.available }?.let { callback -> { callback(episode) } },
-                showPlayOnArtwork = cinemanaLayout,
-            )
-        }
+        )
     }
 }
 
@@ -1215,7 +1204,6 @@ private fun EpisodeListCard(
     onClick: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
-    showPlayOnArtwork: Boolean = false,
 ) {
     val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
     val cardShape = RoundedCornerShape(cornerRadius)
@@ -1289,19 +1277,6 @@ private fun EpisodeListCard(
                         .padding(8.dp),
                 )
 
-                if (showPlayOnArtwork && onClick != null && video.available && !isWatched) {
-                    Box(
-                        modifier = Modifier.align(Alignment.Center).size(38.dp)
-                            .background(CinemanaPlayColor, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            tint = Color.White,
-                        )
-                    }
-                }
 
                 EpisodeAvailabilityBadge(
                     video = video,

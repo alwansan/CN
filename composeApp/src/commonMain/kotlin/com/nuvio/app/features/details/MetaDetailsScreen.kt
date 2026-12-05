@@ -211,6 +211,7 @@ fun MetaDetailsScreen(
     onPlay: ((type: String, videoId: String, parentMetaId: String, parentMetaType: String, title: String, logo: String?, poster: String?, background: String?, seasonNumber: Int?, episodeNumber: Int?, episodeTitle: String?, episodeThumbnail: String?, pauseDescription: String?, resumePositionMs: Long?) -> Unit)? = null,
     onPlayManually: ((type: String, videoId: String, parentMetaId: String, parentMetaType: String, title: String, logo: String?, poster: String?, background: String?, seasonNumber: Int?, episodeNumber: Int?, episodeTitle: String?, episodeThumbnail: String?, pauseDescription: String?, resumePositionMs: Long?) -> Unit)? = null,
     onOpenMeta: ((MetaPreview) -> Unit)? = null,
+    onShowCinemanaRecommendations: ((List<MetaPreview>) -> Unit)? = null,
     onCastClick: ((MetaPerson, String?) -> Unit)? = null,
     onCompanyClick: ((MetaCompany, String) -> Unit)? = null,
     sharedTransitionScope: SharedTransitionScope? = null,
@@ -730,9 +731,6 @@ fun MetaDetailsScreen(
                     isCinemanaDetails && cinemanaOptions.posterPreviewEnabled
                 }
                 var showPosterPreview by rememberSaveable(meta.id) { mutableStateOf(false) }
-                if (showPosterPreview && previewImage != null) {
-                    CinemanaPosterPreview(previewImage, meta.name, onDismiss = { showPosterPreview = false })
-                }
                 val downloadEpisode: ((MetaVideo) -> Unit)? = if (downloadableEpisodes.isNotEmpty()) {
                     { episode ->
                         if (episode.supportsCinemanaDownload()) {
@@ -775,6 +773,7 @@ fun MetaDetailsScreen(
                 val currentEpisodeListSeason = selectedEpisodeListSeason
                     ?.takeIf { it in episodeListGroupedEpisodes }
                     ?: defaultEpisodeListSeason
+                val verticalSeasonOffset = rememberVerticalSeasonOffset(meta.id, episodeListSeasons, currentEpisodeListSeason)
                 val hasProductionSection = remember(meta) {
                     meta.productionCompanies.isNotEmpty() || meta.networks.isNotEmpty()
                 }
@@ -1215,7 +1214,10 @@ fun MetaDetailsScreen(
                             } else when (backgroundMode) {
                                 MetaScreenBackgroundMode.Normal -> Unit
                                 MetaScreenBackgroundMode.Cinematic -> if (cinematicBackground) {
-                                    ArtworkBackdrop(image = cinematicBackdrop)
+                                    ArtworkBackdrop(
+                                        image = cinematicBackdrop,
+                                        scrimOpacity = if (useCinemanaLayout) 0.82f else 1f,
+                                    )
                                 }
                                 MetaScreenBackgroundMode.DominantColor -> if (deferredMetaWorkAllowed) {
                                     Box(
@@ -1291,6 +1293,7 @@ fun MetaDetailsScreen(
                                                 titleFontPercent = if (useCinemanaLayout) cinemanaOptions.titleFontPercent else 100,
                                                 showGenres = !useCinemanaLayout,
                                                 onArtworkClick = previewImage?.let { { showPosterPreview = true } },
+                                                blendTopBar = isCinemanaDetails,
                                             )
                                         }
                                     }
@@ -1401,6 +1404,7 @@ fun MetaDetailsScreen(
                                         episodeListGroupedEpisodes = episodeListGroupedEpisodes,
                                         episodeListSeasons = episodeListSeasons,
                                         episodeListCurrentSeason = currentEpisodeListSeason,
+                                        verticalSeasonOffset = verticalSeasonOffset,
                                         onEpisodeListSeasonSelect = { selectedEpisodeListSeason = it },
                                         onRetryComments = {
                                             detailsScope.launch {
@@ -1446,6 +1450,7 @@ fun MetaDetailsScreen(
                                         onEpisodeDownload = downloadEpisode,
                                         onSeasonLongPress = { season -> selectedSeasonForActions = season },
                                         onOpenMeta = onOpenMeta,
+                                        onShowCinemanaRecommendations = onShowCinemanaRecommendations,
                                         onCastClick = onCastClick,
                                         onCompanyClick = onCompanyClick,
                                         sharedTransitionScope = sharedTransitionScope,
@@ -1506,6 +1511,15 @@ fun MetaDetailsScreen(
                             onBack = onBackFromDetails,
                             onToggleSaved = toggleSaved,
                         )
+
+                        if (showPosterPreview && previewImage != null) {
+                            CinemanaPosterPreview(
+                                image = previewImage,
+                                title = meta.name,
+                                onDismiss = { showPosterPreview = false },
+                                modifier = Modifier.zIndex(20f),
+                            )
+                        }
 
                         selectedEpisodeForActions
                             ?.takeIf { selectedEpisodeZoomAnchor == null }
@@ -2144,6 +2158,7 @@ private fun LazyListScope.configuredMetaSectionItems(
     episodeListGroupedEpisodes: Map<Int, List<MetaVideo>>,
     episodeListSeasons: List<Int>,
     episodeListCurrentSeason: Int?,
+    verticalSeasonOffset: State<Float>,
     onEpisodeListSeasonSelect: (Int) -> Unit,
     onRetryComments: () -> Unit,
     onLoadMoreComments: () -> Unit,
@@ -2158,6 +2173,7 @@ private fun LazyListScope.configuredMetaSectionItems(
     onEpisodeDownload: ((MetaVideo) -> Unit)?,
     onSeasonLongPress: (Int) -> Unit,
     onOpenMeta: ((MetaPreview) -> Unit)?,
+    onShowCinemanaRecommendations: ((List<MetaPreview>) -> Unit)?,
     onCastClick: ((MetaPerson, String?) -> Unit)?,
     onCompanyClick: ((MetaCompany, String) -> Unit)?,
     sharedTransitionScope: SharedTransitionScope?,
@@ -2197,6 +2213,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                     ),
                     isCinemanaDetails = isCinemanaDetails,
                     heroSummaryShown = heroSummaryShown,
+                    onCinemanaBatchDownload = onCinemanaBatchDownload,
                     isMdbListActive = isMdbListActive,
                     meta = meta,
                     isTablet = isTablet,
@@ -2242,6 +2259,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                     onEpisodeDownload = onEpisodeDownload,
                     onSeasonLongPress = onSeasonLongPress,
                     onOpenMeta = onOpenMeta,
+                    onShowCinemanaRecommendations = onShowCinemanaRecommendations,
                     onCastClick = onCastClick,
                     onCompanyClick = onCompanyClick,
                     sharedTransitionScope = sharedTransitionScope,
@@ -2304,6 +2322,8 @@ private fun LazyListScope.configuredMetaSectionItems(
                 horizontalPadding = contentHorizontalPadding,
                 contentMaxWidth = contentMaxWidth,
                 bottomPadding = if (index == preview.lastIndex && !showAll) 20.dp else 12.dp,
+                modifier = seasonSwipeModifier(episodeListSeasons, currentSeason, onEpisodeListSeasonSelect)
+                    .graphicsLayer { translationX = verticalSeasonOffset.value },
             ) {
                 DetailSeriesListEpisode(
                     meta = meta,
@@ -2316,8 +2336,6 @@ private fun LazyListScope.configuredMetaSectionItems(
                     onEpisodeClick = onEpisodeClick,
                     onEpisodeLongPress = onEpisodeLongPress,
                     onEpisodeDownload = onEpisodeDownload,
-                    cinemanaLayout = settings.cinemana.layoutEnabled,
-                    fontPercent = if (settings.cinemana.layoutEnabled) settings.cinemana.contentFontPercent else 100,
                 )
             }
         }
@@ -2326,6 +2344,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                 DetailSectionContainer(
                     horizontalPadding = contentHorizontalPadding,
                     contentMaxWidth = contentMaxWidth,
+                    modifier = Modifier.graphicsLayer { translationX = verticalSeasonOffset.value },
                 ) {
                     EpisodeLookup(
                         meta = meta,
@@ -2411,10 +2430,11 @@ private fun DetailSectionContainer(
     horizontalPadding: Dp,
     contentMaxWidth: Dp,
     bottomPadding: Dp = 20.dp,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding)
             .padding(bottom = bottomPadding),
@@ -2470,6 +2490,7 @@ private fun ConfiguredMetaSections(
     settings: MetaScreenSettingsUiState,
     isCinemanaDetails: Boolean,
     heroSummaryShown: Boolean,
+    onCinemanaBatchDownload: (() -> Unit)?,
     isMdbListActive: Boolean,
     meta: MetaDetails,
     isTablet: Boolean,
@@ -2515,6 +2536,7 @@ private fun ConfiguredMetaSections(
     onEpisodeDownload: ((MetaVideo) -> Unit)?,
     onSeasonLongPress: (Int) -> Unit,
     onOpenMeta: ((MetaPreview) -> Unit)?,
+    onShowCinemanaRecommendations: ((List<MetaPreview>) -> Unit)?,
     onCastClick: ((MetaPerson, String?) -> Unit)?,
     onCompanyClick: ((MetaCompany, String) -> Unit)?,
     sharedTransitionScope: SharedTransitionScope?,
@@ -2609,24 +2631,32 @@ private fun ConfiguredMetaSections(
             }
             MetaScreenSectionKey.EPISODES -> {
                 if (hasEpisodes) {
-                    DetailSeriesContent(
-                        meta = meta,
-                        showHeader = showHeader,
-                        horizontalScrollPadding = horizontalScrollPadding,
-                        preferredSeasonNumber = preferredEpisodeSeasonNumber,
-                        preferredEpisodeNumber = preferredEpisodeNumber,
-                        episodeCardStyle = settings.episodeCardStyle,
-                        episodeShowAllEnabled = settings.episodeShowAllEnabled,
-                        progressByVideoId = progressByVideoId,
-                        watchedKeys = watchedKeys,
-                        episodeRatings = episodeImdbRatings,
-                        episodeRatingsVisibility = settings.episodeRatingsVisibility,
-                        blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                        onEpisodeClick = onEpisodeClick,
-                        onEpisodeLongPress = onEpisodeLongPress,
-                        onEpisodeDownload = onEpisodeDownload,
-                        onSeasonLongPress = onSeasonLongPress,
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (onCinemanaBatchDownload != null) {
+                            NuvioPrimaryButton(
+                                text = stringResource(Res.string.cn_download_batch),
+                                onClick = onCinemanaBatchDownload,
+                            )
+                        }
+                        DetailSeriesContent(
+                            meta = meta,
+                            showHeader = showHeader,
+                            horizontalScrollPadding = horizontalScrollPadding,
+                            preferredSeasonNumber = preferredEpisodeSeasonNumber,
+                            preferredEpisodeNumber = preferredEpisodeNumber,
+                            episodeCardStyle = settings.episodeCardStyle,
+                            episodeShowAllEnabled = settings.episodeShowAllEnabled,
+                            progressByVideoId = progressByVideoId,
+                            watchedKeys = watchedKeys,
+                            episodeRatings = episodeImdbRatings,
+                            episodeRatingsVisibility = settings.episodeRatingsVisibility,
+                            blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                            onEpisodeClick = onEpisodeClick,
+                            onEpisodeLongPress = onEpisodeLongPress,
+                            onEpisodeDownload = onEpisodeDownload,
+                            onSeasonLongPress = onSeasonLongPress,
+                        )
+                    }
                 }
             }
             MetaScreenSectionKey.DETAILS -> {
@@ -2653,9 +2683,13 @@ private fun ConfiguredMetaSections(
                         meta = meta,
                         showHeader = showHeader,
                         showRatings = settings.showOverallRatings,
+                        previewCount = settings.cinemana.similarPreviewCount,
+                        horizontal = settings.cinemana.similarHorizontal,
+                        horizontalScrollPadding = horizontalScrollPadding,
                         watchedKeys = watchedKeys,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                         onOpen = onOpenMeta,
+                        onViewAll = onShowCinemanaRecommendations,
                     )
                 } else if (hasMoreLikeThisSection) {
                     val sourceLabel = when (meta.moreLikeThisSource) {
@@ -2681,7 +2715,10 @@ private fun ConfiguredMetaSections(
 
     @Composable
     fun RenderScaledSection(key: MetaScreenSectionKey, showHeader: Boolean = true) {
-        CinemanaDetailsTextScale(if (settings.cinemana.layoutEnabled) settings.cinemana.contentFontPercent else 100) {
+        val percent = settings.cinemana.contentFontPercent.takeIf {
+            settings.cinemana.layoutEnabled && key != MetaScreenSectionKey.EPISODES
+        } ?: 100
+        CinemanaDetailsTextScale(percent) {
             RenderSection(key, showHeader)
         }
     }

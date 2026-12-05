@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -88,6 +89,7 @@ fun DetailHero(
     titleFontPercent: Int = 100,
     showGenres: Boolean = true,
     onArtworkClick: (() -> Unit)? = null,
+    blendTopBar: Boolean = false,
 ) {
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
@@ -237,6 +239,22 @@ fun DetailHero(
                             modifier = Modifier.size(muteIconSize),
                         )
                     }
+                }
+
+                if (blendTopBar) {
+                    val overlay = if (MaterialTheme.colorScheme.onBackground.luminance() > 0.5f) Color.Black else Color.White
+                    Box(
+                        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                            .height(heroChromeTopPadding + 72.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to overlay.copy(alpha = 0.46f),
+                                    0.40f to overlay.copy(alpha = 0.29f),
+                                    0.78f to overlay.copy(alpha = 0.08f),
+                                    1f to Color.Transparent,
+                                ),
+                            ),
+                    )
                 }
 
                 if (!cinematicBackground) {

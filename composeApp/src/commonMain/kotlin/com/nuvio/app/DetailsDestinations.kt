@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import com.nuvio.app.core.ui.FontArea
 import com.nuvio.app.core.ui.FontScaleRegion
+import com.nuvio.app.features.catalog.CatalogTarget
 import com.nuvio.app.features.details.MetaDetailsScreen
 import com.nuvio.app.features.details.PersonDetailScreen
 import com.nuvio.app.features.details.TmdbEntityBrowseScreen
@@ -16,11 +17,13 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.tmdb.TmdbEntityKind
 import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.navigation.DetailRoute
+import com.nuvio.app.navigation.CatalogRoute
 import com.nuvio.app.navigation.EntityBrowseRoute
 import com.nuvio.app.navigation.NuvioNavigator
 import com.nuvio.app.navigation.PersonDetailRoute
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.details_more_like_this
 import nuvio.composeapp.generated.resources.person_role_creator
 import nuvio.composeapp.generated.resources.person_role_director
 import nuvio.composeapp.generated.resources.person_role_writer
@@ -80,6 +83,7 @@ internal fun DetailsDestination(
     val directorRole = stringResource(Res.string.person_role_director)
     val writerRole = stringResource(Res.string.person_role_writer)
     val creatorRole = stringResource(Res.string.person_role_creator)
+    val recommendationsTitle = stringResource(Res.string.details_more_like_this)
     FontScaleRegion(FontArea.DETAILS) {
         MetaDetailsScreen(
         type = route.type,
@@ -88,6 +92,13 @@ internal fun DetailsDestination(
         onPlay = onPlay,
         onPlayManually = onPlayManually,
         onOpenMeta = onOpenMeta,
+        onShowCinemanaRecommendations = { items ->
+            val subtitle = route.title.orEmpty()
+            val launchId = CatalogLaunchStore.put(
+                CatalogLaunch(recommendationsTitle, subtitle, CatalogTarget.CinemanaRecommendations(route.id, items)),
+            )
+            navController.navigate(CatalogRoute(launchId = launchId, title = recommendationsTitle, subtitle = subtitle))
+        },
         onCastClick = { person, avatarTransitionKey ->
             val tmdbId = person.tmdbId
             if (tmdbId != null && tmdbId > 0) {
