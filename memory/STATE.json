@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "التحقق من طابور الدفعات المحفوظ وإدارة الشبكة الذكية على Rust وAndroid، ثم تسليم بناء ARM64 ومقارنة التوقيع مع النسخة المثبتة.",
+  "next_step": "نجحت فحوص Rust المحلية ومزوّد سينمانا. ينتظر 2f99ac3 نتائج GitHub Android وحزمة ARM64.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -709,5 +709,15 @@
     "apk_signing_certificate_sha256": "37f57d96800a589cb6d821ece30c7f09eece80fc44ccef5838cac2acf812d884",
     "phone_install_performed": false,
     "phone_verification": "ADB awaiting authorization"
+  },
+  "cinemana_durable_batch": {
+    "source_sha": "2f99ac31ceffe670c50af16d098af4e41222cf27",
+    "android_host_run": 47542081601,
+    "rust_run": 47542081581,
+    "android_build_run": 47542081576,
+    "provider_tests": 50,
+    "native_local_tests": 24,
+    "native_clippy": "success",
+    "live_native_episode_metadata": "HTTP 200 through JNI"
   }
 }
