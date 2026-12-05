@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_details_android_verification",
+  "phase": "cinemana_details_arm64_built",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجح 74 اختبار Android؛ أعيد بناء حزمة التفاصيل بعد إيقاف مشغّل GitHub أثناء Gradle. ينتظر البناء الكامل، وتجري حزمة تجريبية مستقلة.",
+  "next_step": "حُفظ APK تفاصيل سينمانا 1.0.1 وتم التحقق منه. نسخة الهاتف الحالية باقية لاختلاف التوقيع. فحص التشغيل ARM64 قيد التنفيذ.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -579,7 +579,7 @@
     "android_host_run": 47474949839,
     "android_build_run": 47477393941,
     "android_host_status": "success",
-    "android_build_status": "retry_runner_shutdown",
+    "android_build_status": "success",
     "provider_tests": 49,
     "recommendation_samples": [
       "5785",
@@ -591,6 +591,15 @@
     "android_host_test_count": 74,
     "interrupted_build_run": 47474949946,
     "android_trial_build_run": 47477419311,
-    "android_build_source_sha": "6279e3f2ab83523bf0c11c4ca861a8b95cfa91fe"
+    "android_build_source_sha": "6279e3f2ab83523bf0c11c4ca861a8b95cfa91fe",
+    "android_build_job": 145540191233,
+    "apk_artifact_id": 15914826607,
+    "apk_zip_sha256": "8c00134908e49a4f65dcaa05c49d053ea8ada41c126563af9ce76742edb985b3",
+    "apk_sha256": "74b7d1bab164036e19fbf3dc96cf695562a0feea1de0a661945160fdfadb2207",
+    "apk_certificate_sha256": "fd31a465a868f48c9df6cbd46754e0169945403de5bc3716f038001c8fb83f19",
+    "apk_path": "/storage/emulated/0/Download/ADM/c/cn/CN_ARM64_Cinemana_Details_1.0.1_6279e3f.apk",
+    "phone_install_status": "signature_mismatch_previous_stable_retained",
+    "android_runtime_run": 47478462583,
+    "android_runtime_status": "pending"
   }
 }
