@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-initial",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_home_polish_built",
+  "phase": "cinemana_home_scroll_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "branch": "cmp-rewrite",
@@ -27,7 +27,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-05_cinemana_home_polish.md",
+  "latest_session": "memory/sessions/2026-12-05_cinemana_home_scroll.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "بناء APK 64d363f وفحص Android ناجحان. الحزمة محفوظة على الهاتف؛ العرض البصري للنسخة الجديدة يبقى غير متحقق بسبب اختلاف توقيع النسخة المثبتة.",
+  "next_step": "أُصلح الرجوع إلى موضع نفس الرف وإبقاء المحتوى المحمّل، ومُدَّد البلور أسفل المؤشر. تابع بناء 47456409863 وفحص Android 47456410014.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -501,9 +501,16 @@
     "apk_sha256": "2ce831e2db9fc584b1f3aa3940f98998121e4b5330b243252bde61466ddc2d0d",
     "apk_path": "/storage/emulated/0/Download/ADM/c/cn/CN_ARM64_Cinemana_Home_Polish_64d363f.apk",
     "apk_certificate_sha256": "5773415b2ca4980b18597ff7740d46fe5c878e7e46baee6c1a8d4af6d8349955",
-    "phone_install_status": "blocked_mismatched_signatures",
+    "phone_install_status": "matching_apk_observed",
     "phone_installed_source": "31a18a3bdd8494445e3af54f16e888879055f64a",
     "android_host_artifact_id": 15903975184,
     "android_host_job": 145457631501
+  },
+  "cinemana_home_scroll": {
+    "source_sha": "6b0ac80afaa43dcb6e9a6eb0d69ef2054fb154d4",
+    "status": "ci_pending",
+    "android_host_run": 47456410014,
+    "android_build_run": 47456409863,
+    "phone_installed_source": "64d363f2e2da9657280dc558cce568a459b60a95"
   }
 }
