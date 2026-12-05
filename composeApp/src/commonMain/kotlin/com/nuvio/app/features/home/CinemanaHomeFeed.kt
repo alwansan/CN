@@ -15,7 +15,15 @@ import com.nuvio.app.features.cinemana.CINEMANA_MANIFEST
 import com.nuvio.app.features.cinemana.CinemanaBuiltinSettings
 import com.nuvio.app.features.cinemana.fetchBuiltinCinemana
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -25,6 +33,10 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 @Serializable
 data class CinemanaHomeOptions(
@@ -50,31 +62,87 @@ internal data class CinemanaHomeFeed(
     }
 }
 
-@Composable
-internal fun rememberCinemanaHomeFeed(enabled: Boolean, profileId: Int, retry: Int): CinemanaHomeFeed {
-    val options by CinemanaBuiltinSettings.options.collectAsStateWithLifecycle()
-    var feed by remember(enabled, profileId, options.language, options.level) { mutableStateOf(CinemanaHomeFeed()) }
-    ScreenActivityEffect(enabled, profileId, options.language, options.level, retry) { active ->
-        if (!active || !enabled) return@ScreenActivityEffect
-        while (true) {
-            try {
-                val payload = withTimeoutOrNull(40_000) { fetchBuiltinCinemana("https://cinemana.internal/native/home.json") }
-                feed = if (payload == null) {
-                    feed.copy(loading = false, failed = true)
-                } else {
-                    parseCinemanaHome(
-                        payload, feed, CustomPosterUrlRepository.patternForScreen(CustomPosterScreen.HOME),
-                    )
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                feed = feed.copy(loading = false, failed = true)
-            }
-            delay(if (feed.failed) 60_000 else 5 * 60_000)
+internal data class CinemanaHomeSource(val profileId: Int, val language: String, val level: String)
+
+internal class CinemanaHomeFeedSnapshot(
+    val source: CinemanaHomeSource? = null,
+    val feed: CinemanaHomeFeed = CinemanaHomeFeed(),
+    val refreshAt: TimeMark? = null,
+) {
+    fun forSource(source: CinemanaHomeSource): CinemanaHomeFeed =
+        if (this.source == source) feed else CinemanaHomeFeed()
+}
+
+// Like Nuvio's HomeRepository, hold the loaded rows beyond the life of the navigation entry.
+internal class CinemanaHomeFeedStore(
+    private val clock: TimeSource = TimeSource.Monotonic,
+    private val fetch: suspend () -> String,
+) {
+    private val refreshLock = Mutex()
+    private val current = MutableStateFlow(CinemanaHomeFeedSnapshot())
+    val snapshot = current.asStateFlow()
+
+    fun clear() {
+        current.value = CinemanaHomeFeedSnapshot()
+    }
+
+    suspend fun refresh(
+        source: CinemanaHomeSource,
+        artworkPattern: String,
+        force: Boolean = false,
+    ): Duration = refreshLock.withLock {
+        val saved = current.value
+        if (!force && saved.source == source) {
+            val remaining = saved.refreshAt?.let { -it.elapsedNow() } ?: Duration.ZERO
+            if (remaining > Duration.ZERO) return@withLock remaining
+        }
+
+        val previous = saved.forSource(source)
+        val feed = try {
+            withTimeoutOrNull(40_000) {
+                val payload = fetch()
+                withContext(Dispatchers.Default) { parseCinemanaHome(payload, previous, artworkPattern) }
+            } ?: previous.copy(loading = false, failed = true)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            previous.copy(loading = false, failed = true)
+        }
+        currentCoroutineContext().ensureActive()
+        val interval = if (feed.failed) 1.minutes else 5.minutes
+        // A profile or account reset during a request must not restore the old snapshot.
+        if (current.compareAndSet(saved, CinemanaHomeFeedSnapshot(source, feed, clock.markNow() + interval))) {
+            interval
+        } else {
+            Duration.ZERO
         }
     }
-    return feed
+}
+
+internal val cinemanaHomeFeedStore = CinemanaHomeFeedStore {
+    fetchBuiltinCinemana("https://cinemana.internal/native/home.json")
+}
+
+@Composable
+internal fun rememberCinemanaHomeFeed(
+    enabled: Boolean,
+    profileId: Int,
+    retry: Int,
+    store: CinemanaHomeFeedStore = cinemanaHomeFeedStore,
+): CinemanaHomeFeed {
+    val options by CinemanaBuiltinSettings.options.collectAsStateWithLifecycle()
+    val source = CinemanaHomeSource(profileId, options.language, options.level)
+    val snapshot by store.snapshot.collectAsStateWithLifecycle()
+    var lastRetry by remember(source) { mutableStateOf(retry) }
+    ScreenActivityEffect(enabled, source, retry, store) { active ->
+        if (!active || !enabled) return@ScreenActivityEffect
+        val pattern = CustomPosterUrlRepository.patternForScreen(CustomPosterScreen.HOME)
+        val force = retry != lastRetry
+        lastRetry = retry
+        delay(store.refresh(source, pattern, force))
+        while (true) delay(store.refresh(source, pattern))
+    }
+    return snapshot.forSource(source)
 }
 
 internal fun parseCinemanaHome(

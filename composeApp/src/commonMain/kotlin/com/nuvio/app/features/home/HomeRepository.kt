@@ -179,6 +179,7 @@ object HomeRepository {
     }
 
     fun clear() {
+        cinemanaHomeFeedStore.clear()
         activeJob?.cancel()
         activeJob = null
         activeRequestKey = null

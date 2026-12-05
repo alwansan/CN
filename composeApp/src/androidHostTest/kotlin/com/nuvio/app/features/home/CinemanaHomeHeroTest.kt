@@ -85,6 +85,7 @@ class CinemanaHomeHeroTest {
                     showMetadata = true,
                     showTitle = false,
                     onItemClick = {},
+                    modifier = Modifier.testTag("hero"),
                 )
             }
         }
@@ -92,6 +93,13 @@ class CinemanaHomeHeroTest {
         compose.onNodeWithText("Horror").assertIsDisplayed()
 
         val first = compose.onNodeWithContentDescription("Featured title 1 of 3").assertIsSelected()
+        val hero = compose.onNodeWithTag("hero").getUnclippedBoundsInRoot()
+        val cover = compose.onNodeWithContentDescription("View details for ${items.first().name}")
+        val details = compose.onNodeWithText("View Details")
+        val indicator = first.getUnclippedBoundsInRoot()
+        assertTrue(indicator.top > cover.getUnclippedBoundsInRoot().bottom)
+        assertTrue(details.getUnclippedBoundsInRoot().bottom > cover.getUnclippedBoundsInRoot().bottom - 7.dp)
+        assertTrue(hero.bottom - indicator.bottom >= 20.dp)
         val second = compose.onNodeWithContentDescription("Featured title 2 of 3")
         val before = second.getUnclippedBoundsInRoot()
         second.performClick()

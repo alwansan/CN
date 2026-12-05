@@ -1,12 +1,42 @@
 package com.nuvio.app.features.home
 
 import com.nuvio.app.features.catalog.CatalogTarget
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TestTimeSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class CinemanaHomeFeedTest {
+    @Test
+    fun refreshesAfterExpiryAndKeepsShelvesIfTheRequestFails() = runTest {
+        val clock = TestTimeSource()
+        val source = CinemanaHomeSource(profileId = 1, language = "ar", level = "0")
+        var requests = 0
+        val store = CinemanaHomeFeedStore(clock) {
+            check(++requests == 1) { "Provider unavailable" }
+            """
+            {"hero":[],"groups":[{"id":"cinemana-home-group-51","name":"Shelf",
+             "metas":[{"id":"alwan.cinemana:11","type":"movie","name":"Title"}]}],"recent":{}}
+            """.trimIndent()
+        }
+        store.refresh(source, artworkPattern = "")
+        val shelves = store.snapshot.value.forSource(source).groups
+        assertEquals("Shelf", shelves.single().title)
+        assertTrue(store.snapshot.value.forSource(source.copy(profileId = 2)).groups.isEmpty())
+        clock += 2.minutes
+        assertEquals(3.minutes, store.refresh(source, artworkPattern = ""))
+        assertEquals(1, requests)
+        clock += 3.minutes
+        assertEquals(1.minutes, store.refresh(source, artworkPattern = ""))
+        assertEquals(2, requests)
+        assertEquals(shelves, store.snapshot.value.forSource(source).groups)
+        store.clear()
+        assertTrue(store.snapshot.value.forSource(source).groups.isEmpty())
+    }
+
     @Test
     fun retainsTitleForExistingSettingsAndPersistsTheIndependentSwitch() {
         val existing = Json.decodeFromString<CinemanaHomeOptions>("""{"enabled":true,"featuredMetadata":true}""")

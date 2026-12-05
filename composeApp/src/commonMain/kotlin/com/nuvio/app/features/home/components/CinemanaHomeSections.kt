@@ -113,103 +113,29 @@ internal fun CinemanaHomeHero(
     }
 
     val coverTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 20.dp
-    val background = MaterialTheme.nuvio.colors.background
-    Column(modifier = modifier.fillMaxWidth()) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val bannerHeight = (maxWidth * 0.46f).coerceIn(165.dp, 390.dp)
-            HorizontalPager(
-                state = pager,
-                modifier = Modifier.fillMaxWidth().height(bannerHeight + coverTopPadding),
-            ) { page ->
-                val item = items[page % items.size]
-                val artwork = rememberAsyncImagePainter(item.banner)
-                Box(Modifier.fillMaxSize().clipToBounds().background(background)) {
-                    Image(
-                        painter = artwork,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().graphicsLayer {
-                            scaleX = 1.12f
-                            scaleY = 1.12f
-                            alpha = 0.7f
-                        }.blur(18.dp),
-                    )
-                    Box(
-                        Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(
-                                0f to background.copy(alpha = 0.32f),
-                                0.54f to Color.Transparent,
-                                1f to background,
-                            ),
-                        ),
-                    )
-                    Image(
-                        painter = artwork,
-                        contentDescription = stringResource(Res.string.cn_home_featured_cover_details, item.name),
-                        alignment = Alignment.TopCenter,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize().padding(top = coverTopPadding)
-                            .clickable(enabled = onItemClick != null, role = Role.Button) {
-                                onItemClick?.invoke(item)
-                            }.blendCoverEdges(artwork),
-                    )
-                    Box(
-                        Modifier.fillMaxSize().padding(top = coverTopPadding).background(
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                0.48f to Color.Transparent,
-                                0.78f to Color.Black.copy(alpha = 0.57f),
-                                1f to background,
-                            ),
-                        ),
-                    )
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        Column(
-                            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                                .padding(start = 16.dp, end = 32.dp, bottom = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            if (showTitle) {
-                                Text(
-                                    text = item.name,
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Surface(
-                                    modifier = Modifier.clickable(enabled = onItemClick != null) { onItemClick?.invoke(item) },
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    contentColor = MaterialTheme.colorScheme.background,
-                                    shape = CircleShape,
-                                ) {
-                                    Text(
-                                        stringResource(Res.string.home_view_details),
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                                if (showMetadata) {
-                                    CinemanaHeroMetadata(
-                                        item, state.showImdbRating, state.showMdbListRatings, Modifier.weight(1f),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+    val indicatorBand = if (items.size > 1) 46.dp else 16.dp
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val coverHeight = (maxWidth * 0.46f).coerceIn(165.dp, 390.dp) + coverTopPadding
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxWidth().height(coverHeight + indicatorBand),
+        ) { page ->
+            val item = items[page % items.size]
+            CinemanaHeroSlide(
+                item = item,
+                state = state,
+                coverHeight = coverHeight,
+                coverTopPadding = coverTopPadding,
+                indicatorBand = indicatorBand,
+                showTitle = showTitle,
+                showMetadata = showMetadata,
+                openDetails = onItemClick?.let { { it(item) } },
+            )
         }
         if (items.size > 1) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -229,6 +155,113 @@ internal fun CinemanaHomeHero(
                             scope.launch { pager.animateScrollToPage(targetPage) }
                         },
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CinemanaHeroSlide(
+    item: MetaPreview,
+    state: HomeHeroState,
+    coverHeight: Dp,
+    coverTopPadding: Dp,
+    indicatorBand: Dp,
+    showTitle: Boolean,
+    showMetadata: Boolean,
+    openDetails: (() -> Unit)?,
+) {
+    val background = MaterialTheme.nuvio.colors.background
+    val artwork = rememberAsyncImagePainter(item.banner)
+    Box(Modifier.fillMaxSize().clipToBounds().background(background)) {
+        Image(
+            painter = artwork,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                scaleX = 1.12f
+                scaleY = 1.12f
+                alpha = 0.7f
+            }.blur(18.dp),
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to background.copy(alpha = 0.32f),
+                    0.62f to Color.Transparent,
+                    1f to background.copy(alpha = 0.28f),
+                ),
+            ),
+        )
+        Image(
+            painter = artwork,
+            contentDescription = stringResource(Res.string.cn_home_featured_cover_details, item.name),
+            alignment = Alignment.TopCenter,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth().height(coverHeight).padding(top = coverTopPadding)
+                .clickable(enabled = openDetails != null, role = Role.Button) { openDetails?.invoke() }
+                .blendCoverEdges(artwork),
+        )
+        Box(
+            Modifier.fillMaxSize().padding(top = coverTopPadding).background(
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.42f to Color.Transparent,
+                    0.76f to Color.Black.copy(alpha = 0.55f),
+                    1f to Color.Black.copy(alpha = 0.35f),
+                ),
+            ),
+        )
+        // The backdrop continues through the indicators; the fade finishes at the home surface.
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(indicatorBand + 12.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.55f to Color.Black.copy(alpha = 0.68f),
+                        1f to background,
+                    ),
+                ),
+        )
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Column(
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                    .padding(start = 16.dp, end = 32.dp, bottom = indicatorBand + 4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (showTitle) {
+                    Text(
+                        text = item.name,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Surface(
+                        modifier = Modifier.clickable(enabled = openDetails != null) { openDetails?.invoke() },
+                        color = MaterialTheme.colorScheme.onBackground,
+                        contentColor = MaterialTheme.colorScheme.background,
+                        shape = CircleShape,
+                    ) {
+                        Text(
+                            stringResource(Res.string.home_view_details),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    if (showMetadata) {
+                        CinemanaHeroMetadata(
+                            item, state.showImdbRating, state.showMdbListRatings, Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
