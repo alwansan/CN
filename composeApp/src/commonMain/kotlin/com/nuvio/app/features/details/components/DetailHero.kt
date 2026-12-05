@@ -164,7 +164,6 @@ fun DetailHero(
                                 if (isTablet) Alignment.TopCenter else Alignment.Center,
                             ),
                             contentScale = ContentScale.Crop,
-                            onError = { if (imageUrl == artworkUrls.getOrNull(artworkIndex) && artworkIndex < artworkUrls.lastIndex) artworkIndex++ },
                             onSuccess = { state ->
                                 backdropFocus.onImageLoaded(state.result.image)
                                 onBackdropLoaded(
@@ -172,7 +171,12 @@ fun DetailHero(
                                     loadedBackdropImageBitmap(state.result),
                                 )
                             },
-                            onError = { backdropFocus.onImageFailed() },
+                            onError = {
+                                backdropFocus.onImageFailed()
+                                if (imageUrl == artworkUrls.getOrNull(artworkIndex) && artworkIndex < artworkUrls.lastIndex) {
+                                    artworkIndex++
+                                }
+                            },
                         )
                     } else {
                         Box(

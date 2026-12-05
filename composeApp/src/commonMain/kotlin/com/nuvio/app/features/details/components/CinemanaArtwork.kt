@@ -17,7 +17,7 @@ internal fun rememberCinemanaArtworkRequest(url: String): ImageRequest {
             .scale(Scale.FIT)
             .precision(Precision.INEXACT)
             // Keep the high-resolution decode separate from the cinematic backdrop's small bitmap.
-            .memoryCacheKeyExtras("cn_artwork", "large")
+            .memoryCacheKeyExtras(mapOf("cn_artwork" to "large"))
             .build()
     }
 }
