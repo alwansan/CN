@@ -67,7 +67,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تابع 47450685377 و47450685303 لتأكيد حركة مؤشر القسم المميز، فتح التفاصيل من الغلاف وخيار العنوان. تحقق بصريًا من الحزمة المثبتة قبل تسجيل اعتماد المظهر الجديد.",
+  "next_step": "حزمة التحسين 15902704488 بُنيت. بدء اختبارات الواجهة الأولى حُجب بطلب Maven HTTP 429؛ أُعيدت على GitHub في 47450685303/attempts/2. طابق توقيع الحزمة قبل التثبيت على الهاتف.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -493,7 +493,11 @@
     "source_sha": "64d363f2e2da9657280dc558cce568a459b60a95",
     "android_build_run": 47450685377,
     "android_host_run": 47450685303,
-    "status": "ci_pending",
-    "approved_previous_home_source": "31a18a3bdd8494445e3af54f16e888879055f64a"
+    "status": "apk_built_host_retry",
+    "approved_previous_home_source": "31a18a3bdd8494445e3af54f16e888879055f64a",
+    "android_build_status": "success",
+    "android_host_status": "retry_maven_429",
+    "apk_artifact_id": 15902704488,
+    "apk_sha256": "2ce831e2db9fc584b1f3aa3940f98998121e4b5330b243252bde61466ddc2d0d"
   }
 }
