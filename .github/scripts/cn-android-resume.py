@@ -209,6 +209,8 @@ def seed_task(directory, port, file_name=MOVIE_NAME, job_id=8137):
 
 
 def launch():
+    shell("input keyevent KEYCODE_WAKEUP")
+    shell("wm dismiss-keyguard")
     component = shell(
         f"cmd package resolve-activity --brief -a android.intent.action.MAIN "
         f"-c android.intent.category.LAUNCHER {PACKAGE}"
@@ -216,6 +218,8 @@ def launch():
     assert component.startswith(PACKAGE + "/"), component
     result = shell(f"am start -W -n {shlex.quote(component)}")
     assert "Status: ok" in result, result
+    if not shell(f"pidof {PACKAGE} || true"):
+        open_downloads()
     wait_for("the CN process after launcher start", lambda: shell(f"pidof {PACKAGE} || true"), seconds=15)
 
 
@@ -302,8 +306,8 @@ def test_resume(server, directory):
     journal["output"] = str(pathlib.PurePosixPath(file).relative_to(root))
     recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal)
     verify_automatic_retry(server, directory, port)
-    verify_no_sub(directory, port)
     verify_ordered_batch(server, directory, port)
+    verify_no_sub(directory, port)
     adb("reverse", "--remove", f"tcp:{port}")
     return output
 
