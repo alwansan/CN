@@ -117,7 +117,9 @@ jobs:
           export ANDROID_SERIAL=127.0.0.1:5555
           test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = arm64-v8a
           adb shell getprop ro.build.version.release
-          adb install apk/CN_Cinemana_arm64.apk
+          # This launch/relaunch smoke test expects the launcher activity to own
+          # the screen. The Python fixture separately revokes notification permission.
+          adb install -g apk/CN_Cinemana_arm64.apk
           package=com.nuvio.cn
           component=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$package" | tail -n 1 | tr -d '\r')
           [[ "$component" == "$package/"* ]]
