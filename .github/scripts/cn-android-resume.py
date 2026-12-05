@@ -220,6 +220,11 @@ def shared_part_size():
 def test_resume(server, directory):
     port = server.server_address[1]
     record = seed_task(directory, port)
+    initial = json.loads(shell(f"cat {record}"))
+    initial["item"].update(
+        status="Failed", errorMessage="startForegroundService() not allowed due to mAllowStartForeground false",
+    )
+    write_private_json(directory, record, initial)
     adb("reverse", f"tcp:{port}", f"tcp:{port}")
     launch()
 
@@ -227,6 +232,8 @@ def test_resume(server, directory):
         size if (size := shared_part_size()) >= 512 * 1024 else None
     ))
     assert before < len(server.media)
+    print("Recovered an existing foreground-service denial without manually resuming the episode", flush=True)
+    wait_for("one aggregate active transfer notification", lambda: f"0|{PACKAGE}|841101|" in shell("cmd notification list"))
     staged_subtitles = wait_for("both named subtitle files in shared work", lambda: (
         paths if len(paths := shell(f"find {SHARED}/work -name '*subtitle for*' -type f").splitlines()) == 2 else None
     ))
@@ -248,6 +255,9 @@ def test_resume(server, directory):
     assert offset == retained, (offset, retained)
 
     item = wait_for("the APK to publish the remuxed MKV", lambda: completed(record))
+    wait_for("the separate completion notification after MKV publication", lambda: (
+        f"0|{PACKAGE}|841102|" in shell("cmd notification list")
+    ))
     uri = item["localFileUri"]
     assert uri.startswith("file:"), uri
     file = shell(f"realpath {shlex.quote(unquote(urlparse(uri).path))}")
@@ -300,6 +310,7 @@ def verify_no_sub(directory, port):
         sourceSubtitles=[],
     )
     write_private_json(directory, record, transfer)
+    shell(f"pm revoke {PACKAGE} android.permission.POST_NOTIFICATIONS")
     launch()
     item = wait_for("unsubtitled Cinemana episode", lambda: completed(record))
     path = pathlib.PurePosixPath(unquote(urlparse(item["localFileUri"]).path))
@@ -307,7 +318,7 @@ def verify_no_sub(directory, port):
         "Cinemana CI fixture", "Season 2 (No Sub) Cinemana CI fixture",
         "(No Sub) Cinemana CI fixture S02 E03.mkv",
     ), path
-    print("Unsubtitled episode used a separate CP-style No Sub season folder", flush=True)
+    print("Unsubtitled episode finished with notification permission denied and used the CP-style No Sub folder", flush=True)
 
 
 def recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal):
@@ -478,11 +489,11 @@ def verify_batch_checkpoint(directory):
         return {
             "id": f"alwan.cinemana:{episode_id}", "title": f"Fixture episode {number}",
             "season": 1, "episode": number, "thumbnail": None,
-            "height": 12345, "exact": True, "attempts": int(outcome == "Queued"), "outcome": outcome,
+            "height": 12345, "exact": True, "attempts": int(outcome != "Pending"), "outcome": outcome,
         }
 
-    requests = [episode(i, i, "Queued") for i in range(1, 100)]
-    requests.append(episode(3072530, 100, "Pending"))
+    requests = [episode(i, i, "Queued" if i <= 66 else "Existing") for i in range(1, 220)]
+    requests.append(episode(3072530, 220, "Pending"))
     path = f"{DATA}/files/cn-batches/1.json"
     force_stop()
     write_private_json(directory, path, {
@@ -497,16 +508,17 @@ def verify_batch_checkpoint(directory):
         return result if result["requests"][-1].get("attempts", 0) else None
 
     result = wait_for("automatic retry or resolution of the last saved link", resumed, seconds=80)
-    assert result["requests"][:99] == requests[:99], "The app repeated a recorded episode"
+    assert result["requests"][:-1] == requests[:-1], "The app repeated a recorded episode"
     assert result["requests"][-1].get("outcome", "Pending") in ("Pending", "Unavailable"), result["requests"][-1]
     if result["requests"][-1].get("outcome", "Pending") == "Pending":
         wait_for("waiting for the saved link to be retried", lambda: resumed().get("waitingToRetry"), seconds=20)
-    print("After force-stop, Android restored a 100-episode batch and picked up only the unfinished request", flush=True)
+    print("After force-stop, Android restored a 220-episode batch and picked up only the unfinished request", flush=True)
 
 
 def prepare_shared_storage(directory):
     shell(f"am force-stop {PACKAGE}")
     seed_local_profile(directory)
+    shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
     open_downloads()
     open_storage_settings()
     print("CN's first-run button opened the app's Android all-files permission screen", flush=True)
@@ -542,7 +554,7 @@ def verify_shared_storage_restore(directory, output, apk, server):
     assert not shell(f"test -d {DATA} && echo exists || true"), "Private app data survived uninstall"
     shell(f"cp {account} {account}.bak")
     shell(f"printf corrupt > {account}")
-    assert "Success" in adb("install", str(apk))
+    assert "Success" in adb("install", "-g", str(apk))
     open_downloads()
     assert "android-arm64-resume-fixture" not in shell(f"cat {downloads} 2>/dev/null || true")
     grant_storage()
