@@ -244,6 +244,11 @@ fun MetaDetailsScreen(
     }
     val cinemanaOptions = metaScreenSettingsUiState.cinemana
     val useCinemanaLayout = cinemanaOptions.layoutEnabled
+    val posterPreviewAvailable = isCinemanaDetails && cinemanaOptions.posterPreviewEnabled
+    val previewImage = if (posterPreviewAvailable) {
+        displayedMeta?.let { it.cinemanaOriginalArtwork ?: it.poster ?: it.background }
+    } else null
+    var showPosterPreview by rememberSaveable(type, id) { mutableStateOf(false) }
     val mdbListSettings by remember {
         MdbListSettingsRepository.ensureLoaded()
         MdbListSettingsRepository.uiState
@@ -286,7 +291,7 @@ fun MetaDetailsScreen(
     var selectedEpisodeForActions by remember(type, id) { mutableStateOf<MetaVideo?>(null) }
     var selectedEpisodeZoomAnchor by remember(type, id) { mutableStateOf<PosterZoomAnchor?>(null) }
     var episodeToRate by remember(type, id) { mutableStateOf<MetaVideo?>(null) }
-    val episodeOverlayHazeState = rememberHazeState()
+    val detailsOverlayHazeState = rememberHazeState()
     var selectedSeasonForActions by remember(type, id) { mutableStateOf<Int?>(null) }
     val commentsEnabled by remember {
         TraktCommentsSettings.ensureLoaded()
@@ -490,8 +495,8 @@ fun MetaDetailsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (selectedEpisodeZoomAnchor != null) {
-                        Modifier.hazeSource(state = episodeOverlayHazeState)
+                    if (selectedEpisodeZoomAnchor != null || (showPosterPreview && previewImage != null)) {
+                        Modifier.hazeSource(state = detailsOverlayHazeState)
                     } else {
                         Modifier
                     },
@@ -727,10 +732,6 @@ fun MetaDetailsScreen(
                         }
                     }
                 } else null
-                val previewImage = (meta.poster ?: meta.background)?.takeIf {
-                    isCinemanaDetails && cinemanaOptions.posterPreviewEnabled
-                }
-                var showPosterPreview by rememberSaveable(meta.id) { mutableStateOf(false) }
                 val downloadEpisode: ((MetaVideo) -> Unit)? = if (downloadableEpisodes.isNotEmpty()) {
                     { episode ->
                         if (episode.supportsCinemanaDownload()) {
@@ -1512,15 +1513,6 @@ fun MetaDetailsScreen(
                             onToggleSaved = toggleSaved,
                         )
 
-                        if (showPosterPreview && previewImage != null) {
-                            CinemanaPosterPreview(
-                                image = previewImage,
-                                title = meta.name,
-                                onDismiss = { showPosterPreview = false },
-                                modifier = Modifier.zIndex(20f),
-                            )
-                        }
-
                         selectedEpisodeForActions
                             ?.takeIf { selectedEpisodeZoomAnchor == null }
                             ?.let { selectedEpisode ->
@@ -1802,6 +1794,16 @@ fun MetaDetailsScreen(
         }
 
         val meta = displayedMeta
+        if (meta != null && showPosterPreview && previewImage != null) {
+            CinemanaPosterPreview(
+                image = previewImage,
+                fallbackImage = meta.poster,
+                title = meta.name,
+                hazeState = detailsOverlayHazeState,
+                onDismiss = { showPosterPreview = false },
+                modifier = Modifier.zIndex(20f),
+            )
+        }
         val selectedEpisode = selectedEpisodeForActions
         val zoomAnchor = selectedEpisodeZoomAnchor
         if (meta != null && selectedEpisode != null && zoomAnchor != null) {
@@ -1964,7 +1966,7 @@ fun MetaDetailsScreen(
                         )
                     }
                 },
-                hazeState = episodeOverlayHazeState,
+                hazeState = detailsOverlayHazeState,
                 onDismissed = {
                     selectedEpisodeForActions = null
                     selectedEpisodeZoomAnchor = null

@@ -14,6 +14,16 @@ test('metadata keeps source fields, crew, categories, ratings and original episo
   assert.equal(mapped.videos[1].released,'2020-10-11T12:00:00.000Z');assert.deepEqual(mapped.cinemana.introSkipping,row.introSkipping);assert.deepEqual(mapped.cinemana.rejectedEpisodeIds,['201','999']);
   assert.equal(mapped.trailers[0].source,'abcDEF12345');
 });
+test('details retain the original artwork separately from the catalogue thumbnail',()=>{
+  const original='https://media.example/full.jpg', thumbnail='https://media.example/medium.jpg';
+  const row=video(1,'1',{imgObjUrl:original,imgMediumThumbObjUrl:thumbnail});
+  const details=meta(row,[],opts);
+  assert.equal(details.originalArtwork,original);
+  assert.equal(details.background,original);
+  assert.equal(details.poster,thumbnail);
+  assert.equal(preview(row,opts).originalArtwork,undefined);
+  assert.equal(meta({...row,imgObjUrl:''},[],opts).originalArtwork,undefined);
+});
 test('missing titles do not silently delete valid works and English locale falls back',()=>{
   assert.equal(preview(video(1,'1',{ar_title:'',en_title:''}),opts).name,'Cinemana #1');
   assert.equal(preview(video(2,'1',{en_title:''}),{...opts,language:'en'}).name,'عنوان 2');

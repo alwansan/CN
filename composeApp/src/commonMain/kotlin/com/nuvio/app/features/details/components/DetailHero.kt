@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -109,6 +110,10 @@ fun DetailHero(
             mutableStateOf(false)
         }
         val logoUrl = meta.logo?.takeIf { it.isNotBlank() }
+        val artworkUrls = remember(meta.background, meta.cinemanaOriginalArtwork, meta.poster) {
+            listOfNotNull(meta.background, meta.cinemanaOriginalArtwork, meta.poster).distinct()
+        }
+        var artworkIndex by remember(artworkUrls) { mutableIntStateOf(0) }
 
         val heroBaseHeightPx = with(LocalDensity.current) { heroHeight.roundToPx() }
         LaunchedEffect(heroBaseHeightPx) { onHeightChanged(heroBaseHeightPx) }
@@ -131,11 +136,11 @@ fun DetailHero(
                         .fillMaxSize()
                         .then(if (cinematicBackground) Modifier.featherArtwork() else Modifier),
                 ) {
-                    val imageUrl = meta.background ?: meta.poster
+                    val imageUrl = artworkUrls.getOrNull(artworkIndex)
                     if (imageUrl != null) {
                         val backdropFocus = rememberBackdropFocusState(imageUrl)
                         AsyncImage(
-                            model = imageUrl,
+                            model = if (meta.cinemanaOriginalArtwork != null) rememberCinemanaArtworkRequest(imageUrl) else imageUrl,
                             contentDescription = meta.name,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
@@ -159,6 +164,7 @@ fun DetailHero(
                                 if (isTablet) Alignment.TopCenter else Alignment.Center,
                             ),
                             contentScale = ContentScale.Crop,
+                            onError = { if (imageUrl == artworkUrls.getOrNull(artworkIndex) && artworkIndex < artworkUrls.lastIndex) artworkIndex++ },
                             onSuccess = { state ->
                                 backdropFocus.onImageLoaded(state.result.image)
                                 onBackdropLoaded(

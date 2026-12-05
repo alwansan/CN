@@ -63,6 +63,18 @@ class CinemanaDetailsOptionsTest {
     }
 
     @Test
+    fun detailsKeepOriginalCinemanaArtworkSeparateFromTheThumbnail() {
+        val details = MetaDetailsParser.parse(
+            """
+            {"meta":{"id":"alwan.cinemana:1","type":"movie","name":"Film",
+              "poster":"https://example.test/thumbnail.jpg","originalArtwork":"https://example.test/original.jpg"}}
+            """.trimIndent(),
+        )
+        assertEquals("https://example.test/original.jpg", details.cinemanaOriginalArtwork)
+        assertEquals("https://example.test/thumbnail.jpg", details.poster)
+    }
+
+    @Test
     fun seasonSwipesRespectLayoutDirectionAndDoNotWrap() {
         val seasons = listOf(1, 2, 4)
         assertEquals(4, seasonAfterSwipe(seasons, 2, 70f, 48f, rtl = true))

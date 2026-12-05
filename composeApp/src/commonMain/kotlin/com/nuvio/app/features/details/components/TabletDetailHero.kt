@@ -179,7 +179,7 @@ private fun BackdropArtwork(
         val imageUrl = meta.background ?: meta.poster
         if (imageUrl != null) {
             AsyncImage(
-                model = imageUrl,
+                model = if (meta.cinemanaOriginalArtwork != null) rememberCinemanaArtworkRequest(imageUrl) else imageUrl,
                 contentDescription = meta.name,
                 modifier = artworkModifier,
                 alignment = BiasAlignment(0f, BackdropVerticalBias),

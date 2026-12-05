@@ -106,6 +106,7 @@ function preview(row, opts) {
 }
 function meta(row, episodes, opts) {
   const result = preview(row,opts); assert(result,'UPSTREAM_SHAPE','Invalid Cinemana detail',502);
+  result.originalArtwork = httpUrl(row.imgObjUrl);
   result.cast = names(row,'actorsInfo'); result.director = names(row,'directorsInfo'); result.writer = names(row,'writersInfo');
   result.website = httpUrl(row.imdbUrlRef);
   result.released = isoDate(row.publishDate);

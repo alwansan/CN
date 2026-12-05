@@ -37,6 +37,7 @@ internal object MetaDetailsParser {
             imdbId = meta.string("imdb_id"),
             poster = meta.string("poster"),
             background = meta.string("background") ?: meta.string("landscapePoster")?.takeIf(String::isNotBlank),
+            cinemanaOriginalArtwork = meta.string("originalArtwork")?.takeIf(String::isNotBlank),
             logo = meta.string("logo"),
             description = meta.string("description"),
             releaseInfo = meta.string("releaseInfo"),

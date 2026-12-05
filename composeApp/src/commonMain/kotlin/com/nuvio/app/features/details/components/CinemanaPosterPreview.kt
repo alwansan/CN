@@ -22,8 +22,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -33,6 +33,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.PlatformBackHandler
+import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
 import org.jetbrains.compose.resources.stringResource
@@ -40,24 +43,21 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun CinemanaPosterPreview(
     image: String,
+    fallbackImage: String?,
     title: String,
+    hazeState: HazeState,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val dismiss by rememberUpdatedState(onDismiss)
     val dismissLabel = stringResource(Res.string.action_close)
-    var ratio by remember(image) { mutableFloatStateOf(2f / 3f) }
+    var useFallback by remember(image, fallbackImage) { mutableStateOf(false) }
+    val imageUrl = if (useFallback) fallbackImage ?: image else image
+    var ratio by remember(imageUrl) { mutableFloatStateOf(2f / 3f) }
     PlatformBackHandler(enabled = true) { dismiss() }
 
     BoxWithConstraints(
-        modifier = modifier.fillMaxSize().clipToBounds().background(
-            Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = 0.24f),
-                0.25f to Color.Black.copy(alpha = 0.41f),
-                0.72f to Color.Black.copy(alpha = 0.49f),
-                1f to Color.Black.copy(alpha = 0.54f),
-            ),
-        ).semantics {
+        modifier = modifier.fillMaxSize().clipToBounds().semantics {
             onClick(label = dismissLabel) { dismiss(); true }
         },
     ) {
@@ -66,10 +66,21 @@ internal fun CinemanaPosterPreview(
         val density = LocalDensity.current
         val viewport = with(density) { Size(maxWidth.toPx(), maxHeight.toPx()) }
         val artwork = with(density) { Size(posterWidth.toPx(), posterHeight.toPx()) }
-        var zoom by remember(image, viewport, artwork) { mutableFloatStateOf(1f) }
-        var translation by remember(image, viewport, artwork) { mutableStateOf(Offset.Zero) }
+        var zoom by remember(imageUrl, viewport, artwork) { mutableFloatStateOf(1f) }
+        var translation by remember(imageUrl, viewport, artwork) { mutableStateOf(Offset.Zero) }
+        Box(
+            Modifier.fillMaxSize().hazeEffect(state = hazeState) {
+                blurRadius = 36.dp
+                inputScale = HazeInputScale.Auto
+                noiseFactor = 0f
+                blurredEdgeTreatment = BlurredEdgeTreatment.Rectangle
+                clipToAreasBounds = false
+                expandLayerBounds = true
+            },
+        )
         Box(
             modifier = Modifier.fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.14f))
                 .pointerInput(image, viewport, artwork) {
                     detectTransformGestures(panZoomLock = true) { centroid, pan, change, _ ->
                         val newZoom = (zoom * change).coerceIn(1f, 4f)
@@ -87,7 +98,7 @@ internal fun CinemanaPosterPreview(
             contentAlignment = Alignment.Center,
         ) {
             AsyncImage(
-                model = image,
+                model = rememberCinemanaArtworkRequest(imageUrl),
                 contentDescription = title,
                 modifier = Modifier.width(posterWidth).height(posterHeight).graphicsLayer {
                     scaleX = zoom
@@ -96,6 +107,7 @@ internal fun CinemanaPosterPreview(
                     translationY = translation.y
                 },
                 contentScale = ContentScale.Fit,
+                onError = { if (fallbackImage != null && fallbackImage != image) useFallback = true },
                 onSuccess = { result ->
                     val intrinsic = result.painter.intrinsicSize
                     if (intrinsic.isSpecified && intrinsic.width > 0f && intrinsic.height > 0f) {
