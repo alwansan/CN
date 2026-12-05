@@ -38,7 +38,7 @@ internal suspend fun cinemanaDownloadStreams(meta: MetaDetails, episode: MetaVid
         withTimeoutOrNull(35_000L) {
             val route = buildAddonResourceUrl(CINEMANA_MANIFEST, "stream", meta.type, id)
             StreamParser.parse(fetchBuiltinCinemana(route), "Cinemana", CINEMANA_STREAM_ADDON_ID)
-                .filter { it.cinemanaVariantKey != null && it.playableDirectUrl != null && it.behaviorHints.clearKeys == null }
+                .filter { it.cinemanaVariantKey != null && it.playableDirectUrl != null && !it.behaviorHints.hasClearKeys }
                 .groupBy { it.cinemanaVariantKey }
                 .values.mapNotNull { variants -> variants.distinctBy { it.playableDirectUrl }.singleOrNull() }
                 .sortedByDescending { it.cinemanaHeight ?: 0 }

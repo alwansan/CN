@@ -3,6 +3,7 @@ package com.nuvio.app.features.streams
 import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -66,6 +67,7 @@ object StreamParser {
                     videoSize = hintsObj?.long("videoSize"),
                     filename = hintsObj?.string("filename"),
                     proxyHeaders = proxyHeaders,
+                    hasClearKeys = hintsObj?.get("clearKeys")?.let { it != JsonNull } == true,
                 ),
             )
         }

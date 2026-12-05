@@ -217,6 +217,7 @@ data class StreamBehaviorHints(
     val videoSize: Long? = null,
     val filename: String? = null,
     val proxyHeaders: StreamProxyHeaders? = null,
+    val hasClearKeys: Boolean = false,
 )
 
 data class StreamProxyHeaders(

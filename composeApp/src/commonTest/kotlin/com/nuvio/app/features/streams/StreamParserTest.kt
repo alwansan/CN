@@ -26,6 +26,7 @@ class StreamParserTest {
         """.trimIndent()
         val item = StreamParser.parse(json, "Cinemana", CINEMANA_STREAM_ADDON_ID).single()
         val track = item.externalSubtitles.single()
+        assertFalse(item.behaviorHints.hasClearKeys)
         assertEquals("alwan.cinemana:subtitle:123", track.providerTrackId)
         assertEquals("ara", track.containerLanguage)
         assertEquals("srt", track.subtitleFormat)
@@ -33,6 +34,19 @@ class StreamParserTest {
         assertEquals(item.cinemanaVariantKey, StreamParser.parse(
             json.replace("signature=changed", "signature=refreshed"), "Cinemana", CINEMANA_STREAM_ADDON_ID,
         ).single().cinemanaVariantKey)
+    }
+
+    @Test
+    fun `Cinemana retains the presence of ClearKey hints for download filtering`() {
+        val payload = """
+            {"streams":[{
+              "url":"https://cdn.example/video.mp4",
+              "behaviorHints":{"clearKeys":{"kid":"key"}}
+            }]}
+        """.trimIndent()
+
+        val stream = StreamParser.parse(payload, "Cinemana", CINEMANA_STREAM_ADDON_ID).single()
+        assertTrue(stream.behaviorHints.hasClearKeys)
     }
 
     @Test
