@@ -42,4 +42,4 @@
 
 ## دفعة تفاصيل سينمانا
 
-[سجل الدفعة](../memory/sessions/2026-12-05_cinemana_details.md) يشرح افتراضيات الرئيسية وخياري ترتيب الأقسام والتخطيط وتكبير الملصق، ومصدر الأعمال المشابهة من سينمانا. [فحوص Android](https://github.com/alwansan/CN/actions/runs/47474669016) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47474668945).
+[سجل الدفعة](../memory/sessions/2026-12-05_cinemana_details.md) يشرح افتراضيات الرئيسية وخياري ترتيب الأقسام والتخطيط وتكبير الملصق، ومصدر الأعمال المشابهة من سينمانا. [فحوص Android](https://github.com/alwansan/CN/actions/runs/47474949839) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47474949946).

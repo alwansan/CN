@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "فحص إعدادات الرئيسية وتخطيط صفحة التفاصيل والأعمال المشابهة على 552136c. بناء وفحوص Android في GitHub قيد التشغيل.",
+  "next_step": "أُصلح توافق أصغر خط للعنوان مع Compose في fc77577 وأعيدت فحوص Android والبناء.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -575,15 +575,16 @@
     "phone_install_status": "apk_saved_not_observed_installed"
   },
   "cinemana_details": {
-    "source_sha": "552136c27d6f593566a9a0edb60bdb4aab2580af",
-    "android_host_run": 47474669016,
-    "android_build_run": 47474668945,
+    "source_sha": "fc77577b93d11f48023b4875d3a5514fb24969f4",
+    "android_host_run": 47474949839,
+    "android_build_run": 47474949946,
     "android_host_status": "pending",
     "android_build_status": "pending",
     "provider_tests": 49,
     "recommendation_samples": [
       "5785",
       "101909"
-    ]
+    ],
+    "first_android_host_failure": 47474669016
   }
 }
