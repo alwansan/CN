@@ -37,14 +37,13 @@ internal actual object DownloadsLiveStatusPlatform {
     private const val MAX_LINES = 5
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val refreshes = Channel<Unit>(Channel.CONFLATED)
-    private val finished = ConcurrentHashMap<String, DownloadItem>()
+    private val finished = ConcurrentHashMap<String, CompletedNotice>()
     private val samples = mutableMapOf<String, Sample>()
     private val permissionRequest = Mutex()
     private var requestedByDownload = false
     private var activeRender: List<Any>? = null
     private var completedRender: List<String> = emptyList()
     @Volatile private var appContext: Context? = null
-    @Volatile private var repositoryItems: List<DownloadItem> = emptyList()
 
     @Synchronized
     fun initialize(context: Context) {
@@ -75,7 +74,6 @@ internal actual object DownloadsLiveStatusPlatform {
     }
 
     actual fun onItemsChanged(items: List<DownloadItem>) {
-        repositoryItems = items
         refreshes.trySend(Unit)
     }
 
@@ -83,7 +81,7 @@ internal actual object DownloadsLiveStatusPlatform {
         if (item.isCinemanaTransfer && item.status == DownloadStatus.Completed &&
             !item.localFileUri.isNullOrBlank() && canPostNotifications()
         ) {
-            finished[item.id] = item
+            finished[item.id] = CompletedNotice(item.id, title(item), item.updatedAtEpochMs)
         }
         refreshes.trySend(Unit)
     }
@@ -127,9 +125,8 @@ internal actual object DownloadsLiveStatusPlatform {
             activeRender = null
             return
         }
-        val managed = DownloadsPlatformDownloader.managedTransfers().map { it.item }
-        val active = (managed + repositoryItems).distinctBy { it.id }
-            .filter { it.isCinemanaTransfer && it.status == DownloadStatus.Downloading }
+        val active = DownloadsPlatformDownloader.managedTransfers().asSequence().map { it.item }
+            .filter { it.isCinemanaTransfer && it.status == DownloadStatus.Downloading }.toList()
         val now = SystemClock.elapsedRealtime()
         samples.keys.retainAll(active.mapTo(hashSetOf()) { it.id })
         val ordered = active.sortedWith(
@@ -175,14 +172,12 @@ internal actual object DownloadsLiveStatusPlatform {
             }
         }
 
-        val recent = finished.values.sortedByDescending(DownloadItem::updatedAtEpochMs)
-        recent.drop(40).forEach { finished.remove(it.id, it) }
-        val kept = recent.take(40)
-        val ids = kept.map(DownloadItem::id)
+        val recent = finished.values.sortedByDescending(CompletedNotice::timestamp)
+        val ids = recent.map(CompletedNotice::id)
         if (ids != completedRender) {
             if (ids.isEmpty()) manager.cancel(COMPLETED)
             else {
-                val rows = kept.take(MAX_LINES).map(::title)
+                val rows = recent.take(MAX_LINES).map(CompletedNotice::title)
                 manager.notify(COMPLETED,
                     base(context, context.getString(R.string.cn_notice_finished, ids.size), rows.first())
                         .setStyle(inbox(context, rows, ids.size))
@@ -255,4 +250,5 @@ internal actual object DownloadsLiveStatusPlatform {
     private fun rate(context: Context, bytes: Long) = context.getString(R.string.cn_notice_rate, size(context, bytes))
     private fun percent(bytes: Long, total: Long) = if (total <= 0) 0 else (bytes.toDouble() * 100 / total).toInt().coerceIn(0, 100)
     private data class Sample(val bytes: Long, val at: Long, val rate: Long)
+    private data class CompletedNotice(val id: String, val title: String, val timestamp: Long)
 }

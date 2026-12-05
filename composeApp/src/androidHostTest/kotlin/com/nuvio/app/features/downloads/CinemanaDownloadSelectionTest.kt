@@ -8,6 +8,7 @@ import com.nuvio.app.features.cinemana.cinemanaEpisodeRange
 import com.nuvio.app.features.cinemana.cinemanaQualityHeights
 import com.nuvio.app.features.cinemana.cinemanaSingleDownloadChoices
 import com.nuvio.app.features.cinemana.pickCinemanaBatchStream
+import com.nuvio.app.features.cinemana.parseCinemanaDownloadStreams
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.components.filterEpisodesByNumber
@@ -18,6 +19,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class CinemanaDownloadSelectionTest {
+    @Test
+    fun duplicateProviderVariantWithTwoMirrorsStillOffersOneQuality() {
+        val streams = parseCinemanaDownloadStreams(
+            """{"streams":[
+                {"url":"https://a.example/e.mp4","cinemana":{"id":1,"resolution":"720p","height":720}},
+                {"url":"https://b.example/e.mp4","cinemana":{"id":1,"resolution":"720p","height":720}}
+            ]}""",
+        )
+        assertEquals(listOf(720), streams.map { it.cinemanaHeight })
+        assertEquals("https://a.example/e.mp4", streams.single().playableDirectUrl)
+    }
+
     @Test
     fun brokenLinksPreferFreshSignatureThenSameQualityAndKeepQueueIdentity() {
         val streams = StreamParser.parse(

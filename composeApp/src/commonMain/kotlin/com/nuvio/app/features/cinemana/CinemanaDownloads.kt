@@ -45,8 +45,7 @@ internal suspend fun cinemanaDownloadStreams(
 internal fun parseCinemanaDownloadStreams(payload: String): List<StreamItem> =
     StreamParser.parse(payload, "Cinemana", CINEMANA_STREAM_ADDON_ID)
         .filter { it.cinemanaVariantKey != null && it.playableDirectUrl != null && !it.behaviorHints.hasClearKeys }
-        .groupBy { it.cinemanaVariantKey }
-        .values.mapNotNull { variants -> variants.distinctBy { it.playableDirectUrl }.singleOrNull() }
+        .distinctBy { it.cinemanaVariantKey }
         .sortedByDescending { it.cinemanaHeight ?: 0 }
 
 /** Best prefers the highest known resolution; a chosen resolution caps fallback quality. */
