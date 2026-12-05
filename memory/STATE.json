@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجح 74 اختبار Android لدفعة تفاصيل سينمانا؛ يجري التحقق من حزمة ARM64 لـ fc77577.",
+  "next_step": "نجح 74 اختبار Android؛ أعيد بناء حزمة التفاصيل بعد إيقاف مشغّل GitHub أثناء Gradle. ينتظر البناء الكامل، وتجري حزمة تجريبية مستقلة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -577,9 +577,9 @@
   "cinemana_details": {
     "source_sha": "fc77577b93d11f48023b4875d3a5514fb24969f4",
     "android_host_run": 47474949839,
-    "android_build_run": 47474949946,
+    "android_build_run": 47477393941,
     "android_host_status": "success",
-    "android_build_status": "pending",
+    "android_build_status": "retry_runner_shutdown",
     "provider_tests": 49,
     "recommendation_samples": [
       "5785",
@@ -588,6 +588,9 @@
     "first_android_host_failure": 47474669016,
     "android_host_job": 145532086352,
     "android_host_artifact_id": 15913233083,
-    "android_host_test_count": 74
+    "android_host_test_count": 74,
+    "interrupted_build_run": 47474949946,
+    "android_trial_build_run": 47477419311,
+    "android_build_source_sha": "6279e3f2ab83523bf0c11c4ca861a8b95cfa91fe"
   }
 }
