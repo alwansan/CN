@@ -33,6 +33,7 @@
     <string name="cn_download_start_count">Download selected (%1$d)</string>
     <string name="cn_download_background_count">Queue in background (%1$d)</string>
     <string name="cn_download_batch_save_failed">Could not save the download batch. Please try again.</string>
+    <string name="cn_download_batch_waiting">Checked %1$d of %2$d. Waiting to retry the remaining links.</string>
     <string name="cn_download_network_auto">Smart network management</string>
     <string name="cn_download_network_auto_description">Adjusts link checks and video transfers while browsing or streaming. Downloads can use the full available speed when other work finishes.</string>
     <string name="cn_download_network_video_rate">Combined video download speed</string>

@@ -6,6 +6,7 @@ const MIB: f64 = 1024.0 * 1024.0;
 const SAMPLE: Duration = Duration::from_millis(700);
 const INTERACTIVE: Duration = Duration::from_secs(4);
 const PROBE_INTERVAL: Duration = Duration::from_secs(18);
+const FOREGROUND_PROBE_INTERVAL: Duration = Duration::from_secs(6);
 
 struct State {
     automatic: bool,
@@ -74,8 +75,15 @@ impl State {
         } else {
             0.0
         };
-        let reserve = (estimate * (1.0 - share)).max(observed * 1.20);
-        (estimate - reserve).max((estimate * 0.10).min(16.0 * 1024.0))
+        // Priority traffic can itself demonstrate more capacity than a previous idle sample.
+        let estimate = estimate.max(observed);
+        let reserve = (estimate * (1.0 - share)).max(observed * 1.10);
+        let video = (estimate - reserve).max(estimate * 0.16);
+        if interactive && self.probe_until > now {
+            (video + estimate * 0.16).min(estimate * share)
+        } else {
+            video
+        }
     }
 
     fn observe_priority(&mut self, now: Instant, bytes: u64) {
@@ -97,10 +105,17 @@ impl State {
         let elapsed = now.duration_since(self.sample_start);
         if elapsed >= SAMPLE {
             if elapsed < Duration::from_secs(5) && self.sample_bytes > 0 && self.automatic {
-                let measured = self.sample_bytes as f64 / elapsed.as_secs_f64();
+                let delivered_video = self.sample_bytes as f64 / elapsed.as_secs_f64();
+                let priority = if now.duration_since(self.priority_started) < SAMPLE * 2 {
+                    self.priority_rate
+                } else {
+                    0.0
+                };
+                let measured = delivered_video + priority;
                 // A capped sample cannot prove that the connection got faster. It can show a drop.
                 if !self.sample_limited
-                    || (self.measured_video > 0.0 && rate > 0.0 && measured < rate * 0.65)
+                    || measured > self.measured_video
+                    || (rate > 0.0 && delivered_video < rate * 0.65)
                 {
                     self.measured_video = if self.measured_video == 0.0 {
                         measured
@@ -131,6 +146,9 @@ pub fn set_network_policy(automatic: bool, manual_video: u64) {
 pub fn foreground_activity(bytes: u64) {
     let now = Instant::now();
     let mut state = STATE.lock().unwrap_or_else(|error| error.into_inner());
+    if state.foreground_until <= now {
+        state.next_probe = state.next_probe.min(now + FOREGROUND_PROBE_INTERVAL);
+    }
     state.foreground_until = now + INTERACTIVE;
     state.observe_priority(now, bytes);
 }
@@ -222,13 +240,23 @@ pub(crate) async fn pace_video(bytes: usize, cancel: &CancellationToken) -> bool
         let (wait, rate) = {
             let now = Instant::now();
             let mut state = STATE.lock().unwrap_or_else(|error| error.into_inner());
-            if state.active_metadata > 0 && now >= state.next_probe && now >= state.foreground_until
+            let foreground = now < state.foreground_until;
+            if state.automatic
+                && (state.active_metadata > 0 || foreground)
+                && now >= state.next_probe
             {
-                state.next_probe = now + PROBE_INTERVAL;
-                state.probe_until = now + SAMPLE * 2;
-                state.sample_start = now;
-                state.sample_bytes = 0;
-                state.sample_limited = false;
+                state.next_probe = now
+                    + if foreground {
+                        FOREGROUND_PROBE_INTERVAL
+                    } else {
+                        PROBE_INTERVAL
+                    };
+                state.probe_until = now + if foreground { SAMPLE } else { SAMPLE * 2 };
+                if !foreground {
+                    state.sample_start = now;
+                    state.sample_bytes = 0;
+                    state.sample_limited = false;
+                }
             }
             let rate = state.video_rate(now);
             if rate == 0.0 {
@@ -268,7 +296,9 @@ mod tests {
         state.foreground_until = now + INTERACTIVE;
         assert!((state.video_rate(now) - 6.2 * MIB).abs() < 1.0);
         state.priority_rate = 5.0 * MIB;
-        assert!((state.video_rate(now) - 4.0 * MIB).abs() < 1.0);
+        assert!((state.video_rate(now) - 4.5 * MIB).abs() < 1.0);
+        state.priority_rate = 12.0 * MIB;
+        assert!(state.video_rate(now) > 1.5 * MIB);
         state.active_metadata = 0;
         assert_eq!(state.video_rate(now + INTERACTIVE), 0.0);
         state.automatic = false;

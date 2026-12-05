@@ -81,6 +81,7 @@ private data class SavedBatch(
     val background: String?,
     val logo: String?,
     val requests: List<EpisodeRequest>,
+    val waitingToRetry: Boolean = false,
 ) {
     val meta get() = MetaDetails(metaId, type, title, poster = poster, background = background, logo = logo)
     val progress get() = CinemanaBatchProgress(
@@ -91,6 +92,7 @@ private data class SavedBatch(
         queued = requests.count { it.outcome == Outcome.Queued },
         existing = requests.count { it.outcome == Outcome.Existing },
         failed = requests.filter { it.outcome == Outcome.Unavailable }.map { it.choice },
+        waitingToRetry = waitingToRetry,
     )
 }
 
@@ -159,10 +161,12 @@ internal actual object CinemanaBatchDownloads {
         if (!saved.progress.isRunning) return true
         val meta = saved.meta
         val requests = saved.requests.associateByTo(linkedMapOf()) { it.id }
+        var waitingToRetry = false
+        if (saved.waitingToRetry && active(profile)) state.value = saved.progress.copy(waitingToRetry = false)
         var dirty = 0
-        suspend fun checkpoint() {
-            if (dirty == 0) return
-            files.withLock { save(app, saved.copy(requests = requests.values.toList())) }
+        suspend fun checkpoint(force: Boolean = false) {
+            if (dirty == 0 && !force) return
+            files.withLock { save(app, saved.copy(requests = requests.values.toList(), waitingToRetry = waitingToRetry)) }
             dirty = 0
         }
         fun record(request: EpisodeRequest, outcome: Outcome) {
@@ -202,9 +206,10 @@ internal actual object CinemanaBatchDownloads {
                 if (rateLimited) break
             }
         } finally {
-            withContext(NonCancellable) { checkpoint() }
+            waitingToRetry = requests.values.any { it.outcome == Outcome.Pending }
+            withContext(NonCancellable) { checkpoint(force = waitingToRetry) }
         }
-        return requests.values.none { it.outcome == Outcome.Pending }
+        return !waitingToRetry
     }
 
     private fun active(profile: Int): Boolean = ProfileRepository.state.value.activeProfile?.profileIndex == profile

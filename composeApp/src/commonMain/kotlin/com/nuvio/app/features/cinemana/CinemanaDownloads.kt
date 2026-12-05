@@ -129,6 +129,7 @@ internal data class CinemanaBatchProgress(
     val queued: Int = 0,
     val existing: Int = 0,
     val failed: List<CinemanaBatchChoice> = emptyList(),
+    val waitingToRetry: Boolean = false,
 ) {
     val checked: Int get() = queued + existing + failed.size
     val isRunning: Boolean get() = checked < total

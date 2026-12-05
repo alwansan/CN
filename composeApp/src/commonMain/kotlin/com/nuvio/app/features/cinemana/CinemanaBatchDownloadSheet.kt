@@ -299,7 +299,9 @@ internal fun CinemanaBatchDownloadSheet(
                 }
 
                 if (current != null) {
-                    val summary = if (current.isRunning) {
+                    val summary = if (current.waitingToRetry) {
+                        stringResource(Res.string.cn_download_batch_waiting, current.checked, current.total)
+                    } else if (current.isRunning) {
                         stringResource(Res.string.cn_download_preparing, current.checked, current.total)
                     } else {
                         stringResource(Res.string.cn_download_batch_result, current.queued, current.existing, current.failed.size)

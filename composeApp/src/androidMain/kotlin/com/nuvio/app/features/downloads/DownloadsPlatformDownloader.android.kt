@@ -30,7 +30,6 @@ internal actual object DownloadsPlatformDownloader {
     private val observerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     fun initialize(context: Context) {
-        CinemanaDownloadLimits.initialize(context.applicationContext)
         scheduler(context).recoverInterruptedCinemana()
     }
 
@@ -84,7 +83,10 @@ internal actual object DownloadsPlatformDownloader {
     @Synchronized
     internal fun scheduler(context: Context): AndroidDownloadScheduler {
         appContext = context.applicationContext
-        return downloadScheduler ?: AndroidDownloadScheduler(context.applicationContext).also { downloadScheduler = it }
+        return downloadScheduler ?: AndroidDownloadScheduler(context.applicationContext).also {
+            CinemanaDownloadLimits.initialize(context.applicationContext)
+            downloadScheduler = it
+        }
     }
 
     internal fun managedTransfers(): List<AndroidDownloadTransfer> =

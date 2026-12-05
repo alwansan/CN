@@ -48,6 +48,7 @@
     <string name="cn_storage_later">المتابعة دون منح الإذن</string>
     <string name="cn_download_background_count">إرسال إلى الطابور بالخلفية (%1$d)</string>
     <string name="cn_download_batch_save_failed">تعذّر حفظ دفعة التنزيل. حاول مرة أخرى.</string>
+    <string name="cn_download_batch_waiting">فُحصت %1$d من %2$d. بانتظار إعادة محاولة الروابط المتبقية.</string>
     <string name="cn_download_network_auto">إدارة الإنترنت الذكية</string>
     <string name="cn_download_network_auto_description">يوازن فحص الروابط وتنزيل الفيديو مع التصفح والتشغيل. عند انتهاء بقية العمليات، يمكن للتنزيل استخدام كامل السرعة المتاحة.</string>
     <string name="cn_download_network_video_rate">السرعة الإجمالية لتنزيل الفيديو</string>

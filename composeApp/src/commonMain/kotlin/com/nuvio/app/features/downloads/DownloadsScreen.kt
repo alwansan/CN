@@ -120,8 +120,11 @@ fun DownloadsScreen(
                     ) {
                         Text(batch.title, style = MaterialTheme.typography.titleSmall)
                         Text(
-                            if (batch.isRunning) stringResource(Res.string.cn_download_preparing, batch.checked, batch.total)
-                            else stringResource(Res.string.cn_download_batch_result, batch.queued, batch.existing, batch.failed.size),
+                            when {
+                                batch.waitingToRetry -> stringResource(Res.string.cn_download_batch_waiting, batch.checked, batch.total)
+                                batch.isRunning -> stringResource(Res.string.cn_download_preparing, batch.checked, batch.total)
+                                else -> stringResource(Res.string.cn_download_batch_result, batch.queued, batch.existing, batch.failed.size)
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         if (batch.isRunning) {
