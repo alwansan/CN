@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_details_arm64_runtime_verified",
+  "phase": "cinemana_details_polish_verification",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-05_cinemana_details.md",
+  "latest_session": "memory/sessions/2026-12-05_cinemana_details_polish.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجحت فحوص التشغيل والاستئناف وMKV واستعادة البيانات على Android 15 ARM64 بنفس APK التفاصيل، ونجح 74 اختبارًا. لم تُجرّب واجهة الهاتف بهذه الحزمة لاختلاف التوقيع.",
+  "next_step": "نُفذت ملاحظات فيديوهات المالك عن الثيم والمقترحات والملصق والمواسم. فحص Android والبناء على GitHub قيد التشغيل.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -602,5 +602,11 @@
     "android_runtime_run": 47478462583,
     "android_runtime_status": "success",
     "android_runtime_job": 145543472014
+  },
+  "cinemana_details_polish": {
+    "source_sha": "b05096d1cdf4016368b15cda831f624f8f2993f1",
+    "android_host_run": 47482081007,
+    "android_build_run": 47482081143,
+    "previous_phone_source_sha": "6279e3f2ab83523bf0c11c4ca861a8b95cfa91fe"
   }
 }
