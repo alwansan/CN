@@ -13,4 +13,5 @@ data class PersonDetail(
     val knownFor: String?,
     val movieCredits: List<MetaPreview>,
     val tvCredits: List<MetaPreview>,
+    val originalProfilePhoto: String? = null,
 )

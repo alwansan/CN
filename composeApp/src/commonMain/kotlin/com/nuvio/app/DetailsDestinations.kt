@@ -95,16 +95,17 @@ internal fun DetailsDestination(
         onShowCinemanaRecommendations = { items ->
             val subtitle = route.title.orEmpty()
             val launchId = CatalogLaunchStore.put(
-                CatalogLaunch(recommendationsTitle, subtitle, CatalogTarget.CinemanaRecommendations(route.id, items)),
+                CatalogLaunch(recommendationsTitle, subtitle, CatalogTarget.CinemanaSnapshot(route.id, items)),
             )
             navController.navigate(CatalogRoute(launchId = launchId, title = recommendationsTitle, subtitle = subtitle))
         },
         onCastClick = { person, avatarTransitionKey ->
             val tmdbId = person.tmdbId
-            if (tmdbId != null && tmdbId > 0) {
+            if (person.cinemanaId != null || (tmdbId != null && tmdbId > 0)) {
                 navController.navigate(
                     PersonDetailRoute(
-                        personId = tmdbId,
+                        personId = tmdbId ?: 0,
+                        cinemanaPersonId = person.cinemanaId,
                         personName = person.name,
                         personPhoto = person.photo,
                         castAvatarTransitionKey = avatarTransitionKey,
@@ -152,12 +153,21 @@ internal fun PersonDestination(
     FontScaleRegion(FontArea.DETAILS) {
         PersonDetailScreen(
         personId = route.personId,
+        cinemanaPersonId = route.cinemanaPersonId,
         personName = route.personName,
         initialProfilePhoto = route.personPhoto,
         avatarTransitionKey = route.castAvatarTransitionKey,
         preferCrew = route.preferCrew,
         onBack = onBack,
         onOpenMeta = rememberOpenMeta(navController),
+        onShowFilmography = route.cinemanaPersonId?.let { id ->
+            { title, items ->
+                val launchId = CatalogLaunchStore.put(
+                    CatalogLaunch(title, route.personName, CatalogTarget.CinemanaSnapshot(id, items, filmography = true)),
+                )
+                navController.navigate(CatalogRoute(launchId, title = title, subtitle = route.personName))
+            }
+        },
         sharedTransitionScope = sharedTransitionScope,
         animatedVisibilityScope = animatedVisibilityScope,
         modifier = Modifier.fillMaxSize(),

@@ -1,6 +1,7 @@
 package com.nuvio.app.features.details.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -96,7 +97,7 @@ internal fun CinemanaSimilarTitles(
                         onPosterClick = onOpen,
                     )
                 } else {
-                    SimilarPreviewGrid(
+                    DetailTitleGrid(
                         items = current.items.take(previewCount),
                         columns = cinemanaSimilarPreviewColumns(current.items.size, previewCount),
                         showRatings = showRatings,
@@ -118,7 +119,7 @@ internal fun CinemanaSimilarTitles(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SimilarPreviewGrid(
+internal fun DetailTitleGrid(
     items: List<MetaPreview>,
     columns: Int,
     showRatings: Boolean,
@@ -126,33 +127,37 @@ private fun SimilarPreviewGrid(
     fullyWatchedSeriesKeys: Set<String>,
     onOpen: ((MetaPreview) -> Unit)?,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        items.chunked(columns).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { item ->
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        NuvioPosterCard(
-                            title = item.name,
-                            imageUrl = item.poster,
-                            modifier = Modifier.fillMaxWidth(),
-                            detailLine = listOfNotNull(item.releaseInfo, item.genres.firstOrNull()).joinToString(" · "),
-                            isWatched = WatchingState.isPosterWatched(watchedKeys, item, fullyWatchedSeriesKeys),
-                            onClick = onOpen?.let { open -> { open(item) } },
-                        )
-                        if (showRatings) item.imdbRating?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0.0 }?.let { rating ->
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                ImdbRatingSourceLabel(MaterialTheme.typography.labelSmall, compact = columns >= 5)
-                                Text(
-                                    rating,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    maxLines = 1,
-                                )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cardWidth = (maxWidth - 8.dp * (columns - 1)) / columns
+        val imdbLogoWidth = (cardWidth * 0.20f).coerceIn(13.dp, 20.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            items.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { item ->
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            NuvioPosterCard(
+                                title = item.name,
+                                imageUrl = item.poster,
+                                modifier = Modifier.fillMaxWidth(),
+                                detailLine = listOfNotNull(item.releaseInfo, item.genres.firstOrNull()).joinToString(" · "),
+                                isWatched = WatchingState.isPosterWatched(watchedKeys, item, fullyWatchedSeriesKeys),
+                                onClick = onOpen?.let { open -> { open(item) } },
+                            )
+                            if (showRatings) item.imdbRating?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0.0 }?.let { rating ->
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    ImdbRatingSourceLabel(MaterialTheme.typography.labelSmall, logoWidth = imdbLogoWidth)
+                                    Text(
+                                        rating,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

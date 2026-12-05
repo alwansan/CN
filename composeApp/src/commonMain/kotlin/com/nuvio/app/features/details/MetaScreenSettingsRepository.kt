@@ -1,5 +1,6 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.features.cinemana.builtinCinemanaAvailable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,7 +47,7 @@ data class MetaScreenSettingsUiState(
     val cinematicBackground: Boolean = true,
     val heroTrailerPlayback: Boolean = false,
     val tabLayout: Boolean = false,
-    val episodeCardStyle: MetaEpisodeCardStyle = MetaEpisodeCardStyle.Horizontal,
+    val episodeCardStyle: MetaEpisodeCardStyle = defaultEpisodeCardStyle(),
     val episodeShowAllEnabled: Boolean = true,
     val blurUnwatchedEpisodes: Boolean = false,
     val posterTransitionEnabled: Boolean = false,
@@ -101,6 +102,9 @@ enum class MetaEpisodeCardStyle {
         }
     }
 }
+
+internal fun defaultEpisodeCardStyle(cinemanaAvailable: Boolean = builtinCinemanaAvailable): MetaEpisodeCardStyle =
+    if (cinemanaAvailable) MetaEpisodeCardStyle.List else MetaEpisodeCardStyle.Horizontal
 
 internal fun MetaScreenSectionItem.tabGroupForRendering(
     episodeCardStyle: MetaEpisodeCardStyle,
@@ -217,7 +221,7 @@ object MetaScreenSettingsRepository {
     private var backgroundMode: MetaScreenBackgroundMode = MetaScreenBackgroundMode.Cinematic
     private var heroTrailerPlayback: Boolean = false
     private var tabLayout: Boolean = false
-    private var episodeCardStyle: MetaEpisodeCardStyle = MetaEpisodeCardStyle.Horizontal
+    private var episodeCardStyle: MetaEpisodeCardStyle = defaultEpisodeCardStyle()
     private var episodeShowAllEnabled: Boolean = true
     private var blurUnwatchedEpisodes: Boolean = false
     private var showOverallRatings: Boolean = true
@@ -231,29 +235,29 @@ object MetaScreenSettingsRepository {
         hasLoaded = true
 
         val payload = MetaScreenSettingsStorage.loadPayload().orEmpty().trim()
-        if (payload.isNotEmpty()) {
-            val parsed = runCatching {
-                json.decodeFromString<StoredMetaScreenSettingsPayload>(payload)
-            }.getOrNull()
-            if (parsed != null) {
-                backgroundMode = MetaScreenBackgroundMode.parse(parsed.backgroundMode)
-                    ?: parsed.cinematicBackground?.let { MetaScreenBackgroundMode.fromLegacyCinematic(it) }
-                    ?: MetaScreenBackgroundMode.Cinematic
-                cinemana = parsed.cinemana.normalized()
-                heroTrailerPlayback = parsed.heroTrailerPlayback
-                tabLayout = parsed.tabLayout
-                episodeCardStyle = MetaEpisodeCardStyle.parse(parsed.episodeCardStyle)
-                    ?: MetaEpisodeCardStyle.Horizontal
-                episodeShowAllEnabled = parsed.episodeShowAllEnabled
-                blurUnwatchedEpisodes = parsed.blurUnwatchedEpisodes
-                posterTransitionEnabled = parsed.posterTransitionEnabled
-                showOverallRatings = parsed.showOverallRatings
-                episodeRatingsVisibility = EpisodeRatingsVisibility.parse(parsed.episodeRatingsVisibility)
-                preferences = parsed.items.mapNotNull { item ->
-                    val key = runCatching { MetaScreenSectionKey.valueOf(item.key) }.getOrNull() ?: return@mapNotNull null
-                    key to item
-                }.toMap().toMutableMap()
-            }
+        val parsed = payload.takeIf(String::isNotEmpty)?.let {
+            runCatching { json.decodeFromString<StoredMetaScreenSettingsPayload>(it) }.getOrNull()
+        }
+        if (parsed != null) {
+            backgroundMode = MetaScreenBackgroundMode.parse(parsed.backgroundMode)
+                ?: parsed.cinematicBackground?.let { MetaScreenBackgroundMode.fromLegacyCinematic(it) }
+                ?: MetaScreenBackgroundMode.Cinematic
+            cinemana = parsed.cinemana.normalized()
+            heroTrailerPlayback = parsed.heroTrailerPlayback
+            tabLayout = parsed.tabLayout
+            episodeCardStyle = MetaEpisodeCardStyle.parse(parsed.episodeCardStyle)
+                ?: defaultEpisodeCardStyle()
+            episodeShowAllEnabled = parsed.episodeShowAllEnabled
+            blurUnwatchedEpisodes = parsed.blurUnwatchedEpisodes
+            posterTransitionEnabled = parsed.posterTransitionEnabled
+            showOverallRatings = parsed.showOverallRatings
+            episodeRatingsVisibility = EpisodeRatingsVisibility.parse(parsed.episodeRatingsVisibility)
+            preferences = parsed.items.mapNotNull { item ->
+                val key = runCatching { MetaScreenSectionKey.valueOf(item.key) }.getOrNull() ?: return@mapNotNull null
+                key to item
+            }.toMap().toMutableMap()
+        } else {
+            restoreGeneralDefaults()
         }
 
         normalizePreferences()
@@ -268,7 +272,7 @@ object MetaScreenSettingsRepository {
         cinemana = CinemanaDetailsOptions()
         heroTrailerPlayback = false
         tabLayout = false
-        episodeCardStyle = MetaEpisodeCardStyle.Horizontal
+        episodeCardStyle = defaultEpisodeCardStyle()
         episodeShowAllEnabled = true
         blurUnwatchedEpisodes = false
         posterTransitionEnabled = false
@@ -372,7 +376,7 @@ object MetaScreenSettingsRepository {
         cinemana = CinemanaDetailsOptions()
         heroTrailerPlayback = false
         tabLayout = false
-        episodeCardStyle = MetaEpisodeCardStyle.Horizontal
+        episodeCardStyle = defaultEpisodeCardStyle()
         episodeShowAllEnabled = true
         blurUnwatchedEpisodes = false
         posterTransitionEnabled = false
@@ -425,19 +429,33 @@ object MetaScreenSettingsRepository {
 
     fun resetToDefaults() {
         ensureLoaded()
-        preferences.clear()
+        restoreGeneralDefaults()
+        normalizePreferences()
+        publish()
+        persist()
+    }
+
+    fun resetCinemanaLayout() {
+        ensureLoaded()
+        cinemana = CinemanaDetailsOptions()
+        resetToDefaults()
+    }
+
+    private fun restoreGeneralDefaults() {
+        preferences = if (builtinCinemanaAvailable) {
+            definitions.mapIndexed { index, definition ->
+                definition.key to StoredMetaScreenSectionPreference(definition.key.name, enabled = false, order = index)
+            }.toMap().toMutableMap()
+        } else mutableMapOf()
         backgroundMode = MetaScreenBackgroundMode.Cinematic
         heroTrailerPlayback = false
         tabLayout = false
-        episodeCardStyle = MetaEpisodeCardStyle.Horizontal
+        episodeCardStyle = defaultEpisodeCardStyle()
         episodeShowAllEnabled = true
         blurUnwatchedEpisodes = false
         posterTransitionEnabled = false
         showOverallRatings = true
         episodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL
-        normalizePreferences()
-        publish()
-        persist()
     }
 
     fun moveByIndex(fromIndex: Int, toIndex: Int) {

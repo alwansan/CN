@@ -74,7 +74,7 @@ fun DetailCastSection(
                     items = cast,
                     key = { index, person -> "${person.name}-${person.role.orEmpty()}-${person.photo.orEmpty()}-$index" },
                 ) { index, person ->
-                    val sharedTransitionKey = person.tmdbId
+                    val sharedTransitionKey = person.cinemanaId?.let { "cast-avatar:$it:$index" } ?: person.tmdbId
                         ?.takeIf { it > 0 }
                         ?.let { castAvatarSharedTransitionKey(it, occurrenceIndex = index) }
                     CastItem(
@@ -83,7 +83,7 @@ fun DetailCastSection(
                         sizing = sizing,
                         sharedTransitionScope = sharedTransitionScope,
                         animatedVisibilityScope = animatedVisibilityScope,
-                        onClick = if (onCastClick != null && person.tmdbId != null && person.tmdbId > 0) {
+                        onClick = if (onCastClick != null && sharedTransitionKey != null) {
                             { onCastClick(person, sharedTransitionKey) }
                         } else {
                             null

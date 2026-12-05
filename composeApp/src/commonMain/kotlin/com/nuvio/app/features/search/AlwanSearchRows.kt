@@ -314,19 +314,22 @@ private fun SearchFilterDropdown(
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun NuvioSearchEpisodeStyleCard(
+internal fun NuvioSearchEpisodeStyleCard(
     row: AlwanSearchResult,
     cornerRadiusDp: Int,
     posterWidthDp: Int,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    useSearchPosterSettings: Boolean = true,
 ) {
-    CustomPosterUrlRepository.ensureLoaded()
-    val pattern by CustomPosterUrlRepository.pattern.collectAsStateWithLifecycle()
-    val enabledScreens by CustomPosterUrlRepository.enabledScreens.collectAsStateWithLifecycle()
-    val actualPattern = if (CustomPosterScreen.SEARCH in enabledScreens) pattern else ""
-    val item = remember(row.preview, actualPattern) { row.preview.reapplyCustomPosterUrl(actualPattern) }
+    val item = if (useSearchPosterSettings) {
+        CustomPosterUrlRepository.ensureLoaded()
+        val pattern by CustomPosterUrlRepository.pattern.collectAsStateWithLifecycle()
+        val enabledScreens by CustomPosterUrlRepository.enabledScreens.collectAsStateWithLifecycle()
+        val actualPattern = if (CustomPosterScreen.SEARCH in enabledScreens) pattern else ""
+        remember(row.preview, actualPattern) { row.preview.reapplyCustomPosterUrl(actualPattern) }
+    } else row.preview
     val context = LocalPlatformContext.current
     val imageModel = remember(item.poster, item.rawPosterUrl, context) {
         if (!item.poster.isNullOrBlank() && !item.rawPosterUrl.isNullOrBlank() &&
@@ -398,9 +401,11 @@ private fun NuvioSearchEpisodeStyleCard(
                 Text("IMDb ${item.imdbRating}", style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.nuvio.colors.textPrimary)
             }
-            Text(row.provider, style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.nuvio.colors.textMuted,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (row.provider.isNotBlank()) {
+                Text(row.provider, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.nuvio.colors.textMuted,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

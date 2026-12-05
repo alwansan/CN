@@ -13,6 +13,43 @@ export function httpUrl(value) {
 }
 const compact = object => Object.fromEntries(Object.entries(object).filter(([,value]) => value !== undefined && value !== ''));
 const names = (row, key) => [...new Set(array(row[key]).map(item => text(item.name)).filter(Boolean))];
+function castMember(row) {
+  const name = text(row?.name);
+  if (!name) return undefined;
+  const native = text(row.nb);
+  return compact({
+    name,
+    cinemanaId: /^[1-9][0-9]*$/.test(native) ? encodeId(native) : undefined,
+    photo: httpUrl(row.staff_img_medium_thumb) || httpUrl(row.staff_img_thumb) || httpUrl(row.staff_img),
+    character: text(row.character),
+  });
+}
+
+export function personDetail(id, row, opts) {
+  const name = text(row?.title);
+  assert(name && Array.isArray(row.items), 'UPSTREAM_SHAPE', 'Invalid Cinemana staff profile', 502);
+  const credits = new Map();
+  for (const item of row.items) {
+    if (!item || typeof item !== 'object') continue;
+    const parent = text(item.rootSeries);
+    const useParent = mediaType(item) === 'series' && /^[1-9][0-9]*$/.test(parent) && parent !== text(item.nb);
+    const title = preview(useParent ? {...item, nb:parent, rootSeries:'0'} : item, opts);
+    if (!title) continue;
+    const key = `${title.type}:${title.id}`;
+    if (!credits.has(key) || !useParent) credits.set(key, title);
+  }
+  return {
+    person: compact({
+      id: encodeId(id),
+      name,
+      role: text(row.role),
+      photo: httpUrl(row.imgMediumThumbObjUrl) || httpUrl(row.imgThumbObjUrl) || httpUrl(row.imgObjUrl),
+      originalPhoto: httpUrl(row.imgObjUrl),
+    }),
+    metas: [...credits.values()],
+  };
+}
+
 export function isoDate(value) {
   const raw = text(value); if (!/^\d{4}-\d{2}-\d{2}(?:$|[ T])/.test(raw)) return undefined;
   let candidate = raw.replace(' ', 'T'); if (candidate.length === 10) candidate += 'T00:00:00Z';
@@ -38,6 +75,7 @@ export function meta(row, episodes, opts) {
   const result = preview(row,opts); assert(result,'UPSTREAM_SHAPE','Invalid Cinemana detail',502);
   result.originalArtwork = httpUrl(row.imgObjUrl);
   result.cast = names(row,'actorsInfo'); result.director = names(row,'directorsInfo'); result.writer = names(row,'writersInfo');
+  result.app_extras = { cast: array(row.actorsInfo).map(castMember).filter(Boolean) };
   result.website = httpUrl(row.imdbUrlRef);
   result.released = isoDate(row.publishDate);
   const trailer = text(row.trailer);

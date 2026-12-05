@@ -24,4 +24,8 @@
     <string name="cn_details_download">Download</string>
     <string name="cn_details_enlarge_poster">Enlarge poster</string>
     <string name="cn_details_related_retry">Could not load similar titles</string>
+    <string name="cn_person_enlarge_photo">Enlarge profile photo</string>
+    <string name="cn_layout_reset">Restore default Cinemana layout</string>
+    <string name="cn_layout_reset_description">Reset the details layout, poster sizes and depth, and turn vertical search back on.</string>
+    <string name="cn_layout_reset_done">Default Cinemana layout restored</string>
 </resources>

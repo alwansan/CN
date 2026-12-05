@@ -7,6 +7,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,11 +65,16 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.nuvio.app.core.i18n.localizedShortMonthName
 import com.nuvio.app.core.ui.SkeletonPosterRow
+import com.nuvio.app.core.ui.NuvioPrimaryButton
+import com.nuvio.app.core.ui.ArtworkBackdrop
 import com.nuvio.app.core.ui.landscapePosterHeightForWidth
 import com.nuvio.app.core.ui.landscapePosterWidth
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
+import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.core.ui.skeleton
 import com.nuvio.app.features.details.components.DetailPosterRailSection
+import com.nuvio.app.features.details.components.DetailTitleGrid
+import com.nuvio.app.features.details.components.CinemanaPosterPreview
 import com.nuvio.app.features.details.components.ExpandableDescription
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.tmdb.TmdbMetadataService
@@ -78,6 +85,9 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.navigation.LocalUseNativeNavigation
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.CancellationException
 
 private sealed interface PersonDetailUiState {
     data object Loading : PersonDetailUiState
@@ -98,27 +108,44 @@ fun PersonDetailScreen(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     modifier: Modifier = Modifier,
+    cinemanaPersonId: String? = null,
+    onShowFilmography: ((String, List<MetaPreview>) -> Unit)? = null,
 ) {
-    var uiState by remember(personId) { mutableStateOf<PersonDetailUiState>(PersonDetailUiState.Loading) }
+    var uiState by remember(personId, cinemanaPersonId) { mutableStateOf<PersonDetailUiState>(PersonDetailUiState.Loading) }
+    var retry by remember(personId, cinemanaPersonId) { mutableIntStateOf(0) }
+    var photoPreviewOpen by remember(personId, cinemanaPersonId) { mutableStateOf(false) }
+    val hazeState = rememberHazeState()
     val watchedUiState by remember {
         WatchedRepository.ensureLoaded()
         WatchedRepository.uiState
     }.collectAsStateWithLifecycle()
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
-    val resolvedAvatarTransitionKey = avatarTransitionKey ?: castAvatarSharedTransitionKey(personId)
+    val resolvedAvatarTransitionKey = avatarTransitionKey
+        ?: cinemanaPersonId?.let { "cast-avatar:$it" }
+        ?: castAvatarSharedTransitionKey(personId)
 
-    LaunchedEffect(personId) {
+    LaunchedEffect(personId, cinemanaPersonId, retry) {
         uiState = PersonDetailUiState.Loading
-        val detail = TmdbMetadataService.fetchPersonDetail(
-            personId = personId,
-            preferCrewCredits = preferCrew,
-        )
-        uiState = if (detail != null) {
-            val pattern = com.nuvio.app.core.poster.CustomPosterUrlRepository.let { repo ->
-                repo.ensureLoaded()
-                repo.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.DETAILS)
+        val detail = if (cinemanaPersonId != null) {
+            try {
+                fetchCinemanaPerson(cinemanaPersonId)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                null
             }
-            PersonDetailUiState.Success(detail.withCustomPosterUrls(pattern))
+        } else {
+            TmdbMetadataService.fetchPersonDetail(personId, preferCrewCredits = preferCrew)
+        }
+        uiState = if (detail != null) {
+            if (cinemanaPersonId != null) {
+                PersonDetailUiState.Success(detail)
+            } else {
+                val pattern = com.nuvio.app.core.poster.CustomPosterUrlRepository.let { repo ->
+                    repo.ensureLoaded()
+                    repo.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.DETAILS)
+                }
+                PersonDetailUiState.Success(detail.withCustomPosterUrls(pattern))
+            }
         } else {
             PersonDetailUiState.Error(getString(Res.string.person_load_failed, personName))
         }
@@ -129,48 +156,62 @@ fun PersonDetailScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        when (val state = uiState) {
-            is PersonDetailUiState.Loading -> PersonDetailSkeleton(
-                personId = personId,
-                personName = personName,
-                profilePhoto = initialProfilePhoto,
-                avatarTransitionKey = resolvedAvatarTransitionKey,
-                sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope,
-            )
-            is PersonDetailUiState.Error -> PersonDetailError(
-                message = state.message,
-                onRetry = {
-                    uiState = PersonDetailUiState.Loading
-                    // Retry will be triggered by the LaunchedEffect above if we reset
-                },
-            )
-            is PersonDetailUiState.Success -> PersonDetailContent(
-                person = state.personDetail,
-                watchedKeys = watchedUiState.watchedKeys,
-                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                onOpenMeta = onOpenMeta,
-                initialProfilePhoto = initialProfilePhoto,
-                avatarTransitionKey = resolvedAvatarTransitionKey,
-                sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope,
-            )
-            }
-
-        if (!LocalUseNativeNavigation.current) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(start = 4.dp, top = 4.dp)
-                    .align(Alignment.TopStart),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(Res.string.action_back),
-                    tint = MaterialTheme.colorScheme.onSurface,
+        val profile = (uiState as? PersonDetailUiState.Success)?.personDetail
+        val photo = profile?.originalProfilePhoto ?: profile?.profilePhoto ?: initialProfilePhoto
+        Box(Modifier.matchParentSize().then(if (photoPreviewOpen) Modifier.hazeSource(hazeState) else Modifier)) {
+            when (val state = uiState) {
+                is PersonDetailUiState.Loading -> PersonDetailSkeleton(
+                    personId = personId,
+                    personName = personName,
+                    profilePhoto = initialProfilePhoto,
+                    avatarTransitionKey = resolvedAvatarTransitionKey,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                )
+                is PersonDetailUiState.Error -> PersonDetailError(
+                    message = state.message,
+                    onRetry = { retry++ },
+                )
+                is PersonDetailUiState.Success -> PersonDetailContent(
+                    person = state.personDetail,
+                    watchedKeys = watchedUiState.watchedKeys,
+                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                    onOpenMeta = onOpenMeta,
+                    onShowFilmography = onShowFilmography,
+                    onProfilePhotoClick = if (cinemanaPersonId != null && photo != null) {
+                        { photoPreviewOpen = true }
+                    } else null,
+                    initialProfilePhoto = initialProfilePhoto,
+                    avatarTransitionKey = resolvedAvatarTransitionKey,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
                 )
             }
+
+            if (!LocalUseNativeNavigation.current) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(start = 4.dp, top = 4.dp)
+                        .align(Alignment.TopStart),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(Res.string.action_back),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+        if (photoPreviewOpen && photo != null) {
+            CinemanaPosterPreview(
+                image = photo,
+                fallbackImage = profile?.profilePhoto ?: initialProfilePhoto,
+                title = profile?.name ?: personName,
+                hazeState = hazeState,
+                onDismiss = { photoPreviewOpen = false },
+            )
         }
     }
 }
@@ -182,6 +223,8 @@ private fun PersonDetailContent(
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String> = emptySet(),
     onOpenMeta: (MetaPreview) -> Unit,
+    onShowFilmography: ((String, List<MetaPreview>) -> Unit)?,
+    onProfilePhotoClick: (() -> Unit)?,
     initialProfilePhoto: String? = null,
     avatarTransitionKey: String,
     sharedTransitionScope: SharedTransitionScope? = null,
@@ -200,6 +243,9 @@ private fun PersonDetailContent(
         posterCardStyle.heightDp.dp
     }
     val accentColor = MaterialTheme.colorScheme.primary
+    val profileBackdrop = rememberArtworkBackdrop(
+        person.profilePhoto.takeIf { onShowFilmography != null },
+    )
 
     val allCredits = remember(person.movieCredits, person.tvCredits) {
         (person.movieCredits + person.tvCredits)
@@ -273,6 +319,9 @@ private fun PersonDetailContent(
                 .fillMaxSize()
                 .background(accentGradient),
         )
+        if (profileBackdrop != null) {
+            ArtworkBackdrop(image = profileBackdrop, modifier = Modifier.fillMaxWidth().height(320.dp))
+        }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useWideLayout = maxWidth >= PERSON_DETAIL_WIDE_LAYOUT_MIN_WIDTH
@@ -289,6 +338,8 @@ private fun PersonDetailContent(
                         watchedKeys = watchedKeys,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                         onOpenMeta = onOpenMeta,
+                        onShowFilmography = onShowFilmography,
+                        onProfilePhotoClick = onProfilePhotoClick,
                         fallbackProfilePhoto = initialProfilePhoto,
                         avatarTransitionKey = avatarTransitionKey,
                         sharedTransitionScope = sharedTransitionScope,
@@ -309,9 +360,15 @@ private fun PersonDetailContent(
                             avatarTransitionKey = avatarTransitionKey,
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
+                            onProfilePhotoClick = onProfilePhotoClick,
                         )
 
-                        if (popularCredits.isNotEmpty()) {
+                        if (onShowFilmography != null) {
+                            CinemanaFilmography(
+                                person, watchedKeys, fullyWatchedSeriesKeys, onOpenMeta, onShowFilmography,
+                                Modifier.padding(horizontal = 20.dp),
+                            )
+                        } else if (popularCredits.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(24.dp))
                             DetailPosterRailSection(
                                 title = stringResource(Res.string.person_popular),
@@ -323,7 +380,7 @@ private fun PersonDetailContent(
                             )
                         }
 
-                        if (latestCredits.isNotEmpty()) {
+                        if (onShowFilmography == null && latestCredits.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(24.dp))
                             DetailPosterRailSection(
                                 title = stringResource(Res.string.person_latest),
@@ -335,7 +392,7 @@ private fun PersonDetailContent(
                             )
                         }
 
-                        if (upcomingCredits.isNotEmpty()) {
+                        if (onShowFilmography == null && upcomingCredits.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(24.dp))
                             DetailPosterRailSection(
                                 title = stringResource(Res.string.person_upcoming),
@@ -362,6 +419,41 @@ private const val HERO_COLLAPSE_SCROLL_RANGE = 220f
 private const val HAPTIC_TRIGGER_SCROLL_THRESHOLD_PX = 56
 
 @Composable
+private fun CinemanaFilmography(
+    person: PersonDetail,
+    watchedKeys: Set<String>,
+    fullyWatchedSeriesKeys: Set<String>,
+    onOpenMeta: (MetaPreview) -> Unit,
+    onShowAll: (String, List<MetaPreview>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        listOf(Res.string.media_movies to person.movieCredits, Res.string.media_series to person.tvCredits)
+            .filter { (_, items) -> items.isNotEmpty() }
+            .forEach { (label, items) ->
+                val title = stringResource(label)
+                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                DetailTitleGrid(
+                    items = items.take(6),
+                    columns = 3,
+                    showRatings = true,
+                    watchedKeys = watchedKeys,
+                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                    onOpen = onOpenMeta,
+                )
+                NuvioPrimaryButton(text = stringResource(Res.string.home_view_all), onClick = { onShowAll(title, items) })
+            }
+    }
+}
+
+@Composable
+private fun profilePhotoClick(onClick: (() -> Unit)?): Modifier =
+    if (onClick == null) Modifier else Modifier.clickable(
+        onClickLabel = stringResource(Res.string.cn_person_enlarge_photo),
+        onClick = onClick,
+    )
+
+@Composable
 @OptIn(ExperimentalSharedTransitionApi::class)
 private fun WidePersonDetailContent(
     person: PersonDetail,
@@ -371,6 +463,8 @@ private fun WidePersonDetailContent(
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String> = emptySet(),
     onOpenMeta: (MetaPreview) -> Unit,
+    onShowFilmography: ((String, List<MetaPreview>) -> Unit)?,
+    onProfilePhotoClick: (() -> Unit)?,
     fallbackProfilePhoto: String?,
     avatarTransitionKey: String,
     sharedTransitionScope: SharedTransitionScope?,
@@ -388,6 +482,7 @@ private fun WidePersonDetailContent(
             avatarTransitionKey = avatarTransitionKey,
             sharedTransitionScope = sharedTransitionScope,
             animatedVisibilityScope = animatedVisibilityScope,
+            onProfilePhotoClick = onProfilePhotoClick,
             modifier = Modifier
                 .width(PERSON_DETAIL_WIDE_SIDEBAR_WIDTH)
                 .fillMaxHeight(),
@@ -407,7 +502,9 @@ private fun WidePersonDetailContent(
                 .padding(start = 40.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(34.dp),
         ) {
-            if (popularCredits.isNotEmpty()) {
+            if (onShowFilmography != null) {
+                CinemanaFilmography(person, watchedKeys, fullyWatchedSeriesKeys, onOpenMeta, onShowFilmography)
+            } else if (popularCredits.isNotEmpty()) {
                 DetailPosterRailSection(
                     title = stringResource(Res.string.person_popular),
                     items = popularCredits,
@@ -418,7 +515,7 @@ private fun WidePersonDetailContent(
                 )
             }
 
-            if (latestCredits.isNotEmpty()) {
+            if (onShowFilmography == null && latestCredits.isNotEmpty()) {
                 DetailPosterRailSection(
                     title = stringResource(Res.string.person_latest),
                     items = latestCredits,
@@ -429,7 +526,7 @@ private fun WidePersonDetailContent(
                 )
             }
 
-            if (upcomingCredits.isNotEmpty()) {
+            if (onShowFilmography == null && upcomingCredits.isNotEmpty()) {
                 DetailPosterRailSection(
                     title = stringResource(Res.string.person_upcoming),
                     items = upcomingCredits,
@@ -451,6 +548,7 @@ private fun PersonIdentitySidebar(
     avatarTransitionKey: String,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?,
+    onProfilePhotoClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val accentColor = MaterialTheme.colorScheme.primary
@@ -506,6 +604,7 @@ private fun PersonIdentitySidebar(
                     .then(avatarSharedElementModifier)
                     .size(148.dp)
                     .clip(CircleShape)
+                    .then(profilePhotoClick(onProfilePhotoClick))
                     .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.40f), CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
@@ -616,6 +715,7 @@ private fun HeroSection(
     avatarTransitionKey: String,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    onProfilePhotoClick: (() -> Unit)? = null,
 ) {
     val avatarSize = lerp(140.dp, 72.dp, collapseProgress)
     val heroScale = 1f - (collapseProgress * 0.12f)
@@ -666,6 +766,7 @@ private fun HeroSection(
                 .then(avatarSharedElementModifier)
                 .size(avatarSize)
                 .clip(CircleShape)
+                .then(profilePhotoClick(onProfilePhotoClick))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {

@@ -41,9 +41,10 @@ sealed interface CatalogTarget {
         override val supportsPagination: Boolean = false,
     ) : CatalogTarget
 
-    data class CinemanaRecommendations(
+    data class CinemanaSnapshot(
         val sourceId: String,
         val items: List<MetaPreview>,
+        val filmography: Boolean = false,
     ) : CatalogTarget {
         override val contentType: String = "mixed"
         override val supportsPagination: Boolean = false

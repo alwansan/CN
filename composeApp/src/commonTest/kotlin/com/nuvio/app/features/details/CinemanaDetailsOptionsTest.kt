@@ -2,6 +2,9 @@ package com.nuvio.app.features.details
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import com.nuvio.app.core.ui.CardDepthStyleUiState
+import com.nuvio.app.core.ui.NuvioCardDepthSurface
+import com.nuvio.app.core.ui.PosterCardStyleUiState
 import com.nuvio.app.features.details.components.clampPosterPan
 import com.nuvio.app.features.details.components.posterPreviewBounds
 import com.nuvio.app.features.details.components.shouldThrowPoster
@@ -43,7 +46,8 @@ class CinemanaDetailsOptionsTest {
     fun layoutAndTitleScaleAreIndependentOfSectionPreset() {
         val settings = MetaScreenSettingsUiState(
             items = manual,
-            cinemana = CinemanaDetailsOptions(layoutEnabled = true, titleFontPercent = 130, contentFontPercent = 90),
+            episodeCardStyle = MetaEpisodeCardStyle.Horizontal,
+            cinemana = CinemanaDetailsOptions(sectionsEnabled = false, titleFontPercent = 130, contentFontPercent = 90),
         )
         val effective = settings.forDetails(isCinemana = true)
         assertEquals(manual, effective.items)
@@ -58,12 +62,22 @@ class CinemanaDetailsOptionsTest {
     }
 
     @Test
-    fun similarPreviewDefaultsToSixAndKeepsHorizontalModeIndependent() {
-        assertEquals(6, CinemanaDetailsOptions().similarPreviewCount)
+    fun phoneLayoutDefaultsToEightSuggestionsAndKeepsHorizontalModeIndependent() {
+        val defaults = CinemanaDetailsOptions()
+        assertEquals(8, defaults.similarPreviewCount)
+        assertEquals(75, defaults.titleFontPercent)
+        assertTrue(defaults.sectionsEnabled)
+        assertTrue(defaults.layoutEnabled)
+        assertTrue(defaults.posterPreviewEnabled)
+        assertFalse(defaults.showHeroMetadata)
+        assertFalse(MetaScreenSettingsUiState().forDetails(isCinemana = false).cinemana.layoutEnabled)
+        assertEquals(MetaEpisodeCardStyle.List, defaultEpisodeCardStyle(cinemanaAvailable = true))
+        assertEquals(listOf(112, 168, 8), PosterCardStyleUiState().let { listOf(it.widthDp, it.heightDp, it.cornerRadiusDp) })
+        assertTrue(NuvioCardDepthSurface.entries.all { CardDepthStyleUiState().isEnabledFor(it) })
         val settings = CinemanaDetailsOptions(similarPreviewCount = 8, similarHorizontal = true).normalized()
         assertEquals(8, settings.similarPreviewCount)
         assertTrue(settings.similarHorizontal)
-        assertEquals(6, settings.copy(similarPreviewCount = 99).normalized().similarPreviewCount)
+        assertEquals(8, settings.copy(similarPreviewCount = 99).normalized().similarPreviewCount)
     }
 
     @Test
@@ -87,7 +101,7 @@ class CinemanaDetailsOptionsTest {
             blurUnwatchedEpisodes = true,
         )
         val decoded = Json.decodeFromString<CinemanaDetailsOptions>(Json.encodeToString(options))
-        val settings = MetaScreenSettingsUiState(items = manual, cinemana = decoded)
+        val settings = MetaScreenSettingsUiState(items = manual, episodeCardStyle = MetaEpisodeCardStyle.Horizontal, cinemana = decoded)
         val cinemana = settings.forDetails(isCinemana = true)
         assertFalse(cinemana.items.first { it.key == MetaScreenSectionKey.TRAILERS }.enabled)
         assertTrue(cinemana.items.first { it.key == MetaScreenSectionKey.CAST }.enabled)
@@ -99,6 +113,29 @@ class CinemanaDetailsOptionsTest {
         assertEquals(MetaEpisodeCardStyle.Horizontal, other.episodeCardStyle)
         assertTrue(other.episodeShowAllEnabled)
         assertFalse(other.blurUnwatchedEpisodes)
+    }
+
+    @Test
+    fun cinemanaCastKeepsNativeIdentityAndFilmographySplitsByType() {
+        val detail = MetaDetailsParser.parse(
+            """
+            {"meta":{"id":"alwan.cinemana:1","type":"movie","name":"Film","cast":["Actor"],
+              "app_extras":{"cast":[{"name":"Actor","cinemanaId":"alwan.cinemana:22","photo":"https://example.test/thumb.jpg"}]}}}
+            """.trimIndent(),
+        )
+        val cast = detail.cast.single()
+        assertEquals("alwan.cinemana:22", cast.cinemanaId)
+        assertEquals("https://example.test/thumb.jpg", cast.photo)
+        assertNull(cast.tmdbId)
+        val payload = """
+            {"person":{"id":"alwan.cinemana:22","name":"Actor","originalPhoto":"https://example.test/photo.jpg"},
+              "metas":[{"id":"alwan.cinemana:1","type":"movie","name":"Film"},{"id":"alwan.cinemana:2","type":"series","name":"Show"}]}
+        """.trimIndent()
+        val person = requireNotNull(parseCinemanaPerson(payload, expectedId = requireNotNull(cast.cinemanaId)))
+        assertEquals("https://example.test/photo.jpg", person.originalProfilePhoto)
+        assertEquals("Film", person.movieCredits.single().name)
+        assertEquals("Show", person.tvCredits.single().name)
+        assertNull(parseCinemanaPerson(payload, "alwan.cinemana:33"))
     }
 
     @Test

@@ -83,6 +83,43 @@ function httpUrl(value) {
 }
 const compact = object => Object.fromEntries(Object.entries(object).filter(([,value]) => value !== undefined && value !== ''));
 const names = (row, key) => [...new Set(array(row[key]).map(item => text(item.name)).filter(Boolean))];
+function castMember(row) {
+  const name = text(row?.name);
+  if (!name) return undefined;
+  const native = text(row.nb);
+  return compact({
+    name,
+    cinemanaId: /^[1-9][0-9]*$/.test(native) ? encodeId(native) : undefined,
+    photo: httpUrl(row.staff_img_medium_thumb) || httpUrl(row.staff_img_thumb) || httpUrl(row.staff_img),
+    character: text(row.character),
+  });
+}
+
+function personDetail(id, row, opts) {
+  const name = text(row?.title);
+  assert(name && Array.isArray(row.items), 'UPSTREAM_SHAPE', 'Invalid Cinemana staff profile', 502);
+  const credits = new Map();
+  for (const item of row.items) {
+    if (!item || typeof item !== 'object') continue;
+    const parent = text(item.rootSeries);
+    const useParent = mediaType(item) === 'series' && /^[1-9][0-9]*$/.test(parent) && parent !== text(item.nb);
+    const title = preview(useParent ? {...item, nb:parent, rootSeries:'0'} : item, opts);
+    if (!title) continue;
+    const key = `${title.type}:${title.id}`;
+    if (!credits.has(key) || !useParent) credits.set(key, title);
+  }
+  return {
+    person: compact({
+      id: encodeId(id),
+      name,
+      role: text(row.role),
+      photo: httpUrl(row.imgMediumThumbObjUrl) || httpUrl(row.imgThumbObjUrl) || httpUrl(row.imgObjUrl),
+      originalPhoto: httpUrl(row.imgObjUrl),
+    }),
+    metas: [...credits.values()],
+  };
+}
+
 function isoDate(value) {
   const raw = text(value); if (!/^\d{4}-\d{2}-\d{2}(?:$|[ T])/.test(raw)) return undefined;
   let candidate = raw.replace(' ', 'T'); if (candidate.length === 10) candidate += 'T00:00:00Z';
@@ -108,6 +145,7 @@ function meta(row, episodes, opts) {
   const result = preview(row,opts); assert(result,'UPSTREAM_SHAPE','Invalid Cinemana detail',502);
   result.originalArtwork = httpUrl(row.imgObjUrl);
   result.cast = names(row,'actorsInfo'); result.director = names(row,'directorsInfo'); result.writer = names(row,'writersInfo');
+  result.app_extras = { cast: array(row.actorsInfo).map(castMember).filter(Boolean) };
   result.website = httpUrl(row.imdbUrlRef);
   result.released = isoDate(row.publishDate);
   const trailer = text(row.trailer);
@@ -224,7 +262,7 @@ function streams(id, rows, detail, opts, config) {
   return result; // Preference changes order, never hides any quality.
 }
 
-Object.assign(exports,{PREFIX,encodeId,decodeId,text,array,localized,mediaType,httpUrl,isoDate,preview,meta,subtitles,streams});
+Object.assign(exports,{PREFIX,encodeId,decodeId,text,array,localized,mediaType,httpUrl,personDetail,isoDate,preview,meta,subtitles,streams});
 };
 factories['pager'] = exports => {
 
@@ -411,7 +449,8 @@ function buildManifest(index, opts, baseUrl, bootstrap=false) {
     id:'org.alwan.cinemana',version:'0.1.1',name:'سينمانا • Cinemana',
     description:bootstrap?'Bootstrap descriptor only. Install the running service /manifest.json to discover all live Cinemana sections.':'كتالوجات سينمانا الأصلية، البحث الكامل، التفاصيل، الجودات وجميع نسخ الترجمة. يحتاج اتصال الخدمة بشبكة تسمح بالوصول إلى سينمانا.',
     logo:`${baseUrl}/logo.png`,types:TYPES,idPrefixes:[PREFIX],
-    resources:['catalog',...['meta','stream','subtitles','related'].map(name=>({name,types:TYPES,idPrefixes:[PREFIX]}))],
+    resources:['catalog',...['meta','stream','subtitles','related'].map(name=>({name,types:TYPES,idPrefixes:[PREFIX]})),
+      {name:'person',types:['person'],idPrefixes:[PREFIX]}],
     catalogs:descriptors.map(descriptor=>{
       const supportsFilters=['all','search','category'].includes(descriptor.source);
       const scopedLanguages=descriptor.category?index.categories.filter(c=>text(c.nb)===descriptor.category).flatMap(c=>array(c.langArray)):[];
@@ -542,7 +581,7 @@ const { Pager }=require('pager');
 const { AsyncCache }=require('cache');
 const { buildManifest }=require('manifest');
 const { CinemanaHome, HOME_GROUP_PREFIX, HOME_RECENT_ID }=require('home');
-const { decodeId, encodeId, PREFIX, text, array, localized, mediaType, meta, preview, streams, subtitles }=require('mapping');
+const { decodeId, encodeId, PREFIX, text, array, localized, mediaType, meta, personDetail, preview, streams, subtitles }=require('mapping');
 class CinemanaAddon {
   constructor(api, config, {log=()=>{}}={}) {
     this.api=api;this.config=config;this.discovery=new Discovery(api,config,log);this.pager=new Pager(config,log);this.cache=new AsyncCache(256);
@@ -557,6 +596,11 @@ class CinemanaAddon {
     });
   }
   async handle(resource,type,id,extras,opts) {
+    if (resource === 'person' && type === 'person') {
+      const native = decodeId(id);
+      return this.cache.get(`person:${opts.language}:${opts.level}:${native}`, 300000,
+        async () => personDetail(native, await this.api.staff(native, opts.level), opts));
+    }
     if(resource==='catalog'&&type==='mixed') {
       assert(id===HOME_RECENT_ID||id.startsWith(HOME_GROUP_PREFIX),'CATALOG','Unknown Cinemana home catalog',404);
       assert(Object.keys(extras).every(key=>key==='skip') && (extras.skip===undefined||/^\d+$/.test(extras.skip)),

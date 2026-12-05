@@ -10,7 +10,8 @@ export function buildManifest(index, opts, baseUrl, bootstrap=false) {
     id:'org.alwan.cinemana',version:'0.1.1',name:'سينمانا • Cinemana',
     description:bootstrap?'Bootstrap descriptor only. Install the running service /manifest.json to discover all live Cinemana sections.':'كتالوجات سينمانا الأصلية، البحث الكامل، التفاصيل، الجودات وجميع نسخ الترجمة. يحتاج اتصال الخدمة بشبكة تسمح بالوصول إلى سينمانا.',
     logo:`${baseUrl}/logo.png`,types:TYPES,idPrefixes:[PREFIX],
-    resources:['catalog',...['meta','stream','subtitles','related'].map(name=>({name,types:TYPES,idPrefixes:[PREFIX]}))],
+    resources:['catalog',...['meta','stream','subtitles','related'].map(name=>({name,types:TYPES,idPrefixes:[PREFIX]})),
+      {name:'person',types:['person'],idPrefixes:[PREFIX]}],
     catalogs:descriptors.map(descriptor=>{
       const supportsFilters=['all','search','category'].includes(descriptor.source);
       const scopedLanguages=descriptor.category?index.categories.filter(c=>text(c.nb)===descriptor.category).flatMap(c=>array(c.langArray)):[];

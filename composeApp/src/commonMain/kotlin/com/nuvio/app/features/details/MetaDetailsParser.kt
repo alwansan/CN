@@ -16,6 +16,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import com.nuvio.app.features.cinemana.isCinemanaVideoId
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
@@ -148,7 +149,8 @@ internal object MetaDetailsParser {
 
     private fun JsonObject.cast(links: List<MetaLink>): List<MetaPerson> {
         val appExtras = this["app_extras"] as? JsonObject
-        val appExtraCast = appExtras.people("cast")
+        val isCinemana = string("id")?.let(::isCinemanaVideoId) == true
+        val appExtraCast = appExtras.people("cast", allowCinemanaId = isCinemana)
         val topLevelCast = stringListOrCsv("cast").map { name ->
             MetaPerson(name = name)
         }
@@ -182,7 +184,7 @@ internal object MetaDetailsParser {
     private fun JsonObject?.personNameList(name: String): List<String> =
         people(name).map(MetaPerson::name)
 
-    private fun JsonObject?.people(name: String): List<MetaPerson> {
+    private fun JsonObject?.people(name: String, allowCinemanaId: Boolean = false): List<MetaPerson> {
         if (this == null) return emptyList()
         return when (val value = this[name]) {
             is JsonArray -> value.mapNotNull { element ->
@@ -195,6 +197,7 @@ internal object MetaDetailsParser {
                             name = personName,
                             role = element.string("character")?.trim()?.takeIf(String::isNotBlank),
                             photo = element.string("photo")?.trim()?.takeIf(String::isNotBlank),
+                            cinemanaId = if (allowCinemanaId) element.string("cinemanaId")?.takeIf(::isCinemanaVideoId) else null,
                         )
                     }
                     is JsonPrimitive -> element.contentOrNull

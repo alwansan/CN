@@ -4,15 +4,15 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class CinemanaDetailsOptions(
-    val sectionsEnabled: Boolean = false,
+    val sectionsEnabled: Boolean = true,
     val similarEnabled: Boolean = true,
-    val layoutEnabled: Boolean = false,
+    val layoutEnabled: Boolean = true,
     val posterPreviewEnabled: Boolean = true,
-    val showHeroMetadata: Boolean = true,
+    val showHeroMetadata: Boolean = false,
     val actionPercent: Int = 100,
     val contentFontPercent: Int = 100,
-    val titleFontPercent: Int = 100,
-    val similarPreviewCount: Int = 6,
+    val titleFontPercent: Int = 75,
+    val similarPreviewCount: Int = DefaultCinemanaSimilarPreviewCount,
     val similarHorizontal: Boolean = false,
     val hiddenSections: Set<MetaScreenSectionKey> = emptySet(),
     val episodeCardStyle: MetaEpisodeCardStyle? = null,
@@ -23,11 +23,12 @@ data class CinemanaDetailsOptions(
         actionPercent = actionPercent.coerceIn(75, 125),
         contentFontPercent = contentFontPercent.coerceIn(75, 150),
         titleFontPercent = titleFontPercent.coerceIn(50, 175),
-        similarPreviewCount = similarPreviewCount.takeIf { it in CinemanaSimilarPreviewCounts } ?: 6,
+        similarPreviewCount = similarPreviewCount.takeIf { it in CinemanaSimilarPreviewCounts } ?: DefaultCinemanaSimilarPreviewCount,
         hiddenSections = hiddenSections.intersect(CinemanaSectionOrder.toSet()),
     )
 }
 
+private const val DefaultCinemanaSimilarPreviewCount = 8
 internal val CinemanaSimilarPreviewCounts = listOf(4, 6, 8, 10, 12)
 
 internal fun cinemanaSimilarPreviewColumns(available: Int, previewCount: Int): Int =
@@ -44,7 +45,7 @@ internal val CinemanaSectionOrder = listOf(
 )
 
 internal fun MetaScreenSettingsUiState.forDetails(isCinemana: Boolean): MetaScreenSettingsUiState {
-    if (!isCinemana) return copy(cinemana = CinemanaDetailsOptions())
+    if (!isCinemana) return copy(cinemana = CinemanaDetailsOptions(layoutEnabled = false, sectionsEnabled = false))
     val usingSections = cinemana.sectionsEnabled
     val itemsByKey = items.associateBy { it.key }
     return copy(

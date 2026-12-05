@@ -4,7 +4,7 @@ import { Pager } from './pager.js';
 import { AsyncCache } from './cache.js';
 import { buildManifest } from './manifest.js';
 import { CinemanaHome, HOME_GROUP_PREFIX, HOME_RECENT_ID } from './home.js';
-import { decodeId, encodeId, PREFIX, text, array, localized, mediaType, meta, preview, streams, subtitles } from './mapping.js';
+import { decodeId, encodeId, PREFIX, text, array, localized, mediaType, meta, personDetail, preview, streams, subtitles } from './mapping.js';
 export class CinemanaAddon {
   constructor(api, config, {log=()=>{}}={}) {
     this.api=api;this.config=config;this.discovery=new Discovery(api,config,log);this.pager=new Pager(config,log);this.cache=new AsyncCache(256);
@@ -19,6 +19,11 @@ export class CinemanaAddon {
     });
   }
   async handle(resource,type,id,extras,opts) {
+    if (resource === 'person' && type === 'person') {
+      const native = decodeId(id);
+      return this.cache.get(`person:${opts.language}:${opts.level}:${native}`, 300000,
+        async () => personDetail(native, await this.api.staff(native, opts.level), opts));
+    }
     if(resource==='catalog'&&type==='mixed') {
       assert(id===HOME_RECENT_ID||id.startsWith(HOME_GROUP_PREFIX),'CATALOG','Unknown Cinemana home catalog',404);
       assert(Object.keys(extras).every(key=>key==='skip') && (extras.skip===undefined||/^\d+$/.test(extras.skip)),

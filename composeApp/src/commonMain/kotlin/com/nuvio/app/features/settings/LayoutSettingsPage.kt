@@ -1,9 +1,13 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -12,8 +16,20 @@ import nuvio.composeapp.generated.resources.compose_settings_page_font_size
 import nuvio.composeapp.generated.resources.font_size_layout_entry_desc
 import com.nuvio.app.core.ui.floatingNavigationGlowSupported
 import com.nuvio.app.core.ui.labelRes
+import com.nuvio.app.core.ui.CardDepthStyleRepository
+import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.PosterCardStyleRepository
+import com.nuvio.app.features.cinemana.builtinCinemanaAvailable
+import com.nuvio.app.features.details.MetaScreenSettingsRepository
+import com.nuvio.app.features.search.AlwanSearchSettings
+import com.nuvio.app.features.shuffle.EpisodeShuffleRepository
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.action_cancel
+import nuvio.composeapp.generated.resources.action_reset
+import nuvio.composeapp.generated.resources.cn_layout_reset
+import nuvio.composeapp.generated.resources.cn_layout_reset_description
+import nuvio.composeapp.generated.resources.cn_layout_reset_done
 import nuvio.composeapp.generated.resources.collections_header
 import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
 import nuvio.composeapp.generated.resources.compose_settings_page_homescreen
@@ -35,6 +51,7 @@ import nuvio.composeapp.generated.resources.settings_content_discovery_meta_scre
 import nuvio.composeapp.generated.resources.settings_nav_bar_glow_off
 import nuvio.composeapp.generated.resources.settings_nav_bar_glow_on
 import nuvio.composeapp.generated.resources.settings_nav_bar_summary
+import nuvio.composeapp.generated.resources.shuffle_save_failed
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.layoutSettingsContent(
@@ -49,13 +66,14 @@ internal fun LazyListScope.layoutSettingsContent(
     onFontSizeClick: () -> Unit,
 ) {
     item {
-        val verticalSearch by com.nuvio.app.features.search.AlwanSearchSettings.enabled.collectAsStateWithLifecycle()
+        val verticalSearch by AlwanSearchSettings.enabled.collectAsStateWithLifecycle()
+        var showLayoutReset by rememberSaveable { mutableStateOf(false) }
         val arabic = LocalLayoutDirection.current == LayoutDirection.Rtl
         SettingsSection(title=if(arabic) "التخطيط" else "Layout",isTablet=isTablet) {
             SettingsGroup(isTablet=isTablet) {
                 SettingsSwitchRow(title=if(arabic) "البحث العمودي" else "Vertical search",
                     description=if(arabic) "الكل والأفلام والمسلسلات، مع فلترة النتائج. إيقافه يعيد بحث Nuvio الأصلي." else "All, movies and series with filters. Turn off to restore original Nuvio search.",
-                    checked=verticalSearch,isTablet=isTablet,onCheckedChange=com.nuvio.app.features.search.AlwanSearchSettings::setEnabled)
+                    checked=verticalSearch,isTablet=isTablet,onCheckedChange=AlwanSearchSettings::setEnabled)
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_font_size),
@@ -63,7 +81,42 @@ internal fun LazyListScope.layoutSettingsContent(
                     isTablet = isTablet,
                     onClick = onFontSizeClick,
                 )
+                if (builtinCinemanaAvailable) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.cn_layout_reset),
+                        description = stringResource(Res.string.cn_layout_reset_description),
+                        isTablet = isTablet,
+                        onClick = { showLayoutReset = true },
+                    )
+                }
             }
+        }
+        if (showLayoutReset) {
+            val done = stringResource(Res.string.cn_layout_reset_done)
+            val shuffleSaveFailed = stringResource(Res.string.shuffle_save_failed)
+            AlertDialog(
+                onDismissRequest = { showLayoutReset = false },
+                title = { Text(stringResource(Res.string.cn_layout_reset)) },
+                text = { Text(stringResource(Res.string.cn_layout_reset_description)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showLayoutReset = false
+                        if (EpisodeShuffleRepository.setAvailable(false)) {
+                            MetaScreenSettingsRepository.resetCinemanaLayout()
+                            PosterCardStyleRepository.resetToDefaults()
+                            CardDepthStyleRepository.resetToDefaults()
+                            AlwanSearchSettings.setEnabled(true)
+                            NuvioToastController.show(done)
+                        } else {
+                            NuvioToastController.show(shuffleSaveFailed)
+                        }
+                    }) { Text(stringResource(Res.string.action_reset)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showLayoutReset = false }) { Text(stringResource(Res.string.action_cancel)) }
+                },
+            )
         }
     }
     item {

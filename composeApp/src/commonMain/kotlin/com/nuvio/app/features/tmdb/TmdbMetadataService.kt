@@ -840,7 +840,11 @@ object TmdbMetadataService {
             updated = updated.copy(
                 director = enrichment.director.ifEmpty { updated.director },
                 writer = enrichment.writer.ifEmpty { updated.writer },
-                cast = enrichment.people.ifEmpty { updated.cast },
+                cast = if (updated.cast.any { it.cinemanaId != null }) {
+                    updated.cast
+                } else {
+                    enrichment.people.ifEmpty { updated.cast }
+                },
             )
         }
 

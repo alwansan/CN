@@ -21,6 +21,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import com.nuvio.app.features.search.AlwanSearchResult
+import com.nuvio.app.features.search.NuvioSearchEpisodeStyleCard
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.nuvio.app.core.ui.NuvioBackButton
 import androidx.compose.material3.MaterialTheme
@@ -165,7 +167,8 @@ fun CatalogScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        val columns = remember(maxWidth) { catalogGridColumnsForWidth(maxWidth) }
+        val isFilmography = (target as? CatalogTarget.CinemanaSnapshot)?.filmography == true
+        val columns = if (isFilmography) 1 else remember(maxWidth) { catalogGridColumnsForWidth(maxWidth) }
 
         Box(modifier = Modifier.fillMaxSize()) {
             LazyVerticalGrid(
@@ -209,7 +212,17 @@ fun CatalogScreen(
                         key = { item -> item.lazyKey },
                     ) { keyedItem ->
                         val item = keyedItem.value
-                        CatalogPosterTile(
+                        if (isFilmography) {
+                            NuvioSearchEpisodeStyleCard(
+                                row = AlwanSearchResult(item, provider = ""),
+                                cornerRadiusDp = posterCardStyle.cornerRadiusDp,
+                                posterWidthDp = posterCardStyle.widthDp,
+                                onClick = { onPosterClick?.invoke(item) },
+                                onLongClick = onPosterLongClick?.let { { it(item) } },
+                                modifier = Modifier.fillMaxWidth(),
+                                useSearchPosterSettings = false,
+                            )
+                        } else CatalogPosterTile(
                             item = item,
                             cornerRadiusDp = posterCardStyle.cornerRadiusDp,
                             hideLabels = posterCardStyle.hideLabelsEnabled,

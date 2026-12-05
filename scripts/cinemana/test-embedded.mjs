@@ -47,7 +47,18 @@ test('embedded C2 routes discovery, search and playback through the Android brid
       if (path.startsWith('collectionsId/')) return JSON.stringify(await upstream.collections());
       if (path.startsWith('getCollection/')) return JSON.stringify(await upstream.collection('99'));
       if (path === 'AdvancedSearch') return JSON.stringify(query.page === 0 ? [video(1)] : []);
-      if (path === 'allVideoInfo/id/1') return JSON.stringify(await upstream.details('1'));
+      if (path === 'allVideoInfo/id/1') return JSON.stringify({
+        ...await upstream.details('1'),
+        actorsInfo: [{
+          nb: '22', name: 'An Actor',
+          staff_img: 'https://media.example/actor.jpg',
+          staff_img_medium_thumb: 'https://media.example/actor-thumb.jpg',
+        }],
+      });
+      if (path === 'staff/actorID/22/level/0') return JSON.stringify({
+        title: 'An Actor', role: 'Actor', imgObjUrl: 'https://media.example/actor.jpg',
+        items: [video(1), video(31, '2', {rootSeries: '30'}), video(32, '2', {rootSeries: '30'}), video(30, '2')],
+      });
       if (path === 'transcoddedFiles/id/1') return JSON.stringify(await upstream.transcodes('1'));
       throw Error(`Unexpected fixture route ${path}`);
     },
@@ -61,7 +72,16 @@ test('embedded C2 routes discovery, search and playback through the Android brid
   const search = await request('catalog/movie/cinemana-search-movie/search=Arabic%20title.json');
   assert.equal(search.metas[0].id, 'alwan.cinemana:1');
   assert.equal(calls.find(call => call.path === 'AdvancedSearch').query.videoTitle, 'Arabic title');
-  assert.equal((await request('meta/movie/alwan.cinemana%3A1.json')).meta.id, 'alwan.cinemana:1');
+  const detail = (await request('meta/movie/alwan.cinemana%3A1.json')).meta;
+  assert.equal(detail.id, 'alwan.cinemana:1');
+  assert.deepEqual(detail.app_extras.cast, [{
+    name: 'An Actor', cinemanaId: 'alwan.cinemana:22', photo: 'https://media.example/actor-thumb.jpg',
+  }]);
+  const actor = await request('person/person/alwan.cinemana%3A22.json');
+  assert.equal(actor.person.name, 'An Actor');
+  assert.equal(actor.person.originalPhoto, 'https://media.example/actor.jpg');
+  assert.deepEqual(actor.metas.map(({type, id}) => [type, id]), [['movie','alwan.cinemana:1'], ['series','alwan.cinemana:30']]);
+  await assert.rejects(request('person/person/tt22.json'), /Foreign media ID/);
   assert.equal((await request('stream/movie/alwan.cinemana%3A1.json')).streams[0].url, 'https://media.example/1.mp4');
   const related = await request('related/movie/alwan.cinemana%3A1.json');
   assert.deepEqual(related.metas.map(item => [item.id, item.type]), [

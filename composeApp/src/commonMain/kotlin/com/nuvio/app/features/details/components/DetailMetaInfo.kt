@@ -257,13 +257,12 @@ internal fun RatingsRow(
 }
 
 @Composable
-internal fun ImdbRatingSourceLabel(storeTextStyle: TextStyle, compact: Boolean = false) {
+internal fun ImdbRatingSourceLabel(storeTextStyle: TextStyle, logoWidth: androidx.compose.ui.unit.Dp = 30.dp) {
     if (AppFeaturePolicy.imdbRatingLogoEnabled) {
         Image(
             painter = painterResource(Res.drawable.rating_imdb),
             contentDescription = stringResource(Res.string.source_imdb),
-            modifier = if (compact) Modifier.size(width = 22.dp, height = 12.dp)
-            else Modifier.size(width = 30.dp, height = 16.dp),
+            modifier = Modifier.size(width = logoWidth, height = logoWidth * (16f / 30f)),
         )
     } else {
         Text(

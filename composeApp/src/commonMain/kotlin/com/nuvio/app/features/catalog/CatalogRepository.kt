@@ -159,7 +159,7 @@ object CatalogRepository {
 
                     is CatalogTarget.Server -> ServerCatalog.page(target, skip = requestedSkip)
 
-                    is CatalogTarget.CinemanaRecommendations -> CatalogPage(target.items, target.items.size, nextSkip = null)
+                    is CatalogTarget.CinemanaSnapshot -> CatalogPage(target.items, target.items.size, nextSkip = null)
 
                     is CatalogTarget.Library -> error(getString(Res.string.catalog_load_failed))
                 }.withUnreleasedFilter(request.hideUnreleasedContent)
@@ -215,7 +215,7 @@ object CatalogRepository {
             target.manifestUrl == CINEMANA_MANIFEST && target.catalogId.startsWith("cinemana-home-")
         return CatalogRequest(
             target = target,
-            hideUnreleasedContent = !cinemanaHome && target !is CatalogTarget.CinemanaRecommendations &&
+            hideUnreleasedContent = !cinemanaHome && target !is CatalogTarget.CinemanaSnapshot &&
                 HomeCatalogSettingsRepository.snapshot().hideUnreleasedContent,
         )
     }
