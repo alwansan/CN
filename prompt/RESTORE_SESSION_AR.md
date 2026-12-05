@@ -75,3 +75,5 @@
 ## تنزيل الحلقات وانتقال المواسم وفحص الشبكة
 
 [السجل](../memory/sessions/2026-12-05_cinemana_batch_seasons_network.md) يتابع الدرج الممتد وخيارات الدقة الحية والاختيار المتقدم، وحركة المواسم، وتصحيح إشعار Supabase في الحسابات المحلية. [اختبارات Android](https://github.com/alwansan/CN/actions/runs/47534715383) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47534715199).
+
+**النتيجة:** [APK ARM64](https://github.com/alwansan/CN/actions/runs/47534715199/artifacts/15939049175) للمصدر `50a98c3` مع نجاح 86 اختبار Android و50 حالة للمزوّد والجسر. حُفظ في `Download/ADM/c/cn/CN_ARM64_Cinemana_Batch_Seasons_1.0.1_50a98c3.apk`؛ لم يُثبّت على الهاتف.

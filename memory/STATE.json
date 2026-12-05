@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_batch_season_network_verification",
+  "phase": "cinemana_batch_season_network_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "رُفعت أدراج التنزيل والبحث والجودة الديناميكية وحركة المواسم وإصلاح فحص الشبكة؛ ينتظر 50a98c3 فحص Android وبناء ARM64.",
+  "next_step": "نجح بناء 50a98c3 وفحص 86 اختبار Android و50 اختبارًا للمزوّد. حُفظت الحزمة الموقّعة؛ ADB ينتظر تفويضًا ولم يتم تثبيت النسخة الجديدة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -699,6 +699,15 @@
       360,
       240
     ],
-    "live_range_probe_status": 206
+    "live_range_probe_status": 206,
+    "android_host_status": "success",
+    "android_host_tests": 86,
+    "android_build_status": "success",
+    "apk_artifact_id": 15939049175,
+    "apk_local_path": "Download/ADM/c/cn/CN_ARM64_Cinemana_Batch_Seasons_1.0.1_50a98c3.apk",
+    "apk_sha256": "0069c2ecf217e34f84d44400073395387a77751e0234c371c0dc1e70405528ab",
+    "apk_signing_certificate_sha256": "37f57d96800a589cb6d821ece30c7f09eece80fc44ccef5838cac2acf812d884",
+    "phone_install_performed": false,
+    "phone_verification": "ADB awaiting authorization"
   }
 }
