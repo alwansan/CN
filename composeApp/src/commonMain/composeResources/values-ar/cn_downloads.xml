@@ -16,7 +16,7 @@
     <string name="cn_download_batch">تنزيل الحلقات</string>
     <string name="cn_download_access_hint">اسمح بالوصول إلى التخزين لحفظ الملفات في Download/cn.</string>
     <string name="cn_download_no_qualities">لم تتوفر جودات قابلة للتنزيل.</string>
-    <string name="cn_download_start">بدء التنزيل</string>
+    <string name="cn_download_original_quality">الجودة الأصلية</string>
     <string name="cn_download_all_seasons">كل المواسم</string>
     <string name="cn_download_season">الموسم %1$d</string>
     <string name="cn_download_quality_hint">اختر أعلى جودة للدفعة، أو حدد جودة مختلفة لكل حلقة.</string>

@@ -3,8 +3,6 @@ package com.nuvio.app.features.details.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioPosterCard
 import com.nuvio.app.core.ui.NuvioPrimaryButton
@@ -117,7 +116,6 @@ internal fun CinemanaSimilarTitles(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DetailTitleGrid(
     items: List<MetaPreview>,
@@ -130,6 +128,11 @@ internal fun DetailTitleGrid(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cardWidth = (maxWidth - 8.dp * (columns - 1)) / columns
         val imdbLogoWidth = (cardWidth * 0.20f).coerceIn(13.dp, 20.dp)
+        val ratingSize = (cardWidth.value * 0.15f).coerceIn(10f, 13f).sp
+        val ratingStyle = MaterialTheme.typography.labelMedium.copy(
+            fontSize = ratingSize,
+            lineHeight = ratingSize * 1.2f,
+        )
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             items.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -144,11 +147,14 @@ internal fun DetailTitleGrid(
                                 onClick = onOpen?.let { open -> { open(item) } },
                             )
                             if (showRatings) item.imdbRating?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0.0 }?.let { rating ->
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    ImdbRatingSourceLabel(MaterialTheme.typography.labelSmall, logoWidth = imdbLogoWidth)
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    ImdbRatingSourceLabel(ratingStyle, logoWidth = imdbLogoWidth)
                                     Text(
                                         rating,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = ratingStyle,
                                         color = MaterialTheme.colorScheme.onBackground,
                                         maxLines = 1,
                                     )

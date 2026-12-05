@@ -1,8 +1,10 @@
 package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
+import com.nuvio.app.features.cinemana.cinemanaDownloadCode
 import com.nuvio.app.features.cinemana.cinemanaDownloadEpisodes
 import com.nuvio.app.features.cinemana.cinemanaEpisodeRange
+import com.nuvio.app.features.cinemana.cinemanaSingleDownloadChoices
 import com.nuvio.app.features.cinemana.pickCinemanaBatchStream
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
@@ -48,6 +50,32 @@ class CinemanaDownloadSelectionTest {
         assertNull(pickCinemanaBatchStream(streams, 480))
         assertNull(streams.last().cinemanaHeight)
         assertEquals(3, streams.map { it.cinemanaVariantKey }.distinct().size)
+    }
+
+    @Test
+    fun singleDownloadSortsUniqueQualitiesAndKeepsOriginalStreamMetadata() {
+        val streams = StreamParser.parse(
+            """{"streams":[
+                {"url":"https://example.com/360.mp4","cinemana":{"resolution":"360p","height":360}},
+                {"url":"https://example.com/1080.mp4","cinemana":{"resolution":"1080p","height":1080}},
+                {"url":"https://example.com/1080.mkv","cinemana":{"resolution":"1080p","height":1080,"container":"mkv"}},
+                {"url":"https://example.com/original.mp4","cinemana":{"resolution":"Original","height":0}},
+                {"url":"https://example.com/720.mp4","cinemana":{"resolution":"720p","height":720}}
+            ]}""",
+            "Cinemana",
+            CINEMANA_STREAM_ADDON_ID,
+        )
+        val choices = cinemanaSingleDownloadChoices(streams)
+        assertEquals(listOf(1080, 720, 360, null), choices.map { it.cinemanaHeight })
+        assertEquals(listOf(streams[1], streams[4], streams[0], streams[3]), choices)
+    }
+
+    @Test
+    fun singleDownloadLabelsContainOnlyPaddedSeasonAndEpisodeNumbers() {
+        assertEquals("S01 E01", episode(1, 1, 1).cinemanaDownloadCode())
+        assertEquals("S00 E125", episode(2, 0, 125).cinemanaDownloadCode())
+        assertEquals("E03", episode(3, 1, 3).copy(season = null).cinemanaDownloadCode())
+        assertNull(episode(4, 1, null).cinemanaDownloadCode())
     }
 
     @Test

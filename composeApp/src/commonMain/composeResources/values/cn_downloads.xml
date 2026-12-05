@@ -16,7 +16,7 @@
     <string name="cn_download_batch">Download episodes</string>
     <string name="cn_download_access_hint">Allow storage access to save files in Download/cn.</string>
     <string name="cn_download_no_qualities">No downloadable qualities were found.</string>
-    <string name="cn_download_start">Start download</string>
+    <string name="cn_download_original_quality">Original quality</string>
     <string name="cn_download_all_seasons">All seasons</string>
     <string name="cn_download_season">Season %1$d</string>
     <string name="cn_download_quality_hint">Choose a maximum quality for the batch or override it for each episode.</string>

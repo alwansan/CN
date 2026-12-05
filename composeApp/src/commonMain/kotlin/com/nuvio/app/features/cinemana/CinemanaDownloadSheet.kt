@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
@@ -60,16 +61,31 @@ internal fun CinemanaSingleDownloadSheet(
     onDismiss: () -> Unit,
 ) {
     val profile = ProfileRepository.activeProfileId
-    var attempt by remember { mutableIntStateOf(0) }
-    var streams by remember { mutableStateOf<List<StreamItem>?>(null) }
-    var chosen by remember { mutableStateOf<StreamItem?>(null) }
+    var attempt by remember(meta.id, episode?.id) { mutableIntStateOf(0) }
+    var streams by remember(meta.id, episode?.id) { mutableStateOf<List<StreamItem>?>(null) }
+    var submitting by remember(meta.id, episode?.id, profile) { mutableStateOf(false) }
     val failed = stringResource(Res.string.download_failed)
+    val originalQuality = stringResource(Res.string.cn_download_original_quality)
+    fun download(option: StreamItem) {
+        if (submitting) return
+        requestAccess onGranted@{
+            if (submitting || profile != ProfileRepository.activeProfileId) return@onGranted
+            submitting = true
+            val result = runCatching { enqueueCinemana(meta, episode, option) }.getOrNull()
+            NuvioToastController.show(result?.toastMessage() ?: failed)
+            when (result) {
+                DownloadEnqueueResult.Started,
+                DownloadEnqueueResult.AlreadySaved,
+                DownloadEnqueueResult.Replaced,
+                -> onDismiss()
+                else -> submitting = false
+            }
+        }
+    }
+
     LaunchedEffect(meta.id, episode?.id, attempt) {
         streams = null
-        chosen = null
-        val options = cinemanaDownloadStreams(meta, episode)
-        streams = options
-        chosen = options.firstOrNull()
+        streams = cinemanaSingleDownloadChoices(cinemanaDownloadStreams(meta, episode))
     }
 
     NuvioModalBottomSheet(
@@ -81,8 +97,12 @@ internal fun CinemanaSingleDownloadSheet(
                 .padding(bottom = nuvioSafeBottomPadding(16.dp)),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val label = episode?.let { localizedEpisodeTitle(it.title, it.episode) ?: it.title } ?: meta.name
-            Text(label, style = MaterialTheme.typography.titleLarge)
+            val label = if (episode == null) {
+                stringResource(Res.string.cn_download_movie)
+            } else {
+                episode.cinemanaDownloadCode() ?: stringResource(Res.string.cn_download_episode)
+            }
+            Text(label, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             val options = streams
             when {
                 options == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
@@ -94,29 +114,11 @@ internal fun CinemanaSingleDownloadSheet(
                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
                         items(options, key = { checkNotNull(it.cinemanaVariantKey) }) { option ->
                             NuvioBottomSheetActionRow(
-                                title = option.streamSubtitle ?: option.streamLabel,
-                                selected = option == chosen,
-                                onClick = { chosen = option },
+                                title = option.cinemanaHeight?.let { "${it}p" } ?: originalQuality,
+                                onClick = { download(option) },
                             )
                         }
                     }
-                    Text(stringResource(Res.string.cn_download_access_hint), style = MaterialTheme.typography.bodySmall)
-                    NuvioPrimaryButton(
-                        text = stringResource(Res.string.cn_download_start),
-                        enabled = chosen != null,
-                        onClick = {
-                            val stream = chosen ?: return@NuvioPrimaryButton
-                            requestAccess {
-                                if (profile == ProfileRepository.activeProfileId) {
-                                    val result = runCatching { enqueueCinemana(meta, episode, stream) }.getOrNull()
-                                    NuvioToastController.show(result?.toastMessage() ?: failed)
-                                    if (result == DownloadEnqueueResult.Started || result == DownloadEnqueueResult.AlreadySaved ||
-                                        result == DownloadEnqueueResult.Replaced
-                                    ) onDismiss()
-                                }
-                            }
-                        },
-                    )
                 }
             }
         }

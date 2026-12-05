@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -314,13 +316,20 @@ private fun PersonDetailContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(accentGradient),
-        )
-        if (profileBackdrop != null) {
-            ArtworkBackdrop(image = profileBackdrop, modifier = Modifier.fillMaxWidth().height(320.dp))
+        if (profileBackdrop == null) {
+            Box(Modifier.matchParentSize().background(accentGradient))
+        } else {
+            Box(Modifier.matchParentSize().clipToBounds()) {
+                ArtworkBackdrop(
+                    image = profileBackdrop,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = 1.10f
+                        scaleY = 1.10f
+                        translationY = -(scrollState.value * 0.10f).coerceAtMost(size.height * 0.04f)
+                    },
+                    scrimOpacity = 0.82f,
+                )
+            }
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -332,6 +341,7 @@ private fun PersonDetailContent(
                 if (useWideLayout) {
                     WidePersonDetailContent(
                         person = person,
+                        creditsScroll = scrollState,
                         popularCredits = popularCredits,
                         latestCredits = latestCredits,
                         upcomingCredits = upcomingCredits,
@@ -457,6 +467,7 @@ private fun profilePhotoClick(onClick: (() -> Unit)?): Modifier =
 @OptIn(ExperimentalSharedTransitionApi::class)
 private fun WidePersonDetailContent(
     person: PersonDetail,
+    creditsScroll: ScrollState,
     popularCredits: List<MetaPreview>,
     latestCredits: List<MetaPreview>,
     upcomingCredits: List<MetaPreview>,
@@ -498,7 +509,7 @@ private fun WidePersonDetailContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(creditsScroll)
                 .padding(start = 40.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(34.dp),
         ) {

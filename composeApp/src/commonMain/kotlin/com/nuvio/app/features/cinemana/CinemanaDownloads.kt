@@ -56,6 +56,17 @@ internal fun pickCinemanaBatchStream(streams: List<StreamItem>, maxHeight: Int?)
         .maxByOrNull { checkNotNull(it.cinemanaHeight) }
 }
 
+/** The single-download sheet offers one choice per resolution plus the original, if identifiable only as such. */
+internal fun cinemanaSingleDownloadChoices(streams: List<StreamItem>): List<StreamItem> =
+    streams.sortedByDescending { it.cinemanaHeight ?: 0 }.distinctBy { it.cinemanaHeight }
+
+internal fun MetaVideo.cinemanaDownloadCode(): String? {
+    val number = episode?.takeIf { it >= 0 } ?: return null
+    val episodeCode = "E${number.toString().padStart(2, '0')}"
+    val seasonNumber = season?.takeIf { it >= 0 } ?: return episodeCode
+    return "S${seasonNumber.toString().padStart(2, '0')} $episodeCode"
+}
+
 internal fun enqueueCinemana(
     meta: MetaDetails,
     episode: MetaVideo?,
