@@ -8,3 +8,5 @@
 - نجح [APK ARM64 من 64d363f](https://github.com/alwansan/CN/actions/runs/47450685377/artifacts/15902704488). تعذّر بدء اختبار Android الأول لأن Maven Central أعاد 429 عند طلب `ktor-client-mock`، فأُعيدت [وظيفة الاختبار](https://github.com/alwansan/CN/actions/runs/47450685303/attempts/2) دون تغيير الشيفرة.
 
 - فُحص توقيع الحزمة وبصمتا ZIP وAPK، وحُفظت في `Download/ADM/c/cn/CN_ARM64_Cinemana_Home_Polish_64d363f.apk`. الحزمة المثبّتة أثناء الفحص هي `31a18a3`، وشهادتها مختلفة، لذلك لم تُستبدل في مكانها.
+
+- نجحت [إعادة اختبارات واجهة Android](https://github.com/alwansan/CN/actions/runs/47450685303/job/145457631501)، بما فيها ضغط الغلاف والزر، التحقق من مسافة الغلاف، انتقال المؤشر المختار، وإخفاء العنوان مع بقاء المعلومات. [نتائج XML](https://github.com/alwansan/CN/actions/runs/47450685303/artifacts/15903975184). عند آخر فحص ما زالت حزمة `31a18a3` مثبتة؛ لم يُختبر الإصدار الجديد بصريًا على الهاتف.
