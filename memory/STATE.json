@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_transfer_recovery_arm64_ready",
+  "phase": "cinemana_transfer_recovery_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "سُلّم APK ab74f64 وفحوص Android وRust ناجحة. يجري تشغيل اختبار الإشعارات، واسترداد رفض الخدمة والدفعة على Android 15 المعزول.",
+  "next_step": "سُلّم APK ab74f64 ونجح تشغيل Android 15 للإشعارات ورفض الإذن واستعادة 220 طلبًا محفوظًا وإعادة نشر MKV. لم يُعد تشغيل تجربة تنزيل 220 حلقة حية على هاتف المالك.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -756,6 +756,18 @@
     "android_host_tests": 88,
     "android_build_status": "success",
     "phone_install_performed": false,
-    "phone_installed_signing_certificate_sha256": "9fa45098125245a0b15516d330cd40f4203cc7c8e9f2ebaf9c668e7a505862bb"
+    "phone_installed_signing_certificate_sha256": "9fa45098125245a0b15516d330cd40f4203cc7c8e9f2ebaf9c668e7a505862bb",
+    "android_runtime_run": 47550251777,
+    "android_runtime_job": 145768103355,
+    "android_runtime_status": "success",
+    "restored_batch_fixture_episodes": 220,
+    "restored_batch_fixture_already_recorded": 219,
+    "http_resume_fixture_start": 589824,
+    "notification_tests": [
+      "grouped_active",
+      "grouped_completed",
+      "completed_with_permission_denied"
+    ],
+    "recovered_old_foreground_denial": true
   }
 }
