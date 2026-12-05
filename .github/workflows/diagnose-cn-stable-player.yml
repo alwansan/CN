@@ -1,0 +1,124 @@
+name: Diagnose CN stable live player
+on:
+  push:
+    branches: [automation/cn-stable-1.0.1-port]
+    paths: [.github/workflows/diagnose-cn-stable-player.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 18
+    env:
+      # GitHub's ARM64 runners may not execute AArch32 Android init binaries.
+      ANDROID_IMAGE: redroid/redroid@sha256:dc2024a999dd0acb1112a23cddc9537ec8cb60a0dbe5a87ce9fbd75a2f5e94d2
+    steps:
+      - name: Download the signed ARM64 APK from the verified build
+        uses: actions/download-artifact@v8
+        with:
+          name: CN_Cinemana_ARM64
+          run-id: 47465493855
+          github-token: ${{ github.token }}
+          path: apk
+      - name: Launch Android 15 on the ARM64 runner
+        shell: bash
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends adb
+          sudo modprobe binder_linux devices=binder,hwbinder,vndbinder
+          adb start-server
+          for attempt in 1 2 3; do
+            echo "Starting a clean ARM64 Android container (attempt $attempt)"
+            docker run -d --name cn-android-arm64 --privileged \
+              -p 127.0.0.1:5555:5555 "$ANDROID_IMAGE" \
+              androidboot.use_memfd=true androidboot.redroid_gpu_mode=guest
+            if timeout 120 bash -c '
+              until adb connect 127.0.0.1:5555 >/dev/null 2>&1 &&
+                  adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | grep -qx 1
+              do
+                test "$(docker inspect -f "{{.State.Running}}" cn-android-arm64)" = true || exit 1
+                sleep 3
+              done
+            '; then
+              exit 0
+            fi
+            docker inspect -f "state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}" cn-android-arm64
+            if test "$attempt" = 3; then
+              exit 1
+            fi
+            adb disconnect 127.0.0.1:5555 || true
+            docker rm -fv cn-android-arm64
+          done
+      - name: Verify the signed APK launches and relaunches under Android ARM64
+        shell: bash
+        run: |
+          (cd apk && cat SOURCE.txt SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+          export ANDROID_SERIAL=127.0.0.1:5555
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = arm64-v8a
+          adb shell getprop ro.build.version.release
+          adb install apk/CN_Cinemana_arm64.apk
+          package=com.nuvio.cn
+          component=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$package" | tail -n 1 | tr -d '\r')
+          [[ "$component" == "$package/"* ]]
+          for attempt in 1 2; do
+            launch=$(adb shell am start -W -n "$component")
+            printf '%s\n' "$launch"
+            grep -q 'Status: ok' <<< "$launch"
+            adb shell pidof "$package"
+            if test "$attempt" = 1; then
+              adb shell am force-stop "$package"
+              if adb shell pidof "$package"; then
+                echo "App still running after force stop"
+                exit 1
+              fi
+            fi
+          done
+      - name: Fetch the ARM64 verification scripts
+        id: scripts
+        shell: bash
+        run: |
+          sudo apt-get install -y --no-install-recommends ffmpeg apksigner
+          apksigner verify --print-certs apk/CN_Cinemana_arm64.apk | grep 'certificate SHA-256 digest'
+          git init
+          git fetch --depth=1 --no-tags --no-recurse-submodules "https://github.com/$GITHUB_REPOSITORY.git" "fb4a1c36b5cd7290a585e97409208cf243d1a89c"
+          git checkout --detach FETCH_HEAD
+
+      - name: Verify the live Cinemana subtitle menu without Termux
+        run: python3 .github/scripts/cn-android-resume.py --live-cinemana-player
+
+      - name: Report non-sensitive network and metadata diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          url='https://cinemana.shabakaty.cc/api/android/allVideoInfo/id/101909'
+          echo "Runner Cinemana HTTP status:"
+          curl -sS --max-time 15 -o /dev/null -w '%{http_code}\n' "$url" || true
+          pid=$(docker inspect -f '{{.State.Pid}}' cn-android-arm64)
+          if [[ "$pid" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Android network namespace Cinemana HTTP status:"
+            sudo nsenter --net --target "$pid" curl -sS --max-time 15 -o /dev/null -w '%{http_code}\n' "$url" || true
+          fi
+          adb -s 127.0.0.1:5555 logcat -d -s MetaDetailsRepo AddonRepository CinemanaRuntime CinemanaSubtitles |
+            python3 -c '
+          import re, sys
+          data = sys.stdin.read()
+          for label, phrase in [
+              ("meta_provider_absent", "No addon provides meta"),
+              ("meta_fetch_or_parse_error", "Failed to fetch/parse meta"),
+              ("meta_payload_received", "Raw payload length"),
+              ("meta_parsed", "Parsed meta:"),
+              ("subtitle_lookup_started", "Embedded lookup"),
+          ]:
+              print(f"{label}={phrase in data}")
+          classes = sorted(set(re.findall(r"\b(?:[a-z]\w*\.)+([A-Z][\w]+(?:Exception|Error))\b", data)))
+          print("exception_classes=" + ",".join(classes))
+          statuses = sorted(set(re.findall(r"(?i)\bHTTP[\s:]+([45]\d\d)\b", data)))
+          print("http_error_codes=" + ",".join(statuses))
+          '
+      - name: Stop disposable Android container
+        if: always()
+        run: |
+          if docker inspect cn-android-arm64 > /dev/null 2>&1; then
+            docker rm -f cn-android-arm64
+          fi
