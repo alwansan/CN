@@ -16,10 +16,8 @@ on:
       - 'composeApp/src/**/player/CinemanaSubtitleRequestsTest.kt'
       - 'composeApp/src/androidFull/**/cinemana/BuiltinCinemana.android.kt'
       - 'composeApp/src/**/cinemana/CinemanaDownload*.kt'
-      - 'composeApp/src/**/details/MetaDetailsScreen.kt'
-      - 'composeApp/src/**/details/CinemanaDetailsOptions*.kt'
-      - 'composeApp/src/**/details/components/DetailSeriesContent.kt'
-      - 'composeApp/src/**/details/components/EpisodeLookup.kt'
+      - 'composeApp/src/**/details/**'
+      - 'composeApp/src/**/settings/*DetailsSettings.kt'
       - 'composeApp/src/androidHostTest/**'
       - androidApp/build.gradle.kts
       - settings.gradle.kts

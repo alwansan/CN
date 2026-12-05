@@ -291,7 +291,7 @@ fun DetailHero(
                             maxLines = if (meta.name.any(Char::isWhitespace)) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
                             autoSize = TextAutoSize.StepBased(
-                                minFontSize = 18.sp.coerceAtMost(titleSize),
+                                minFontSize = minOf(18f, titleSize.value).sp,
                                 maxFontSize = titleSize,
                                 stepSize = 1.sp,
                             ),
