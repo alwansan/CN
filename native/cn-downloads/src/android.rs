@@ -236,6 +236,8 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
             let code = match &error {
                 PipelineError::Transfer(TransferError::Http(status)) => i32::from(status.as_u16()),
                 PipelineError::SubtitleHttp(_) => -17,
+                PipelineError::EstablishedVideoHttp(_) | PipelineError::Transfer(TransferError::ResumeUnconfirmed) => -18,
+                PipelineError::Transfer(TransferError::NonVideoResponse) => -19,
                 PipelineError::Cancelled
                     | PipelineError::Transfer(TransferError::Cancelled)
                     | PipelineError::Mux(crate::mux::MuxError::Cancelled) => -2,
@@ -255,7 +257,7 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
                 PipelineError::Transfer(TransferError::InvalidUrl) => -14,
                 PipelineError::Busy => -15,
             };
-            serde_json::json!({ "code": code })
+            serde_json::json!({ "code": code, "recoverable": error.recoverable() })
         }
         Err(_) => serde_json::json!({ "code": -1 }),
     };

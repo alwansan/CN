@@ -32,6 +32,8 @@ pub enum PipelineError {
     State,
     #[error("subtitle source returned HTTP {0}")]
     SubtitleHttp(reqwest::StatusCode),
+    #[error("the video source stopped answering after data was saved: HTTP {0}")]
+    EstablishedVideoHttp(reqwest::StatusCode),
     #[error(transparent)]
     Journal(#[from] JournalError),
     #[error(transparent)]
@@ -42,6 +44,21 @@ pub enum PipelineError {
     Mux(#[from] MuxError),
     #[error("download storage could not be accessed: {0}")]
     Storage(#[from] io::Error),
+}
+
+#[cfg(feature = "android-jni")]
+impl PipelineError {
+    pub(crate) fn recoverable(&self) -> bool {
+        match self {
+            Self::EstablishedVideoHttp(status) | Self::Transfer(TransferError::Http(status)) =>
+                matches!(status.as_u16(), 408 | 429 | 500..=599)
+                    || matches!(self, Self::EstablishedVideoHttp(_)) && matches!(status.as_u16(), 401 | 403 | 404 | 410 | 416),
+            Self::Transfer(TransferError::Incomplete | TransferError::InvalidRange |
+                TransferError::Network(_) | TransferError::ResumeUnconfirmed) => true,
+            Self::Busy | Self::Mux(MuxError::ConversionFailed | MuxError::VerificationFailed) => true,
+            _ => false,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -318,17 +335,7 @@ impl Pipeline {
         let lease = self.claim(&token, Task::Mux)?;
         let result = async {
             remove_if_exists(&stage)?;
-            let subtitles = match ffmpeg.prepare(&video_path, &parts, &stage, cancel).await {
-                Err(error @ MuxError::InvalidVideo) => {
-                    check_cancelled(cancel)?;
-                    // This is a verified transfer of invalid media in the engine's private staging area.
-                    // Keep the subtitle receipts and let the same job obtain a valid video.
-                    remove_if_exists(&video_path)?;
-                    self.journal()?.forget_missing_output(&token, Task::Video)?;
-                    return Err(error.into());
-                }
-                result => result?,
-            };
+            let subtitles = ffmpeg.prepare(&video_path, &parts, &stage, cancel).await?;
             self.finalize_mkv(&layout, legacy_output, subtitles == 0, &lease, &stage, cancel)
         }.await;
         let finished = self.end(&lease, result)?;
@@ -433,27 +440,41 @@ impl Pipeline {
             if let Err(error) = self.reuse_legacy_part(token, task, &stage, &checkpoint, &scope) {
                 self.trace.write_failure(token, task, "legacy_copy_io", error.raw_os_error());
             }
-            let validator = load_validator(&checkpoint, &scope)?;
+            let saved = load_checkpoint(&checkpoint, &scope)?;
+            let video = matches!(task, Task::Video).then_some(crate::transfer::VideoResume { total: saved.total });
+            if let Some(total) = saved.total.filter(|total| *total > 0 && video.is_some())
+                && fs::metadata(&stage).is_ok_and(|file| file.is_file() && file.len() == total)
+            {
+                File::open(&stage)?.sync_all()?;
+                report(TransferEvent::Progress { received: total, total: Some(total) })?;
+                return self.finish(&lease, &stage, path, cancel);
+            }
             let mut record = |event| {
-                if let TransferEvent::Headers { validator, .. } = &event {
-                    save_validator(&checkpoint, &scope, validator.as_ref())?;
+                if let TransferEvent::Headers { validator, total } = &event {
+                    save_checkpoint(&checkpoint, &scope, validator.as_ref(), *total)?;
                 }
                 report(event)
             };
             let limit = matches!(task, Task::Subtitle(_)).then_some(SUBTITLE_BYTES);
             let mut request = TransferRequest {
                 url: source.url.clone(), headers: &source.headers, partial: &stage,
-                validator: validator.as_ref(),
+                validator: saved.validator.as_ref(),
             };
             let result = transport.fetch_bounded(
                 TransferRequest { url: request.url.clone(), ..request },
-                cancel, limit, matches!(task, Task::Video), &mut record,
+                cancel, limit, video, &mut record,
             ).await;
-            if matches!(result, Err(TransferError::InvalidRange)) && validator.is_some() {
+            if matches!(result, Err(TransferError::InvalidRange)) && request.validator.is_some() && video.is_none() {
                 request.validator = None;
-                transport.fetch_bounded(request, cancel, limit, matches!(task, Task::Video), &mut record).await?;
+                transport.fetch_bounded(request, cancel, limit, None, &mut record).await?;
             } else {
-                result?;
+                let established = video.is_some() && fs::metadata(&stage).is_ok_and(|file| file.len() > 0);
+                result.map_err(|error| match error {
+                    TransferError::Http(status) if established => PipelineError::EstablishedVideoHttp(status),
+                    TransferError::Redirect | TransferError::InvalidUrl | TransferError::NonVideoResponse if established =>
+                        PipelineError::Transfer(TransferError::ResumeUnconfirmed),
+                    error => error.into(),
+                })?;
             }
             self.finish(&lease, &stage, path, cancel)
         }.await;
@@ -479,7 +500,10 @@ impl Pipeline {
             Task::Mux => return Ok(()),
         };
         let old = legacy.join("work").join(token).join(stage_name);
-        let Some(validator) = load_validator(&old.with_extension("validator"), scope)? else { return Ok(()) };
+        let saved = load_checkpoint(&old.with_extension("validator"), scope)?;
+        if saved.validator.is_none() && saved.total.is_none() {
+            return Ok(());
+        }
         let mut source = match File::open(&old) {
             Ok(file) if file.metadata()?.is_file() => file,
             Ok(_) => return Err(io::ErrorKind::InvalidInput.into()),
@@ -490,7 +514,7 @@ impl Pipeline {
         let mut copy = NamedTempFile::new_in(folder)?;
         io::copy(&mut source, copy.as_file_mut())?;
         copy.as_file().sync_all()?;
-        save_validator(checkpoint, scope, Some(&validator))?;
+        save_checkpoint(checkpoint, scope, saved.validator.as_ref(), saved.total)?;
         copy.persist(stage).map_err(|error| error.error)?;
         self.trace.write(token, task, "reused_legacy_part");
         Ok(())
@@ -591,6 +615,14 @@ impl Pipeline {
                 PipelineError::Publish(PublishError::InvalidProof) => ("publish_proof", None),
                 PipelineError::Publish(PublishError::Conflict) => ("publish_conflict", None),
                 PipelineError::Transfer(TransferError::Io(error)) => ("transfer_io", error.raw_os_error()),
+                PipelineError::Transfer(TransferError::Network(error)) if error.is_timeout() => ("read_timeout", None),
+                PipelineError::Transfer(TransferError::Network(_)) => ("network_io", None),
+                PipelineError::Transfer(TransferError::ResumeUnconfirmed) => ("resume_unconfirmed", None),
+                PipelineError::Transfer(TransferError::Incomplete) => ("incomplete", None),
+                PipelineError::EstablishedVideoHttp(status) | PipelineError::Transfer(TransferError::Http(status)) =>
+                    ("http_status", Some(i32::from(status.as_u16()))),
+                PipelineError::Cancelled | PipelineError::Transfer(TransferError::Cancelled) | PipelineError::Mux(MuxError::Cancelled) =>
+                    ("cancelled", None),
                 PipelineError::Storage(error) => ("storage_io", error.raw_os_error()),
                 _ => ("interrupted", None),
             };
@@ -665,27 +697,35 @@ fn validator_scope(url: &Url) -> String {
     format!("{:x}", hash.finalize())
 }
 
-fn load_validator(path: &Path, scope: &str) -> io::Result<Option<Validator>> {
+#[derive(Default)]
+struct TransferCheckpoint {
+    validator: Option<Validator>,
+    total: Option<u64>,
+}
+
+fn load_checkpoint(path: &Path, scope: &str) -> io::Result<TransferCheckpoint> {
     match fs::metadata(path) {
         Ok(metadata) if metadata.len() <= 4096 => {
             let stored = fs::read_to_string(path)?;
-            Ok(stored.split_once('\n')
-                .filter(|(saved_scope, _)| *saved_scope == scope)
-                .and_then(|(_, etag)| Validator::from_etag(etag)))
+            let mut fields = stored.lines();
+            if fields.next() != Some(scope) { return Ok(TransferCheckpoint::default()) }
+            Ok(TransferCheckpoint {
+                validator: fields.next().and_then(Validator::from_etag),
+                total: fields.next().and_then(|value| value.parse().ok()),
+            })
         }
-        Ok(_) => Ok(None),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Ok(_) => Ok(TransferCheckpoint::default()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(TransferCheckpoint::default()),
         Err(error) => Err(error),
     }
 }
 
-fn save_validator(path: &Path, scope: &str, validator: Option<&Validator>) -> io::Result<()> {
+fn save_checkpoint(path: &Path, scope: &str, validator: Option<&Validator>, total: Option<u64>) -> io::Result<()> {
     let parent = path.parent().ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
     let mut temp = NamedTempFile::new_in(parent)?;
-    if let Some(validator) = validator {
-        writeln!(temp, "{scope}")?;
-        temp.write_all(validator.as_str().as_bytes())?;
-    }
+    writeln!(temp, "{scope}")?;
+    writeln!(temp, "{}", validator.map(Validator::as_str).unwrap_or(""))?;
+    if let Some(total) = total { writeln!(temp, "{total}")?; }
     temp.as_file().sync_all()?;
     temp.persist(path).map_err(|error| error.error)?;
     File::open(parent)?.sync_all()
@@ -702,6 +742,35 @@ fn remove_if_exists(path: &Path) -> io::Result<()> {
 mod tests {
     use super::*;
     use crate::{DownloadSpec, Identity};
+
+    #[tokio::test]
+    async fn a_complete_partial_is_committed_without_another_request() {
+        let root = tempfile::tempdir().unwrap();
+        let pipeline = Pipeline::open(root.path().to_path_buf()).unwrap();
+        let spec = DownloadSpec {
+            identity: Identity {
+                provider: "cinemana".into(), work: "work".into(),
+                video: "episode".into(), variant: "720p".into(),
+            },
+            title: "Example".into(), season: Some(1), episode: Some(1),
+            subtitles: Vec::new(), export_mkv: true,
+        };
+        let token = pipeline.journal().unwrap().enqueue(spec).unwrap();
+        let source = HttpSource::try_from(Source {
+            url: "http://127.0.0.1:1/never-requested".into(), headers: BTreeMap::new(),
+        }).unwrap();
+        let video = root.path().join("video.input");
+        let partial = video.with_extension("input.part");
+        let contents = b"finished video body";
+        fs::write(&partial, contents).unwrap();
+        save_checkpoint(&partial.with_extension("validator"), &validator_scope(&source.url), None, Some(contents.len() as u64)).unwrap();
+        let receipt = pipeline.transfer_phase(
+            &token, Task::Video, &source, &video, &Transport::new().unwrap(),
+            &CancellationToken::new(), |_| Ok(()),
+        ).await.unwrap();
+        assert_eq!(receipt.bytes, contents.len() as u64);
+        assert_eq!(fs::read(video).unwrap(), contents);
+    }
 
     #[test]
     fn damaged_prepared_stage_is_requeued_without_removing_the_source() {

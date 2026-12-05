@@ -18,6 +18,7 @@ internal data class AndroidDownloadTransfer(
     val validator: String? = null,
     val retryCount: Int = 0,
     val rejectedSources: List<String> = emptyList(),
+    val retryOnRecovery: Boolean = false,
 )
 
 internal class AndroidDownloadStore(private val directory: File) {
@@ -31,8 +32,12 @@ internal class AndroidDownloadStore(private val directory: File) {
     fun begin(item: DownloadItem): AndroidDownloadTransfer = synchronized(lock) {
         val previous = get(item.fileName)?.takeIf { it.item.id == item.id }
         if (previous?.item?.status == DownloadStatus.Downloading) return@synchronized previous
+        if (item.isCinemanaTransfer && previous?.item?.isPlayable == true) return@synchronized previous
+        val resumed = if (item.isCinemanaTransfer && previous != null && previous.item.downloadedBytes > 0) {
+            item.copy(sourceUrl = previous.item.sourceUrl, sourceHeaders = previous.item.sourceHeaders)
+        } else item
         val transfer = AndroidDownloadTransfer(
-            item = item.copy(status = DownloadStatus.Downloading, errorMessage = null, localFileUri = null),
+            item = resumed.copy(status = DownloadStatus.Downloading, errorMessage = null, localFileUri = null, cinemanaRetrying = false),
             jobId = previous?.jobId ?: ((state.value.values.maxOfOrNull { it.jobId } ?: 0) + 1),
             generation = UUID.randomUUID().toString(),
             validator = previous?.validator,

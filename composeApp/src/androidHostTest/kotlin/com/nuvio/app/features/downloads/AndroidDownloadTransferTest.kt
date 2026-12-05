@@ -127,6 +127,15 @@ class AndroidDownloadTransferTest {
         assertFalse(shouldRetryAndroidDownload(DownloadHttpException(403), 0))
         assertFalse(shouldRetryAndroidDownload(IOException("connection lost"), 4))
     }
+
+    @Test
+    fun onlyAnExplicitlyRejectedUnstartedVideoCanChangeItsLink() {
+        assertTrue(canReplaceCinemanaSource(DownloadHttpException(404), 0))
+        assertFalse(canReplaceCinemanaSource(DownloadHttpException(404), 1024))
+        assertFalse(canReplaceCinemanaSource(CinemanaPipelineException("response", "incomplete", recoverable = true), 0))
+        assertFalse(canReplaceCinemanaSource(CinemanaPipelineException("resume_unconfirmed", "range rejected", recoverable = true), 2048))
+        assertTrue(shouldRetryAndroidDownload(CinemanaPipelineException("resume_unconfirmed", "range rejected", recoverable = true), 0))
+    }
 }
 
 internal fun downloadItem(url: String = "https://example.com/video.mkv", id: String = "test-download") = DownloadItem(

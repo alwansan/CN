@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_transfer_recovery_verified",
+  "phase": "cinemana_sticky_resume_verification",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-05_cinemana_transfer_recovery.md",
+  "latest_session": "memory/sessions/2026-12-05_cinemana_sticky_resume.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "سُلّم APK ab74f64 ونجح تشغيل Android 15 للإشعارات ورفض الإذن واستعادة 220 طلبًا محفوظًا وإعادة نشر MKV. لم يُعد تشغيل تجربة تنزيل 220 حلقة حية على هاتف المالك.",
+  "next_step": "التحقق من تثبيت مصدر الفيديو بعد أول بايت، وحفظ الملف الجزئي أثناء إعادة المحاولة، ثم تسليم APK ARM64.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",

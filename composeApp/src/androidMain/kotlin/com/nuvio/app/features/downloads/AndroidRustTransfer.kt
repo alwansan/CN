@@ -21,7 +21,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-internal class CinemanaPipelineException(val reason: String, message: String) : IOException(message)
+internal class CinemanaPipelineException(val reason: String, message: String, val recoverable: Boolean = false) : IOException(message)
 
 @Keep
 internal object AndroidRustTransfer {
@@ -108,19 +108,21 @@ internal object AndroidRustTransfer {
             0 -> checkNotNull(reply.output) { "Missing Cinemana output" }
             -2 -> throw CancellationException("Download cancelled")
             -4 -> throw CinemanaPipelineException("invalid_plan", "Invalid Cinemana media or subtitle plan")
-            -5 -> throw CinemanaPipelineException("mkv", "MKV conversion failed; source video retained for retry")
-            -10 -> throw CinemanaPipelineException("mkv_verification", "MKV verification failed; source video retained for retry")
-            -6 -> throw CinemanaPipelineException("response", "Cinemana returned an incomplete or invalid download response")
-            -7 -> throw CinemanaPipelineException("network", "Could not connect to or read from the Cinemana media server")
+            -5 -> throw CinemanaPipelineException("mkv", "MKV conversion failed; source video retained for retry", reply.recoverable)
+            -10 -> throw CinemanaPipelineException("mkv_verification", "MKV verification failed; source video retained for retry", reply.recoverable)
+            -6 -> throw CinemanaPipelineException("response", "Cinemana returned an incomplete download response", reply.recoverable)
+            -7 -> throw CinemanaPipelineException("network", "Could not connect to or read from the Cinemana media server", reply.recoverable)
             -8 -> throw CinemanaPipelineException("storage", "Could not write Cinemana download data")
             -9 -> throw CinemanaPipelineException("redirect", "The Cinemana media server returned an unsupported redirect")
             -11 -> throw CinemanaPipelineException("journal", "Could not recover the state of this Cinemana download")
             -12 -> throw CinemanaPipelineException("output_conflict", "A different file already occupies this download path")
             -13 -> throw CinemanaPipelineException("empty_output", "Cinemana returned an empty or invalid video or subtitle file")
             -14 -> throw CinemanaPipelineException("source_url", "The Cinemana video or subtitle address is unsupported")
-            -15 -> throw CinemanaPipelineException("busy", "This Cinemana download is already active")
+            -15 -> throw CinemanaPipelineException("busy", "This Cinemana download is already active", reply.recoverable)
             -16 -> throw CinemanaPipelineException("empty_output", "The video response cannot be opened as media")
             -17 -> throw CinemanaPipelineException("subtitle_source", "A subtitle link failed; the video is retained")
+            -18 -> throw CinemanaPipelineException("resume_unconfirmed", "Cinemana could not confirm the saved range; partial video retained", reply.recoverable)
+            -19 -> throw CinemanaPipelineException("non_video_response", "The link returned a page instead of a video")
             in 400..599 -> throw DownloadHttpException(reply.code)
             else -> throw CinemanaPipelineException("unknown", "Cinemana media preparation failed")
         }
@@ -232,7 +234,7 @@ internal object AndroidRustTransfer {
     )
 
     @Serializable
-    private data class PipelineReply(val code: Int, val output: PipelineOutput? = null)
+    private data class PipelineReply(val code: Int, val output: PipelineOutput? = null, val recoverable: Boolean = false)
 
     suspend fun download(
         item: DownloadItem,

@@ -57,6 +57,7 @@ data class DownloadItem(
     val cinemanaOutput: CinemanaSavedOutput? = null,
     val cinemanaConverting: Boolean = false,
     val cinemanaHeight: Int? = null,
+    val cinemanaRetrying: Boolean = false,
 ) {
     val isEpisode: Boolean
         get() = seasonNumber != null && episodeNumber != null

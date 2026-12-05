@@ -78,9 +78,9 @@ impl State {
         // Priority traffic can itself demonstrate more capacity than a previous idle sample.
         let estimate = estimate.max(observed);
         let reserve = (estimate * (1.0 - share)).max(observed * 1.10);
-        let video = (estimate - reserve).max(estimate * 0.16);
+        let video = (estimate - reserve).max(estimate * 0.16).max(24.0 * 1024.0);
         if interactive && self.probe_until > now {
-            (video + estimate * 0.16).min(estimate * share)
+            (video + estimate * 0.16).min(estimate * share).max(video)
         } else {
             video
         }

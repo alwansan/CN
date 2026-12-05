@@ -42,6 +42,7 @@ object DownloadsRepository {
         mutateItem(item.id, durable = false) { current ->
             current.copy(
                 cinemanaConverting = item.cinemanaConverting,
+                cinemanaRetrying = item.cinemanaRetrying,
                 cinemanaOutput = item.cinemanaOutput,
             )
         }

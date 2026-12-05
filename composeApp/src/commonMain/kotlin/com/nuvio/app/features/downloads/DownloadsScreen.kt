@@ -526,6 +526,9 @@ private fun SectionTitle(title: String) {
 
 @Composable
 private fun statusText(item: DownloadItem): String {
+    if (item.status == DownloadStatus.Downloading && item.cinemanaRetrying) {
+        return stringResource(Res.string.cn_download_waiting_to_resume, formatBytes(item.downloadedBytes))
+    }
     if (item.status == DownloadStatus.Downloading && item.cinemanaConverting) {
         return stringResource(Res.string.cn_download_converting)
     }

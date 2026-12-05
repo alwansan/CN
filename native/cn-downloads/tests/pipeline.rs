@@ -20,7 +20,7 @@ async fn failed_subtitle_does_not_interrupt_video_and_restart_only_retries_that_
 }
 
 #[tokio::test]
-async fn invalid_video_can_use_a_replacement_without_losing_subtitles() {
+async fn invalid_downloaded_video_is_retained_without_switching_sources() {
     run_case(false, true, false).await;
 }
 
@@ -95,12 +95,22 @@ async fn run_case(fail_subtitle_once: bool, broken_video: bool, interrupted_mux:
     }
     if broken_video {
         let pipeline = Pipeline::open(library.clone()).unwrap();
-        let mut broken = input();
-        broken.video.url = format!("{base}/broken");
-        assert!(matches!(
-            pipeline.run(broken, &tools, &CancellationToken::new(), |_| Ok(()), || Ok(())).await,
-            Err(cn_downloads::pipeline::PipelineError::Mux(cn_downloads::mux::MuxError::InvalidVideo)),
-        ));
+        for route in ["/broken", "/clip"] {
+            let mut broken = input();
+            broken.video.url = format!("{base}{route}");
+            assert!(matches!(
+                pipeline.run(broken, &tools, &CancellationToken::new(), |_| Ok(()), || Ok(())).await,
+                Err(cn_downloads::pipeline::PipelineError::Mux(cn_downloads::mux::MuxError::InvalidVideo)),
+            ));
+        }
+        let input_file = library.join("work").join(input().spec.identity.token()).join("video.input");
+        assert_eq!(std::fs::read(input_file).unwrap(), b"Not a playable MP4");
+        done.store(true, Ordering::Relaxed);
+        server.join().unwrap();
+        let mut got = requests.lock().unwrap().clone();
+        got.sort();
+        assert_eq!(got, ["/broken", "/sub"]);
+        return;
     }
     if interrupted_mux {
         let pipeline = Pipeline::open(library.clone()).unwrap();
@@ -137,6 +147,5 @@ async fn run_case(fail_subtitle_once: bool, broken_video: bool, interrupted_mux:
     assert!(!retry_work.exists());
     let mut got = requests.lock().unwrap().clone();
     got.sort();
-    assert_eq!(got, if fail_subtitle_once { vec!["/clip", "/sub", "/sub"] }
-        else if broken_video { vec!["/broken", "/clip", "/sub"] } else { vec!["/clip", "/sub"] });
+    assert_eq!(got, if fail_subtitle_once { vec!["/clip", "/sub", "/sub"] } else { vec!["/clip", "/sub"] });
 }

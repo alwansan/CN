@@ -135,10 +135,16 @@ internal actual object DownloadsLiveStatusPlatform {
         )
         val rates = ordered.associate { item ->
             val previous = samples[item.id]
-            val rate = if (previous == null || item.cinemanaConverting || now <= previous.at) 0L
-            else (item.downloadedBytes - previous.bytes).coerceAtLeast(0L) * 1000 / (now - previous.at)
-            samples[item.id] = Sample(item.downloadedBytes, now, rate)
-            item.id to rate
+            val sample = when {
+                previous == null || item.cinemanaConverting || item.cinemanaRetrying -> Sample(item.downloadedBytes, now, 0)
+                item.downloadedBytes > previous.bytes && now > previous.at -> {
+                    Sample(item.downloadedBytes, now, (item.downloadedBytes - previous.bytes) * 1000 / (now - previous.at))
+                }
+                now - previous.at >= 3_500L -> previous.copy(rate = 0)
+                else -> previous
+            }
+            samples[item.id] = sample
+            item.id to sample.rate
         }
         if (ordered.isEmpty()) {
             manager.cancel(ACTIVE)
@@ -152,18 +158,21 @@ internal actual object DownloadsLiveStatusPlatform {
             val summary = context.getString(R.string.cn_notice_summary, rate(context, speed), size(context, downloaded),
                 if (totalsKnown) " / ${size(context, total)} · $progress%" else "")
             val rows = ordered.take(MAX_LINES).map { item ->
-                val detail = if (item.cinemanaConverting) context.getString(R.string.cn_notice_mkv)
-                else context.getString(R.string.cn_notice_summary, rate(context, rates.getValue(item.id)),
-                    size(context, item.downloadedBytes), item.totalBytes?.takeIf { it > 0L }?.let {
-                        " / ${size(context, it)} · ${percent(item.downloadedBytes, it)}%"
-                    }.orEmpty())
-                "${title(item)} — $detail"
+                val detail = when {
+                    item.cinemanaRetrying -> context.getString(R.string.cn_notice_retrying, size(context, item.downloadedBytes))
+                    item.cinemanaConverting -> context.getString(R.string.cn_notice_mkv)
+                    else -> context.getString(R.string.cn_notice_summary, rate(context, rates.getValue(item.id)),
+                        size(context, item.downloadedBytes), item.totalBytes?.takeIf { it > 0L }?.let {
+                            " / ${size(context, it)} · ${percent(item.downloadedBytes, it)}%"
+                        }.orEmpty())
+                }
+                if (ordered.size == 1) detail else "${title(item)} — $detail"
             }
             val title = if (ordered.size == 1) title(ordered.first())
             else context.getString(R.string.cn_notice_active, ordered.size)
             val rendered = listOf(title, summary, rows, progress, totalsKnown)
             if (activeRender != rendered) {
-                manager.notify(ACTIVE, base(context, title, summary)
+                manager.notify(ACTIVE, base(context, title, rows.singleOrNull() ?: summary)
                     .setStyle(inbox(context, rows, ordered.size))
                     .setOngoing(true)
                     .setProgress(100, progress, !totalsKnown || ordered.all { it.cinemanaConverting })

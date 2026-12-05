@@ -2,6 +2,8 @@
 
 > اقرأ هذه الرسالة من فرع `integration/nuvio-stable-1.0.1` في `alwansan/CN` وتابع معي من آخر حالة مثبتة. CN مشروع Android مبني على NuvioMobile ومخصّص لسينمانا. اقرأ [AGENTS.md](../AGENTS.md) ثم [متطلبات المالك](../docs/OWNER_REQUIREMENTS_AR.md) و[الحالة](../memory/STATE.json) و[الذاكرة](../memory/MEMORY.md) و[الخطة](../memory/PLAN_AR.md) و[القضايا المفتوحة](../memory/ISSUES_AR.md). افتح أحدث سجل جلسة تشير إليه الحالة وتحقّق من رأس الفرع الحي وتوجيه المالك الأخير.
 
+**الدفعة الحالية:** [تثبيت رابط الفيديو واستئناف الجزء المحفوظ](../memory/sessions/2026-12-05_cinemana_sticky_resume.md).
+
 **الدفعة الحالية:** [استعادة التنزيل والروابط والإشعارات](../memory/sessions/2026-12-05_cinemana_transfer_recovery.md) · [APK ARM64 ‏ab74f64](https://github.com/alwansan/CN/actions/runs/47548922297/artifacts/15944759996) في `Download/ADM/c/cn/CN_ARM64_Cinemana_Recovery_1.0.1_ab74f64.apk`. [فحص Android 15 للإشعارات واسترداد 220 طلبًا محفوظًا](https://github.com/alwansan/CN/actions/runs/47550251777/job/145768103355) نجح.
 
 **آخر عمل:** [طابور تنزيل سينمانا وإدارة الشبكة](../memory/sessions/2026-12-05_cinemana_durable_batch.md): إرسال الدفعة إلى الخلفية قبل انتهاء الفحص، واسترداد تقدّمها، وتحليل الروابط ونظام الأولوية في Rust. [APK ARM64 ‏2f99ac3](https://github.com/alwansan/CN/actions/runs/47542081576/artifacts/15942109134) محفوظ في `Download/ADM/c/cn/CN_ARM64_Cinemana_Durable_Batch_1.0.1_2f99ac3.apk`. [استعادة دفعة 100 حلقة بعد الإيقاف الإجباري على Android 15](https://github.com/alwansan/CN/actions/runs/47543561600/job/145747057046) نجحت.

@@ -101,9 +101,12 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 if (!initial.item.isCinemanaTransfer) continue
                 val restored = store.update(initial.item.fileName, initial.generation) { transfer ->
                     if (transfer.item.status == DownloadStatus.Failed &&
-                        transfer.item.errorMessage?.contains("startForegroundService() not allowed") == true
+                        (transfer.retryOnRecovery || isLegacyInterruptedDownload(transfer.item.errorMessage))
                     ) {
-                        transfer.copy(item = transfer.item.copy(status = DownloadStatus.Downloading, errorMessage = null), retryCount = 0)
+                        transfer.copy(
+                            item = transfer.item.copy(status = DownloadStatus.Downloading, errorMessage = null, cinemanaRetrying = true),
+                            retryCount = 0, retryOnRecovery = false,
+                        )
                     } else transfer
                 } ?: continue
                 if (!isActive(restored)) continue
@@ -126,7 +129,11 @@ internal class AndroidDownloadScheduler(val context: Context) {
         val work = OneTimeWorkRequestBuilder<DownloadsTransferWorker>()
             .setInputData(workDataOf(FILE_NAME to transfer.item.fileName, GENERATION to transfer.generation))
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .setBackoffCriteria(
+                if (transfer.item.isCinemanaTransfer) BackoffPolicy.LINEAR else BackoffPolicy.EXPONENTIAL,
+                if (transfer.item.isCinemanaTransfer) 10L else 30L,
+                TimeUnit.SECONDS,
+            )
             .build()
         val operation = WorkManager.getInstance(context).enqueueUniqueWork(
             workName(transfer), if (keepExisting) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE, work,
@@ -225,6 +232,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
         } else downloadHttpClient
         try {
             if (network == null && AndroidRustTransfer.supportsPipeline(context, transfer.item)) {
+                updateActive(transfer, durable = false) { it.copy(item = it.item.copy(cinemanaRetrying = false)) }
                 val previous = CinemanaMediaLibrary.previous(context, transfer.item)
                 if (previous != null) {
                     if (updateActive(transfer) { it.copy(item = previous) } != null) {
@@ -238,7 +246,11 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     if (now - lastReportAt >= 800L || bytes == total) {
                         lastReportAt = now
                         updateActive(transfer, durable = false) {
-                            it.copy(item = it.item.copy(downloadedBytes = bytes, totalBytes = total))
+                            it.copy(item = it.item.copy(
+                                downloadedBytes = maxOf(it.item.downloadedBytes, bytes),
+                                totalBytes = total ?: it.item.totalBytes,
+                                cinemanaRetrying = false,
+                            ))
                         }?.let(onProgress)
                     }
                 }
@@ -264,6 +276,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                         totalBytes = output.receipt.bytes,
                         errorMessage = null,
                         cinemanaConverting = false,
+                        cinemanaRetrying = false,
                         cinemanaOutput = if (shared == null) CinemanaSavedOutput(
                             output.relativePath, output.receipt.bytes, output.receipt.sha256,
                         ) else null,
@@ -322,11 +335,17 @@ internal class AndroidDownloadScheduler(val context: Context) {
             }
             false
         } catch (cancelled: CancellationException) {
+            if (cinemana && isActive(transfer)) {
+                updateActive(transfer) { it.copy(item = it.item.copy(cinemanaRetrying = true)) }
+            }
             throw cancelled
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
             if (!isActive(transfer)) return@withLock false
-            val retry = shouldRetryAndroidDownload(error, transfer.retryCount)
+            val current = store.get(fileName) ?: return@withLock false
+            val attempts = if (cinemana && current.item.downloadedBytes > transfer.item.downloadedBytes) 0 else current.retryCount
+            val retryable = shouldRetryAndroidDownload(error, 0)
+            val retry = if (cinemana) retryable && attempts < 8 else shouldRetryAndroidDownload(error, attempts)
             if (cinemana) {
                 val reason = when (error) {
                     is DownloadHttpException -> "http_${error.statusCode}"
@@ -336,8 +355,12 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 val phase = if (retry) "transfer_retry" else "transfer_failed"
                 CinemanaDownloadDiagnostics.record(context, "${phase}_$reason")
             }
-            if (retry) updateActive(transfer) { it.copy(retryCount = it.retryCount + 1) }
-            else fail(transfer, error)
+            if (retry) updateActive(transfer) {
+                it.copy(
+                    retryCount = attempts + 1,
+                    item = it.item.copy(cinemanaRetrying = cinemana),
+                )
+            } else fail(transfer, error, retryOnRecovery = cinemana && retryable)
             retry
         } finally {
             if (network != null) withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
@@ -348,12 +371,15 @@ internal class AndroidDownloadScheduler(val context: Context) {
         it.generation == transfer.generation && it.item.status == DownloadStatus.Downloading
     } == true
 
-    fun fail(transfer: AndroidDownloadTransfer, error: Exception) {
+    fun fail(transfer: AndroidDownloadTransfer, error: Exception, retryOnRecovery: Boolean = false) {
         updateActive(transfer) {
             val message = if (error is CinemanaPipelineException && error.reason == "source_unavailable") {
                 context.getString(com.nuvio.app.R.string.cn_download_source_unavailable)
             } else error.message ?: "Download failed"
-            it.copy(item = it.item.copy(status = DownloadStatus.Failed, errorMessage = message))
+            it.copy(
+                item = it.item.copy(status = DownloadStatus.Failed, errorMessage = message, cinemanaRetrying = false),
+                retryOnRecovery = retryOnRecovery,
+            )
         }
     }
 
@@ -381,8 +407,9 @@ internal class AndroidDownloadScheduler(val context: Context) {
             try {
                 return AndroidRustTransfer.runCinemana(context, current.item, report, onMux)
             } catch (error: Exception) {
-                if (error is CancellationException || !canReplaceCinemanaSource(error)) throw error
                 val subtitleOnly = error is CinemanaPipelineException && error.reason == "subtitle_source"
+                val savedBytes = store.get(original.item.fileName)?.item?.downloadedBytes ?: current.item.downloadedBytes
+                if (!canReplaceCinemanaSource(error, savedBytes)) throw error
                 val source = if (subtitleOnly) subtitleFingerprint(current.item) else sourceFingerprint(current.item.sourceUrl)
                 val rejected = (current.rejectedSources + source).distinct()
                 if (rejected.size > 3) throw if (subtitleOnly) error else unavailableSource()
@@ -417,16 +444,25 @@ internal class AndroidDownloadScheduler(val context: Context) {
 internal fun shouldRetryAndroidDownload(error: Exception, retries: Int): Boolean =
     retries < 4 && when (error) {
         is DownloadHttpException -> error.statusCode == 408 || error.statusCode == 429 || error.statusCode in 500..599
-        is CinemanaPipelineException -> error.reason in setOf("network", "response", "busy", "mkv", "mkv_verification")
+        is CinemanaPipelineException -> error.recoverable
         is IOException -> true
         else -> false
     }
 
-internal fun canReplaceCinemanaSource(error: Exception): Boolean = when (error) {
-    is DownloadHttpException -> error.statusCode in setOf(401, 403, 404, 410)
-    is CinemanaPipelineException -> error.reason in setOf("response", "redirect", "empty_output", "source_url", "subtitle_source")
+internal fun canReplaceCinemanaSource(error: Exception, savedBytes: Long): Boolean = when (error) {
+    is DownloadHttpException -> savedBytes == 0L && error.statusCode in setOf(401, 403, 404, 410)
+    is CinemanaPipelineException -> error.reason == "subtitle_source" ||
+        (savedBytes == 0L && error.reason in setOf("non_video_response", "redirect", "source_url"))
     else -> false
 }
 
 private fun unavailableSource() =
     CinemanaPipelineException("source_unavailable", "No working link for this quality. Retry to check for new links.")
+
+private fun isLegacyInterruptedDownload(message: String?): Boolean =
+    message != null && (message.contains("startForegroundService() not allowed") || message in setOf(
+        "Could not connect to or read from the Cinemana media server",
+        "Cinemana returned an incomplete or invalid download response",
+        "This Cinemana download is already active",
+        "MKV conversion failed; source video retained for retry",
+    ))
