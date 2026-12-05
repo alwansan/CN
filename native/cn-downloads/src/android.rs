@@ -114,8 +114,12 @@ fn invalid_input() -> io::Error {
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer_networkPolicyNative(
     _: JNIEnv<'_>, _: JObject<'_>, automatic: jni::sys::jboolean, video_rate: jlong, download_share: jint,
+    full_download_speed: jni::sys::jboolean,
 ) {
-    crate::bandwidth::set_network_policy(automatic != 0, video_rate.max(0) as u64, download_share.clamp(25, 100) as u8);
+    crate::bandwidth::set_network_policy(
+        automatic != 0, video_rate.max(0) as u64, download_share.clamp(0, 100) as u8,
+        full_download_speed != 0,
+    );
 }
 
 #[unsafe(no_mangle)]

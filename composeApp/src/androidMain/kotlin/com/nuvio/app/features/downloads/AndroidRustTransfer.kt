@@ -45,8 +45,8 @@ internal object AndroidRustTransfer {
         if (available) setLimitsNative(video, mux)
     }
 
-    fun setNetworkPolicy(automatic: Boolean, videoMiB: Int, downloadShare: Int) {
-        if (available) networkPolicyNative(automatic, videoMiB * 1024L * 1024L, downloadShare)
+    fun setNetworkPolicy(automatic: Boolean, videoMiB: Int, downloadShare: Int, fullDownloadSpeed: Boolean) {
+        if (available) networkPolicyNative(automatic, videoMiB * 1024L * 1024L, downloadShare, fullDownloadSpeed)
     }
 
     private val lastForegroundSample = AtomicLong(-1_000L)
@@ -75,7 +75,7 @@ internal object AndroidRustTransfer {
         fun episode(payload: String) = onEpisode(payload)
     }
 
-    private external fun networkPolicyNative(automatic: Boolean, videoRate: Long, downloadShare: Int)
+    private external fun networkPolicyNative(automatic: Boolean, videoRate: Long, downloadShare: Int, fullDownloadSpeed: Boolean)
     private external fun foregroundNetworkNative(bytes: Long)
     private external fun metadataWaveNative(
         operation: Long, ids: String, includeDetails: Boolean, parallel: Int, events: MetadataEvents,

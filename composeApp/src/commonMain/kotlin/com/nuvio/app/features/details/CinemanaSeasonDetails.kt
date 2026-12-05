@@ -46,3 +46,19 @@ internal fun MetaDetails.withCinemanaSeason(
         trailers = details?.trailers?.takeIf { it.isNotEmpty() } ?: trailers,
     )
 }
+
+internal fun cinemanaEpisodePreview(episode: MetaVideo, season: CinemanaSeasonPreview?): CinemanaSeasonPreview =
+    CinemanaSeasonPreview(
+        episodeId = episode.id,
+        background = episode.thumbnail ?: season?.background,
+        poster = episode.thumbnail ?: season?.poster,
+        description = episode.overview ?: season?.description,
+        releaseInfo = season?.releaseInfo,
+        runtime = episode.runtime?.let { "$it min" } ?: season?.runtime,
+        imdbRating = episode.rating?.toString() ?: season?.imdbRating,
+    )
+
+internal fun episodesStartingAtSelection(episodes: List<MetaVideo>, selectedEpisodeId: String?): List<MetaVideo> {
+    val index = episodes.indexOfFirst { it.id == selectedEpisodeId }
+    return if (index > 0) episodes.subList(index, episodes.size) else episodes
+}

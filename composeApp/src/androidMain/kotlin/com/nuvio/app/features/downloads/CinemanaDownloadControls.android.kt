@@ -3,6 +3,8 @@ package com.nuvio.app.features.downloads
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Slider
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,6 +71,9 @@ import nuvio.composeapp.generated.resources.cn_download_network_metadata_limit_d
 import nuvio.composeapp.generated.resources.cn_download_network_share
 import nuvio.composeapp.generated.resources.cn_download_network_share_description
 import nuvio.composeapp.generated.resources.cn_download_network_share_value
+import nuvio.composeapp.generated.resources.cn_download_network_full_speed
+import nuvio.composeapp.generated.resources.cn_download_network_full_speed_description
+import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.cn_download_battery_title
 import nuvio.composeapp.generated.resources.cn_download_battery_message
 import nuvio.composeapp.generated.resources.cn_download_order_batch
@@ -128,22 +133,35 @@ internal actual fun CinemanaDownloadControls() {
                 isTablet = false,
                 onCheckedChange = { CinemanaDownloadLimits.update(automatic = it) },
             )
-            if (limits.automatic) {
-                SettingsGroupDivider(isTablet = false)
-                SettingsChipRow(
-                    title = stringResource(Res.string.cn_download_network_share),
-                    description = stringResource(Res.string.cn_download_network_share_description),
-                    isTablet = false,
-                ) {
-                    for (percent in 100 downTo 25 step 5) {
-                        FilterChip(
-                            selected = limits.downloadShare == percent,
-                            onClick = { CinemanaDownloadLimits.update(downloadShare = percent) },
-                            label = { Text(stringResource(Res.string.cn_download_network_share_value, percent)) },
-                        )
-                    }
+            SettingsGroupDivider(isTablet = false)
+            SettingsChipRow(
+                title = stringResource(Res.string.cn_download_network_share),
+                description = stringResource(Res.string.cn_download_network_share_description),
+                isTablet = false,
+            ) {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(stringResource(
+                        Res.string.cn_download_network_share_value,
+                        if (limits.fullDownloadSpeed) 100 else limits.downloadShare,
+                    ))
+                    Slider(
+                        value = if (limits.fullDownloadSpeed) 100f else limits.downloadShare.toFloat(),
+                        onValueChange = { CinemanaDownloadLimits.update(downloadShare = (it / 5f).roundToInt() * 5) },
+                        enabled = limits.automatic && !limits.fullDownloadSpeed,
+                        valueRange = 0f..100f,
+                        steps = 19,
+                    )
                 }
-            } else {
+            }
+            SettingsGroupDivider(isTablet = false)
+            SettingsSwitchRow(
+                title = stringResource(Res.string.cn_download_network_full_speed),
+                description = stringResource(Res.string.cn_download_network_full_speed_description),
+                checked = limits.fullDownloadSpeed,
+                isTablet = false,
+                onCheckedChange = { CinemanaDownloadLimits.update(fullDownloadSpeed = it) },
+            )
+            if (!limits.automatic && !limits.fullDownloadSpeed) {
                 SettingsGroupDivider(isTablet = false)
                 SettingsChipRow(
                     title = stringResource(Res.string.cn_download_network_video_rate),

@@ -40,8 +40,10 @@
     <string name="cn_download_batch_waiting">Checked %1$d of %2$d. Waiting to retry the remaining links.</string>
     <string name="cn_download_network_auto">Smart network management</string>
     <string name="cn_download_network_share">Download bandwidth priority</string>
-    <string name="cn_download_network_share_description">Target share of the estimated connection speed for all downloads together. Playback and browsing get room when they need it.</string>
+    <string name="cn_download_network_share_description">Target share of the estimated connection speed for all downloads together. Set 0% to pause video transfers without losing progress.</string>
     <string name="cn_download_network_share_value">%1$d%%</string>
+    <string name="cn_download_network_full_speed">Disable smart bandwidth sharing</string>
+    <string name="cn_download_network_full_speed_description">Download at full available speed without holding back bandwidth for playback or browsing.</string>
     <string name="cn_download_battery_title">Allow background downloads</string>
     <string name="cn_download_battery_message">In Android battery settings, choose Unrestricted for Nuvio before starting or resuming Cinemana downloads.</string>
     <string name="cn_download_battery_open">Open battery settings</string>

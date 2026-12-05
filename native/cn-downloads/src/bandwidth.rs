@@ -1,5 +1,6 @@
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
+use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 const MIB: f64 = 1024.0 * 1024.0;
@@ -12,6 +13,7 @@ struct State {
     automatic: bool,
     manual_video: u64,
     download_share: u8,
+    full_download_speed: bool,
     active_metadata: usize,
     foreground_until: Instant,
     sample_start: Instant,
@@ -36,6 +38,7 @@ impl State {
             automatic: true,
             manual_video: 0,
             download_share: DEFAULT_DOWNLOAD_SHARE,
+            full_download_speed: false,
             active_metadata: 0,
             foreground_until: now,
             sample_start: now,
@@ -83,6 +86,20 @@ impl State {
         target.min((estimate - reserve).max((estimate * 0.12).max(24.0 * 1024.0)))
     }
 
+    fn video_budget(&self, now: Instant) -> Option<f64> {
+        if self.full_download_speed {
+            Some(0.0) // Bypass the pacer and the foreground reserve.
+        } else if self.video_paused() {
+            None
+        } else {
+            Some(self.video_rate(now))
+        }
+    }
+
+    fn video_paused(&self) -> bool {
+        self.automatic && self.download_share == 0 && !self.full_download_speed
+    }
+
     fn observed_priority(&self, now: Instant) -> f64 {
         if (self.foreground_until > now || self.active_metadata > 0)
             && now.duration_since(self.priority_started) < INTERACTIVE
@@ -100,7 +117,8 @@ impl State {
             self.next_probe = now;
         }
         self.competing = competing;
-        if self.automatic && !interactive && now >= self.next_probe {
+        if self.automatic && !self.full_download_speed && self.download_share > 0
+            && !interactive && now >= self.next_probe {
             self.next_probe = now + PROBE_INTERVAL;
             self.probe_until = now + SAMPLE;
             self.sample_start = now;
@@ -154,13 +172,37 @@ impl State {
 }
 
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(|| Mutex::new(State::new(Instant::now())));
+static POLICY_CHANGED: Notify = Notify::const_new();
 
-pub fn set_network_policy(automatic: bool, manual_video: u64, download_share: u8) {
+pub fn set_network_policy(automatic: bool, manual_video: u64, download_share: u8, full_download_speed: bool) {
     let mut state = STATE.lock().unwrap_or_else(|error| error.into_inner());
+    let remeasure = state.video_paused() || state.full_download_speed || !state.automatic;
     state.automatic = automatic;
     state.manual_video = manual_video;
-    state.download_share = download_share.clamp(25, 100);
+    state.download_share = download_share.min(100);
+    state.full_download_speed = full_download_speed;
     state.next_write = Instant::now();
+    if remeasure {
+        state.next_probe = state.next_write;
+    }
+    drop(state);
+    POLICY_CHANGED.notify_waiters();
+}
+
+pub(crate) async fn wait_for_video_policy(cancel: &CancellationToken) -> bool {
+    loop {
+        let changed = POLICY_CHANGED.notified();
+        tokio::pin!(changed);
+        changed.as_mut().enable();
+        let allowed = !STATE.lock().unwrap_or_else(|error| error.into_inner()).video_paused();
+        if allowed {
+            return !cancel.is_cancelled();
+        }
+        tokio::select! {
+            _ = cancel.cancelled() => return false,
+            _ = changed => {}
+        }
+    }
 }
 
 pub fn foreground_activity(bytes: u64) {
@@ -206,7 +248,7 @@ pub(crate) fn metadata_parallel(requested: usize) -> usize {
     if state.retry_after > Instant::now() {
         return limit.min(4);
     }
-    if !state.automatic {
+    if !state.automatic || state.full_download_speed {
         return limit;
     }
     let parallel = limit.min(state.metadata_parallel);
@@ -253,11 +295,14 @@ pub(crate) fn metadata_retry_delay() -> Duration {
 pub(crate) async fn pace_video(bytes: usize, cancel: &CancellationToken) -> bool {
     let mut remaining = bytes;
     while remaining > 0 {
+        if !wait_for_video_policy(cancel).await {
+            return false;
+        }
         let (wait, rate, amount) = {
             let now = Instant::now();
             let mut state = STATE.lock().unwrap_or_else(|error| error.into_inner());
             state.update_probe(now);
-            let rate = state.video_rate(now);
+            let Some(rate) = state.video_budget(now) else { continue };
             if rate == 0.0 {
                 state.observe_video(now, rate, remaining);
                 state.next_write = now;
@@ -272,6 +317,9 @@ pub(crate) async fn pace_video(bytes: usize, cancel: &CancellationToken) -> bool
         tokio::select! {
             _ = cancel.cancelled() => return false,
             _ = tokio::time::sleep(wait) => {}
+        }
+        if !wait_for_video_policy(cancel).await {
+            return false;
         }
         STATE
             .lock()
@@ -327,5 +375,22 @@ mod tests {
         let next = idle + Duration::from_secs(1);
         state.observe_video(next, 0.0, 0);
         assert!((state.video_rate(next) - 3.3575 * MIB).abs() < 1.0);
+    }
+
+    #[test]
+    fn zero_pauses_video_and_full_speed_bypasses_every_download_limit() {
+        let now = Instant::now();
+        let mut state = State::new(now);
+        state.download_share = 0;
+        assert_eq!(state.video_budget(now), None);
+        state.foreground_until = now + INTERACTIVE;
+        state.priority_rate = 10.0 * MIB;
+        state.full_download_speed = true;
+        assert_eq!(state.video_budget(now), Some(0.0));
+        state.automatic = false;
+        state.manual_video = 1_000;
+        assert_eq!(state.video_budget(now), Some(0.0));
+        state.full_download_speed = false;
+        assert_eq!(state.video_budget(now), Some(1_000.0));
     }
 }

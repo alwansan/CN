@@ -111,6 +111,9 @@ impl Transport {
     ) -> Result<u64, TransferError> {
         validate_url(&request.url)?;
         check_cancelled(cancel)?;
+        if video.is_some() && !crate::bandwidth::wait_for_video_policy(cancel).await {
+            return Err(TransferError::Cancelled);
+        }
         let saved_bytes = match tokio::fs::metadata(request.partial).await {
             Ok(meta) if meta.is_file() => meta.len(),
             Ok(_) => return Err(io::Error::from(io::ErrorKind::InvalidInput).into()),
@@ -174,6 +177,9 @@ impl Transport {
         let mut refreshed = Instant::now();
         let result = async {
             loop {
+                if video.is_some() && !crate::bandwidth::wait_for_video_policy(cancel).await {
+                    return Err(TransferError::Cancelled);
+                }
                 let bytes = tokio::select! {
                     biased;
                     _ = cancel.cancelled() => return Err(TransferError::Cancelled),

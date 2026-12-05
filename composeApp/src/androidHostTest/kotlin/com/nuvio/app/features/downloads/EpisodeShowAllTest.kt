@@ -2,12 +2,17 @@ package com.nuvio.app.features.downloads
 
 import android.app.Application
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.nuvio.app.core.ui.NuvioTheme
@@ -33,6 +38,45 @@ class EpisodeShowAllTest {
 
     @Test
     fun horizontalStyleOpensTheSameSearchableList() = verifyLookup(MetaEpisodeCardStyle.Horizontal)
+
+    @Test
+    fun selectedVerticalEpisodeKeepsFollowingRowsAndArtworkHasItsOwnAction() {
+        val episodes = (1..5).map { number ->
+            MetaVideo(
+                id = "alwan.cinemana:$number", title = "Clip $number",
+                thumbnail = "file:///missing-thumbnail-$number.jpg", season = 1, episode = number,
+            )
+        }
+        var opened: MetaVideo? = null
+        compose.setContent {
+            var selected by remember { mutableStateOf<MetaVideo?>(null) }
+            NuvioTheme {
+                DetailSeriesContent(
+                    meta = MetaDetails(id = "alwan.cinemana:100", type = "series", name = "Fixture", videos = episodes),
+                    episodeCardStyle = MetaEpisodeCardStyle.List,
+                    episodeShowAllEnabled = true,
+                    selectedEpisodeId = selected?.id,
+                    onEpisodeClick = {
+                        if (selected == it) opened = it
+                        else selected = it
+                    },
+                    onEpisodeArtworkClick = { selected = it; opened = it },
+                )
+            }
+        }
+        compose.onNodeWithText("Clip 2").performClick()
+        compose.onNodeWithText("Clip 1").assertDoesNotExist()
+        compose.onNodeWithText("Clip 3").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(null, opened) }
+        compose.onNodeWithText("Clip 2").performClick()
+        compose.runOnIdle { assertEquals(episodes[1], opened) }
+        compose.onNodeWithContentDescription("Clip 3").performClick()
+        compose.runOnIdle { assertEquals(episodes[2], opened) }
+        compose.onNodeWithText("Clip 2").assertDoesNotExist()
+        compose.onNode(hasText("Show all") and hasClickAction()).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("1")
+        compose.onNodeWithText("Clip 1").assertIsDisplayed()
+    }
 
     private fun verifyLookup(cardStyle: MetaEpisodeCardStyle) {
         val episodes = (1..7).map { number ->

@@ -13,6 +13,7 @@ internal object CinemanaDownloadLimits {
         val metadata: Int = 100,
         val videoMiB: Int = 0,
         val downloadShare: Int = 85,
+        val fullDownloadSpeed: Boolean = false,
         val orderBatchEpisodes: Boolean = true,
     )
 
@@ -31,7 +32,8 @@ internal object CinemanaDownloadLimits {
             automatic = settings.getBoolean("automatic", true),
             metadata = settings.getInt("metadata", 100).coerceIn(1, 100),
             videoMiB = settings.getInt("video_mib", 0).coerceIn(0, 100),
-            downloadShare = settings.getInt("download_share", 85).coerceIn(25, 100),
+            downloadShare = settings.getInt("download_share", 85).coerceIn(0, 100),
+            fullDownloadSpeed = settings.getBoolean("full_download_speed", false),
             orderBatchEpisodes = settings.getBoolean("order_batch_episodes", true),
         )
         apply(saved)
@@ -46,16 +48,18 @@ internal object CinemanaDownloadLimits {
         metadata: Int = current.value.metadata,
         videoMiB: Int = current.value.videoMiB,
         downloadShare: Int = current.value.downloadShare,
+        fullDownloadSpeed: Boolean = current.value.fullDownloadSpeed,
         orderBatchEpisodes: Boolean = current.value.orderBatchEpisodes,
     ) {
         val value = Values(
             video.coerceIn(1, 6), mkv.coerceIn(1, 4), automatic, metadata.coerceIn(1, 100),
-            videoMiB.coerceIn(0, 100), downloadShare.coerceIn(25, 100), orderBatchEpisodes,
+            videoMiB.coerceIn(0, 100), downloadShare.coerceIn(0, 100), fullDownloadSpeed, orderBatchEpisodes,
         )
         if (value == current.value) return
         prefs?.edit()?.putInt("video", value.video)?.putInt("mkv", value.mkv)
             ?.putBoolean("automatic", value.automatic)?.putInt("metadata", value.metadata)
             ?.putInt("video_mib", value.videoMiB)?.putInt("download_share", value.downloadShare)
+            ?.putBoolean("full_download_speed", value.fullDownloadSpeed)
             ?.putBoolean("order_batch_episodes", value.orderBatchEpisodes)?.apply()
         apply(value)
         current.value = value
@@ -63,6 +67,6 @@ internal object CinemanaDownloadLimits {
 
     private fun apply(value: Values) {
         AndroidRustTransfer.setLimits(value.video, value.mkv)
-        AndroidRustTransfer.setNetworkPolicy(value.automatic, value.videoMiB, value.downloadShare)
+        AndroidRustTransfer.setNetworkPolicy(value.automatic, value.videoMiB, value.downloadShare, value.fullDownloadSpeed)
     }
 }
