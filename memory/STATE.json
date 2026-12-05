@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجح فحص Rust المحلي. بناء 04cf955 وفحوص Android على GitHub جارية.",
+  "next_step": "حُفظ APK 04cf955 وتحقق مصدره وARM64. فحص Android 15 المعزول جارٍ. تحديث الهاتف فوق ab74f64 يحتاج شهادة التوقيع الأصلية.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -779,6 +779,22 @@
     "local_rust_clippy": "success",
     "observed_installed_source": "ab74f6442fa82601178b219a4cb200043e73a8ea",
     "observed_interruptions": 3,
-    "observed_mkv_publications": 1
+    "observed_mkv_publications": 1,
+    "android_host_tests": 89,
+    "android_host_conclusion": "success",
+    "rust_conclusion": "success",
+    "android_build_conclusion": "success",
+    "artifact_id": 15947850883,
+    "artifact_url": "https://github.com/alwansan/CN/actions/runs/47553919034/artifacts/15947850883",
+    "apk_filename": "CN_ARM64_Cinemana_Resume_1.0.1_04cf955.apk",
+    "apk_sha256": "4f38ae1a0084c515bd3a07afea4ae421ebb723f37541ee5087cc3ecf6543cc8d",
+    "apk_cert_sha256": "82000c2d6d4f8f7c05ac240732fa93d3305ed0778a707e82a5c59e3360530ef2",
+    "installed_cert_sha256": "a2d41799a843cf3129ab004f547540729f65bd38c2e1d45d6ee609bec3271d2d",
+    "in_place_update": "blocked_by_signing_certificate",
+    "android_runtime_run": 47555453114,
+    "live_resume": {
+      "saved_bytes": 588053,
+      "first_resumed_progress": 766635
+    }
   }
 }
