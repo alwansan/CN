@@ -77,7 +77,8 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
             self.send_error(418)
             self.server.failure_requested.set()
             return
-        if self.path not in ("/media.mp4", "/flaky.mp4"):
+        ordered = self.path.startswith("/ordered/")
+        if self.path not in ("/media.mp4", "/flaky.mp4") and not ordered:
             self.send_error(404)
             return
         media = self.server.media
@@ -94,7 +95,10 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
                 return
         flaky = self.path == "/flaky.mp4"
         offsets = self.server.flaky_offsets if flaky else self.server.offsets
-        offsets.append(offset)
+        if ordered:
+            self.server.ordered_requests.append((self.path, offset))
+        else:
+            offsets.append(offset)
         print(f"Fixture {self.path}: HTTP {'206' if offset else '200'}; start={offset}", flush=True)
         self.send_response(206 if offset else 200)
         if offset:
@@ -107,6 +111,9 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
             for position in range(offset, end, 32768):
                 self.wfile.write(media[position:position + 32768])
                 self.wfile.flush()
+                if self.path == "/ordered/s1e1.mp4" and position + 32768 == 512 * 1024:
+                    self.server.ordered_stalled.set()
+                    self.server.ordered_release.wait(timeout=15)
                 time.sleep(0.03)
         except (BrokenPipeError, ConnectionResetError):
             pass
@@ -296,6 +303,7 @@ def test_resume(server, directory):
     recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal)
     verify_automatic_retry(server, directory, port)
     verify_no_sub(directory, port)
+    verify_ordered_batch(server, directory, port)
     adb("reverse", "--remove", f"tcp:{port}")
     return output
 
@@ -349,6 +357,56 @@ def verify_no_sub(directory, port):
         "(No Sub) Cinemana CI fixture S02 E03.mkv",
     ), path
     print("Unsubtitled episode finished with notification permission denied and used the CP-style No Sub folder", flush=True)
+
+
+def verify_ordered_batch(server, directory, port):
+    profile = 2  # Keep the fixture's batch record separate from the active profile's admission worker.
+    batch = "cn-arm64-ordered"
+    path = f"{DATA}/files/cn-batches/{profile}.json"
+    requests = []
+    records = {}
+    for index, (season, episode) in enumerate(((2, 1), (1, 50), (1, 1)), start=1):
+        key = f"s{season}e{episode}"
+        record = seed_task(directory, port, file_name=f"ordered-{key}.mp4", job_id=8310 + index)
+        transfer = json.loads(shell(f"cat {record}"))
+        transfer["generation"] = f"ordered-{key}"
+        video_id = f"alwan.cinemana:{830000 + index}"
+        transfer["item"].update(
+            id=f"ordered-fixture-{key}", title="Ordered CI fixture", videoId=video_id,
+            seasonNumber=season, episodeNumber=episode, cinemanaProfile=profile,
+            cinemanaOrderedBatch=batch, cinemanaQueued=True, sourceSubtitles=[],
+            sourceUrl=f"http://127.0.0.1:{port}/ordered/{key}.mp4",
+        )
+        write_private_json(directory, record, transfer)
+        records[key] = record
+        requests.append(dict(id=video_id, title=key, season=season, episode=episode,
+                             thumbnail=None, height=240, exact=True, outcome="Queued"))
+    requests[-1]["outcome"] = "Pending"
+    admission = dict(id=batch, profile=profile, metaId="alwan.cinemana:830000", type="series",
+                     title="Ordered CI fixture", poster=None, background=None, logo=None,
+                     orderEpisodes=True, requests=requests)
+    write_private_json(directory, path, admission)
+    launch()
+    time.sleep(3)
+    assert not server.ordered_requests, server.ordered_requests
+    force_stop()
+    requests[-1]["outcome"] = "Queued"
+    write_private_json(directory, path, admission)
+    launch()
+    assert server.ordered_stalled.wait(timeout=25), server.ordered_requests
+    try:
+        # A JobScheduler ticket may be stopped while the activity and video socket stay alive.
+        stop = shell(f"cmd jobscheduler timeout -u 0 -n androidx.work.systemjobscheduler {PACKAGE} || true")
+        print(f"JobScheduler while episode 1 is active: {stop}", flush=True)
+        time.sleep(3)
+        assert server.ordered_requests == [("/ordered/s1e1.mp4", 0)], server.ordered_requests
+        active = json.loads(shell(f"cat {records['s1e1']}"))["item"]
+        assert active["status"] == "Downloading" and not active.get("cinemanaRetrying", False), active
+    finally:
+        server.ordered_release.set()
+    wait_for("ordered transfers finishing", lambda: all(completed(record) for record in records.values()))
+    assert server.ordered_requests == [(f"/ordered/{key}.mp4", 0) for key in ("s1e1", "s1e50", "s2e1")], server.ordered_requests
+    print("Ordered batch waited for admission, kept a slow episode active, and completed S1E1, S1E50, S2E1 in order", flush=True)
 
 
 def recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal):
@@ -689,6 +747,9 @@ def main():
             server.ass = ass.read_bytes()
             server.offsets = []
             server.flaky_offsets = []
+            server.ordered_requests = []
+            server.ordered_stalled = threading.Event()
+            server.ordered_release = threading.Event()
             server.failure_requested = threading.Event()
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()
