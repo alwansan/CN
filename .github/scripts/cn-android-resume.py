@@ -77,7 +77,7 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
             self.send_error(418)
             self.server.failure_requested.set()
             return
-        if self.path != "/media.mp4":
+        if self.path not in ("/media.mp4", "/flaky.mp4"):
             self.send_error(404)
             return
         media = self.server.media
@@ -85,14 +85,16 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
         offset = 0
         if requested:
             match = re.fullmatch(r"bytes=(\d+)-", requested)
-            if match is None or self.headers.get("If-Range") != SOURCE_TAG:
+            if match is None or self.headers.get("If-Range") not in (None, SOURCE_TAG):
                 self.send_error(412)
                 return
             offset = int(match.group(1))
             if not 0 < offset < len(media):
                 self.send_error(416)
                 return
-        self.server.offsets.append(offset)
+        flaky = self.path == "/flaky.mp4"
+        offsets = self.server.flaky_offsets if flaky else self.server.offsets
+        offsets.append(offset)
         print(f"Fixture HTTP {'206' if offset else '200'}; start={offset}", flush=True)
         self.send_response(206 if offset else 200)
         if offset:
@@ -101,7 +103,8 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(media) - offset))
         self.end_headers()
         try:
-            for position in range(offset, len(media), 32768):
+            end = 512 * 1024 if flaky and len(offsets) == 1 else len(media)
+            for position in range(offset, end, 32768):
                 self.wfile.write(media[position:position + 32768])
                 self.wfile.flush()
                 time.sleep(0.03)
@@ -252,7 +255,8 @@ def test_resume(server, directory):
     offset = wait_for("a nonzero HTTP range after app reopen", lambda: next(
         (value for value in list(server.offsets) if value > 0), None
     ))
-    assert offset == retained, (offset, retained)
+    assert offset == retained - 65536, (offset, retained)
+    print(f"Verified 64 KiB overlap before appending to {retained} retained bytes", flush=True)
 
     item = wait_for("the APK to publish the remuxed MKV", lambda: completed(record))
     wait_for("the separate completion notification after MKV publication", lambda: (
@@ -290,6 +294,7 @@ def test_resume(server, directory):
     journal["output"] = str(pathlib.PurePosixPath(file).relative_to(root))
     recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal)
     verify_no_sub(directory, port)
+    verify_automatic_retry(server, directory, port)
     adb("reverse", "--remove", f"tcp:{port}")
     return output
 
@@ -299,6 +304,28 @@ def completed(record):
     if item["status"] == "Failed":
         raise AssertionError(f"Transfer failed: {item.get('errorMessage')}")
     return item if item["status"] == "Completed" else None
+
+
+def verify_automatic_retry(server, directory, port):
+    record = seed_task(directory, port, file_name="cn-flaky-fixture.mp4", job_id=8138)
+    transfer = json.loads(shell(f"cat {record}"))
+    transfer["item"].update(
+        id="android-arm64-flaky-fixture",
+        cinemanaVariantKey="cn-arm64-flaky",
+        episodeNumber=4,
+        sourceSubtitles=[],
+        sourceUrl=f"http://127.0.0.1:{port}/flaky.mp4",
+    )
+    write_private_json(directory, record, transfer)
+    launch()
+    wait_for("automatic retry after the server closes the video response", lambda: completed(record))
+    attempts = tuple(server.flaky_offsets)
+    assert attempts == (0, 512 * 1024 - 65536), attempts
+    force_stop()
+    launch()
+    assert completed(record)
+    assert tuple(server.flaky_offsets) == attempts
+    print("A dropped response was retried from the saved overlap on the same URL and completed only once", flush=True)
 
 
 def verify_no_sub(directory, port):
@@ -658,6 +685,7 @@ def main():
             run("ffmpeg", "-v", "error", "-i", str(srt), str(ass))
             server.ass = ass.read_bytes()
             server.offsets = []
+            server.flaky_offsets = []
             server.failure_requested = threading.Event()
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()
