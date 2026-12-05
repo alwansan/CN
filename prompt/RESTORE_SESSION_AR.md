@@ -53,3 +53,7 @@
 تشمل الدفعة أيضًا تمويه كامل صفحة التفاصيل عند معاينة الملصق وطلب الصورة الأصلية من C2 عندما تتوفر، كما هو موضح في [السجل](../memory/sessions/2026-12-05_cinemana_details_polish.md).
 
 **نتيجة الدفعة:** [APK ARM64](https://github.com/alwansan/CN/actions/runs/47483658134/artifacts/15917447989) للمصدر `9e3dad6`، [78 اختبار Android](https://github.com/alwansan/CN/actions/runs/47483658195/job/145560173022) و[تشغيل Android 15 المعزول](https://github.com/alwansan/CN/actions/runs/47484435663/job/145562723500) ناجحان. النسخة محفوظة في `Download/ADM/c/cn/CN_ARM64_Cinemana_Details_Polish_1.0.1_9e3dad6.apk`. توقيعها مختلف عن المثبّت؛ لم يتغيّر التطبيق أو بياناته على الهاتف.
+
+## مراجعة الهاتف التالية
+
+[سجل الجولة](../memory/sessions/2026-12-05_cinemana_details_phone_feedback.md) يضم رمي الملصق بإصبع واحد، المقترحات على صفّين، خيارات لكل قسم، التفاف العنوان الأصلي وظل أيقونة تنزيل الحلقة. [اختبارات Android](https://github.com/alwansan/CN/actions/runs/47487372807) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47487372867).
