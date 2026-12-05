@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "التحقق من نسبة التنزيل، شرط البطارية في Android، وتغيير عرض الموسم، ثم تسليم APK ARM64.",
+  "next_step": "نجح بناء ARM64 و92 اختبار Android وRust/JNI. اختبار منع التنزيل تحت قيود البطارية واستمراره بعد الإعفاء جارٍ على Android 15.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -862,6 +862,12 @@
     "rust_run": 47578685295,
     "local_rust_tests": 30,
     "local_provider_tests": 51,
-    "default_download_share": 85
+    "default_download_share": 85,
+    "rust_conclusion": "success",
+    "android_host_tests": 92,
+    "android_host_conclusion": "success",
+    "android_build_conclusion": "success",
+    "artifact_url": "https://github.com/alwansan/CN/actions/runs/47578685288/artifacts/15958065541",
+    "android_runtime_run": 47580028570
   }
 }
