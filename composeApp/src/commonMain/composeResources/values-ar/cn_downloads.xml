@@ -46,4 +46,14 @@
     <string name="cn_storage_message">فعّل الوصول إلى الملفات من إعدادات Android. ينشئ CN مجلد Download/cn تلقائيًا لحفظ التنزيلات والسجلات ونسخ الحساب المحلي. يمكنك التصفح دون الإذن.</string>
     <string name="cn_storage_allow">السماح بالوصول إلى التخزين</string>
     <string name="cn_storage_later">المتابعة دون منح الإذن</string>
+    <string name="cn_download_background_count">إرسال إلى الطابور بالخلفية (%1$d)</string>
+    <string name="cn_download_batch_save_failed">تعذّر حفظ دفعة التنزيل. حاول مرة أخرى.</string>
+    <string name="cn_download_network_auto">إدارة الإنترنت الذكية</string>
+    <string name="cn_download_network_auto_description">يوازن فحص الروابط وتنزيل الفيديو مع التصفح والتشغيل. عند انتهاء بقية العمليات، يمكن للتنزيل استخدام كامل السرعة المتاحة.</string>
+    <string name="cn_download_network_video_rate">السرعة الإجمالية لتنزيل الفيديو</string>
+    <string name="cn_download_network_video_rate_description">تشترك جميع فيديوهات سينمانا التي يجري تنزيلها في هذا الحد.</string>
+    <string name="cn_download_network_no_limit">بلا حد</string>
+    <string name="cn_download_network_mib_rate">%1$d ميبيبايت/ث</string>
+    <string name="cn_download_network_metadata_limit">فحص الروابط بالتوازي</string>
+    <string name="cn_download_network_metadata_limit_description">العدد الأقل يترك مجالًا أكبر للتصفح. قد يطلب المصدر تخفيف الطلبات مؤقتًا.</string>
 </resources>

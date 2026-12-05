@@ -90,6 +90,14 @@ internal actual object DownloadsPlatformDownloader {
     internal fun managedTransfers(): List<AndroidDownloadTransfer> =
         downloadScheduler?.store?.transfers?.value?.values?.toList().orEmpty()
 
+    internal fun findManagedCinemana(profile: Int, metaId: String, videoId: String, variant: String?): DownloadItem? =
+        downloadScheduler?.store?.transfers?.value?.values?.firstOrNull { transfer ->
+            val item = transfer.item
+            item.cinemanaProfile == profile && item.parentMetaId == metaId &&
+                item.videoId == videoId && item.cinemanaVariantKey == variant &&
+                (item.status == DownloadStatus.Downloading || item.isPlayable)
+        }?.item
+
     actual fun restoreItem(item: DownloadItem): DownloadItem = downloadScheduler?.restore(item)
         ?: if (item.status == DownloadStatus.Downloading) item.copy(status = DownloadStatus.Paused) else item
 

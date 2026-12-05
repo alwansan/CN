@@ -44,6 +44,7 @@ import com.nuvio.app.features.settings.SettingsChipRow
 import com.nuvio.app.features.settings.SettingsGroup
 import com.nuvio.app.features.settings.SettingsGroupDivider
 import com.nuvio.app.features.settings.SettingsSection
+import com.nuvio.app.features.settings.SettingsSwitchRow
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cn_download_controls
 import nuvio.composeapp.generated.resources.cn_download_video_limit
@@ -57,6 +58,14 @@ import nuvio.composeapp.generated.resources.cn_download_folder_unavailable
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import nuvio.composeapp.generated.resources.cn_local_files_imported
+import nuvio.composeapp.generated.resources.cn_download_network_auto
+import nuvio.composeapp.generated.resources.cn_download_network_auto_description
+import nuvio.composeapp.generated.resources.cn_download_network_video_rate
+import nuvio.composeapp.generated.resources.cn_download_network_video_rate_description
+import nuvio.composeapp.generated.resources.cn_download_network_no_limit
+import nuvio.composeapp.generated.resources.cn_download_network_mib_rate
+import nuvio.composeapp.generated.resources.cn_download_network_metadata_limit
+import nuvio.composeapp.generated.resources.cn_download_network_metadata_limit_description
 
 @Composable
 internal actual fun CinemanaDownloadControls() {
@@ -86,6 +95,48 @@ internal actual fun CinemanaDownloadControls() {
                 )
             }
             if (!AndroidRustTransfer.available) return@SettingsGroup
+            SettingsGroupDivider(isTablet = false)
+            SettingsSwitchRow(
+                title = stringResource(Res.string.cn_download_network_auto),
+                description = stringResource(Res.string.cn_download_network_auto_description),
+                checked = limits.automatic,
+                isTablet = false,
+                onCheckedChange = { CinemanaDownloadLimits.update(automatic = it) },
+            )
+            if (!limits.automatic) {
+                SettingsGroupDivider(isTablet = false)
+                SettingsChipRow(
+                    title = stringResource(Res.string.cn_download_network_video_rate),
+                    description = stringResource(Res.string.cn_download_network_video_rate_description),
+                    isTablet = false,
+                ) {
+                    for (rate in listOf(0, 1, 2, 5, 10, 20, 50)) {
+                        FilterChip(
+                            selected = limits.videoMiB == rate,
+                            onClick = { CinemanaDownloadLimits.update(videoMiB = rate) },
+                            label = {
+                                val label = if (rate == 0) stringResource(Res.string.cn_download_network_no_limit)
+                                else stringResource(Res.string.cn_download_network_mib_rate, rate)
+                                Text(label)
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = false)
+                SettingsChipRow(
+                    title = stringResource(Res.string.cn_download_network_metadata_limit),
+                    description = stringResource(Res.string.cn_download_network_metadata_limit_description),
+                    isTablet = false,
+                ) {
+                    for (number in listOf(4, 12, 25, 50, 75, 100)) {
+                        FilterChip(
+                            selected = limits.metadata == number,
+                            onClick = { CinemanaDownloadLimits.update(metadata = number) },
+                            label = { Text(number.toString()) },
+                        )
+                    }
+                }
+            }
             SettingsGroupDivider(isTablet = false)
             SettingsChipRow(
                 title = stringResource(Res.string.cn_download_video_limit),

@@ -88,6 +88,18 @@ test('embedded C2 routes discovery, search and playback through the Android brid
   assert(qualities.streams.length > 0);
   assert(qualities.streams.every(item => item.subtitles.length === 0));
   assert.deepEqual(calls.slice(requestsBeforeQuality).map(item => item.path), ['transcoddedFiles/id/1']);
+  const checkedBefore = calls.length;
+  const options = JSON.stringify({ language: 'ar', level: '0', subtitleMode: 'labels', quality: 'all' });
+  const variants = await upstream.transcodes('1');
+  const metadata = { id: '1', variants, detail: {
+    ...await upstream.details('1'),
+    translations: [{ id: 1, name: 'arabic', type: 'ar', extention: 'srt', file: 'https://media.example/1.srt' }],
+  } };
+  assert.deepEqual(JSON.parse(context.cinemaDownloadMetadata(JSON.stringify({ id: '1', variants }), 'movie', options)), qualities);
+  const mapped = JSON.parse(context.cinemaDownloadMetadata(JSON.stringify(metadata), 'movie', options));
+  assert(mapped.streams[0].subtitles.some(item => item.url.endsWith('.srt')));
+  assert.throws(() => context.cinemaDownloadMetadata(JSON.stringify(metadata), 'series', options), /Invalid download metadata/);
+  assert.equal(calls.length, checkedBefore);
   const related = await request('related/movie/alwan.cinemana%3A1.json');
   assert.deepEqual(related.metas.map(item => [item.id, item.type]), [
     ['alwan.cinemana:3', 'series'],

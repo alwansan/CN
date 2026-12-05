@@ -6,19 +6,10 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.downloads.DownloadEnqueueResult
 import com.nuvio.app.features.downloads.DownloadsRepository
-import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamParser
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 
 private val cinemanaId = Regex("""alwan\.cinemana:[1-9][0-9]*""")
@@ -43,17 +34,20 @@ internal suspend fun cinemanaDownloadStreams(
         withTimeoutOrNull(35_000L) {
             val resource = if (includeSubtitles) "stream" else "qualities"
             val route = buildAddonResourceUrl(CINEMANA_MANIFEST, resource, meta.type, id)
-            StreamParser.parse(fetchBuiltinCinemana(route), "Cinemana", CINEMANA_STREAM_ADDON_ID)
-                .filter { it.cinemanaVariantKey != null && it.playableDirectUrl != null && !it.behaviorHints.hasClearKeys }
-                .groupBy { it.cinemanaVariantKey }
-                .values.mapNotNull { variants -> variants.distinctBy { it.playableDirectUrl }.singleOrNull() }
-                .sortedByDescending { it.cinemanaHeight ?: 0 }
+            parseCinemanaDownloadStreams(fetchBuiltinCinemana(route))
         }.orEmpty()
     } catch (error: Exception) {
         if (error is CancellationException) throw error
         emptyList()
     }
 }
+
+internal fun parseCinemanaDownloadStreams(payload: String): List<StreamItem> =
+    StreamParser.parse(payload, "Cinemana", CINEMANA_STREAM_ADDON_ID)
+        .filter { it.cinemanaVariantKey != null && it.playableDirectUrl != null && !it.behaviorHints.hasClearKeys }
+        .groupBy { it.cinemanaVariantKey }
+        .values.mapNotNull { variants -> variants.distinctBy { it.playableDirectUrl }.singleOrNull() }
+        .sortedByDescending { it.cinemanaHeight ?: 0 }
 
 /** Best prefers the highest known resolution; a chosen resolution caps fallback quality. */
 internal fun pickCinemanaBatchStream(streams: List<StreamItem>, maxHeight: Int?): StreamItem? {
@@ -131,6 +125,7 @@ internal data class CinemanaBatchProgress(
     val metaId: String,
     val profile: Int,
     val total: Int,
+    val title: String = "",
     val queued: Int = 0,
     val existing: Int = 0,
     val failed: List<CinemanaBatchChoice> = emptyList(),
@@ -139,50 +134,9 @@ internal data class CinemanaBatchProgress(
     val isRunning: Boolean get() = checked < total
 }
 
-/** Resolving a batch survives closing details. Downloads themselves belong to the existing durable scheduler. */
-internal object CinemanaBatchDownloads {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val state = MutableStateFlow<CinemanaBatchProgress?>(null)
-    val progress = state.asStateFlow()
+internal const val CINEMANA_METADATA_WAVE = 100
 
-    fun start(meta: MetaDetails, profile: Int, choices: List<CinemanaBatchChoice>) {
-        if (choices.isEmpty() || profile != ProfileRepository.activeProfileId || state.value?.isRunning == true) return
-        var result = CinemanaBatchProgress(meta.id, profile, choices.size)
-        state.value = result
-
-        scope.launch {
-            // Bound link lookups, keeping their original order when admitting jobs to the video queue.
-            for (group in choices.chunked(3)) {
-                if (profile != ProfileRepository.activeProfileId) break
-                val prepared = coroutineScope {
-                    group.map { choice ->
-                        async {
-                            choice.selectStream(cinemanaDownloadStreams(meta, choice.episode))
-                        }
-                    }.awaitAll()
-                }
-                for ((choice, stream) in group.zip(prepared)) {
-                    if (profile != ProfileRepository.activeProfileId) break
-                    val admission = try {
-                        stream?.let { enqueueCinemana(meta, choice.episode, it) }
-                    } catch (error: Exception) {
-                        if (error is CancellationException) throw error
-                        null
-                    }
-                    result = when (admission) {
-                        DownloadEnqueueResult.Started, DownloadEnqueueResult.Replaced ->
-                            result.copy(queued = result.queued + 1)
-                        DownloadEnqueueResult.AlreadySaved -> result.copy(existing = result.existing + 1)
-                        else -> result.copy(failed = result.failed + choice)
-                    }
-                    state.value = result
-                }
-            }
-
-            // A profile switch leaves the unchecked requests available as failed-only retry.
-            if (result.isRunning) {
-                state.value = result.copy(failed = result.failed + choices.drop(result.checked))
-            }
-        }
-    }
+internal expect object CinemanaBatchDownloads {
+    val progress: StateFlow<CinemanaBatchProgress?>
+    fun start(meta: MetaDetails, profile: Int, choices: List<CinemanaBatchChoice>)
 }

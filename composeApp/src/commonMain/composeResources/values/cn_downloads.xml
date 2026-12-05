@@ -31,6 +31,16 @@
     <string name="cn_download_retry_failed">Retry failed episodes</string>
     <string name="cn_download_batch_busy">Another download batch is being prepared.</string>
     <string name="cn_download_start_count">Download selected (%1$d)</string>
+    <string name="cn_download_background_count">Queue in background (%1$d)</string>
+    <string name="cn_download_batch_save_failed">Could not save the download batch. Please try again.</string>
+    <string name="cn_download_network_auto">Smart network management</string>
+    <string name="cn_download_network_auto_description">Adjusts link checks and video transfers while browsing or streaming. Downloads can use the full available speed when other work finishes.</string>
+    <string name="cn_download_network_video_rate">Combined video download speed</string>
+    <string name="cn_download_network_video_rate_description">This limit is shared by all Cinemana videos being downloaded.</string>
+    <string name="cn_download_network_no_limit">Unlimited</string>
+    <string name="cn_download_network_mib_rate">%1$d MiB/s</string>
+    <string name="cn_download_network_metadata_limit">Parallel link checks</string>
+    <string name="cn_download_network_metadata_limit_description">A lower value leaves more room for browsing. The provider can still ask the app to slow down.</string>
     <string name="cn_download_quality_format">Quality: %1$s</string>
     <string name="cn_download_quality_progress">Checked %1$d/%2$d qualities · %3$d shown</string>
     <string name="cn_download_quality_pending">Checking…</string>

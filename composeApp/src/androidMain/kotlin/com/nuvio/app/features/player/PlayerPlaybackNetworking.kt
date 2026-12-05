@@ -3,10 +3,13 @@ package com.nuvio.app.features.player
 import android.content.Context
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.TransferListener
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.nuvio.app.core.diagnostics.SentryNetworkBreadcrumbInterceptor
 import com.nuvio.app.core.network.IPv4FirstDns
 import com.nuvio.app.core.network.NetworkErrorInterceptor
+import com.nuvio.app.features.downloads.AndroidRustTransfer
 import okhttp3.OkHttpClient
 import java.net.HttpURLConnection
 import java.net.URL
@@ -27,6 +30,20 @@ internal object PlayerPlaybackNetworking {
     private val DEFAULT_STREAM_HEADERS = mapOf(
         "User-Agent" to DEFAULT_USER_AGENT,
     )
+
+    private val playbackPriority = object : TransferListener {
+        override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {
+            if (isNetwork) AndroidRustTransfer.markForegroundNetwork()
+        }
+
+        override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+
+        override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
+            if (isNetwork) AndroidRustTransfer.markForegroundNetwork(bytesTransferred)
+        }
+
+        override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+    }
 
     private val trustAllManager = object : X509TrustManager {
         override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
@@ -98,6 +115,7 @@ internal object PlayerPlaybackNetworking {
         } ?: baseClient
 
         return OkHttpDataSource.Factory(client).apply {
+            setTransferListener(playbackPriority)
             setDefaultRequestProperties(requestHeaders)
             if (requestHeaders.headerValue("User-Agent") == null) {
                 setUserAgent(DEFAULT_USER_AGENT)

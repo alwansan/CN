@@ -57,6 +57,9 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.updater.formatFileSize
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -114,33 +117,39 @@ internal fun CinemanaBatchDownloadSheet(
     }
 
     LaunchedEffect(season, episodeQuery) { episodeList.scrollToItem(0) }
-    LaunchedEffect(meta.id, inspected, retryQualities) {
-        coroutineScope {
-            repeat(2) {
-                launch {
-                    while (true) {
-                        val episode = snapshotFlow {
-                            val visibleRows = episodeList.layoutInfo.visibleItemsInfo.asSequence()
-                                .mapNotNull { (it.key as? String)?.let(episodesById::get) }
-                            (visibleRows + requestedEpisodes.asSequence() + inspected.asSequence()).firstOrNull {
-                                it.id !in streams && it.id !in inspecting
-                            }
-                        }.filterNotNull().first()
-                        if (episode.id in streams || episode.id in inspecting) continue
-                        inspecting[episode.id] = true
-                        try {
-                            streams[episode.id] = cinemanaDownloadStreams(meta, episode, includeSubtitles = false)
-                        } finally {
-                            inspecting.remove(episode.id)
-                        }
-                    }
+    LaunchedEffect(meta.id, inspected, retryQualities, busy) {
+        if (busy) return@LaunchedEffect
+        while (true) {
+            val wave = snapshotFlow {
+                val visibleRows = episodeList.layoutInfo.visibleItemsInfo.asSequence()
+                    .mapNotNull { (it.key as? String)?.let(episodesById::get) }
+                (visibleRows + requestedEpisodes.asSequence() + inspected.asSequence())
+                    .distinctBy(MetaVideo::id)
+                    .filter { it.id !in streams }
+                    .take(CINEMANA_METADATA_WAVE).toList()
+            }.filter { it.isNotEmpty() }.first()
+            wave.forEach { inspecting[it.id] = true }
+            var rateLimited = false
+            try {
+                resolveCinemanaDownloadWave(meta, wave, includeSubtitles = false) { episode, variants, status ->
+                    if (status == 429) rateLimited = true
+                    else streams[episode.id] = variants
+                    inspecting.remove(episode.id)
                 }
+                if (rateLimited) delay(20_000)
+                else wave.forEach { if (it.id !in streams) streams[it.id] = emptyList() }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                wave.forEach { if (it.id !in streams) streams[it.id] = emptyList() }
+            } finally {
+                wave.forEach { inspecting.remove(it.id) }
             }
         }
     }
 
     val sizeWork = remember(meta.id) { mutableStateMapOf<Pair<String, String>, Boolean>() }
-    LaunchedEffect(meta.id, visible, selectedEpisodes, overrides, preferredQuality) {
+    LaunchedEffect(meta.id, visible, overrides, preferredQuality, busy) {
+        if (busy) return@LaunchedEffect
         coroutineScope {
             repeat(2) {
                 launch {
@@ -148,7 +157,7 @@ internal fun CinemanaBatchDownloadSheet(
                         val work = snapshotFlow {
                             val visibleIds = episodeList.layoutInfo.visibleItemsInfo.map { it.key }.toSet()
                             val visibleRows = visible.filter { it.id in visibleIds }
-                            (visibleRows.asSequence() + selectedEpisodes.asSequence()).firstNotNullOfOrNull { episode ->
+                            visibleRows.firstNotNullOfOrNull { episode ->
                                 val stream = choice(episode).selectStream(streams[episode.id].orEmpty())
                                 val variant = stream?.cinemanaVariantKey
                                 val key = variant?.let { episode.id to it }
@@ -317,7 +326,7 @@ internal fun CinemanaBatchDownloadSheet(
                     )
                 }
                 NuvioPrimaryButton(
-                    text = stringResource(Res.string.cn_download_start_count, selectedEpisodes.size),
+                    text = stringResource(Res.string.cn_download_background_count, selectedEpisodes.size),
                     enabled = !busy && selectedEpisodes.isNotEmpty(),
                     onClick = { submit(selectedEpisodes.map(::choice)) },
                 )

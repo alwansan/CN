@@ -93,7 +93,7 @@ impl Transport {
         cancel: &CancellationToken,
         on_event: impl FnMut(TransferEvent) -> io::Result<()>,
     ) -> Result<u64, TransferError> {
-        self.fetch_bounded(request, cancel, None, on_event).await
+        self.fetch_bounded(request, cancel, None, false, on_event).await
     }
 
     pub(crate) async fn fetch_bounded(
@@ -101,6 +101,7 @@ impl Transport {
         request: TransferRequest<'_>,
         cancel: &CancellationToken,
         max_bytes: Option<u64>,
+        pace: bool,
         mut on_event: impl FnMut(TransferEvent) -> io::Result<()>,
     ) -> Result<u64, TransferError> {
         validate_url(&request.url)?;
@@ -155,6 +156,9 @@ impl Transport {
                     .ok_or(TransferError::Incomplete)?;
                 if total.is_some_and(|total| next > total) || max_bytes.is_some_and(|max| next > max) {
                     return Err(TransferError::Incomplete);
+                }
+                if pace && !crate::bandwidth::pace_video(bytes.len(), cancel).await {
+                    return Err(TransferError::Cancelled);
                 }
                 output.write_all(&bytes).await?;
                 received = next;

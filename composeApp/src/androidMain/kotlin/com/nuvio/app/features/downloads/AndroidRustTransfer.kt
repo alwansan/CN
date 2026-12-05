@@ -1,14 +1,17 @@
 package com.nuvio.app.features.downloads
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.annotation.Keep
 import com.nuvio.app.core.storage.CinemanaStorage
 import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
 import com.nuvio.app.features.streams.StreamSubtitle
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -41,6 +44,42 @@ internal object AndroidRustTransfer {
     fun setLimits(video: Int, mux: Int) {
         if (available) setLimitsNative(video, mux)
     }
+
+    fun setNetworkPolicy(automatic: Boolean, videoMiB: Int) {
+        if (available) networkPolicyNative(automatic, videoMiB * 1024L * 1024L)
+    }
+
+    private val lastForegroundSample = AtomicLong(-1_000L)
+    private val foregroundBytes = AtomicLong()
+    private val metadataIo = Dispatchers.IO.limitedParallelism(2)
+
+    fun markForegroundNetwork(bytes: Int = 0) {
+        val now = SystemClock.elapsedRealtime()
+        val previous = lastForegroundSample.get()
+        if (bytes > 0) foregroundBytes.addAndGet(bytes.toLong())
+        if (now - previous >= 750 && lastForegroundSample.compareAndSet(previous, now) && available) {
+            foregroundNetworkNative(foregroundBytes.getAndSet(0))
+        }
+    }
+
+    suspend fun metadataWave(ids: List<String>, includeDetails: Boolean, parallel: Int, onEpisode: (String) -> Unit) {
+        withOperation(metadataIo) { operation ->
+            check(metadataWaveNative(operation, Json.encodeToString(ids), includeDetails, parallel, MetadataEvents(onEpisode)) == 0) {
+                "Cinemana metadata wave ended before completion"
+            }
+        }
+    }
+
+    @Keep
+    private class MetadataEvents(private val onEpisode: (String) -> Unit) {
+        fun episode(payload: String) = onEpisode(payload)
+    }
+
+    private external fun networkPolicyNative(automatic: Boolean, videoRate: Long)
+    private external fun foregroundNetworkNative(bytes: Long)
+    private external fun metadataWaveNative(
+        operation: Long, ids: String, includeDetails: Boolean, parallel: Int, events: MetadataEvents,
+    ): Int
 
     suspend fun runCinemana(
         context: Context,
@@ -221,10 +260,13 @@ internal object AndroidRustTransfer {
         }
     }
 
-    private suspend fun <T> withOperation(action: (Long) -> T): T = coroutineScope {
+    private suspend fun <T> withOperation(
+        dispatcher: CoroutineDispatcher = Dispatchers.IO,
+        action: (Long) -> T,
+    ): T = coroutineScope {
         val operation = createNative()
         check(operation != 0L) { "Could not create native download" }
-        val transfer = async(Dispatchers.IO) { action(operation) }
+        val transfer = async(dispatcher) { action(operation) }
         try {
             transfer.await()
         } finally {

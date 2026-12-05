@@ -15,3 +15,6 @@ pub mod cp;
 pub mod lane;
 pub mod pipeline;
 mod trace;
+mod bandwidth;
+#[cfg(any(feature = "android-jni", test))]
+mod cinemana_metadata;

@@ -432,11 +432,11 @@ impl Pipeline {
             };
             let result = transport.fetch_bounded(
                 TransferRequest { url: request.url.clone(), ..request },
-                cancel, limit, &mut record,
+                cancel, limit, matches!(task, Task::Video), &mut record,
             ).await;
             if matches!(result, Err(TransferError::InvalidRange)) && validator.is_some() {
                 request.validator = None;
-                transport.fetch_bounded(request, cancel, limit, &mut record).await?;
+                transport.fetch_bounded(request, cancel, limit, matches!(task, Task::Video), &mut record).await?;
             } else {
                 result?;
             }

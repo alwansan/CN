@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_batch_season_network_verified",
+  "phase": "cinemana_durable_batch_verification",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-05_cinemana_batch_seasons_network.md",
+  "latest_session": "memory/sessions/2026-12-05_cinemana_durable_batch.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجح بناء 50a98c3 وفحص 86 اختبار Android و50 اختبارًا للمزوّد. حُفظت الحزمة الموقّعة؛ ADB ينتظر تفويضًا ولم يتم تثبيت النسخة الجديدة.",
+  "next_step": "التحقق من طابور الدفعات المحفوظ وإدارة الشبكة الذكية على Rust وAndroid، ثم تسليم بناء ARM64 ومقارنة التوقيع مع النسخة المثبتة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",

@@ -46,6 +46,13 @@ class URL {constructor(v){const m=/^(https?):\\/\\/([^/;?#]+)([^?#]*)(?:\\?([^#]
   out+=f'factories[{name!r}] = exports => {{\n'+code+'\nObject.assign(exports,{'+','.join(exports)+'});\n};\n'
  out+='''const config={authorization:'',mediaHeaders:{},dataDir:'discovery',catalogTtl:900000,pagesPerRequest:40};
 const api=new (require('api').CinemanaApi)(config);const addon=new(require('addon').CinemanaAddon)(api,config);
+function cinemaDownloadMetadata(encoded,type,encodedOptions) {
+ const row=JSON.parse(encoded);const opts=JSON.parse(encodedOptions);
+ const m=require('mapping');const id=require('api').nativeId(row.id);
+ if(!Array.isArray(row.variants)|| (row.detail!=null&&
+    (m.text(row.detail.nb)!==id||m.mediaType(row.detail)!==type)))throw Error('Invalid download metadata');
+ return JSON.stringify({streams:m.streams(id,row.variants,row.detail||{},{...opts,quality:'all'},config)});
+}
 async function cinemaRequest(url){const base='https://cinemana.internal';if(!url.startsWith(base+'/'))throw Error('Foreign URL');const p=url.slice(base.length+1);const opts=typeof __cinema_options==='function'?JSON.parse(__cinema_options()):{language:'ar',level:'0',subtitleMode:'labels',quality:'all'};
 if(p==='diagnostics.json')return JSON.stringify({version:'0.1.1',runtime:'embedded',sourcePagesStartAt:0,ready:true});
 if(p==='manifest.json')return JSON.stringify(await addon.manifest(opts,base));

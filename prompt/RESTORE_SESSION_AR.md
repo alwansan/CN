@@ -2,6 +2,8 @@
 
 > اقرأ هذه الرسالة من فرع `integration/nuvio-stable-1.0.1` في `alwansan/CN` وتابع معي من آخر حالة مثبتة. CN مشروع Android مبني على NuvioMobile ومخصّص لسينمانا. اقرأ [AGENTS.md](../AGENTS.md) ثم [متطلبات المالك](../docs/OWNER_REQUIREMENTS_AR.md) و[الحالة](../memory/STATE.json) و[الذاكرة](../memory/MEMORY.md) و[الخطة](../memory/PLAN_AR.md) و[القضايا المفتوحة](../memory/ISSUES_AR.md). افتح أحدث سجل جلسة تشير إليه الحالة وتحقّق من رأس الفرع الحي وتوجيه المالك الأخير.
 
+**آخر عمل:** [طابور تنزيل سينمانا وإدارة الشبكة](../memory/sessions/2026-12-05_cinemana_durable_batch.md): إرسال الدفعة إلى الخلفية قبل انتهاء الفحص، واسترداد تقدّمها، وتحليل الروابط ونظام الأولوية في Rust.
+
 ## القاعدة الحالية
 
 - الفرع الحالي مبني على [NuvioMobile 1.0.1 Stable](https://github.com/NuvioMedia/NuvioMobile/releases/tag/1.0.1) عند `3cfc311b494f25213f5b95a3afdfa619b83ceb50`. نُقل إليه فرق CN من الفرع السابق `integration/nuvio-initial` عند `061aa701`.

@@ -42,6 +42,7 @@ import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.features.cinemana.CinemanaBatchDownloads
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -57,6 +58,7 @@ fun DownloadsScreen(
         DownloadsRepository.ensureLoaded()
         DownloadsRepository.uiState
     }.collectAsStateWithLifecycle()
+    val cinemanaBatch by CinemanaBatchDownloads.progress.collectAsStateWithLifecycle()
     LaunchedEffect(uiState.completedItems.size) {
         DownloadsRepository.markCompletedSeen()
     }
@@ -110,6 +112,27 @@ fun DownloadsScreen(
         }
 
         if (selectedShowId == null) {
+            cinemanaBatch?.let { batch ->
+                item(key = "cinemana-batch") {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(batch.title, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            if (batch.isRunning) stringResource(Res.string.cn_download_preparing, batch.checked, batch.total)
+                            else stringResource(Res.string.cn_download_batch_result, batch.queued, batch.existing, batch.failed.size),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        if (batch.isRunning) {
+                            LinearProgressIndicator(
+                                progress = { batch.checked.toFloat() / batch.total },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
             item(key = "cinemana-limits") { CinemanaDownloadControls() }
             downloadsRootContent(
                 uiState = uiState,

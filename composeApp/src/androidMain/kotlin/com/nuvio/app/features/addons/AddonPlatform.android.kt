@@ -118,6 +118,12 @@ private fun buildAddonHttpClient(cache: Cache? = null): OkHttpClient =
         .writeTimeout(60, TimeUnit.SECONDS)
         .followRedirects(true)
         .followSslRedirects(true)
+        .addNetworkInterceptor { chain ->
+            if (chain.request().header("Range") != "bytes=0-0") {
+                com.nuvio.app.features.downloads.AndroidRustTransfer.markForegroundNetwork()
+            }
+            chain.proceed(chain.request())
+        }
         .addInterceptor(NetworkErrorInterceptor())
         .addInterceptor(SentryNetworkBreadcrumbInterceptor())
         .proxy(Proxy.NO_PROXY)

@@ -111,6 +111,48 @@ fn invalid_input() -> io::Error {
     io::Error::from(io::ErrorKind::InvalidInput)
 }
 
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer_networkPolicyNative(
+    _: JNIEnv<'_>, _: JObject<'_>, automatic: jni::sys::jboolean, video_rate: jlong,
+) {
+    crate::bandwidth::set_network_policy(automatic != 0, video_rate.max(0) as u64);
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer_foregroundNetworkNative(
+    _: JNIEnv<'_>, _: JObject<'_>, bytes: jlong,
+) {
+    crate::bandwidth::foreground_activity(bytes.max(0) as u64);
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer_metadataWaveNative(
+    mut env: JNIEnv<'_>,
+    _: JObject<'_>,
+    operation_id: jlong,
+    ids: JString<'_>,
+    with_detail: jni::sys::jboolean,
+    parallel: jint,
+    events: JObject<'_>,
+) -> jint {
+    let result = catch_unwind(AssertUnwindSafe(|| -> io::Result<()> {
+        let cancel = operation(operation_id).ok_or(io::ErrorKind::Interrupted)?;
+        let ids: Vec<String> = serde_json::from_str(&read_string(&mut env, &ids)?)?;
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        runtime.block_on(crate::cinemana_metadata::fetch_wave(
+            &ids, with_detail != 0, parallel.clamp(1, 100) as usize, &cancel, |reply| {
+                let payload = serde_json::to_string(&reply)?;
+                env.with_local_frame(8, |env| -> jni::errors::Result<()> {
+                    let payload = JObject::from(env.new_string(payload)?);
+                    env.call_method(&events, "episode", "(Ljava/lang/String;)V", &[JValue::Object(&payload)])?;
+                    Ok(())
+                }).map_err(io::Error::other)
+            },
+        ))
+    }));
+    if matches!(result, Ok(Ok(()))) { 0 } else { -1 }
+}
+
 fn report(env: &mut JNIEnv<'_>, events: &JObject<'_>, event: TransferEvent) -> io::Result<()> {
     let optional_size = |value: Option<u64>| {
         value.map(i64::try_from).transpose().map(|v| v.unwrap_or(-1)).map_err(|_| invalid_input())

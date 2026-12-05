@@ -7,6 +7,11 @@ import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.plugins.runtime.pluginDispatcher
 import com.nuvio.app.core.storage.AlwanSearchPreferences
 import com.nuvio.app.core.diagnostics.AlwanPerformanceTrace
+import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.downloads.AndroidRustTransfer
+import com.nuvio.app.features.downloads.CinemanaDownloadLimits
+import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.serialization.json.*
@@ -15,7 +20,7 @@ import android.util.Base64
 import java.io.File
 import java.security.MessageDigest
 
-private data class CinemaCall(val url: String, val result: CompletableDeferred<String>)
+private data class CinemaCall(val expression: String, val result: CompletableDeferred<String>)
 private object CinemaRuntime {
     private val scope = CoroutineScope(SupervisorJob() + pluginDispatcher + CoroutineExceptionHandler { _, error -> android.util.Log.e("CinemanaRuntime","Provider runtime initialization failed",error) })
     // Separate QuickJS runtimes may execute independently. The old single actor
@@ -23,9 +28,11 @@ private object CinemaRuntime {
     // Two workers overlap network waits without a large RAM increase.
     private val requests = Channel<CinemaCall>(Channel.BUFFERED)
     private val subtitleRequests = Channel<CinemaCall>(Channel.BUFFERED)
+    private val downloadMapping = Channel<CinemaCall>(Channel.BUFFERED)
     private val cacheLock = Any()
     private val workers = List(2) { scope.launch { runWorker(requests) } }
     private val subtitleWorker = scope.launch { runWorker(subtitleRequests) }
+    private val mappingWorker = scope.launch { runWorker(downloadMapping) }
 
     private suspend fun runWorker(queue: Channel<CinemaCall>) {
         quickJs(pluginDispatcher) {
@@ -116,8 +123,7 @@ private object CinemaRuntime {
                 activeCaller=call.result
                 activeSerial=++serial
                 try {
-                    val encoded=JsonPrimitive(call.url).toString()
-                    evaluate<Any?>("cinemaRequest($encoded).then(v=>__cinema_result($activeSerial,v,null),e=>__cinema_result($activeSerial,null,String(e.message||e))); void 0;")
+                    evaluate<Any?>("Promise.resolve().then(()=>${call.expression}).then(v=>__cinema_result($activeSerial,v,null),e=>__cinema_result($activeSerial,null,String(e.message||e))); void 0;")
                     val response=withTimeout(180_000) { completion!!.await() }
                     call.result.complete(response)
                 } catch(e: Exception) { call.result.completeExceptionally(e) }
@@ -129,14 +135,24 @@ private object CinemaRuntime {
         }
     }
     suspend fun fetch(url: String): String {
+        AndroidRustTransfer.markForegroundNetwork()
         // Catalogue discovery and full searches can occupy both general workers.
         val dedicated = url.startsWith("https://cinemana.internal/subtitles/") && subtitleWorker.isActive
         if (!dedicated && workers.none { it.isActive }) error("Cinemana runtimes could not initialize")
         val queue = if (dedicated) subtitleRequests else requests
+        return submit(queue, "cinemaRequest(${JsonPrimitive(url)})")
+    }
+
+    suspend fun mapDownload(payload: String, type: String, options: String): String {
+        check(mappingWorker.isActive) { "Cinemana download mapper unavailable" }
+        return submit(downloadMapping, "cinemaDownloadMetadata(${JsonPrimitive(payload)},${JsonPrimitive(type)},${JsonPrimitive(options)})")
+    }
+
+    private suspend fun submit(queue: Channel<CinemaCall>, expression: String): String {
         val result = CompletableDeferred<String>()
         return try {
             withTimeout(190_000) {
-                queue.send(CinemaCall(url, result))
+                queue.send(CinemaCall(expression, result))
                 result.await()
             }
         } finally {
@@ -146,3 +162,51 @@ private object CinemaRuntime {
 }
 internal actual suspend fun fetchBuiltinCinemana(url: String): String = CinemaRuntime.fetch(url)
 internal actual val builtinCinemanaAvailable: Boolean = true
+
+internal actual suspend fun resolveCinemanaDownloadWave(
+    meta: MetaDetails,
+    episodes: List<MetaVideo>,
+    includeSubtitles: Boolean,
+    onEpisode: suspend (MetaVideo, List<StreamItem>, Int) -> Unit,
+) {
+    if (episodes.isEmpty()) return
+    if (!AndroidRustTransfer.available) {
+        for (episode in episodes) {
+            val streams = cinemanaDownloadStreams(meta, episode, includeSubtitles)
+            onEpisode(episode, streams, if (streams.isEmpty()) 503 else 200)
+        }
+        return
+    }
+    val byId = episodes.associateBy { it.id.substringAfter(':') }
+    val options = CinemanaBuiltinSettings.serialized()
+    val queue = Channel<String>(byId.size)
+    coroutineScope {
+        launch {
+            try {
+                AndroidRustTransfer.metadataWave(
+                    byId.keys.toList(), includeSubtitles, CinemanaDownloadLimits.values.value.let {
+                        if (it.automatic) CINEMANA_METADATA_WAVE else it.metadata
+                    },
+                ) { queue.trySend(it) }
+            } finally {
+                queue.close()
+            }
+        }
+        for (payload in queue) {
+            val header = Json.parseToJsonElement(payload).jsonObject
+            val id = header.getValue("id").jsonPrimitive.content
+            val episode = byId[id] ?: continue
+            val status = header.getValue("status").jsonPrimitive.int
+            val streams = if (status == 200) {
+                try {
+                    parseCinemanaDownloadStreams(CinemaRuntime.mapDownload(payload, meta.type, options))
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    onEpisode(episode, emptyList(), 502)
+                    continue
+                }
+            } else emptyList()
+            onEpisode(episode, streams, status)
+        }
+    }
+}
