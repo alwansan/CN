@@ -51,11 +51,18 @@
     "phone_install_status": "signature_mismatch_previous_app_retained",
     "android_runtime_job": 145508800826,
     "android_live_subtitles_run": 47468127273,
-    "android_live_subtitles_status": "blocked_before_playback",
+    "android_live_subtitles_status": "unverified_provider_unreachable_from_github_runner",
     "android_live_subtitles_attempt": 2,
     "android_live_subtitles_first_job": 145509920432,
     "android_live_subtitles_job": 145511729777,
-    "android_live_diagnostics_run": 47469205075
+    "android_live_diagnostics_run": 47469205075,
+    "android_live_diagnostics_job": 145513406414,
+    "android_live_diagnostics": {
+      "host_endpoint": "connection_timeout",
+      "container_namespace_endpoint": "dns_resolution_failed",
+      "metadata_provider_absent": true,
+      "subtitle_lookup_started": false
+    }
   },
   "download_engine_direction": "rust",
   "font_scale_percent": {
@@ -111,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "توقفت محاولتا فحص الترجمات الحية قبل تشغيل الفيلم. شُغّل فحص اتصال وتشخيص لبيئة GitHub؛ نجحت بقية فحوص الحزمة على Android 15 ARM64.",
+  "next_step": "البناء وفحوص Android 15 ARM64 مكتملة. عرض الترجمات الحية مؤجل إلى جهاز Android يستطيع الوصول إلى سينمانا، بحزمة ذات توقيع يطابق النسخة المثبّتة إذا كانت ترقية فوقها.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
