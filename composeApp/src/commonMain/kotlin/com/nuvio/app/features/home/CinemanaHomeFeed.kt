@@ -99,10 +99,12 @@ internal class CinemanaHomeFeedStore(
 
         val previous = saved.forSource(source)
         val feed = try {
-            withTimeoutOrNull(40_000) {
-                val payload = fetch()
+            val payload = withTimeoutOrNull(40_000) { fetch() }
+            if (payload == null) {
+                previous.copy(loading = false, failed = true)
+            } else {
                 withContext(Dispatchers.Default) { parseCinemanaHome(payload, previous, artworkPattern) }
-            } ?: previous.copy(loading = false, failed = true)
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
