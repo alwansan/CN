@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_durable_batch_arm64_ready",
+  "phase": "cinemana_durable_batch_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "بناء 2f99ac3 محفوظ وفحوصه ناجحة؛ أضيف اختبار استئناف دفعة محفوظة من 100 حلقة في Android 15 المعزول.",
+  "next_step": "سُلّم APK ‏2f99ac3 واجتاز استعادة الدفعة بعد الإيقاف الإجباري في Android 15 المعزول. تجربة سلاسة التصفح تحت الحمل على الهاتف الحقيقي لم تُجرَ.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -728,6 +728,11 @@
     "android_build_status": "success",
     "rust_status": "success",
     "phone_install_performed": false,
-    "phone_check": "com.nuvio.cn not present at final ADB check; previous verified 50a98c3 APK has a different signing certificate"
+    "phone_check": "com.nuvio.cn not present at final ADB check; previous verified 50a98c3 APK has a different signing certificate",
+    "android_runtime_run": 47543561600,
+    "android_runtime_job": 145747057046,
+    "android_runtime_status": "success",
+    "restored_batch_fixture_episodes": 100,
+    "restored_batch_fixture_previously_queued": 99
   }
 }
