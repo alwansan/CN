@@ -471,6 +471,39 @@ def open_downloads():
     shell(f"am start -W -a android.intent.action.VIEW -d nuvio://downloads -p {PACKAGE}")
 
 
+def verify_batch_checkpoint(directory):
+    # Use an unavailable exact quality on the last request. The runner may be
+    # unable to reach Cinemana; in that case persisting a retry is also correct.
+    def episode(episode_id, number, outcome):
+        return {
+            "id": f"alwan.cinemana:{episode_id}", "title": f"Fixture episode {number}",
+            "season": 1, "episode": number, "thumbnail": None,
+            "height": 12345, "exact": True, "attempts": int(outcome == "Queued"), "outcome": outcome,
+        }
+
+    requests = [episode(i, i, "Queued") for i in range(1, 100)]
+    requests.append(episode(3072530, 100, "Pending"))
+    path = f"{DATA}/files/cn-batches/1.json"
+    force_stop()
+    write_private_json(directory, path, {
+        "id": "arm64-batch-checkpoint", "profile": 1, "metaId": "alwan.cinemana:3072530",
+        "type": "series", "title": "ARM64 batch checkpoint", "poster": None,
+        "background": None, "logo": None, "requests": requests,
+    })
+    open_downloads()
+
+    def resumed():
+        result = json.loads(shell(f"cat {path}"))
+        return result if result["requests"][-1].get("attempts", 0) else None
+
+    result = wait_for("automatic retry or resolution of the last saved link", resumed, seconds=80)
+    assert result["requests"][:99] == requests[:99], "The app repeated a recorded episode"
+    assert result["requests"][-1].get("outcome", "Pending") in ("Pending", "Unavailable"), result["requests"][-1]
+    if result["requests"][-1].get("outcome", "Pending") == "Pending":
+        wait_for("waiting for the saved link to be retried", lambda: resumed().get("waitingToRetry"), seconds=20)
+    print("After force-stop, Android restored a 100-episode batch and picked up only the unfinished request", flush=True)
+
+
 def prepare_shared_storage(directory):
     shell(f"am force-stop {PACKAGE}")
     seed_local_profile(directory)
@@ -621,6 +654,7 @@ def main():
                 prepare_shared_storage(directory)
                 output = test_resume(server, directory)
                 verify_shared_storage_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)
+                verify_batch_checkpoint(directory)
             finally:
                 server.shutdown()
                 worker.join()
