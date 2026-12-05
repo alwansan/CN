@@ -71,3 +71,7 @@
 [السجل](../memory/sessions/2026-12-05_cinemana_people_download_polish.md) يوثّق محاذاة شعار IMDb ورقم التقييم، خلفية الكادر السينمائية الممتدة، وتنزيل الحلقة بنقرة على الجودة. [فحص Android](https://github.com/alwansan/CN/actions/runs/47494313416) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47494313472).
 
 **النتيجة:** [APK ARM64](https://github.com/alwansan/CN/actions/runs/47494313472/artifacts/15922309519) للمصدر `a956963`، و84 اختبار Android ناجحة. الحزمة محفوظة في `Download/ADM/c/cn/CN_ARM64_Cinemana_People_Download_1.0.1_a956963.apk`؛ توقيع نسخة الهاتف مختلف.
+
+## تنزيل الحلقات وانتقال المواسم وفحص الشبكة
+
+[السجل](../memory/sessions/2026-12-05_cinemana_batch_seasons_network.md) يتابع الدرج الممتد وخيارات الدقة الحية والاختيار المتقدم، وحركة المواسم، وتصحيح إشعار Supabase في الحسابات المحلية. [اختبارات Android](https://github.com/alwansan/CN/actions/runs/47534715383) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47534715199).
