@@ -3,3 +3,9 @@
 - القاعدة هي وسم `1.0.1` عند `3cfc311b494f25213f5b95a3afdfa619b83ceb50`. فرع CN السابق `integration/nuvio-initial` عند `061aa701d4fbd121bd72bce843e5c342037e0b98`، وقاعدته `228e1fab929194ae7f3df5273165d080ca9115ee`.
 - نُقل الفرق بين قاعدة الفرع السابق ورأسه إلى الإصدار المستقر. حافظنا على إدارة إضافات وصفوف تنزيل `1.0.1` وأضفنا زر إعدادات سينمانا وحالة التحويل وحدود التنزيل إلى مكوّناتها؛ استبقينا مسار ExoPlayer للملفات المحلية `content://`. ملفات Cinemana Home وطبقة QuickJS ومحرك التنزيلات ونسخة الحساب جزء من الفرق المنقول.
 - اختبارات وحزمة `c552d8b` تخص الفرع السابق. نتائج Android وARM64 لهذا الفرع تُسجل في [الحالة](../STATE.json) بعد تشغيلها.
+
+## الفحوص على GitHub
+
+- نُشر الفرع بعد نجاح فحوص C2 والجسر المدمج في [عملية النقل](https://github.com/alwansan/CN/actions/runs/47464461246). رأس كود الفحوص الأول `cba712f`.
+- [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47464548407) · [اختبارات Android](https://github.com/alwansan/CN/actions/runs/47464548206) · [اختبارات Rust](https://github.com/alwansan/CN/actions/runs/47464548315).
+- [فحص تشغيل Android](https://github.com/alwansan/CN/actions/runs/47464548220) وجد مشغّل ARM64، لكن خطوة اختيار APK سبقت نشر أول حزمة للفرع؛ يُعاد تشغيلها بعد البناء.
