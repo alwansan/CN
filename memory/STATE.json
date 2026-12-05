@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "أُصلح توافق أصغر خط للعنوان مع Compose في fc77577 وأعيدت فحوص Android والبناء.",
+  "next_step": "نجح 74 اختبار Android لدفعة تفاصيل سينمانا؛ يجري التحقق من حزمة ARM64 لـ fc77577.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -578,13 +578,16 @@
     "source_sha": "fc77577b93d11f48023b4875d3a5514fb24969f4",
     "android_host_run": 47474949839,
     "android_build_run": 47474949946,
-    "android_host_status": "pending",
+    "android_host_status": "success",
     "android_build_status": "pending",
     "provider_tests": 49,
     "recommendation_samples": [
       "5785",
       "101909"
     ],
-    "first_android_host_failure": 47474669016
+    "first_android_host_failure": 47474669016,
+    "android_host_job": 145532086352,
+    "android_host_artifact_id": 15913233083,
+    "android_host_test_count": 74
   }
 }
