@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "حُفظ APK 04cf955 وتحقق مصدره وARM64. فحص Android 15 المعزول جارٍ. تحديث الهاتف فوق ab74f64 يحتاج شهادة التوقيع الأصلية.",
+  "next_step": "استئناف HTTP 206 واستعادة نشر MKV اجتازا Android 15. اختبار انقطاع الاتصال ينتظر إعادة التشغيل بعد إصلاح يقظة حاوية الاختبار.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -791,10 +791,12 @@
     "apk_cert_sha256": "82000c2d6d4f8f7c05ac240732fa93d3305ed0778a707e82a5c59e3360530ef2",
     "installed_cert_sha256": "a2d41799a843cf3129ab004f547540729f65bd38c2e1d45d6ee609bec3271d2d",
     "in_place_update": "blocked_by_signing_certificate",
-    "android_runtime_run": 47555453114,
+    "android_runtime_run": 47556003788,
     "live_resume": {
       "saved_bytes": 588053,
       "first_resumed_progress": 766635
-    }
+    },
+    "android_runtime_prior_run": 47555453114,
+    "android_runtime_prior_conclusion": "force-stop resume and MKV recovery passed; automatic retry fixture timed out before launching CN or making any video request"
   }
 }
