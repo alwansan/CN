@@ -51,7 +51,9 @@
     "phone_install_status": "signature_mismatch_previous_app_retained",
     "android_runtime_job": 145508800826,
     "android_live_subtitles_run": 47468127273,
-    "android_live_subtitles_status": "pending"
+    "android_live_subtitles_status": "retry_details_unreachable",
+    "android_live_subtitles_attempt": 2,
+    "android_live_subtitles_first_job": 145509920432
   },
   "download_engine_direction": "rust",
   "font_scale_percent": {
@@ -107,7 +109,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجحت فحوص الاستئناف وMKV واستعادة الحساب على Android 15 ARM64 بالحزمة نفسها. فحص قائمة الترجمات الحي قيد التشغيل. توقيع الحزمة يختلف عن الهاتف.",
+  "next_step": "نجحت فحوص Android 15 ARM64 على الحزمة. فحص الترجمات الحية توقف قبل التشغيل عند فشل تحميل تفاصيل الفيلم، وأعيدت المحاولة. توقيع الحزمة يختلف عن النسخة المثبّتة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
