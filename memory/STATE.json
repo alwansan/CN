@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-06",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_bandwidth_battery_seasons_verified",
+  "phase": "cinemana_episode_selection_verification",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-06_cinemana_bandwidth_battery_seasons.md",
+  "latest_session": "memory/sessions/2026-12-06_cinemana_episode_selection.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "حُفظ APK 8498853 ونجحت فحوص Rust/JNI وC2 وAndroid 15. الجهاز المعزول منع النقل قبل إعفاء البطارية وأكمله بعده؛ لم تُقَس سرعة شبكة هاتف المالك ولم يُحدّث التطبيق عليه.",
+  "next_step": "فحص شريط 0–100٪ وفصل الحجز وتحديد الحلقة وقائمتها العمودية، ثم تسليم APK ARM64.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -877,5 +877,17 @@
     "android_runtime_job": 145862178202,
     "battery_gate_before_first_request": true,
     "transfer_after_battery_exemption": true
+  },
+  "cinemana_episode_selection": {
+    "source_sha": "9cfdd057cb2e5129ba502b4f65588a843ab6e9d5",
+    "android_host_run": 47583602348,
+    "android_build_run": 47583602413,
+    "rust_run": 47583602440,
+    "default_download_share": 85,
+    "share_range": [
+      0,
+      100,
+      5
+    ]
   }
 }

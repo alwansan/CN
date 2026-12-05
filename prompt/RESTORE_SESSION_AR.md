@@ -2,7 +2,9 @@
 
 > اقرأ هذه الرسالة من فرع `integration/nuvio-stable-1.0.1` في `alwansan/CN` وتابع معي من آخر حالة مثبتة. CN مشروع Android مبني على NuvioMobile ومخصّص لسينمانا. اقرأ [AGENTS.md](../AGENTS.md) ثم [متطلبات المالك](../docs/OWNER_REQUIREMENTS_AR.md) و[الحالة](../memory/STATE.json) و[الذاكرة](../memory/MEMORY.md) و[الخطة](../memory/PLAN_AR.md) و[القضايا المفتوحة](../memory/ISSUES_AR.md). افتح أحدث سجل جلسة تشير إليه الحالة وتحقّق من رأس الفرع الحي وتوجيه المالك الأخير.
 
-**الدفعة الحالية:** [سعة التنزيل والبطارية وتفاصيل الموسم](../memory/sessions/2026-12-06_cinemana_bandwidth_battery_seasons.md) · [APK ARM64](https://github.com/alwansan/CN/actions/runs/47578685288/artifacts/15958065541) · [فحص Android 15](https://github.com/alwansan/CN/actions/runs/47580028570/job/145862178202).
+**الدفعة الحالية:** [شريط أولوية التنزيل وتحديد الحلقة](../memory/sessions/2026-12-06_cinemana_episode_selection.md) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47583602413).
+
+**الدفعة السابقة:** [سعة التنزيل والبطارية وتفاصيل الموسم](../memory/sessions/2026-12-06_cinemana_bandwidth_battery_seasons.md) · [APK ARM64](https://github.com/alwansan/CN/actions/runs/47578685288/artifacts/15958065541) · [فحص Android 15](https://github.com/alwansan/CN/actions/runs/47580028570/job/145862178202).
 
 **الدفعة السابقة:** [تنزيلات مرتبة ومتوازية وشريطان للسحب السريع](../memory/sessions/2026-12-06_cinemana_parallel_queue.md) · [APK ARM64](https://github.com/alwansan/CN/actions/runs/47572248725/artifacts/15953889997) · [فحص Android 15](https://github.com/alwansan/CN/actions/runs/47573339962/job/145841009731).
 
