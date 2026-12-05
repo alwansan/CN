@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "اختبار تجدّد روابط سينمانا ومراحل استعادة MKV وتجميع الإشعارات على بناء ARM64 الجديد.",
+  "next_step": "نجح Rust والمزوّد؛ تنتظر الدفعة 810404a اختبارات Android وبناء ARM64 ثم اختبار الإشعارات والاستئناف في Android 15.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -734,5 +734,16 @@
     "android_runtime_status": "success",
     "restored_batch_fixture_episodes": 100,
     "restored_batch_fixture_previously_queued": 99
+  },
+  "cinemana_transfer_recovery": {
+    "source_sha": "810404ada351f43abfd07888cd79b79e68eb70d3",
+    "rust_source_sha": "78d91d4ef64475fbef96f6b23c70bd553ecda1b7",
+    "rust_run": 47548123176,
+    "rust_status": "success",
+    "rust_tests": 26,
+    "provider_tests": 50,
+    "android_host_run": 47548328725,
+    "android_build_run": 47548328777,
+    "observed_installed_source": "2f99ac31ceffe670c50af16d098af4e41222cf27"
   }
 }
