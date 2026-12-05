@@ -95,7 +95,7 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
         flaky = self.path == "/flaky.mp4"
         offsets = self.server.flaky_offsets if flaky else self.server.offsets
         offsets.append(offset)
-        print(f"Fixture HTTP {'206' if offset else '200'}; start={offset}", flush=True)
+        print(f"Fixture {self.path}: HTTP {'206' if offset else '200'}; start={offset}", flush=True)
         self.send_response(206 if offset else 200)
         if offset:
             self.send_header("Content-Range", f"bytes {offset}-{len(media)-1}/{len(media)}")
@@ -209,6 +209,7 @@ def launch():
     assert component.startswith(PACKAGE + "/"), component
     result = shell(f"am start -W -n {shlex.quote(component)}")
     assert "Status: ok" in result, result
+    wait_for("the CN process after launcher start", lambda: shell(f"pidof {PACKAGE} || true"), seconds=15)
 
 
 def shared_part_size():
@@ -293,8 +294,8 @@ def test_resume(server, directory):
     print("CN committed the final shared MKV and cleaned its temporary MP4 and subtitles", flush=True)
     journal["output"] = str(pathlib.PurePosixPath(file).relative_to(root))
     recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal)
-    verify_no_sub(directory, port)
     verify_automatic_retry(server, directory, port)
+    verify_no_sub(directory, port)
     adb("reverse", "--remove", f"tcp:{port}")
     return output
 
@@ -312,12 +313,14 @@ def verify_automatic_retry(server, directory, port):
     transfer["item"].update(
         id="android-arm64-flaky-fixture",
         cinemanaVariantKey="cn-arm64-flaky",
+        videoId="alwan.cinemana:800003",
         episodeNumber=4,
         sourceSubtitles=[],
         sourceUrl=f"http://127.0.0.1:{port}/flaky.mp4",
     )
     write_private_json(directory, record, transfer)
     launch()
+    wait_for("the initial flaky video request", lambda: server.flaky_offsets, seconds=25)
     wait_for("automatic retry after the server closes the video response", lambda: completed(record))
     attempts = tuple(server.flaky_offsets)
     assert attempts == (0, 512 * 1024 - 65536), attempts
@@ -691,6 +694,9 @@ def main():
             worker.start()
             try:
                 require_fixture_root()
+                shell("svc power stayon true")
+                shell("input keyevent KEYCODE_WAKEUP")
+                shell("wm dismiss-keyguard")
                 prepare_shared_storage(directory)
                 output = test_resume(server, directory)
                 verify_shared_storage_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)
