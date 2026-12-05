@@ -11,3 +11,4 @@
 - [فحص تشغيل Android](https://github.com/alwansan/CN/actions/runs/47464548220) وجد مشغّل ARM64، لكن خطوة اختيار APK سبقت نشر أول حزمة للفرع؛ يُعاد تشغيلها بعد البناء.
 
 - وسم `1.0.1` يعطي الرقم `160` على Android مقابل `162` في حزمة CN السابقة الموجودة على الهاتف. حدّ CN الأدنى `163` يسمح بالترقية من ناحية رقم النسخة، مع اسم الإصدار `1.0.1`. تبقى شهادة التوقيع شرطًا للترقية فوق النسخة المثبّتة.
+- نجح [فحص Rust وJNI](https://github.com/alwansan/CN/actions/runs/47464548315/job/145497982689). نسخة Android ذات الرقم `163` عند `023f288`: [البناء](https://github.com/alwansan/CN/actions/runs/47464763772) · [اختبارات Android](https://github.com/alwansan/CN/actions/runs/47464763698).
