@@ -868,6 +868,10 @@
     "android_host_conclusion": "success",
     "android_build_conclusion": "success",
     "artifact_url": "https://github.com/alwansan/CN/actions/runs/47578685288/artifacts/15958065541",
-    "android_runtime_run": 47580028570
+    "android_runtime_run": 47580028570,
+    "apk_filename": "CN_ARM64_Cinemana_Bandwidth_Seasons_1.0.1_8498853.apk",
+    "apk_sha256": "abaf5a60c8fcf9519e572cd95b991ac141cb3233bf06cda9ae7f0e04bc68829c",
+    "apk_cert_sha256": "930ac2091230c7f508eaaa8b4e7a5e6a7dc2af80173c9773337300bc457ff8ea",
+    "matches_previous_delivery_certificate": false
   }
 }
