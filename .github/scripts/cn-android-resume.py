@@ -246,6 +246,12 @@ def test_resume(server, directory):
     adb("reverse", f"tcp:{port}", f"tcp:{port}")
     launch()
 
+    wait_for("notification requesting unrestricted battery access", lambda: f"0|{PACKAGE}|841103|" in shell("cmd notification list"))
+    assert not server.offsets, server.offsets
+    assert shared_part_size() == 0
+    print("Battery optimization blocked the transfer and posted a Settings reminder", flush=True)
+    shell(f"cmd deviceidle whitelist +{PACKAGE}")
+
     before = wait_for("written video bytes before force stop", lambda: (
         size if (size := shared_part_size()) >= 512 * 1024 else None
     ))
@@ -666,6 +672,7 @@ def verify_shared_storage_restore(directory, output, apk, server):
     shell(f"cp {account} {account}.bak")
     shell(f"printf corrupt > {account}")
     assert "Success" in adb("install", "-g", str(apk))
+    shell(f"cmd deviceidle whitelist +{PACKAGE}")
     open_downloads()
     assert "android-arm64-resume-fixture" not in shell(f"cat {downloads} 2>/dev/null || true")
     grant_storage()
