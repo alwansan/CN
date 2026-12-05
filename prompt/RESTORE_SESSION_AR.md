@@ -63,3 +63,5 @@
 ## كادر سينمانا واستعادة التخطيط
 
 [سجل الجولة](../memory/sessions/2026-12-05_cinemana_cast_layout_defaults.md) يضم صفحة الشخص من C2، قائمة أفلامه ومسلسلاته، وتصغير شارة IMDb. «التخطيط ← استعادة تخطيط سينمانا الافتراضي» يعيد القيم المصوّرة من دون حذف الحساب أو التنزيلات. [اختبارات Android](https://github.com/alwansan/CN/actions/runs/47491748248) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47491748110).
+
+**النتيجة:** [APK ARM64](https://github.com/alwansan/CN/actions/runs/47491748110/artifacts/15921675328) للمصدر `4980d48`، و82 اختبار Android و50 اختبار المزوّد والجسر ناجحة. الحزمة محفوظة في `Download/ADM/c/cn/CN_ARM64_Cinemana_Cast_Layout_1.0.1_4980d48.apk`؛ توقيع نسخة الهاتف مختلف.

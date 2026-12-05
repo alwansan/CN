@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_cast_layout_defaults_verification",
+  "phase": "cinemana_cast_layout_defaults_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "رُبط كادر سينمانا وأعماله الأصلية، وضُبطت الافتراضيات وزر الاستعادة. اختبارات Android وبناء ARM64 على GitHub قيد التشغيل للمصدر 4980d48.",
+  "next_step": "نجح بناء 4980d48 وفحص 82 حالة Android، وحُفظ APK. ثبت عبر ADB أن الهاتف على 9682af2 بتوقيع مختلف؛ لم تثبّت الحزمة ولم تُمسّ البيانات.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -648,6 +648,17 @@
       "Edward Fox",
       "Harrison Ford",
       "Robert Shaw"
-    ]
+    ],
+    "android_host_status": "success",
+    "android_host_tests": 82,
+    "android_build_status": "success",
+    "apk_artifact_id": 15921675328,
+    "apk_local_path": "Download/ADM/c/cn/CN_ARM64_Cinemana_Cast_Layout_1.0.1_4980d48.apk",
+    "apk_sha256": "bec5b36c66781bfb03d35ab575ba69ce29c4eb55974dffbe02594e026b3828b2",
+    "apk_signing_certificate_sha256": "f3310449d2c6090cf6f65e71dada2408da3e37447e568beafcf16568d4992758",
+    "phone_source_sha": "9682af2b68dfd395a11be7159557cd44c7ea2128",
+    "phone_installed_signing_certificate_sha256": "4c5f0aea24776f716e4ebd04d871f96ebab74529e4295a4b5bbedb829e1c8d0b",
+    "in_place_upgrade_compatible": false,
+    "phone_install_performed": false
   }
 }
