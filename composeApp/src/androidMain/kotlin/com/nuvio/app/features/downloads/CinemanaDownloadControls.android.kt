@@ -156,7 +156,10 @@ internal actual fun CinemanaDownloadControls() {
                 for (number in 1..6) {
                     FilterChip(
                         selected = limits.video == number,
-                        onClick = { CinemanaDownloadLimits.update(video = number) },
+                        onClick = {
+                            CinemanaDownloadLimits.update(video = number)
+                            DownloadsPlatformDownloader.scheduler(context).scheduleOrderedTransfers()
+                        },
                         label = { Text(number.toString()) },
                     )
                 }

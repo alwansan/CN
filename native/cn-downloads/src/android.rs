@@ -168,6 +168,7 @@ fn report(env: &mut JNIEnv<'_>, events: &JObject<'_>, event: TransferEvent) -> i
         TransferEvent::Progress { received, total } => {
             env.call_method(events, "progress", "(JJ)V", &[JValue::Long(optional_size(Some(received))?), JValue::Long(optional_size(total)?)])
         }
+        TransferEvent::VideoCommitted => env.call_method(events, "videoCommitted", "()V", &[]),
     };
     result.map(|_| ()).map_err(|_| io::Error::other("Android transfer callback failed"))
 }
@@ -212,7 +213,14 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
         let root = PathBuf::from(read_string(&mut env, &directory)?);
         let legacy = PathBuf::from(read_string(&mut env, &legacy_directory)?);
         let library_dir = PathBuf::from(read_string(&mut env, &library_directory)?);
-        let input = serde_json::from_str(&read_string(&mut env, &plan)?)
+        #[derive(serde::Deserialize)]
+        struct StagePlan {
+            #[serde(flatten)]
+            input: crate::pipeline::Input,
+            #[serde(default, rename = "prepareOnly")]
+            prepare_only: bool,
+        }
+        let StagePlan { input, prepare_only } = serde_json::from_str(&read_string(&mut env, &plan)?)
             .map_err(|_| PipelineError::InvalidPlan)?;
         let ffmpeg = Ffmpeg::new(library_dir.join("libcn_ffmpeg.so"), library_dir.join("libcn_ffprobe.so"));
         let pipeline = pipeline(root, shared != 0, legacy)?;
@@ -220,8 +228,8 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
         // Both callbacks run on the attached JNI thread. A pending Java
         // exception is propagated unchanged when the native method returns.
         let env = std::cell::RefCell::new(&mut env);
-        runtime.block_on(pipeline.run(
-            input, &ffmpeg, &cancel,
+        runtime.block_on(pipeline.run_stage(
+            input, &ffmpeg, &cancel, prepare_only,
             |event| report(&mut env.borrow_mut(), &events, event),
             || {
                 env.borrow_mut().call_method(&events, "muxStarted", "()V", &[])
@@ -231,7 +239,8 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
         ))
     }));
     let reply = match result {
-        Ok(Ok(output)) => serde_json::json!({ "code": 0, "output": output }),
+        Ok(Ok(Some(output))) => serde_json::json!({ "code": 0, "output": output }),
+        Ok(Ok(None)) => serde_json::json!({ "code": 1 }),
         Ok(Err(error)) => {
             let code = match &error {
                 PipelineError::Transfer(TransferError::Http(status)) => i32::from(status.as_u16()),

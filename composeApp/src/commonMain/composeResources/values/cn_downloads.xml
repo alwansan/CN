@@ -14,7 +14,7 @@
     <string name="cn_download_waiting_to_resume">Waiting to resume · %1$s saved</string>
     <string name="cn_download_queued_in_order">Queued by episode order</string>
     <string name="cn_download_order_batch">Download batches in episode order</string>
-    <string name="cn_download_order_batch_description">For new batches, wait until links are added, then download one episode at a time in season and episode order.</string>
+    <string name="cn_download_order_batch_description">After adding a new batch, start episodes in season and episode order up to the video download limit.</string>
     <string name="cn_download_episode">Download episode</string>
     <string name="cn_download_movie">Download movie</string>
     <string name="cn_download_batch">Download episodes</string>

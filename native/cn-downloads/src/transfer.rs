@@ -74,6 +74,7 @@ pub enum TransferEvent {
         received: u64,
         total: Option<u64>,
     },
+    VideoCommitted,
 }
 
 pub struct Transport(Client);

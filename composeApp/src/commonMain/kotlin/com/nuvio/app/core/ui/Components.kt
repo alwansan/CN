@@ -81,24 +81,41 @@ fun NuvioScreen(
     horizontalPadding: Dp = MaterialTheme.nuvio.spacing.screenHorizontal,
     topPadding: Dp? = null,
     listState: LazyListState = rememberLazyListState(),
+    fastScroll: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    LazyColumn(
-        state = listState,
-        modifier = modifier
-            .fillMaxSize()
-            .background(tokens.colors.background),
-        contentPadding = PaddingValues(
-            start = horizontalPadding,
-            top = topPadding ?: tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding,
-            end = horizontalPadding,
-            bottom = nuvioSafeBottomPadding(tokens.spacing.screenBottom),
-        ).withVerticalBar(),
-        verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
-        content = content,
-    )
+    val contentTop = topPadding ?: tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding
+    val contentBottom = nuvioSafeBottomPadding(tokens.spacing.screenBottom)
+    val rows: @Composable () -> Unit = {
+        LazyColumn(
+            state = listState,
+            modifier = modifier.fillMaxSize().background(tokens.colors.background),
+            contentPadding = PaddingValues(
+                start = horizontalPadding,
+                top = contentTop,
+                end = horizontalPadding,
+                bottom = contentBottom,
+            ).withVerticalBar(),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
+            content = content,
+        )
+    }
+    if (fastScroll) {
+        Box(Modifier.fillMaxSize()) {
+            rows()
+            NuvioFastScrollbar(
+                listState,
+                Modifier.align(Alignment.CenterStart).padding(
+                    top = contentTop + 64.dp,
+                    bottom = contentBottom,
+                ),
+            )
+        }
+    } else {
+        rows()
+    }
 }
 
 internal fun Modifier.nuvioConsumePointerEvents(): Modifier =

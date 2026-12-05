@@ -85,9 +85,11 @@ internal object AndroidRustTransfer {
         context: Context,
         item: DownloadItem,
         progress: (Long, Long?) -> Unit,
-        onMux: () -> Unit,
-    ): PipelineOutput = withOperation { operation ->
-        val input = pipelineInput(item)
+        onVideoHeaders: () -> Unit,
+        onVideoCommitted: () -> Unit,
+        prepareOnly: Boolean,
+    ): PipelineOutput? = withOperation { operation ->
+        val input = pipelineInput(item).copy(prepareOnly = prepareOnly)
         val shared = CinemanaStorage.allowed(context)
         if (!shared && CinemanaStorage.supportsDirectAccess(context)) {
             throw CinemanaPipelineException("storage_permission", "Allow access to all files to download into Download/cn/work")
@@ -101,11 +103,12 @@ internal object AndroidRustTransfer {
                 privateRoot(context).path,
                 context.applicationInfo.nativeLibraryDir,
                 pipelineJson.encodeToString(input),
-                Events({ _, _ -> }, progress, onMux),
+                Events({ _, _ -> onVideoHeaders() }, progress, onVideoCommitted = onVideoCommitted),
             ) ?: throw IOException("Cinemana download engine returned no result"),
         )
         when (reply.code) {
             0 -> checkNotNull(reply.output) { "Missing Cinemana output" }
+            1 -> if (prepareOnly) null else throw IOException("Cinemana did not publish the prepared video")
             -2 -> throw CancellationException("Download cancelled")
             -4 -> throw CinemanaPipelineException("invalid_plan", "Invalid Cinemana media or subtitle plan")
             -5 -> throw CinemanaPipelineException("mkv", "MKV conversion failed; source video retained for retry", reply.recoverable)
@@ -199,7 +202,12 @@ internal object AndroidRustTransfer {
     private val pipelineJson = Json { encodeDefaults = true }
 
     @Serializable
-    private data class PipelineInput(val spec: Spec, val video: Source, val subtitles: List<SubtitleInput>)
+    private data class PipelineInput(
+        val spec: Spec,
+        val video: Source,
+        val subtitles: List<SubtitleInput>,
+        val prepareOnly: Boolean = false,
+    )
 
     @Serializable
     private data class Spec(
@@ -284,11 +292,12 @@ internal object AndroidRustTransfer {
     private class Events(
         private val onHeaders: (Long?, String?) -> Unit,
         private val onProgress: (Long, Long?) -> Unit,
-        private val onMux: () -> Unit = {},
+        private val onVideoCommitted: () -> Unit = {},
     ) {
         fun headers(total: Long, validator: String?) = onHeaders(total.takeIf { it >= 0L }, validator)
         fun progress(bytes: Long, total: Long) = onProgress(bytes, total.takeIf { it >= 0L })
-        fun muxStarted() = onMux()
+        fun muxStarted() = Unit
+        fun videoCommitted() = onVideoCommitted()
     }
 
     fun decodeCpArchive(bytes: ByteArray): String? =

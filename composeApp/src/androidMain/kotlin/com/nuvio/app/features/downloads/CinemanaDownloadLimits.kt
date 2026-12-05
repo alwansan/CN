@@ -12,7 +12,7 @@ internal object CinemanaDownloadLimits {
         val automatic: Boolean = true,
         val metadata: Int = 100,
         val videoMiB: Int = 0,
-        val orderBatchEpisodes: Boolean = false,
+        val orderBatchEpisodes: Boolean = true,
     )
 
     private val current = MutableStateFlow(Values())
@@ -30,7 +30,7 @@ internal object CinemanaDownloadLimits {
             automatic = settings.getBoolean("automatic", true),
             metadata = settings.getInt("metadata", 100).coerceIn(1, 100),
             videoMiB = settings.getInt("video_mib", 0).coerceIn(0, 100),
-            orderBatchEpisodes = settings.getBoolean("order_batch_episodes", false),
+            orderBatchEpisodes = settings.getBoolean("order_batch_episodes", true),
         )
         apply(saved)
         current.value = saved

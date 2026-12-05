@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
 import com.nuvio.app.core.ui.NuvioInputField
+import com.nuvio.app.core.ui.NuvioFastScrollbar
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.nuvio
@@ -267,35 +269,38 @@ internal fun CinemanaBatchDownloadSheet(
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    state = episodeList,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (visible.isEmpty()) {
-                        item { Text(stringResource(Res.string.episode_no_search_results), style = MaterialTheme.typography.bodyMedium) }
-                    }
-                    displayedGroups.forEach { (number, group) ->
-                        item(key = "season-$number") { BatchSeasonStrip(number) }
-                        items(group, key = MetaVideo::id) { episode ->
-                            val choices = streams[episode.id]
-                            val effective = choice(episode).selectStream(choices.orEmpty())
-                            BatchEpisodeCard(
-                                episode = episode,
-                                seriesTitle = meta.name,
-                                checked = episode.id in selection,
-                                enabled = !busy,
-                                choices = choices,
-                                quality = effective?.let { it.cinemanaHeight?.let { height -> "${height}p" } ?: original },
-                                size = sizeFor(episode, effective),
-                                onChecked = { checked ->
-                                    selection = if (checked) selection + episode.id else selection - episode.id
-                                },
-                                onQuality = { overrides = overrides + (episode.id to it) },
-                                onUseBatchQuality = { overrides = overrides - episode.id },
-                            )
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize().padding(end = 24.dp),
+                        state = episodeList,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (visible.isEmpty()) {
+                            item { Text(stringResource(Res.string.episode_no_search_results), style = MaterialTheme.typography.bodyMedium) }
+                        }
+                        displayedGroups.forEach { (number, group) ->
+                            item(key = "season-$number") { BatchSeasonStrip(number) }
+                            items(group, key = MetaVideo::id) { episode ->
+                                val choices = streams[episode.id]
+                                val effective = choice(episode).selectStream(choices.orEmpty())
+                                BatchEpisodeCard(
+                                    episode = episode,
+                                    seriesTitle = meta.name,
+                                    checked = episode.id in selection,
+                                    enabled = !busy,
+                                    choices = choices,
+                                    quality = effective?.let { it.cinemanaHeight?.let { height -> "${height}p" } ?: original },
+                                    size = sizeFor(episode, effective),
+                                    onChecked = { checked ->
+                                        selection = if (checked) selection + episode.id else selection - episode.id
+                                    },
+                                    onQuality = { overrides = overrides + (episode.id to it) },
+                                    onUseBatchQuality = { overrides = overrides - episode.id },
+                                )
+                            }
                         }
                     }
+                    NuvioFastScrollbar(episodeList, Modifier.align(Alignment.CenterEnd))
                 }
 
                 if (current != null) {

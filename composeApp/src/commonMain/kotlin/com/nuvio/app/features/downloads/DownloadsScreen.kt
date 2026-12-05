@@ -79,7 +79,7 @@ fun DownloadsScreen(
         }
     }
 
-    NuvioScreen {
+    NuvioScreen(fastScroll = true) {
         stickyHeader {
             NuvioScreenHeader(
                 title = if (selectedShowId == null) {
@@ -467,7 +467,7 @@ private fun DownloadRow(
                 }
             }
 
-            if (item.status == DownloadStatus.Downloading) {
+            if (item.status == DownloadStatus.Downloading && !item.cinemanaQueued) {
                 if (item.totalBytes != null && item.totalBytes > 0L) {
                     LinearProgressIndicator(
                         progress = item.progressFraction,

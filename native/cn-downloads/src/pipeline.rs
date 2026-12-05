@@ -229,6 +229,19 @@ impl Pipeline {
         on_video: impl FnMut(TransferEvent) -> io::Result<()>,
         on_mux: impl FnOnce() -> io::Result<()>,
     ) -> Result<Finished, PipelineError> {
+        self.run_stage(input, ffmpeg, cancel, false, on_video, on_mux)
+            .await?.ok_or(PipelineError::State)
+    }
+
+    pub(crate) async fn run_stage(
+        &self,
+        input: Input,
+        ffmpeg: &Ffmpeg,
+        cancel: &CancellationToken,
+        prepare_only: bool,
+        mut on_video: impl FnMut(TransferEvent) -> io::Result<()>,
+        on_mux: impl FnOnce() -> io::Result<()>,
+    ) -> Result<Option<Finished>, PipelineError> {
         if input.spec.subtitles.len() != input.subtitles.len() || !input.spec.export_mkv
             || input.spec.subtitles.iter().any(|track| {
                 track.language.len() != 3 || !track.language.bytes().all(|byte| byte.is_ascii_lowercase())
@@ -263,6 +276,10 @@ impl Pipeline {
         });
         let stage = work.join("mux.mkv.part");
         if let Some(relative_path) = awaiting_publish {
+            if prepare_only {
+                on_video(TransferEvent::VideoCommitted)?;
+                return Ok(None);
+            }
             let folder = relative_path.parent().ok_or(PipelineError::InvalidPlan)?;
             Self::directory(&self.root, folder)?;
             let path = self.root.join(&relative_path);
@@ -273,7 +290,7 @@ impl Pipeline {
                 if !self.shared {
                     let _ = fs::remove_dir_all(&work);
                 }
-                return Ok(Finished { path, relative_path, receipt });
+                return Ok(Some(Finished { path, relative_path, receipt }));
             }
         }
 
@@ -302,9 +319,13 @@ impl Pipeline {
             });
             let (subtitle_results, video_result) = tokio::join!(
                 join_all(subtitle_jobs),
-                self.transfer_phase(
-                    &token, Task::Video, &video, &video_path, &transport, cancel, on_video,
-                ),
+                async {
+                    let receipt = self.transfer_phase(
+                        &token, Task::Video, &video, &video_path, &transport, cancel, &mut on_video,
+                    ).await?;
+                    on_video(TransferEvent::VideoCommitted)?;
+                    Ok::<_, PipelineError>(receipt)
+                },
             );
             let mut cancelled = false;
             for result in std::iter::once(video_result).chain(subtitle_results.into_iter().map(|result| {
@@ -323,6 +344,9 @@ impl Pipeline {
             if cancelled { Err(PipelineError::Cancelled) } else { Ok(()) }
         };
         network.await?;
+        if prepare_only {
+            return Ok(None);
+        }
 
         let parts = subtitle_paths.iter().zip(&spec.subtitles).zip(&subtitles)
             .map(|((file, track), input)| Sidecar {
@@ -343,7 +367,7 @@ impl Pipeline {
         if !self.shared {
             let _ = fs::remove_dir_all(&work);
         }
-        Ok(finished)
+        Ok(Some(finished))
     }
 
     fn finalize_mkv(
@@ -744,7 +768,7 @@ mod tests {
     use crate::{DownloadSpec, Identity};
 
     #[tokio::test]
-    async fn a_complete_partial_is_committed_without_another_request() {
+    async fn a_complete_partial_releases_the_video_lane_while_mux_is_busy() {
         let root = tempfile::tempdir().unwrap();
         let pipeline = Pipeline::open(root.path().to_path_buf()).unwrap();
         let spec = DownloadSpec {
@@ -755,20 +779,40 @@ mod tests {
             title: "Example".into(), season: Some(1), episode: Some(1),
             subtitles: Vec::new(), export_mkv: true,
         };
-        let token = pipeline.journal().unwrap().enqueue(spec).unwrap();
-        let source = HttpSource::try_from(Source {
+        let token = spec.identity.token();
+        let source = Source {
             url: "http://127.0.0.1:1/never-requested".into(), headers: BTreeMap::new(),
-        }).unwrap();
-        let video = root.path().join("video.input");
+        };
+        let work = Layout::new(&spec).partial(Task::Video);
+        let work = Pipeline::directory(root.path(), work.parent().unwrap()).unwrap();
+        let video = work.join("video.input");
         let partial = video.with_extension("input.part");
         let contents = b"finished video body";
         fs::write(&partial, contents).unwrap();
-        save_checkpoint(&partial.with_extension("validator"), &validator_scope(&source.url), None, Some(contents.len() as u64)).unwrap();
-        let receipt = pipeline.transfer_phase(
-            &token, Task::Video, &source, &video, &Transport::new().unwrap(),
-            &CancellationToken::new(), |_| Ok(()),
-        ).await.unwrap();
-        assert_eq!(receipt.bytes, contents.len() as u64);
+        let scope = validator_scope(&Url::parse(&source.url).unwrap());
+        save_checkpoint(&partial.with_extension("validator"), &scope, None, Some(contents.len() as u64)).unwrap();
+        let cancel = CancellationToken::new();
+        pipeline.set_limits(Limits { video: 1, mux: 1 });
+        let _busy_mux = pipeline.permit(Task::Mux, &cancel).await.unwrap();
+        let ffmpeg = Ffmpeg::new("unused-ffmpeg", "unused-ffprobe");
+        let mut committed = false;
+        let stage = pipeline.run_stage(
+            Input { spec, video: source, subtitles: Vec::new() }, &ffmpeg, &cancel, true,
+            |event| {
+                if matches!(event, TransferEvent::VideoCommitted) {
+                    let journal = pipeline.journal().unwrap();
+                    assert!(matches!(journal.job(&token).unwrap().stage(Task::Video), Some(Stage::Done { .. })));
+                    committed = true;
+                }
+                Ok(())
+            },
+            || panic!("the video-only stage must not wait for MKV"),
+        );
+        assert!(tokio::time::timeout(std::time::Duration::from_secs(3), stage).await.unwrap().unwrap().is_none());
+        assert!(committed);
+        let _next_video = tokio::time::timeout(
+            std::time::Duration::from_secs(3), pipeline.permit(Task::Video, &cancel),
+        ).await.unwrap().unwrap();
         assert_eq!(fs::read(video).unwrap(), contents);
     }
 

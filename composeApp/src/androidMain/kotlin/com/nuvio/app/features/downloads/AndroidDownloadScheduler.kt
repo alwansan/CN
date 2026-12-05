@@ -50,8 +50,10 @@ internal class AndroidDownloadScheduler(val context: Context) {
     val directory = File(context.filesDir, "downloads")
     private val locks = ConcurrentHashMap<String, Mutex>()
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val cinemanaRuns = mutableMapOf<String, Deferred<Boolean>>()
+    private class CinemanaRun(val work: Deferred<Boolean>, var phase: CinemanaVideoPhase = CinemanaVideoPhase.Starting)
+    private val cinemanaRuns = mutableMapOf<String, CinemanaRun>()
     private val pipelineWorkers = Semaphore(10)
+    private val muxWorkers = Semaphore(4)
 
     fun enqueue(item: DownloadItem): AndroidDownloadTransfer {
         val previous = store.get(item.fileName)
@@ -121,14 +123,14 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     } else transfer
                 } ?: continue
                 if (!isActive(restored)) continue
-                if (restored.item.cinemanaOrderedBatch != null) continue
                 try {
-                    if (Build.VERSION.SDK_INT >= 34 && jobScheduler().getPendingJob(restored.jobId) != null) continue
-                    // KEEP retains pending work and allows a new ticket if the previous one finished.
-                    enqueueWorker(restored, keepExisting = true)
                     if (initial.item.status != restored.item.status) {
                         withContext(Dispatchers.Main) { DownloadsRepository.reattachBackgroundDownload(restored.item.id) }
                     }
+                    if (restored.item.cinemanaOrderedBatch != null) continue
+                    if (Build.VERSION.SDK_INT >= 34 && jobScheduler().getPendingJob(restored.jobId) != null) continue
+                    // KEEP retains pending work and allows a new ticket if the previous one finished.
+                    enqueueWorker(restored, keepExisting = true)
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     CinemanaDownloadDiagnostics.record(context, "job_recovery_schedule_failed")
@@ -144,7 +146,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 it.item.isCinemanaTransfer && it.item.cinemanaOrderedBatch != null && isActive(it)
             }.groupBy { it.item.cinemanaOrderedBatch }
             for (batch in batches.values) {
-                val next = synchronized(cinemanaRuns) { orderedCinemanaHead(batch, cinemanaRuns.keys) } ?: continue
+                val next = synchronized(cinemanaRuns) { nextOrderedVideo(batch) } ?: continue
                 try {
                     if (!isOrderedBatchPreparing(next)) enqueueWorker(next, keepExisting = true)
                 } catch (error: Exception) {
@@ -161,6 +163,19 @@ internal class AndroidDownloadScheduler(val context: Context) {
         return CinemanaBatchDownloads.isPreparingOrderedBatch(context, profile, batch)
     }
 
+    private fun nextOrderedVideo(batch: Collection<AndroidDownloadTransfer>): AndroidDownloadTransfer? =
+        orderedCinemanaNext(batch, cinemanaRuns.mapValues { it.value.phase }, CinemanaDownloadLimits.values.value.video)
+
+    private fun changeVideoPhase(transfer: AndroidDownloadTransfer, phase: CinemanaVideoPhase) {
+        if (transfer.item.cinemanaOrderedBatch == null) return
+        synchronized(cinemanaRuns) {
+            val entry = cinemanaRuns[transfer.generation] ?: return
+            if (phase <= entry.phase) return
+            entry.phase = phase
+        }
+        scheduleOrderedTransfers()
+    }
+
     suspend fun runCinemanaWorker(
         transfer: AndroidDownloadTransfer,
         onProgress: (AndroidDownloadTransfer) -> Unit,
@@ -168,18 +183,19 @@ internal class AndroidDownloadScheduler(val context: Context) {
         if (isOrderedBatchPreparing(transfer)) return false
         val id = transfer.generation
         val run = synchronized(cinemanaRuns) {
-            cinemanaRuns[id] ?: run {
+            cinemanaRuns[id]?.work ?: run {
                 val batch = transfer.item.cinemanaOrderedBatch
                 if (batch != null) {
                     val ready = store.transfers.value.values.filter { it.item.cinemanaOrderedBatch == batch && isActive(it) }
-                    if (orderedCinemanaHead(ready, cinemanaRuns.keys)?.generation != id) return false
+                    if (nextOrderedVideo(ready)?.generation != id) return false
                 }
                 cleanupScope.async(start = CoroutineStart.LAZY) {
-                    pipelineWorkers.withPermit { execute(transfer, onProgress = onProgress) }
+                    execute(transfer, onProgress = onProgress)
                 }.also { started ->
-                    cinemanaRuns[id] = started
+                    val entry = CinemanaRun(started)
+                    cinemanaRuns[id] = entry
                     started.invokeOnCompletion {
-                        synchronized(cinemanaRuns) { cinemanaRuns.remove(id, started) }
+                        synchronized(cinemanaRuns) { cinemanaRuns.remove(id, entry) }
                         notifyCurrent(transfer.item.fileName)
                         if (batch != null) scheduleOrderedTransfers()
                     }
@@ -282,7 +298,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
     }
 
     private fun cancelScheduled(transfer: AndroidDownloadTransfer) {
-        synchronized(cinemanaRuns) { cinemanaRuns[transfer.generation] }?.cancel()
+        synchronized(cinemanaRuns) { cinemanaRuns[transfer.generation]?.work }?.cancel()
         if (Build.VERSION.SDK_INT >= 34) jobScheduler().cancel(transfer.jobId)
         if (Build.VERSION.SDK_INT < 34 || transfer.item.providerAddonId == CINEMANA_STREAM_ADDON_ID) {
             WorkManager.getInstance(context).cancelUniqueWork(workName(transfer))
@@ -485,7 +501,17 @@ internal class AndroidDownloadScheduler(val context: Context) {
         var current = original
         while (isActive(original)) {
             try {
-                return AndroidRustTransfer.runCinemana(context, current.item, report, onMux)
+                val onHeaders = { changeVideoPhase(original, CinemanaVideoPhase.Receiving) }
+                val onCommitted = { changeVideoPhase(original, CinemanaVideoPhase.Committed) }
+                pipelineWorkers.withPermit {
+                    AndroidRustTransfer.runCinemana(context, current.item, report, onHeaders, onCommitted, prepareOnly = true)
+                }?.let { return it }
+                onMux()
+                return muxWorkers.withPermit {
+                    checkNotNull(AndroidRustTransfer.runCinemana(
+                        context, current.item, report, onHeaders, onCommitted, prepareOnly = false,
+                    ))
+                }
             } catch (error: Exception) {
                 val subtitleOnly = error is CinemanaPipelineException && error.reason == "subtitle_source"
                 val savedBytes = store.get(original.item.fileName)?.item?.downloadedBytes ?: current.item.downloadedBytes
@@ -521,15 +547,22 @@ internal class AndroidDownloadScheduler(val context: Context) {
     }
 }
 
-internal fun orderedCinemanaHead(
+internal enum class CinemanaVideoPhase { Starting, Receiving, Committed }
+
+internal fun orderedCinemanaNext(
     eligible: Collection<AndroidDownloadTransfer>,
-    running: Set<String>,
-): AndroidDownloadTransfer? =
-    eligible.firstOrNull { it.generation in running } ?: eligible.minWithOrNull(
+    running: Map<String, CinemanaVideoPhase>,
+    limit: Int,
+): AndroidDownloadTransfer? {
+    val active = eligible.mapNotNull { running[it.generation] }
+    // Admit one in order, then fill the next slot after its response begins.
+    if (CinemanaVideoPhase.Starting in active || active.count { it == CinemanaVideoPhase.Receiving } >= limit) return null
+    return eligible.asSequence().filterNot { it.generation in running }.minWithOrNull(
         compareBy<AndroidDownloadTransfer> { it.item.seasonNumber ?: Int.MAX_VALUE }
             .thenBy { it.item.episodeNumber ?: Int.MAX_VALUE }
             .thenBy { it.jobId },
     )
+}
 
 internal fun shouldRetryAndroidDownload(error: Exception, retries: Int): Boolean =
     retries < 4 && when (error) {

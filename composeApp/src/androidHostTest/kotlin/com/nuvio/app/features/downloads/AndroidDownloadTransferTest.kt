@@ -138,15 +138,20 @@ class AndroidDownloadTransferTest {
     }
 
     @Test
-    fun orderedBatchStartsWithTheLowestEpisodeWithoutPreemptingAnActiveTransfer() {
+    fun orderedBatchFillsVideoSlotsWithoutCountingCommittedVideo() {
         val laterSeason = AndroidDownloadTransfer(downloadItem().copy(seasonNumber = 2, episodeNumber = 1), 1, "season-2")
         val episode50 = AndroidDownloadTransfer(downloadItem().copy(seasonNumber = 1, episodeNumber = 50), 2, "episode-50")
         val episode1 = AndroidDownloadTransfer(downloadItem().copy(seasonNumber = 1, episodeNumber = 1), 3, "episode-1")
         val eligible = listOf(laterSeason, episode50, episode1)
-        assertEquals(episode1, orderedCinemanaHead(eligible, emptySet()))
-        assertEquals(episode50, orderedCinemanaHead(eligible, setOf(episode50.generation)))
-        assertEquals(episode50, orderedCinemanaHead(eligible - episode1, emptySet()))
-        assertNull(orderedCinemanaHead(emptyList(), emptySet()))
+        assertEquals(episode1, orderedCinemanaNext(eligible, emptyMap(), 2))
+        assertNull(orderedCinemanaNext(eligible, mapOf(episode1.generation to CinemanaVideoPhase.Starting), 2))
+        val receiving = mapOf(episode1.generation to CinemanaVideoPhase.Receiving)
+        assertNull(orderedCinemanaNext(eligible, receiving, 1))
+        assertEquals(episode50, orderedCinemanaNext(eligible, receiving, 2))
+        val full = receiving + (episode50.generation to CinemanaVideoPhase.Receiving)
+        assertNull(orderedCinemanaNext(eligible, full, 2))
+        assertEquals(laterSeason, orderedCinemanaNext(eligible, full + (episode1.generation to CinemanaVideoPhase.Committed), 2))
+        assertNull(orderedCinemanaNext(emptyList(), emptyMap(), 2))
     }
 }
 
