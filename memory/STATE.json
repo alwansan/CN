@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "اختبار تنزيلات السينمانا أثناء إعادة جدولة Android واختبار ترتيب الدفعة ثم تسليم APK ARM64.",
+  "next_step": "بناء ARM64 تحقق وحُفظ، ونجحت 90 حالة Android. جارٍ فحص التشغيل المعزول. توقيع APK يختلف عن النسخة 04cf955 التي تطابقت مع الهاتف عند التشخيص.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -808,6 +808,16 @@
     "source_sha": "a5696a697554938e5577b8c807ccebd8e91975f7",
     "android_host_run": 47561592052,
     "android_build_run": 47561592062,
-    "observed_phone_source": "04cf955ec304e8c252c78adf5a293865aa0982e0"
+    "observed_phone_source": "04cf955ec304e8c252c78adf5a293865aa0982e0",
+    "android_host_tests": 90,
+    "android_host_conclusion": "success",
+    "android_build_conclusion": "success",
+    "apk_url": "https://github.com/alwansan/CN/actions/runs/47561592062/artifacts/15951260739",
+    "apk_filename": "CN_ARM64_Cinemana_Ordered_Queue_1.0.1_a5696a6.apk",
+    "apk_sha256": "583d3fab9625dc4cc54000225ede56655b746a4a9e7a90b12878276802382bef",
+    "apk_cert_sha256": "7e9b967be16dd6a94e0a5ea3c45c84e1e12a6c97076a0d68af6c5f8b33743b1a",
+    "installed_cert_sha256": "82000c2d6d4f8f7c05ac240732fa93d3305ed0778a707e82a5c59e3360530ef2",
+    "in_place_update": "blocked_by_signing_certificate",
+    "android_runtime_run": 47564856820
   }
 }

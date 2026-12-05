@@ -2,7 +2,7 @@
 
 > اقرأ هذه الرسالة من فرع `integration/nuvio-stable-1.0.1` في `alwansan/CN` وتابع معي من آخر حالة مثبتة. CN مشروع Android مبني على NuvioMobile ومخصّص لسينمانا. اقرأ [AGENTS.md](../AGENTS.md) ثم [متطلبات المالك](../docs/OWNER_REQUIREMENTS_AR.md) و[الحالة](../memory/STATE.json) و[الذاكرة](../memory/MEMORY.md) و[الخطة](../memory/PLAN_AR.md) و[القضايا المفتوحة](../memory/ISSUES_AR.md). افتح أحدث سجل جلسة تشير إليه الحالة وتحقّق من رأس الفرع الحي وتوجيه المالك الأخير.
 
-**الدفعة الحالية:** [استمرار التنزيلات وترتيب الدفعات](../memory/sessions/2026-12-05_cinemana_ordered_queue.md) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47561592062).
+**الدفعة الحالية:** [استمرار التنزيلات وترتيب الدفعات](../memory/sessions/2026-12-05_cinemana_ordered_queue.md) · [APK ARM64](https://github.com/alwansan/CN/actions/runs/47561592062/artifacts/15951260739) · [فحص Android 15](https://github.com/alwansan/CN/actions/runs/47564856820).
 
 **الدفعة السابقة:** [تثبيت رابط الفيديو واستئناف الجزء المحفوظ](../memory/sessions/2026-12-05_cinemana_sticky_resume.md) · [APK ARM64](https://github.com/alwansan/CN/actions/runs/47553919034/artifacts/15947850883) · [فحص Android 15](https://github.com/alwansan/CN/actions/runs/47556003788/job/145786309159).
 
