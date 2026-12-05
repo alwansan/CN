@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_ordered_queue_verification",
+  "phase": "cinemana_ordered_queue_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "بناء ARM64 تحقق وحُفظ، ونجحت 90 حالة Android. جارٍ فحص التشغيل المعزول. توقيع APK يختلف عن النسخة 04cf955 التي تطابقت مع الهاتف عند التشخيص.",
+  "next_step": "اجتاز APK a5696a6 فحص Android 15 لبطء الحلقة الأولى وإيقاف تذكرة JobScheduler وترتيب الدفعة، وحُفظ APK. التحديث على الهاتف يحتاج مفتاح التوقيع الأصلي؛ لم يُختبر APK الجديد على هاتف المالك.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -820,6 +820,14 @@
     "in_place_update": "blocked_by_signing_certificate",
     "android_runtime_run": 47565292528,
     "android_runtime_prior_run": 47564856820,
-    "android_runtime_prior_result": "same-source restart and MKV checks passed; ordered fixture did not reach first launch"
+    "android_runtime_prior_result": "same-source restart and MKV checks passed; ordered fixture did not reach first launch",
+    "android_runtime_conclusion": "success",
+    "android_runtime_job": 145815591593,
+    "job_scheduler_interruption_verified": true,
+    "episode_order_verified": [
+      "S1E1",
+      "S1E50",
+      "S2E1"
+    ]
   }
 }
