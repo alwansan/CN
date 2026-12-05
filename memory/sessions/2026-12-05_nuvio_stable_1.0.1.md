@@ -12,3 +12,4 @@
 
 - وسم `1.0.1` يعطي الرقم `160` على Android مقابل `162` في حزمة CN السابقة الموجودة على الهاتف. حدّ CN الأدنى `163` يسمح بالترقية من ناحية رقم النسخة، مع اسم الإصدار `1.0.1`. تبقى شهادة التوقيع شرطًا للترقية فوق النسخة المثبّتة.
 - نجح [فحص Rust وJNI](https://github.com/alwansan/CN/actions/runs/47464548315/job/145497982689). نسخة Android ذات الرقم `163` عند `023f288`: [البناء](https://github.com/alwansan/CN/actions/runs/47464763772) · [اختبارات Android](https://github.com/alwansan/CN/actions/runs/47464763698).
+- [فحص `023f288`](https://github.com/alwansan/CN/actions/runs/47464763698/job/145498801324) أوقف ترجمة Kotlin بسبب فرق نماذج `1.0.1`: غياب عنوان الترجمة ومعلومة ClearKey واستيراد `rememberSaveable`. أبقى `fb4a1c3` اسم المسار منفصلاً عن صيغة الترجمة وحجب تنزيل المحتوى الذي يشير إلى ClearKey. أضيف فحص قراءة الإشارة. [Android](https://github.com/alwansan/CN/actions/runs/47465493843) · [ARM64](https://github.com/alwansan/CN/actions/runs/47465493855).

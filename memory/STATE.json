@@ -18,18 +18,23 @@
     "previous_baseline": "228e1fab929194ae7f3df5273165d080ca9115ee",
     "android_build_status": "pending",
     "android_host_status": "pending",
-    "source_sha": "023f28826d21c6a08353fc1256c46d19a39f2cfb",
+    "source_sha": "fb4a1c36b5cd7290a585e97409208cf243d1a89c",
     "port_publish_run": 47464461246,
     "embedded_provider_checks": "success",
-    "android_build_run": 47464763772,
-    "android_host_run": 47464763698,
+    "android_build_run": 47465493855,
+    "android_host_run": 47465493843,
     "rust_run": 47464548315,
     "android_runtime_run": 47464548220,
     "android_runtime_status": "awaiting_first_build",
     "initial_source_sha": "cba712f1f9725b39229cae8a64b9100ef6a8ba80",
     "android_version_code": 163,
     "rust_status": "success",
-    "rust_job": 145497982689
+    "rust_job": 145497982689,
+    "first_numbered_compile_failure": {
+      "source_sha": "023f28826d21c6a08353fc1256c46d19a39f2cfb",
+      "run_id": 47464763698,
+      "job_id": 145498801324
+    }
   },
   "download_engine_direction": "rust",
   "font_scale_percent": {
