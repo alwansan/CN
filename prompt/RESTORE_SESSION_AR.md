@@ -44,3 +44,4 @@
 
 [سجل الدفعة](../memory/sessions/2026-12-05_cinemana_details.md) يشرح افتراضيات الرئيسية وخياري ترتيب الأقسام والتخطيط وتكبير الملصق، ومصدر الأعمال المشابهة من سينمانا. [فحوص Android](https://github.com/alwansan/CN/actions/runs/47474949839) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47477393941).
 حزمة الدفعة: [APK ‏ARM64](https://github.com/alwansan/CN/actions/runs/47477393941/artifacts/15914826607)، محفوظة في `Download/ADM/c/cn/CN_ARM64_Cinemana_Details_1.0.1_6279e3f.apk`. نجح 74 اختبار Android، ولم يُختبر المظهر على هاتف المالك بسبب اختلاف التوقيع.
+نجح [فحص التشغيل على Android 15 ARM64](https://github.com/alwansan/CN/actions/runs/47478462583/job/145543472014) على حزمة التفاصيل نفسها: الاستئناف ودمج MKV والاستعادة.
