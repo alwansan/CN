@@ -39,7 +39,7 @@ object DownloadsRepository {
 
     internal fun updateCinemanaDownloadPresentation(item: DownloadItem) {
         if (item.cinemanaVariantKey == null) return
-        mutateItem(item.id) { current ->
+        mutateItem(item.id, durable = false) { current ->
             current.copy(
                 cinemanaConverting = item.cinemanaConverting,
                 cinemanaOutput = item.cinemanaOutput,
@@ -262,6 +262,7 @@ object DownloadsRepository {
                     com.nuvio.app.features.cinemana.includeCinemanaSubtitle(it.url, it.subtitleFormat)
             },
             cinemanaVariantKey = cinemanaVariant,
+            cinemanaHeight = stream.cinemanaHeight.takeIf { cinemanaVariant != null },
             cinemanaProfile = cinemanaProfile,
             localFileUri = null,
             fileName = fileName,
@@ -388,7 +389,7 @@ object DownloadsRepository {
         val handle = DownloadsPlatformDownloader.start(
             request = request,
             onProgress = { downloadedBytes, totalBytes ->
-                mutateItem(item.id) { current ->
+                mutateItem(item.id, durable = !item.isCinemanaTransfer) { current ->
                     if (current.status != DownloadStatus.Downloading) {
                         current
                     } else {
@@ -445,12 +446,11 @@ object DownloadsRepository {
         activeHandles[item.id] = handle
     }
 
-    private fun mutateItem(downloadId: String, transform: (DownloadItem) -> DownloadItem) {
+    private fun mutateItem(downloadId: String, durable: Boolean = true, transform: (DownloadItem) -> DownloadItem) {
         var changed = false
         val updated = _uiState.value.items.map { item ->
             if (item.id == downloadId) {
-                changed = true
-                transform(item)
+                transform(item).also { if (it != item) changed = true }
             } else {
                 item
             }
@@ -458,7 +458,7 @@ object DownloadsRepository {
 
         if (changed) {
             publish(updated)
-            persist()
+            if (durable) persist()
         }
     }
 

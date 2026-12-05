@@ -119,6 +119,8 @@ internal object AndroidRustTransfer {
             -13 -> throw CinemanaPipelineException("empty_output", "Cinemana returned an empty or invalid video or subtitle file")
             -14 -> throw CinemanaPipelineException("source_url", "The Cinemana video or subtitle address is unsupported")
             -15 -> throw CinemanaPipelineException("busy", "This Cinemana download is already active")
+            -16 -> throw CinemanaPipelineException("empty_output", "The video response cannot be opened as media")
+            -17 -> throw CinemanaPipelineException("subtitle_source", "A subtitle link failed; the video is retained")
             in 400..599 -> throw DownloadHttpException(reply.code)
             else -> throw CinemanaPipelineException("unknown", "Cinemana media preparation failed")
         }

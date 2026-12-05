@@ -589,11 +589,12 @@ class CinemanaAddon {
   }
   async manifest(opts,baseUrl) { return buildManifest(await this.discovery.get(opts),opts,baseUrl); }
   async detail(id) {
-    return this.cache.get(`detail:${id}`,60000,async()=>{
-      const row=await this.api.details(id);
-      assert(row&&typeof row==='object'&&!Array.isArray(row)&&text(row.nb)===id,'IDENTITY','Cinemana detail identity mismatch',502);
-      return row;
-    });
+    return this.cache.get(`detail:${id}`,60000,()=>this.freshDetail(id));
+  }
+  async freshDetail(id) {
+    const row=await this.api.details(id);
+    assert(row&&typeof row==='object'&&!Array.isArray(row)&&text(row.nb)===id,'IDENTITY','Cinemana detail identity mismatch',502);
+    return row;
   }
   async handle(resource,type,id,extras,opts) {
     if (resource === 'person' && type === 'person') {
@@ -618,6 +619,12 @@ class CinemanaAddon {
     const native=decodeId(id);
     if(resource==='qualities') {
       return {streams:streams(native, await this.api.transcodes(native), {}, {...opts,quality:'all'}, this.config)};
+    }
+    if(resource==='download-sources') {
+      const [detail,rows]=await Promise.all([this.freshDetail(native),this.api.transcodes(native)]);
+      assert(mediaType(detail)===type,'IDENTITY','Cinemana media type mismatch',502);
+      assert(Array.isArray(rows),'UPSTREAM_SHAPE','Invalid quality list',502);
+      return {streams:streams(native,rows,detail,{...opts,quality:'all'},this.config)};
     }
     if(resource==='related') {
       return this.cache.get(`related:${opts.language}:${native}`,300000,async()=>{

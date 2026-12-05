@@ -30,6 +30,8 @@ pub enum PipelineError {
     InvalidPlan,
     #[error("download state could not be read")]
     State,
+    #[error("subtitle source returned HTTP {0}")]
+    SubtitleHttp(reqwest::StatusCode),
     #[error(transparent)]
     Journal(#[from] JournalError),
     #[error(transparent)]
@@ -129,11 +131,6 @@ impl Drop for Running<'_> {
             active.remove(&self.token);
         }
     }
-}
-
-enum Next {
-    Done(Receipt),
-    Run(Lease),
 }
 
 impl Pipeline {
@@ -293,7 +290,13 @@ impl Pipeline {
                 ),
             );
             let mut cancelled = false;
-            for result in std::iter::once(video_result).chain(subtitle_results) {
+            for result in std::iter::once(video_result).chain(subtitle_results.into_iter().map(|result| {
+                result.map_err(|error| match error {
+                    PipelineError::Transfer(TransferError::Http(status)) if matches!(status.as_u16(), 401 | 403 | 404 | 410) =>
+                        PipelineError::SubtitleHttp(status),
+                    error => error,
+                })
+            })) {
                 match result {
                     Ok(_) => {}
                     Err(PipelineError::Cancelled | PipelineError::Transfer(TransferError::Cancelled)) => cancelled = true,
@@ -310,12 +313,22 @@ impl Pipeline {
                 language: &track.language,
                 label: input.label.as_deref(),
             }).collect::<Vec<_>>();
+        on_mux()?;
         let _permit = self.permit(Task::Mux, cancel).await?;
         let lease = self.claim(&token, Task::Mux)?;
         let result = async {
             remove_if_exists(&stage)?;
-            on_mux()?;
-            let subtitles = ffmpeg.prepare(&video_path, &parts, &stage, cancel).await?;
+            let subtitles = match ffmpeg.prepare(&video_path, &parts, &stage, cancel).await {
+                Err(error @ MuxError::InvalidVideo) => {
+                    check_cancelled(cancel)?;
+                    // This is a verified transfer of invalid media in the engine's private staging area.
+                    // Keep the subtitle receipts and let the same job obtain a valid video.
+                    remove_if_exists(&video_path)?;
+                    self.journal()?.forget_missing_output(&token, Task::Video)?;
+                    return Err(error.into());
+                }
+                result => result?,
+            };
             self.finalize_mkv(&layout, legacy_output, subtitles == 0, &lease, &stage, cancel)
         }.await;
         let finished = self.end(&lease, result)?;
@@ -408,11 +421,13 @@ impl Pipeline {
                 }
             }
         }
+        if let Some(receipt) = self.recover_output(token, task, &stage, path, cancel)? {
+            report(TransferEvent::Progress { received: receipt.bytes, total: Some(receipt.bytes) })?;
+            return Ok(receipt);
+        }
         let _permit = self.permit(task, cancel).await?;
-        let lease = match self.begin(token, task, &stage, path, cancel)? {
-            Next::Done(receipt) => return Ok(receipt),
-            Next::Run(lease) => lease,
-        };
+        check_cancelled(cancel)?;
+        let lease = self.claim(token, task)?;
         let result = async {
             let scope = validator_scope(&source.url);
             if let Err(error) = self.reuse_legacy_part(token, task, &stage, &checkpoint, &scope) {
@@ -538,15 +553,6 @@ impl Pipeline {
             _ => {}
         }
         Ok(None)
-    }
-
-    fn begin(
-        &self, token: &str, task: Task, stage: &Path, output: &Path, cancel: &CancellationToken,
-    ) -> Result<Next, PipelineError> {
-        if let Some(receipt) = self.recover_output(token, task, stage, output, cancel)? {
-            return Ok(Next::Done(receipt));
-        }
-        Ok(Next::Run(self.claim(token, task)?))
     }
 
     fn claim(&self, token: &str, task: Task) -> Result<Lease, PipelineError> {

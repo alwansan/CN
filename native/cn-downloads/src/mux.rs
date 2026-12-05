@@ -10,6 +10,8 @@ use tokio_util::sync::CancellationToken;
 pub enum MuxError {
     #[error("invalid MKV input, subtitle, or stage path")]
     InvalidInput,
+    #[error("the downloaded input does not contain a readable video")]
+    InvalidVideo,
     #[error("MKV preparation cancelled")]
     Cancelled,
     #[error("FFmpeg could not make a Matroska file")]
@@ -75,9 +77,12 @@ impl Ffmpeg {
         if !video.is_absolute() || !stage.is_absolute() || subtitles.len() > 128 {
             return Err(MuxError::InvalidInput);
         }
-        let source = self.probe(video, cancel).await?;
+        let source = match self.probe(video, cancel).await {
+            Err(MuxError::VerificationFailed) => return Err(MuxError::InvalidVideo),
+            result => result?,
+        };
         if source.count("video") == 0 {
-            return Err(MuxError::InvalidInput);
+            return Err(MuxError::InvalidVideo);
         }
         let mut command = Command::new(&self.ffmpeg);
         terminate_with_parent(&mut command);

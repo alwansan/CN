@@ -19,6 +19,30 @@ import kotlin.test.assertNull
 
 class CinemanaDownloadSelectionTest {
     @Test
+    fun brokenLinksPreferFreshSignatureThenSameQualityAndKeepQueueIdentity() {
+        val streams = StreamParser.parse(
+            """{"streams":[
+                {"url":"https://media.example/e.mp4?token=old","cinemana":{"id":1,"resolution":"720p","height":720}},
+                {"url":"https://media.example/1080.mp4","cinemana":{"id":2,"resolution":"1080p","height":1080}},
+                {"url":"https://mirror.example/episode.mp4","cinemana":{"id":3,"resolution":"720p","height":720}},
+                {"url":"https://media.example/e.mp4?token=fresh","cinemana":{"id":1,"resolution":"720p","height":720}}
+            ]}""",
+            "Cinemana", CINEMANA_STREAM_ADDON_ID,
+        )
+        val old = checkNotNull(streams.first().playableDirectUrl)
+        val fresh = checkNotNull(streams.last().playableDirectUrl)
+        val saved = downloadItem(old, "original-download").copy(
+            cinemanaVariantKey = streams.first().cinemanaVariantKey, streamTitle = "سينمانا • 720p", cinemanaProfile = 2,
+            sourceHeaders = emptyMap(),
+        )
+        val rejected = listOf(sourceFingerprint(old))
+        assertEquals(saved.copy(sourceUrl = fresh), chooseCinemanaReplacement(saved, streams, rejected))
+        val replacement = chooseCinemanaReplacement(saved, streams, rejected + sourceFingerprint(fresh))
+        assertEquals(saved.copy(sourceUrl = "https://mirror.example/episode.mp4"), replacement)
+        assertNull(chooseCinemanaReplacement(saved, streams.take(2), rejected))
+    }
+
+    @Test
     fun showAllSearchUnderstandsArabicAndPersianEpisodeNumbers() {
         val episodes = listOf(episode(1, 1, 1), episode(2, 1, 12), episode(3, 2, 12), episode(4, 2, null))
         assertEquals(episodes, filterEpisodesByNumber(episodes, " "))

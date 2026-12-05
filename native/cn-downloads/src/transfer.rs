@@ -120,6 +120,13 @@ impl Transport {
             .and_then(|value| value.to_str().ok())
             .and_then(Validator::from_etag);
         let (start, total) = response_length(&response, offset, request.validator, validator.as_ref())?;
+        if pace && response.headers().get(reqwest::header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| matches!(value.split(';').next().unwrap_or("").trim().to_ascii_lowercase().as_str(),
+                "text/html" | "application/json" | "application/xhtml+xml"))
+        {
+            return Err(TransferError::Incomplete);
+        }
         if max_bytes.is_some_and(|max| start > max || total.is_some_and(|value| value > max)) {
             return Err(TransferError::Incomplete);
         }

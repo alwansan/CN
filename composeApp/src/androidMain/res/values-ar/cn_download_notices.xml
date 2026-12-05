@@ -1,0 +1,11 @@
+<resources>
+    <string name="cn_notice_channel">تنزيلات سينمانا</string>
+    <string name="cn_notice_active">التنزيلات الجارية (%1$d)</string>
+    <string name="cn_notice_finished">جاهزة للمشاهدة (%1$d)</string>
+    <string name="cn_notice_mkv">تجهيز MKV</string>
+    <string name="cn_notice_rate">%1$s/ث</string>
+    <string name="cn_notice_summary">%1$s · %2$s%3$s</string>
+    <string name="cn_notice_more">و%1$d أخرى</string>
+    <string name="cn_notice_pause">إيقاف مؤقت</string>
+    <string name="cn_download_source_unavailable">ما توفر رابط صالح بهذه الجودة. أعد المحاولة للتحقق من الروابط الجديدة.</string>
+</resources>

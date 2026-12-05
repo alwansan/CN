@@ -17,6 +17,7 @@ internal data class AndroidDownloadTransfer(
     val generation: String,
     val validator: String? = null,
     val retryCount: Int = 0,
+    val rejectedSources: List<String> = emptyList(),
 )
 
 internal class AndroidDownloadStore(private val directory: File) {
@@ -43,10 +44,15 @@ internal class AndroidDownloadStore(private val directory: File) {
     fun update(
         fileName: String,
         generation: String,
+        durable: Boolean = true,
         transform: (AndroidDownloadTransfer) -> AndroidDownloadTransfer,
     ): AndroidDownloadTransfer? = synchronized(lock) {
         val current = get(fileName)?.takeIf { it.generation == generation } ?: return@synchronized null
-        transform(current).also(::save)
+        transform(current).also {
+            if (it != current) {
+                if (durable) save(it) else state.value = state.value + (fileName to it)
+            }
+        }
     }
 
     fun remove(fileName: String) = synchronized(lock) {

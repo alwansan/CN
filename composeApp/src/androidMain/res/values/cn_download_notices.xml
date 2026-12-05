@@ -1,0 +1,11 @@
+<resources>
+    <string name="cn_notice_channel">Cinemana downloads</string>
+    <string name="cn_notice_active">Active downloads (%1$d)</string>
+    <string name="cn_notice_finished">Ready to watch (%1$d)</string>
+    <string name="cn_notice_mkv">Preparing MKV</string>
+    <string name="cn_notice_rate">%1$s/s</string>
+    <string name="cn_notice_summary">%1$s · %2$s%3$s</string>
+    <string name="cn_notice_more">+%1$d more</string>
+    <string name="cn_notice_pause">Pause</string>
+    <string name="cn_download_source_unavailable">No working link was found for this quality. Retry to check for new links.</string>
+</resources>

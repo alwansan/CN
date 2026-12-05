@@ -56,6 +56,7 @@ data class DownloadItem(
     val cinemanaProfile: Int? = null,
     val cinemanaOutput: CinemanaSavedOutput? = null,
     val cinemanaConverting: Boolean = false,
+    val cinemanaHeight: Int? = null,
 ) {
     val isEpisode: Boolean
         get() = seasonNumber != null && episodeNumber != null
@@ -81,6 +82,9 @@ data class DownloadItem(
             "${parentMetaId.trim()}|movie"
         }
 }
+
+internal val DownloadItem.isCinemanaTransfer: Boolean
+    get() = providerAddonId == com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
 
 @Serializable
 data class CinemanaSavedOutput(val relativePath: String, val bytes: Long, val sha256: String)

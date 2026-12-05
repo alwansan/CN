@@ -235,10 +235,12 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
         Ok(Err(error)) => {
             let code = match &error {
                 PipelineError::Transfer(TransferError::Http(status)) => i32::from(status.as_u16()),
+                PipelineError::SubtitleHttp(_) => -17,
                 PipelineError::Cancelled
                     | PipelineError::Transfer(TransferError::Cancelled)
                     | PipelineError::Mux(crate::mux::MuxError::Cancelled) => -2,
                 PipelineError::InvalidPlan => -4,
+                PipelineError::Mux(crate::mux::MuxError::InvalidVideo) => -16,
                 PipelineError::Mux(crate::mux::MuxError::VerificationFailed) => -10,
                 PipelineError::Mux(_) => -5,
                 PipelineError::Transfer(TransferError::InvalidRange | TransferError::Incomplete) => -6,

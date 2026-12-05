@@ -125,6 +125,7 @@ internal actual object EpisodeReleaseNotificationPlatform {
         }
 
         val activity = currentActivity ?: return false
+        if (pendingPermissionContinuation != null) return false
         return suspendCancellableCoroutine { continuation ->
             pendingPermissionContinuation = continuation
             ActivityCompat.requestPermissions(

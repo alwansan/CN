@@ -100,6 +100,10 @@ test('embedded C2 routes discovery, search and playback through the Android brid
   assert(mapped.streams[0].subtitles.some(item => item.url.endsWith('.srt')));
   assert.throws(() => context.cinemaDownloadMetadata(JSON.stringify(metadata), 'series', options), /Invalid download metadata/);
   assert.equal(calls.length, checkedBefore);
+  const previousSources = calls.length;
+  const sources = await request('download-sources/movie/alwan.cinemana%3A1.json');
+  assert.equal(sources.streams[0].url, 'https://media.example/1.mp4');
+  assert.deepEqual(calls.slice(previousSources).map(({path}) => path).sort(), ['allVideoInfo/id/1', 'transcoddedFiles/id/1']);
   const related = await request('related/movie/alwan.cinemana%3A1.json');
   assert.deepEqual(related.metas.map(item => [item.id, item.type]), [
     ['alwan.cinemana:3', 'series'],

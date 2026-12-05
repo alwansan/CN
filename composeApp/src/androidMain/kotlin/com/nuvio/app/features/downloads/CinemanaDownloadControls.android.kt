@@ -174,9 +174,16 @@ internal actual fun rememberCinemanaDownloadAccess(): ((() -> Unit) -> Unit)? {
     val context = LocalContext.current.applicationContext
     val requestStorage = rememberCinemanaStorageRequest()
     val direct = remember(context) { CinemanaStorage.supportsDirectAccess(context) }
+    val scope = rememberCoroutineScope()
     return { onGranted ->
         val allowed = if (direct) CinemanaStorage.allowed(context) else CinemanaMediaLibrary.storage(context) != null
-        if (allowed) onGranted() else requestStorage(onGranted)
+        val begin: () -> Unit = {
+            scope.launch {
+                DownloadsLiveStatusPlatform.requestPermission()
+                onGranted()
+            }
+        }
+        if (allowed) begin() else requestStorage(begin)
     }
 }
 

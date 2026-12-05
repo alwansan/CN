@@ -8,6 +8,8 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.nuvio.app.core.build.AppFeaturePolicy
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
@@ -18,14 +20,24 @@ class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : 
         if (!scheduler.isActive(transfer)) return Result.success()
         DownloadsLiveStatusPlatform.initialize(applicationContext)
         try {
-            if (AppFeaturePolicy.downloadForegroundServiceEnabled) {
-                setForeground(ForegroundInfo(
-                    DownloadsLiveStatusPlatform.notificationId(transfer.item.id),
-                    DownloadsLiveStatusPlatform.buildNotification(applicationContext, transfer.item),
-                    if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
-                ))
+            if (AppFeaturePolicy.downloadForegroundServiceEnabled && !transfer.item.isCinemanaTransfer) {
+                try {
+                    setForeground(ForegroundInfo(
+                        DownloadsLiveStatusPlatform.notificationId(transfer.item.id),
+                        DownloadsLiveStatusPlatform.buildNotification(applicationContext, transfer.item),
+                        if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
+                    ))
+                } catch (error: IllegalStateException) {
+                    if (error is CancellationException) throw error
+                    // A background launch restriction is not a transfer failure.
+                }
             }
-            val retry = scheduler.execute(transfer) { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
+            val progress: (AndroidDownloadTransfer) -> Unit = { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
+            val retry = if (transfer.item.isCinemanaTransfer) {
+                pipelineWorkers.withPermit { scheduler.execute(transfer, onProgress = progress) }
+            } else {
+                scheduler.execute(transfer, onProgress = progress)
+            }
             scheduler.notifyCurrent(fileName)
             return if (retry) Result.retry() else Result.success()
         } catch (cancelled: CancellationException) {
@@ -35,5 +47,10 @@ class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : 
             scheduler.notifyCurrent(fileName)
             return Result.failure()
         }
+    }
+
+    companion object {
+        // Queued jobs suspend here instead of each holding a blocked JNI thread.
+        private val pipelineWorkers = Semaphore(10)
     }
 }

@@ -236,8 +236,7 @@ pub(crate) fn metadata_retry_delay() -> Duration {
 pub(crate) async fn pace_video(bytes: usize, cancel: &CancellationToken) -> bool {
     let mut remaining = bytes;
     while remaining > 0 {
-        let amount = remaining.min(32 * 1024);
-        let (wait, rate) = {
+        let (wait, rate, amount) = {
             let now = Instant::now();
             let mut state = STATE.lock().unwrap_or_else(|error| error.into_inner());
             let foreground = now < state.foreground_until;
@@ -264,9 +263,11 @@ pub(crate) async fn pace_video(bytes: usize, cancel: &CancellationToken) -> bool
                 state.next_write = now;
                 return !cancel.is_cancelled();
             }
+            // Re-evaluate priority promptly even when this connection is slow.
+            let amount = remaining.min((rate * 0.2).clamp(1.0, 32_768.0) as usize);
             let start = state.next_write.max(now);
             state.next_write = start + Duration::from_secs_f64(amount as f64 / rate);
-            (start.saturating_duration_since(now), rate)
+            (start.saturating_duration_since(now), rate, amount)
         };
         tokio::select! {
             _ = cancel.cancelled() => return false,

@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import com.nuvio.app.features.autosync.AutoSyncPreferencesAndroid
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
 
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
@@ -108,11 +109,18 @@ open class MainActivity : AppCompatActivity() {
                         .onFailure { android.util.Log.w("CNProfileFiles", "Unable to apply staged local profile archive") }
                         .getOrDefault(false)
                 }
+                withContext(Dispatchers.IO) { DownloadsPlatformDownloader.scheduler(applicationContext) }
                 startApplication(restoredAccount)
                 restoring = false
             }
         } else {
-            startApplication()
+            var loading = true
+            splash.setKeepOnScreenCondition { loading }
+            lifecycleScope.launch {
+                withContext(Dispatchers.IO) { DownloadsPlatformDownloader.scheduler(applicationContext) }
+                startApplication()
+                loading = false
+            }
         }
     }
 
@@ -200,6 +208,7 @@ open class MainActivity : AppCompatActivity() {
             DownloadsPlatformDownloader.RestoreCinemanaDownloads(verifyBytes = restoredAccount)
             App()
             CinemanaStoragePrompt()
+            LaunchedEffect(Unit) { DownloadsLiveStatusPlatform.requestPermission(atStartup = true) }
         }
     }
 
