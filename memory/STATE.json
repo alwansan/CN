@@ -51,9 +51,11 @@
     "phone_install_status": "signature_mismatch_previous_app_retained",
     "android_runtime_job": 145508800826,
     "android_live_subtitles_run": 47468127273,
-    "android_live_subtitles_status": "retry_details_unreachable",
+    "android_live_subtitles_status": "blocked_before_playback",
     "android_live_subtitles_attempt": 2,
-    "android_live_subtitles_first_job": 145509920432
+    "android_live_subtitles_first_job": 145509920432,
+    "android_live_subtitles_job": 145511729777,
+    "android_live_diagnostics_run": 47469205075
   },
   "download_engine_direction": "rust",
   "font_scale_percent": {
@@ -109,7 +111,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجحت فحوص Android 15 ARM64 على الحزمة. فحص الترجمات الحية توقف قبل التشغيل عند فشل تحميل تفاصيل الفيلم، وأعيدت المحاولة. توقيع الحزمة يختلف عن النسخة المثبّتة.",
+  "next_step": "توقفت محاولتا فحص الترجمات الحية قبل تشغيل الفيلم. شُغّل فحص اتصال وتشخيص لبيئة GitHub؛ نجحت بقية فحوص الحزمة على Android 15 ARM64.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
