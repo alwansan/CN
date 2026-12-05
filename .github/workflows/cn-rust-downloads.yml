@@ -1,0 +1,85 @@
+name: CN Rust Downloads
+
+on:
+  push:
+    branches: [integration/nuvio-stable-1.0.1]
+    paths:
+      - 'native/cn-downloads/**'
+      - .github/workflows/cn-rust-downloads.yml
+
+  workflow_dispatch:
+    inputs:
+      check_cp_reference:
+        description: Decode the published CP library metadata sample
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout source
+        run: |
+          git init
+          git fetch --depth=1 --no-tags --no-recurse-submodules "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install FFmpeg fixture tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
+          ffprobe -version
+      - name: Test native downloads
+        working-directory: native/cn-downloads
+        run: cargo test --all-targets --features android-jni
+      - name: Lint native downloads
+        working-directory: native/cn-downloads
+        run: cargo clippy --all-targets --features android-jni -- -D warnings
+
+      - name: Test JVM calls through the native transfer bridge
+        working-directory: native/cn-downloads
+        run: |
+          cargo build --features android-jni
+          classes=$(mktemp -d)
+          javac --add-modules jdk.httpserver -d "$classes" tests/jni/AndroidRustTransfer.java
+          java --add-modules jdk.httpserver -Djava.library.path="$PWD/target/debug" -cp "$classes" com.nuvio.app.features.downloads.AndroidRustTransfer
+
+  cp_reference:
+    if: inputs.check_cp_reference
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout source
+        run: |
+          git init
+          git fetch --depth=1 --no-tags --no-recurse-submodules "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Verify the native parser on published CP library metadata
+        working-directory: native/cn-downloads
+        run: |
+          fixture=$(mktemp)
+          test_file=tests/cp_reference_archive.rs
+          trap 'rm -f "$fixture" "$test_file"' EXIT
+          fixture_url=https://raw.githubusercontent.com/alwansan/CL/9abb911ac52a369312d7665b0c4c6eac7f71e104/data/library.v1.bin
+          curl --fail --silent --show-error --retry 2 --max-time 60 --output "$fixture" "$fixture_url"
+          export CN_CP_REFERENCE_FIXTURE="$fixture"
+          cat >"$test_file" <<'RUST'
+          #[test]
+          fn decodes_completed_cp_media_receipts() {
+              let path = std::env::var_os("CN_CP_REFERENCE_FIXTURE").expect("CP fixture path");
+              let bytes = std::fs::read(path).expect("CP fixture bytes");
+              let library = cn_downloads::cp::LegacyLibrary::decode(&bytes)
+                  .expect("valid Portable123 header, payload checksum and tables");
+              assert_eq!(library.episodes.len(), 105);
+              let paired = library.episodes.iter().filter(|episode| episode.size_bytes.is_some()).count();
+              assert_eq!(paired, 105);
+              println!("CP Portable123: {paired} media identities match completed transfer receipts");
+          }
+          RUST
+          cargo test --test cp_reference_archive -- --nocapture

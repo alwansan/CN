@@ -1,0 +1,168 @@
+name: CN Android ARM64 runtime availability
+
+on:
+  push:
+    branches: [integration/nuvio-stable-1.0.1]
+    paths:
+      - .github/workflows/cn-android-arm64-runtime.yml
+      - .github/scripts/cn-android-resume.py
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: Successful CN Android ARM64 build run ID
+        type: string
+        required: false
+      live_cinemana_player:
+        description: Verify bilingual subtitles in the embedded player against live Cinemana
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: Check for an ARM64 Android runtime on the hosted runner
+        shell: bash
+        run: |
+          test "$(uname -m)" = aarch64
+          printf 'GitHub runner kernel: %s\n' "$(uname -sr)"
+          if test -c /dev/kvm; then
+            ls -l /dev/kvm
+            if test -r /dev/kvm && test -w /dev/kvm; then
+              echo "ARM64 KVM is available."
+            else
+              echo "ARM64 KVM is present but the runner user does not have access."
+            fi
+          else
+            echo "ARM64 KVM is not exposed to this runner."
+          fi
+          if modinfo binder_linux > /dev/null 2>&1 || test -d /sys/module/binder_linux; then
+            echo "Android binder is built in or a module is installed."
+          else
+            echo "The running kernel does not expose an installed Android binder module."
+          fi
+          if command -v adb >/dev/null; then
+            adb devices -l
+          else
+            echo "adb is not preinstalled; no device connection is configured by this workflow."
+          fi
+
+  smoke:
+    needs: runtime
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 18
+    env:
+      # GitHub's ARM64 runners may not execute AArch32 Android init binaries.
+      ANDROID_IMAGE: redroid/redroid@sha256:dc2024a999dd0acb1112a23cddc9537ec8cb60a0dbe5a87ce9fbd75a2f5e94d2
+    steps:
+      - name: Select the signed ARM64 build
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN: ${{ inputs.artifact_run_id }}
+        run: |
+          id="$REQUESTED_RUN"
+          if test -z "$id"; then
+            id=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/cn-android-baseline.yml/runs" \
+              -f branch="$GITHUB_REF_NAME" -f status=success -F per_page=1 --jq '.workflow_runs[0].id')
+          fi
+          [[ "$id" =~ ^[0-9]+$ ]]
+          echo "run-id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Download the signed ARM64 APK from the verified build
+        uses: actions/download-artifact@v8
+        with:
+          name: CN_Cinemana_ARM64
+          run-id: ${{ steps.build.outputs.run-id }}
+          github-token: ${{ github.token }}
+          path: apk
+      - name: Launch Android 15 on the ARM64 runner
+        shell: bash
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends adb
+          sudo modprobe binder_linux devices=binder,hwbinder,vndbinder
+          adb start-server
+          for attempt in 1 2 3; do
+            echo "Starting a clean ARM64 Android container (attempt $attempt)"
+            docker run -d --name cn-android-arm64 --privileged \
+              -p 127.0.0.1:5555:5555 "$ANDROID_IMAGE" \
+              androidboot.use_memfd=true androidboot.redroid_gpu_mode=guest
+            if timeout 120 bash -c '
+              until adb connect 127.0.0.1:5555 >/dev/null 2>&1 &&
+                  adb -s 127.0.0.1:5555 shell getprop sys.boot_completed 2>/dev/null | grep -qx 1
+              do
+                test "$(docker inspect -f "{{.State.Running}}" cn-android-arm64)" = true || exit 1
+                sleep 3
+              done
+            '; then
+              exit 0
+            fi
+            docker inspect -f "state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}" cn-android-arm64
+            if test "$attempt" = 3; then
+              exit 1
+            fi
+            adb disconnect 127.0.0.1:5555 || true
+            docker rm -fv cn-android-arm64
+          done
+      - name: Verify the signed APK launches and relaunches under Android ARM64
+        shell: bash
+        run: |
+          (cd apk && cat SOURCE.txt SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+          export ANDROID_SERIAL=127.0.0.1:5555
+          test "$(adb shell getprop ro.product.cpu.abi | tr -d '\r')" = arm64-v8a
+          adb shell getprop ro.build.version.release
+          adb install apk/CN_Cinemana_arm64.apk
+          package=com.nuvio.cn
+          component=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$package" | tail -n 1 | tr -d '\r')
+          [[ "$component" == "$package/"* ]]
+          for attempt in 1 2; do
+            launch=$(adb shell am start -W -n "$component")
+            printf '%s\n' "$launch"
+            grep -q 'Status: ok' <<< "$launch"
+            adb shell pidof "$package"
+            if test "$attempt" = 1; then
+              adb shell am force-stop "$package"
+              if adb shell pidof "$package"; then
+                echo "App still running after force stop"
+                exit 1
+              fi
+            fi
+          done
+      - name: Fetch the ARM64 verification scripts
+        id: scripts
+        shell: bash
+        run: |
+          sudo apt-get install -y --no-install-recommends ffmpeg apksigner
+          apksigner verify --print-certs apk/CN_Cinemana_arm64.apk | grep 'certificate SHA-256 digest'
+          git init
+          git fetch --depth=1 --no-tags --no-recurse-submodules "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+
+      - name: Verify force-stop resume, shared storage permission and library recovery after reinstall
+        run: python3 .github/scripts/cn-android-resume.py
+
+      - name: Verify the live Cinemana subtitle menu without Termux
+        if: ${{ !cancelled() && steps.scripts.outcome == 'success' && inputs.live_cinemana_player }}
+        run: python3 .github/scripts/cn-android-resume.py --live-cinemana-player
+
+      - name: Capture boot diagnostics if the runner cannot host Android
+        if: failure()
+        run: |
+          if docker inspect cn-android-arm64 > /dev/null 2>&1; then
+            docker inspect -f "state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}" cn-android-arm64
+            docker logs --tail 80 cn-android-arm64
+            adb -s 127.0.0.1:5555 logcat -d -s CNDownloads CNProfileFolder CinemanaSubtitles CinemanaRuntime ActivityManager | tail -n 100 || true
+          fi
+          sudo dmesg | grep -Ei 'binder|ashmem|memfd|redroid|init:|selinux' | tail -n 100 || true
+      - name: Stop disposable Android container
+        if: always()
+        run: |
+          if docker inspect cn-android-arm64 > /dev/null 2>&1; then
+            docker rm -f cn-android-arm64
+          fi

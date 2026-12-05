@@ -1,0 +1,157 @@
+name: CN Android ARM64
+
+on:
+  push:
+    branches: [integration/nuvio-stable-1.0.1]
+    paths-ignore:
+      - AGENTS.md
+      - README.md
+      - 'docs/**'
+      - 'memory/**'
+      - 'prompt/**'
+      - .github/workflows/cn-rust-downloads.yml
+      - .github/workflows/cn-android-download-tests.yml
+      - .github/workflows/cn-android-arm64-runtime.yml
+      - .github/scripts/cn-android-resume.py
+      - 'composeApp/src/androidHostTest/**'
+      - 'composeApp/src/commonTest/**'
+
+  workflow_dispatch:
+    inputs:
+      fast_test:
+        description: Assemble a signed ARM64 trial APK without R8 or resource shrinking
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cn-arm64-${{ inputs.fast_test && 'trial' || 'release' }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  arm64:
+    name: Build and verify ARM64 Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      CN_NUVIO_BASELINE: 3cfc311b494f25213f5b95a3afdfa619b83ceb50
+    steps:
+      - name: Checkout source
+        shell: bash
+        run: |
+          # The public branch can be fetched without credentials or submodule traversal.
+          git init
+          git fetch --depth=1 --no-tags --no-recurse-submodules "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref_name != 'integration/nuvio-stable-1.0.1' }}
+
+      - name: Prepare local runtime configuration
+        run: touch local.properties
+
+      - name: Verify embedded Cinemana source and routes
+        run: |
+          generated=$(mktemp)
+          python3 scripts/cinemana/bundle.py --source vendor/c2-cinemana/src --output "$generated"
+          cmp "$generated" composeApp/src/androidMain/assets/cinemana/bundle.js
+          cmp vendor/c2-cinemana/public/logo.png composeApp/src/androidMain/assets/cinemana/logo.png
+          node --test vendor/c2-cinemana/test/*.test.js scripts/cinemana/test-embedded.mjs
+
+      - name: Build the experimental Rust transport for Android ARM64
+        shell: bash
+        env:
+          CN_NDK_VERSION: '29.0.14206865'
+        run: |
+          ndk="$ANDROID_HOME/ndk/$CN_NDK_VERSION"
+          if [ ! -d "$ndk" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$CN_NDK_VERSION"
+          fi
+          toolchain="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$toolchain/aarch64-linux-android24-clang"
+          export CC_aarch64_linux_android="$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
+          export AR_aarch64_linux_android="$toolchain/llvm-ar"
+          export RUSTFLAGS='-C link-arg=-Wl,-z,max-page-size=16384'
+          rustup target add aarch64-linux-android
+          cargo build --release --manifest-path native/cn-downloads/Cargo.toml --target aarch64-linux-android --features android-jni
+          mkdir -p "$RUNNER_TEMP/cn-rust-jni/arm64-v8a"
+          library="$RUNNER_TEMP/cn-rust-jni/arm64-v8a/libcn_downloads.so"
+          cp native/cn-downloads/target/aarch64-linux-android/release/libcn_downloads.so "$library"
+          "$toolchain/llvm-strip" --strip-unneeded "$library"
+          symbols=$("$toolchain/llvm-nm" -D --defined-only "$library")
+          for method in createNative executeNative cancelNative releaseNative pipelineNative setLimitsNative discardPipelineNative decodeCpNative; do
+            grep -Fq "Java_com_nuvio_app_features_downloads_AndroidRustTransfer_$method" <<< "$symbols"
+          done
+
+      - name: Build FFmpeg and ffprobe for Cinemana remuxing
+        env:
+          CN_NDK_VERSION: '29.0.14206865'
+        run: bash native/cn-downloads/build-ffmpeg-android.sh "$ANDROID_HOME/ndk/$CN_NDK_VERSION" "$RUNNER_TEMP/cn-rust-jni/arm64-v8a"
+
+      - name: Build Release APK for ARM64
+        env:
+          CN_FAST_TEST: ${{ inputs.fast_test }}
+        shell: bash
+        run: |
+          options=()
+          if [[ "$CN_FAST_TEST" == true ]]; then
+            options+=(-PreleaseMinifyEnabled=false)
+          fi
+          ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -PcnArm64Only=true -PcnTestSigning=true -PcnRustNativeDir="$RUNNER_TEMP/cn-rust-jni" "${options[@]}" --stacktrace
+
+      - name: Verify APK and record its source
+        shell: bash
+        run: |
+          apk=$(find androidApp/build/outputs/apk/full/release -name "*arm64-v8a*.apk" -type f -print -quit)
+          test -s "$apk"
+          unzip -tq "$apk"
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          test -x "$apksigner"
+          "$apksigner" verify "$apk"
+          python3 - "$apk" <<'PYAPK'
+          import sys
+          from zipfile import ZipFile
+          with ZipFile(sys.argv[1]) as archive:
+              names = archive.namelist()
+              abis = {name.split('/')[1] for name in names if name.startswith('lib/') and name.endswith('.so')}
+              assert abis == {'arm64-v8a'}, abis
+              assert 'lib/arm64-v8a/libcn_downloads.so' in names
+              assert 'lib/arm64-v8a/libcn_ffmpeg.so' in names
+              assert 'lib/arm64-v8a/libcn_ffprobe.so' in names
+              assert 'assets/cn-ffmpeg/NOTICE.txt' in names
+              assert 'assets/cn-ffmpeg/COPYING.LGPLv2.1' in names
+              assert 'assets/cinemana/bundle.js' in names
+              assert 'assets/cinemana/logo.png' in names
+              avatars = {name for name in names if name.startswith('assets/cn-avatars/') and name.endswith('.svg')}
+              assert len(avatars) == 8, avatars
+              print('Verified bundled offline avatars:', len(avatars))
+              print('Verified native ABI:', ', '.join(sorted(abis)))
+          PYAPK
+          mkdir cn-android-artifacts
+          cp "$apk" cn-android-artifacts/CN_Cinemana_arm64.apk
+          (
+            cd cn-android-artifacts
+            sha256sum CN_Cinemana_arm64.apk > SHA256SUMS.txt
+            printf 'CN source commit: %s\nNuvio baseline commit: %s\nC2 source commit: %s\n' \
+              "$GITHUB_SHA" "$CN_NUVIO_BASELINE" "$(cat ../vendor/c2-cinemana/UPSTREAM_COMMIT)" > SOURCE.txt
+          )
+          cat cn-android-artifacts/SOURCE.txt cn-android-artifacts/SHA256SUMS.txt | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK and provenance
+        uses: actions/upload-artifact@v7
+        with:
+          name: CN_Cinemana_ARM64
+          path: cn-android-artifacts/
+          if-no-files-found: error
+          retention-days: 14
