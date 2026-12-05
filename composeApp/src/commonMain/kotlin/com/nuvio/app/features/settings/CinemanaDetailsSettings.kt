@@ -20,7 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.Chip
 import com.nuvio.app.features.details.CinemanaDetailsOptions
+import com.nuvio.app.features.details.CinemanaSectionOrder
 import com.nuvio.app.features.details.CinemanaSimilarPreviewCounts
+import com.nuvio.app.features.details.MetaEpisodeCardStyle
+import com.nuvio.app.features.details.MetaScreenSectionKey
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
@@ -41,27 +44,18 @@ internal fun CinemanaDetailsLayoutSettings(options: CinemanaDetailsOptions, isTa
             isTablet = isTablet,
             onCheckedChange = { update(options.copy(layoutEnabled = it)) },
         )
-        SettingsSwitchRow(
-            title = stringResource(Res.string.cn_details_hero_metadata),
-            checked = options.showHeroMetadata,
-            enabled = options.layoutEnabled,
-            isTablet = isTablet,
-            onCheckedChange = { update(options.copy(showHeroMetadata = it)) },
-        )
+        SettingsGroupDivider(isTablet = isTablet)
         SettingsSwitchRow(
             title = stringResource(Res.string.cn_details_poster_preview),
             checked = options.posterPreviewEnabled,
             isTablet = isTablet,
             onCheckedChange = { update(options.copy(posterPreviewEnabled = it)) },
         )
-        DetailsSizeSlider(Res.string.cn_details_action_size, options.actionPercent, 75..125, options.layoutEnabled) {
-            update(options.copy(actionPercent = it))
+        DetailsSizeSlider(Res.string.cn_details_title_size, options.titleFontPercent, 50..175, options.layoutEnabled) {
+            update(options.copy(titleFontPercent = it))
         }
         DetailsSizeSlider(Res.string.cn_details_text_size, options.contentFontPercent, 75..150, options.layoutEnabled) {
             update(options.copy(contentFontPercent = it))
-        }
-        DetailsSizeSlider(Res.string.cn_details_title_size, options.titleFontPercent, 50..175, options.layoutEnabled) {
-            update(options.copy(titleFontPercent = it))
         }
     }
 }
@@ -80,37 +74,133 @@ internal fun CinemanaDetailsSectionSettings(options: CinemanaDetailsOptions, isT
             isTablet = isTablet,
             onCheckedChange = { update(options.copy(sectionsEnabled = it)) },
         )
-        SettingsGroupDivider(isTablet = isTablet)
-        SettingsSwitchRow(
-            title = stringResource(Res.string.cn_details_similar),
-            checked = options.similarEnabled,
-            isTablet = isTablet,
-            onCheckedChange = { update(options.copy(similarEnabled = it)) },
-        )
-        if (options.similarEnabled) {
+        CinemanaSectionOrder.forEach { section ->
             SettingsGroupDivider(isTablet = isTablet)
-            SettingsSwitchRow(
-                title = stringResource(Res.string.cn_details_similar_horizontal),
-                description = stringResource(Res.string.cn_details_similar_horizontal_description),
-                checked = options.similarHorizontal,
-                isTablet = isTablet,
-                onCheckedChange = { update(options.copy(similarHorizontal = it)) },
-            )
-            if (!options.similarHorizontal) {
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsChipRow(
-                    title = stringResource(Res.string.cn_details_similar_count),
-                    description = stringResource(Res.string.cn_details_similar_count_description),
+            if (section != MetaScreenSectionKey.MORE_LIKE_THIS) {
+                SettingsSwitchRow(
+                    title = stringResource(section.titleRes),
+                    description = stringResource(section.descriptionRes),
+                    checked = section !in options.hiddenSections,
+                    enabled = options.sectionsEnabled,
                     isTablet = isTablet,
-                ) {
-                    CinemanaSimilarPreviewCounts.forEach { count ->
-                        Chip(
-                            label = count.toString(),
-                            selected = options.similarPreviewCount == count,
-                            onClick = { update(options.copy(similarPreviewCount = count)) },
-                        )
+                    onCheckedChange = { visible ->
+                        val hidden = if (visible) options.hiddenSections - section else options.hiddenSections + section
+                        update(options.copy(hiddenSections = hidden))
+                    },
+                )
+            }
+            when (section) {
+                MetaScreenSectionKey.ACTIONS -> {
+                    DetailsSizeSlider(Res.string.cn_details_action_size, options.actionPercent, 75..125, options.layoutEnabled) {
+                        update(options.copy(actionPercent = it))
                     }
                 }
+                MetaScreenSectionKey.OVERVIEW -> SettingsSwitchRow(
+                    title = stringResource(Res.string.cn_details_hero_metadata),
+                    checked = options.showHeroMetadata,
+                    enabled = options.layoutEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { update(options.copy(showHeroMetadata = it)) },
+                )
+                MetaScreenSectionKey.EPISODES -> CinemanaEpisodeSettings(options, isTablet, update)
+                MetaScreenSectionKey.MORE_LIKE_THIS -> CinemanaRecommendationSettings(options, isTablet, update)
+                else -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun CinemanaEpisodeSettings(
+    options: CinemanaDetailsOptions,
+    isTablet: Boolean,
+    update: (CinemanaDetailsOptions) -> Unit,
+) {
+    SettingsChipRow(
+        title = stringResource(Res.string.settings_meta_episode_cards),
+        description = stringResource(Res.string.settings_meta_episode_cards_description),
+        isTablet = isTablet,
+    ) {
+        Chip(
+            label = stringResource(Res.string.cn_details_use_general),
+            selected = options.episodeCardStyle == null,
+            onClick = { update(options.copy(episodeCardStyle = null)) },
+        )
+        MetaEpisodeCardStyle.entries.forEach { style ->
+            Chip(
+                label = stringResource(style.labelRes),
+                selected = options.episodeCardStyle == style,
+                onClick = { update(options.copy(episodeCardStyle = style)) },
+            )
+        }
+    }
+    CinemanaInheritedSwitch(
+        title = Res.string.settings_episode_show_all,
+        description = Res.string.settings_episode_show_all_description,
+        value = options.episodeShowAll,
+        isTablet = isTablet,
+        onChange = { update(options.copy(episodeShowAll = it)) },
+    )
+    CinemanaInheritedSwitch(
+        title = Res.string.settings_meta_blur_unwatched_episodes,
+        description = Res.string.settings_meta_blur_unwatched_episodes_description,
+        value = options.blurUnwatchedEpisodes,
+        isTablet = isTablet,
+        onChange = { update(options.copy(blurUnwatchedEpisodes = it)) },
+    )
+}
+
+@Composable
+private fun CinemanaInheritedSwitch(
+    title: StringResource,
+    description: StringResource,
+    value: Boolean?,
+    isTablet: Boolean,
+    onChange: (Boolean?) -> Unit,
+) {
+    SettingsChipRow(title = stringResource(title), description = stringResource(description), isTablet = isTablet) {
+        Chip(
+            label = stringResource(Res.string.cn_details_use_general),
+            selected = value == null,
+            onClick = { onChange(null) },
+        )
+        Chip(label = stringResource(Res.string.cn_details_on), selected = value == true, onClick = { onChange(true) })
+        Chip(label = stringResource(Res.string.cn_details_off), selected = value == false, onClick = { onChange(false) })
+    }
+}
+
+@Composable
+private fun CinemanaRecommendationSettings(
+    options: CinemanaDetailsOptions,
+    isTablet: Boolean,
+    update: (CinemanaDetailsOptions) -> Unit,
+) {
+    SettingsSwitchRow(
+        title = stringResource(Res.string.cn_details_similar),
+        checked = options.similarEnabled,
+        isTablet = isTablet,
+        onCheckedChange = { update(options.copy(similarEnabled = it)) },
+    )
+    if (!options.similarEnabled) return
+    SettingsSwitchRow(
+        title = stringResource(Res.string.cn_details_similar_horizontal),
+        description = stringResource(Res.string.cn_details_similar_horizontal_description),
+        checked = options.similarHorizontal,
+        isTablet = isTablet,
+        onCheckedChange = { update(options.copy(similarHorizontal = it)) },
+    )
+    if (!options.similarHorizontal) {
+        SettingsChipRow(
+            title = stringResource(Res.string.cn_details_similar_count),
+            description = stringResource(Res.string.cn_details_similar_count_description),
+            isTablet = isTablet,
+        ) {
+            CinemanaSimilarPreviewCounts.forEach { count ->
+                Chip(
+                    label = count.toString(),
+                    selected = options.similarPreviewCount == count,
+                    onClick = { update(options.copy(similarPreviewCount = count)) },
+                )
             }
         }
     }

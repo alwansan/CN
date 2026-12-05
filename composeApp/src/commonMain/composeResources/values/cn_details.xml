@@ -1,20 +1,23 @@
 <resources>
     <string name="cn_details_sections">Cinemana sections</string>
-    <string name="cn_details_sections_description">Use Cinemana’s section order for its titles. Your manual order and tabs are saved.</string>
+    <string name="cn_details_sections_description">Choose which sections appear in Cinemana’s order and customize their controls. Your general order and tabs are saved separately.</string>
     <string name="cn_details_sections_enabled">Use Cinemana section order</string>
     <string name="cn_details_similar">Similar titles from Cinemana</string>
     <string name="cn_details_similar_count">Number of titles in the preview</string>
-    <string name="cn_details_similar_count_description">Choose how many titles appear before View All.</string>
+    <string name="cn_details_similar_count_description">Choose how many titles appear in two rows before View All.</string>
     <string name="cn_details_similar_horizontal">Horizontal recommendations shelf</string>
     <string name="cn_details_similar_horizontal_description">Show all recommendations in a swipeable row.</string>
     <string name="cn_details_layout">Cinemana details layout</string>
-    <string name="cn_details_layout_description">Rearrange actions and episodes on Cinemana titles.</string>
+    <string name="cn_details_layout_description">Customize the cover, title and text on Cinemana details.</string>
     <string name="cn_details_layout_enabled">Use Cinemana layout</string>
     <string name="cn_details_hero_metadata">Show rating and information above actions</string>
     <string name="cn_details_poster_preview">Tap artwork to enlarge the poster</string>
     <string name="cn_details_action_size">Action buttons size</string>
     <string name="cn_details_text_size">Details text size</string>
     <string name="cn_details_title_size">Work title size</string>
+    <string name="cn_details_use_general">Use general setting</string>
+    <string name="cn_details_on">On</string>
+    <string name="cn_details_off">Off</string>
     <string name="cn_details_watch_later">Watch later</string>
     <string name="cn_details_watch_now">Watch now</string>
     <string name="cn_details_episode_summary">Season %1$d · Episode %2$d</string>

@@ -1,20 +1,23 @@
 <resources>
     <string name="cn_details_sections">أقسام سينمانا</string>
-    <string name="cn_details_sections_description">يعرض أعمال سينمانا بترتيب أقسامها، ويحفظ ترتيبك اليدوي وعلامات التبويب.</string>
+    <string name="cn_details_sections_description">اختر الأقسام التي تظهر بترتيب سينمانا وخصّص إعداداتها. يبقى ترتيبك العام وعلامات التبويب محفوظين.</string>
     <string name="cn_details_sections_enabled">استخدام ترتيب أقسام سينمانا</string>
     <string name="cn_details_similar">أعمال مشابهة من سينمانا</string>
     <string name="cn_details_similar_count">عدد الأعمال في المعاينة</string>
-    <string name="cn_details_similar_count_description">اختر عدد الأعمال التي تظهر قبل «عرض الكل».</string>
+    <string name="cn_details_similar_count_description">اختر عدد الأعمال التي تظهر في صفّين قبل «عرض الكل».</string>
     <string name="cn_details_similar_horizontal">درج المقترحات الأفقي</string>
     <string name="cn_details_similar_horizontal_description">عرض كل الأعمال المقترحة في صف قابل للسحب.</string>
     <string name="cn_details_layout">تخطيط تفاصيل سينمانا</string>
-    <string name="cn_details_layout_description">إعادة ترتيب الأزرار والحلقات في أعمال سينمانا.</string>
+    <string name="cn_details_layout_description">خصّص الغلاف وعنوان العمل وحجم النص في تفاصيل سينمانا.</string>
     <string name="cn_details_layout_enabled">استخدام تخطيط سينمانا</string>
     <string name="cn_details_hero_metadata">إظهار التقييم والمعلومات فوق الأزرار</string>
     <string name="cn_details_poster_preview">تكبير الملصق عند الضغط على الصورة</string>
     <string name="cn_details_action_size">حجم أزرار الإجراءات</string>
     <string name="cn_details_text_size">حجم خط التفاصيل</string>
     <string name="cn_details_title_size">حجم خط عنوان العمل</string>
+    <string name="cn_details_use_general">حسب الإعداد العام</string>
+    <string name="cn_details_on">تشغيل</string>
+    <string name="cn_details_off">إيقاف</string>
     <string name="cn_details_watch_later">المشاهدة لاحقًا</string>
     <string name="cn_details_watch_now">شاهد الآن</string>
     <string name="cn_details_episode_summary">الموسم %1$d · الحلقة %2$d</string>

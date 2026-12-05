@@ -4,6 +4,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import com.nuvio.app.features.details.components.clampPosterPan
 import com.nuvio.app.features.details.components.posterPreviewBounds
+import com.nuvio.app.features.details.components.shouldThrowPoster
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -63,6 +67,41 @@ class CinemanaDetailsOptionsTest {
     }
 
     @Test
+    fun recommendationPreviewBalancesAvailableTitlesAcrossTwoRows() {
+        assertEquals(listOf(2, 3, 4, 5, 6), CinemanaSimilarPreviewCounts.map {
+            cinemanaSimilarPreviewColumns(20, it)
+        })
+        assertEquals(3, cinemanaSimilarPreviewColumns(5, 10))
+        assertEquals(1, cinemanaSimilarPreviewColumns(1, 6))
+    }
+
+    @Test
+    fun savedCinemanaSettingsCanHideOneSectionAndOverrideEpisodePreferences() {
+        val old = Json.decodeFromString<CinemanaDetailsOptions>("""{"sectionsEnabled":true,"similarPreviewCount":8}""")
+        assertTrue(old.hiddenSections.isEmpty())
+        assertNull(old.episodeCardStyle)
+        val options = old.copy(
+            hiddenSections = setOf(MetaScreenSectionKey.TRAILERS),
+            episodeCardStyle = MetaEpisodeCardStyle.List,
+            episodeShowAll = false,
+            blurUnwatchedEpisodes = true,
+        )
+        val decoded = Json.decodeFromString<CinemanaDetailsOptions>(Json.encodeToString(options))
+        val settings = MetaScreenSettingsUiState(items = manual, cinemana = decoded)
+        val cinemana = settings.forDetails(isCinemana = true)
+        assertFalse(cinemana.items.first { it.key == MetaScreenSectionKey.TRAILERS }.enabled)
+        assertTrue(cinemana.items.first { it.key == MetaScreenSectionKey.CAST }.enabled)
+        assertEquals(MetaEpisodeCardStyle.List, cinemana.episodeCardStyle)
+        assertFalse(cinemana.episodeShowAllEnabled)
+        assertTrue(cinemana.blurUnwatchedEpisodes)
+        val other = settings.forDetails(isCinemana = false)
+        assertEquals(manual, other.items)
+        assertEquals(MetaEpisodeCardStyle.Horizontal, other.episodeCardStyle)
+        assertTrue(other.episodeShowAllEnabled)
+        assertFalse(other.blurUnwatchedEpisodes)
+    }
+
+    @Test
     fun detailsKeepOriginalCinemanaArtworkSeparateFromTheThumbnail() {
         val details = MetaDetailsParser.parse(
             """
@@ -97,5 +136,14 @@ class CinemanaDetailsOptionsTest {
         val zoomed = posterPreviewBounds(artwork, viewport, 2f, pan)
         assertTrue(zoomed.contains(Offset(25f, 350f)))
         assertFalse(zoomed.contains(Offset(200f, 710f)))
+    }
+
+    @Test
+    fun onlyVerticalThrowsWithEnoughDistanceOrMatchingVelocityDismissThePoster() {
+        assertTrue(shouldThrowPoster(Offset(12f, 140f), 0f, 120f, 28f, 900f))
+        assertTrue(shouldThrowPoster(Offset(8f, -45f), -1100f, 120f, 28f, 900f))
+        assertFalse(shouldThrowPoster(Offset(100f, 45f), 1100f, 120f, 28f, 900f))
+        assertFalse(shouldThrowPoster(Offset(8f, -45f), 1100f, 120f, 28f, 900f))
+        assertFalse(shouldThrowPoster(Offset(8f, 14f), 1100f, 120f, 28f, 900f))
     }
 }

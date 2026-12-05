@@ -14,18 +14,26 @@ data class CinemanaDetailsOptions(
     val titleFontPercent: Int = 100,
     val similarPreviewCount: Int = 6,
     val similarHorizontal: Boolean = false,
+    val hiddenSections: Set<MetaScreenSectionKey> = emptySet(),
+    val episodeCardStyle: MetaEpisodeCardStyle? = null,
+    val episodeShowAll: Boolean? = null,
+    val blurUnwatchedEpisodes: Boolean? = null,
 ) {
     internal fun normalized() = copy(
         actionPercent = actionPercent.coerceIn(75, 125),
         contentFontPercent = contentFontPercent.coerceIn(75, 150),
         titleFontPercent = titleFontPercent.coerceIn(50, 175),
         similarPreviewCount = similarPreviewCount.takeIf { it in CinemanaSimilarPreviewCounts } ?: 6,
+        hiddenSections = hiddenSections.intersect(CinemanaSectionOrder.toSet()),
     )
 }
 
 internal val CinemanaSimilarPreviewCounts = listOf(4, 6, 8, 10, 12)
 
-private val cinemanaSectionOrder = listOf(
+internal fun cinemanaSimilarPreviewColumns(available: Int, previewCount: Int): Int =
+    ((minOf(available, previewCount) + 1) / 2).coerceAtLeast(1)
+
+internal val CinemanaSectionOrder = listOf(
     MetaScreenSectionKey.ACTIONS,
     MetaScreenSectionKey.OVERVIEW,
     MetaScreenSectionKey.TRAILERS,
@@ -41,15 +49,18 @@ internal fun MetaScreenSettingsUiState.forDetails(isCinemana: Boolean): MetaScre
     val itemsByKey = items.associateBy { it.key }
     return copy(
         items = if (usingSections) {
-            cinemanaSectionOrder.mapIndexedNotNull { index, key ->
+            CinemanaSectionOrder.mapIndexedNotNull { index, key ->
                 if (key == MetaScreenSectionKey.MORE_LIKE_THIS && !cinemana.similarEnabled) {
                     return@mapIndexedNotNull null
                 }
-                itemsByKey[key]?.copy(enabled = true, order = index, tabGroup = null)
+                itemsByKey[key]?.copy(enabled = key !in cinemana.hiddenSections, order = index, tabGroup = null)
             }
         } else {
             items
         },
         tabLayout = tabLayout && !usingSections,
+        episodeCardStyle = cinemana.episodeCardStyle ?: episodeCardStyle,
+        episodeShowAllEnabled = cinemana.episodeShowAll ?: episodeShowAllEnabled,
+        blurUnwatchedEpisodes = cinemana.blurUnwatchedEpisodes ?: blurUnwatchedEpisodes,
     )
 }

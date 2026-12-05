@@ -175,8 +175,7 @@ internal fun LazyListScope.metaScreenSettingsContent(
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_meta_tab_layout),
                     description = stringResource(Res.string.settings_meta_tab_layout_description),
-                    checked = uiState.tabLayout && !uiState.cinemana.sectionsEnabled,
-                    enabled = !uiState.cinemana.sectionsEnabled,
+                    checked = uiState.tabLayout,
                     isTablet = isTablet,
                     onCheckedChange = { MetaScreenSettingsRepository.setTabLayout(it) },
                 )
@@ -230,25 +229,23 @@ internal fun LazyListScope.metaScreenSettingsContent(
             CinemanaDetailsSectionSettings(uiState.cinemana, isTablet)
         }
     }
-    if (!builtinCinemanaAvailable || !uiState.cinemana.sectionsEnabled) {
-        item {
-            SettingsSection(
-                title = stringResource(Res.string.settings_meta_section_sections),
-                isTablet = isTablet,
-                actions = {
-                    NuvioActionLabel(
-                        text = stringResource(Res.string.action_reset),
-                        onClick = MetaScreenSettingsRepository::resetToDefaults,
-                    )
-                },
-            ) {
-                SettingsGroup(isTablet = isTablet) {
-                    MetaSectionReorderableList(
-                        items = uiState.items,
-                        isTablet = isTablet,
-                        tabLayout = uiState.tabLayout,
-                    )
-                }
+    item {
+        SettingsSection(
+            title = stringResource(Res.string.settings_meta_section_sections),
+            isTablet = isTablet,
+            actions = {
+                NuvioActionLabel(
+                    text = stringResource(Res.string.action_reset),
+                    onClick = MetaScreenSettingsRepository::resetToDefaults,
+                )
+            },
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                MetaSectionReorderableList(
+                    items = uiState.items,
+                    isTablet = isTablet,
+                    tabLayout = uiState.tabLayout,
+                )
             }
         }
     }
@@ -554,7 +551,7 @@ private fun MetaEpisodeCardStyleOption(
     }
 }
 
-private val MetaEpisodeCardStyle.labelRes: StringResource
+internal val MetaEpisodeCardStyle.labelRes: StringResource
     get() = when (this) {
         MetaEpisodeCardStyle.Horizontal -> Res.string.settings_meta_episode_style_horizontal
         MetaEpisodeCardStyle.List -> Res.string.settings_meta_episode_style_list
@@ -566,7 +563,7 @@ private val MetaEpisodeCardStyle.descriptionRes: StringResource
         MetaEpisodeCardStyle.List -> Res.string.settings_meta_episode_style_list_description
     }
 
-private val MetaScreenSectionKey.titleRes: StringResource
+internal val MetaScreenSectionKey.titleRes: StringResource
     get() = when (this) {
         MetaScreenSectionKey.ACTIONS -> Res.string.settings_meta_actions
         MetaScreenSectionKey.OVERVIEW -> Res.string.settings_meta_overview
@@ -580,7 +577,7 @@ private val MetaScreenSectionKey.titleRes: StringResource
         MetaScreenSectionKey.MORE_LIKE_THIS -> Res.string.settings_meta_more_like_this
     }
 
-private val MetaScreenSectionKey.descriptionRes: StringResource
+internal val MetaScreenSectionKey.descriptionRes: StringResource
     get() = when (this) {
         MetaScreenSectionKey.ACTIONS -> Res.string.settings_meta_actions_description
         MetaScreenSectionKey.OVERVIEW -> Res.string.settings_meta_overview_description

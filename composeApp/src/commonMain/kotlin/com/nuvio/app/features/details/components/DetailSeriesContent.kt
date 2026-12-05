@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
@@ -883,7 +884,7 @@ private fun EpisodeHorizontalCard(
         )
 
         onDownload?.let {
-            EpisodeDownloadButton(it, Modifier.align(Alignment.TopStart), Color.White)
+            EpisodeDownloadButton(it, Modifier.align(Alignment.TopStart), overArtwork = true)
         }
 
         Column(
@@ -1387,14 +1388,21 @@ private fun EpisodeListCard(
 private fun EpisodeDownloadButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
+    overArtwork: Boolean = false,
 ) {
     IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
-        Icon(
-            imageVector = Icons.Rounded.Download,
-            contentDescription = stringResource(Res.string.cn_download_episode),
-            tint = tint,
-        )
+        Box(
+            modifier = if (overArtwork) {
+                Modifier.size(34.dp).background(Color.Black.copy(alpha = 0.62f), CircleShape)
+            } else Modifier,
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Download,
+                contentDescription = stringResource(Res.string.cn_download_episode),
+                tint = if (overArtwork) Color.White else MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }
 

@@ -1,8 +1,9 @@
 package com.nuvio.app.features.details.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.cinemana.CINEMANA_MANIFEST
 import com.nuvio.app.features.cinemana.fetchBuiltinCinemana
 import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.cinemanaSimilarPreviewColumns
 import com.nuvio.app.features.home.HomeCatalogParser
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.watching.application.WatchingState
@@ -96,6 +98,7 @@ internal fun CinemanaSimilarTitles(
                 } else {
                     SimilarPreviewGrid(
                         items = current.items.take(previewCount),
+                        columns = cinemanaSimilarPreviewColumns(current.items.size, previewCount),
                         showRatings = showRatings,
                         watchedKeys = watchedKeys,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
@@ -113,43 +116,43 @@ internal fun CinemanaSimilarTitles(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SimilarPreviewGrid(
     items: List<MetaPreview>,
+    columns: Int,
     showRatings: Boolean,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String>,
     onOpen: ((MetaPreview) -> Unit)?,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth < 400.dp) 2 else 3
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            items.chunked(columns).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { item ->
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            NuvioPosterCard(
-                                title = item.name,
-                                imageUrl = item.poster,
-                                modifier = Modifier.fillMaxWidth(),
-                                detailLine = listOfNotNull(item.releaseInfo, item.genres.firstOrNull()).joinToString(" · "),
-                                isWatched = WatchingState.isPosterWatched(watchedKeys, item, fullyWatchedSeriesKeys),
-                                onClick = onOpen?.let { open -> { open(item) } },
-                            )
-                            if (showRatings) item.imdbRating?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0.0 }?.let { rating ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    ImdbRatingSourceLabel(MaterialTheme.typography.labelSmall)
-                                    Text(
-                                        rating,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                    )
-                                }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        items.chunked(columns).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { item ->
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        NuvioPosterCard(
+                            title = item.name,
+                            imageUrl = item.poster,
+                            modifier = Modifier.fillMaxWidth(),
+                            detailLine = listOfNotNull(item.releaseInfo, item.genres.firstOrNull()).joinToString(" · "),
+                            isWatched = WatchingState.isPosterWatched(watchedKeys, item, fullyWatchedSeriesKeys),
+                            onClick = onOpen?.let { open -> { open(item) } },
+                        )
+                        if (showRatings) item.imdbRating?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0.0 }?.let { rating ->
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                ImdbRatingSourceLabel(MaterialTheme.typography.labelSmall, compact = columns >= 5)
+                                Text(
+                                    rating,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1,
+                                )
                             }
                         }
                     }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
