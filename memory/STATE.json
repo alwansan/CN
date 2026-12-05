@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_details_phone_feedback_verification",
+  "phase": "cinemana_details_phone_feedback_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "رفعت ملاحظات الهاتف على 9682af2: رمي الكفر والصفان وخيارات الأقسام والعنوان وزر تنزيل الحلقات. فحص Android وبناء ARM64 على GitHub قيد التشغيل.",
+  "next_step": "حُفظ APK ‏9682af2 بعد نجاح 81 اختبار Android. تنتظر الإيماءات والتخطيط معاينة المالك بصريًا على الهاتف.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -629,6 +629,14 @@
   "cinemana_details_phone_feedback": {
     "source_sha": "9682af2b68dfd395a11be7159557cd44c7ea2128",
     "android_host_run": 47487372807,
-    "android_build_run": 47487372867
+    "android_build_run": 47487372867,
+    "android_host_status": "success",
+    "android_host_tests": 81,
+    "android_build_status": "success",
+    "apk_artifact_id": 15919436501,
+    "apk_local_path": "Download/ADM/c/cn/CN_ARM64_Cinemana_Details_Feedback_1.0.1_9682af2.apk",
+    "apk_sha256": "af04eaa0bc7239a3613943f24db60ee617afc7ce172a8941116c0dfd80017b71",
+    "apk_signing_certificate_sha256": "4c5f0aea24776f716e4ebd04d871f96ebab74529e4295a4b5bbedb829e1c8d0b",
+    "phone_install_performed": false
   }
 }

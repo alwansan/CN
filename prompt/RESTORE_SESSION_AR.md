@@ -57,3 +57,5 @@
 ## مراجعة الهاتف التالية
 
 [سجل الجولة](../memory/sessions/2026-12-05_cinemana_details_phone_feedback.md) يضم رمي الملصق بإصبع واحد، المقترحات على صفّين، خيارات لكل قسم، التفاف العنوان الأصلي وظل أيقونة تنزيل الحلقة. [اختبارات Android](https://github.com/alwansan/CN/actions/runs/47487372807) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47487372867).
+
+**النتيجة:** نجح بناء [APK ARM64](https://github.com/alwansan/CN/actions/runs/47487372867/artifacts/15919436501) للمصدر `9682af2` و81 اختبار Android. الحزمة محفوظة في `Download/ADM/c/cn/CN_ARM64_Cinemana_Details_Feedback_1.0.1_9682af2.apk`؛ لم تُثبّت على الهاتف.
