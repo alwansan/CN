@@ -34,7 +34,7 @@ pub struct Journal {
     root: PathBuf,
     directory: File,
     shared: bool,
-    _lock: File,
+    lock: File,
     jobs: BTreeMap<String, Job>,
     healthy: bool,
 }
@@ -99,7 +99,7 @@ impl Journal {
             root: root.to_owned(),
             directory,
             shared: external_lock.is_some(),
-            _lock: lock,
+            lock,
             jobs,
             healthy: true,
         };
@@ -368,5 +368,13 @@ impl Journal {
         }
         self.jobs.insert(token.to_owned(), job);
         Ok(())
+    }
+}
+
+impl Drop for Journal {
+    fn drop(&mut self) {
+        // A concurrent FFmpeg fork can still hold a CLOEXEC copy for a moment.
+        // Release the coordinator lock as soon as its owner is done.
+        let _ = FileExt::unlock(&self.lock);
     }
 }

@@ -11,20 +11,25 @@ use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
 async fn stages_network_inputs_publishes_mkv_and_reuses_the_receipt_after_restart() {
-    run_case(false, false).await;
+    run_case(false, false, false).await;
 }
 
 #[tokio::test]
 async fn failed_subtitle_does_not_interrupt_video_and_restart_only_retries_that_track() {
-    run_case(true, false).await;
+    run_case(true, false, false).await;
 }
 
 #[tokio::test]
 async fn invalid_video_can_use_a_replacement_without_losing_subtitles() {
-    run_case(false, true).await;
+    run_case(false, true, false).await;
 }
 
-async fn run_case(fail_subtitle_once: bool, broken_video: bool) {
+#[tokio::test]
+async fn interrupted_mux_is_rebuilt_from_verified_video_and_subtitles() {
+    run_case(false, false, true).await;
+}
+
+async fn run_case(fail_subtitle_once: bool, broken_video: bool, interrupted_mux: bool) {
     let sandbox = tempdir().unwrap();
     let movie = sandbox.path().join("fixture.mp4");
     let library = sandbox.path().join("Cinemana");
@@ -96,6 +101,21 @@ async fn run_case(fail_subtitle_once: bool, broken_video: bool) {
             pipeline.run(broken, &tools, &CancellationToken::new(), |_| Ok(()), || Ok(())).await,
             Err(cn_downloads::pipeline::PipelineError::Mux(cn_downloads::mux::MuxError::InvalidVideo)),
         ));
+    }
+    if interrupted_mux {
+        let pipeline = Pipeline::open(library.clone()).unwrap();
+        assert!(pipeline.run(input(), &tools, &CancellationToken::new(), |_| Ok(()), || {
+            Err(std::io::Error::other("stop just before conversion"))
+        }).await.is_err());
+        drop(pipeline);
+        let token = input().spec.identity.token();
+        let capsule = library.join("work/data/cnm_recovery").join(format!("{token}.json"));
+        let mut record: serde_json::Value = serde_json::from_slice(&std::fs::read(&capsule).unwrap()).unwrap();
+        let attempt = record["next_attempt"].as_u64().unwrap();
+        record["next_attempt"] = serde_json::json!(attempt + 1);
+        record["mux"] = serde_json::json!({"Running": {"attempt": attempt}});
+        std::fs::write(&capsule, record.to_string()).unwrap();
+        std::fs::write(library.join("work").join(&token).join("mux.mkv.part"), b"interrupted mux").unwrap();
     }
     let pipeline = Pipeline::open(library.clone()).unwrap();
     let completed = pipeline.run(input(), &tools, &CancellationToken::new(), |_| Ok(()), || Ok(())).await.unwrap();

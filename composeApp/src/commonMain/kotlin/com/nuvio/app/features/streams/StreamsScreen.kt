@@ -75,6 +75,7 @@ import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.downloads.rememberCinemanaDownloadAccess
+import com.nuvio.app.features.downloads.DownloadsLiveStatusPlatform
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -385,6 +386,8 @@ fun StreamsScreen(
                         )
                         when (resolved) {
                             is DirectDebridPlayableResult.Success -> {
+                                DownloadsLiveStatusPlatform.requestDownloadPermission()
+                                if (profile != ProfileRepository.activeProfileId) return@launch
                                 val result = enqueueDownload(resolved.stream)
                                 NuvioToastController.show(result.toastMessage())
                             }
@@ -397,8 +400,13 @@ fun StreamsScreen(
                         }
                     }
                 } else {
-                    val result = enqueueDownload(stream)
-                    NuvioToastController.show(result.toastMessage())
+                    downloadScope.launch {
+                        DownloadsLiveStatusPlatform.requestDownloadPermission()
+                        if (profile == ProfileRepository.activeProfileId) {
+                            val result = enqueueDownload(stream)
+                            NuvioToastController.show(result.toastMessage())
+                        }
+                    }
                 }
             },
             onOpen = { stream, openExternally ->

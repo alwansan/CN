@@ -104,6 +104,8 @@ internal actual object DownloadsLiveStatusPlatform {
         refreshes.trySend(Unit)
     }
 
+    actual suspend fun requestDownloadPermission() = requestPermission()
+
     internal suspend fun requestPermission(atStartup: Boolean = false) = permissionRequest.withLock {
         val context = appContext ?: return@withLock
         if (Build.VERSION.SDK_INT < 33 || canPostNotifications()) return@withLock
@@ -192,11 +194,12 @@ internal actual object DownloadsLiveStatusPlatform {
         }
     }
 
-    private fun inbox(context: Context, rows: List<String>, total: Int): NotificationCompat.InboxStyle =
-        NotificationCompat.InboxStyle().apply {
-            rows.forEach { addLine(it) }
-            if (total > rows.size) setSummaryText(context.getString(R.string.cn_notice_more, total - rows.size))
-        }
+    private fun inbox(context: Context, rows: List<String>, total: Int): NotificationCompat.InboxStyle {
+        val style = NotificationCompat.InboxStyle()
+        rows.forEach { style.addLine(it) }
+        if (total > rows.size) style.setSummaryText(context.getString(R.string.cn_notice_more, total - rows.size))
+        return style
+    }
 
     private fun base(context: Context, title: String, text: String): NotificationCompat.Builder {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(buildDownloadsDeepLinkUrl())).apply {

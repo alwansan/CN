@@ -16,6 +16,8 @@ internal actual object DownloadsLiveStatusPlatform {
 
     private var lastPayload: String? = null
 
+    actual suspend fun requestDownloadPermission() = Unit
+
     actual fun onItemsChanged(items: List<DownloadItem>) {
         val primary = items
             .filter { item ->

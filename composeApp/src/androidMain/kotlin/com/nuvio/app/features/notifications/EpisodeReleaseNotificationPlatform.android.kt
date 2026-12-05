@@ -37,6 +37,7 @@ import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
@@ -54,7 +55,7 @@ internal actual object EpisodeReleaseNotificationPlatform {
 
     private var appContext: Context? = null
     private var currentActivity: ComponentActivity? = null
-    private var pendingPermissionContinuation: kotlin.coroutines.Continuation<Boolean>? = null
+    private var pendingPermissionContinuation: CancellableContinuation<Boolean>? = null
     private val httpClient by lazy {
         HttpClient(OkHttp) {
             install(HttpTimeout) {
@@ -80,6 +81,8 @@ internal actual object EpisodeReleaseNotificationPlatform {
     fun unbindActivity(activity: ComponentActivity) {
         if (currentActivity === activity) {
             currentActivity = null
+            pendingPermissionContinuation?.cancel()
+            pendingPermissionContinuation = null
         }
     }
 
