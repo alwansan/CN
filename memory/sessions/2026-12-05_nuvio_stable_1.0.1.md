@@ -9,3 +9,5 @@
 - نُشر الفرع بعد نجاح فحوص C2 والجسر المدمج في [عملية النقل](https://github.com/alwansan/CN/actions/runs/47464461246). رأس كود الفحوص الأول `cba712f`.
 - [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47464548407) · [اختبارات Android](https://github.com/alwansan/CN/actions/runs/47464548206) · [اختبارات Rust](https://github.com/alwansan/CN/actions/runs/47464548315).
 - [فحص تشغيل Android](https://github.com/alwansan/CN/actions/runs/47464548220) وجد مشغّل ARM64، لكن خطوة اختيار APK سبقت نشر أول حزمة للفرع؛ يُعاد تشغيلها بعد البناء.
+
+- وسم `1.0.1` يعطي الرقم `160` على Android مقابل `162` في حزمة CN السابقة الموجودة على الهاتف. حدّ CN الأدنى `163` يسمح بالترقية من ناحية رقم النسخة، مع اسم الإصدار `1.0.1`. تبقى شهادة التوقيع شرطًا للترقية فوق النسخة المثبّتة.

@@ -72,7 +72,8 @@ android {
         applicationId = "com.nuvio.cn"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = releaseAppVersionCode
+        // Existing CN installations used version code 162 on the earlier beta base.
+        versionCode = maxOf(releaseAppVersionCode, 163)
         versionName = releaseAppVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

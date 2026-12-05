@@ -20,6 +20,7 @@ on:
       - 'composeApp/src/**/details/components/DetailSeriesContent.kt'
       - 'composeApp/src/**/details/components/EpisodeLookup.kt'
       - 'composeApp/src/androidHostTest/**'
+      - androidApp/build.gradle.kts
       - settings.gradle.kts
       - '.github/workflows/cn-android-download-tests.yml'
 
