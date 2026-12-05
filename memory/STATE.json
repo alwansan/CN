@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-05",
   "timezone": "Asia/Baghdad",
-  "phase": "nuvio_stable_host_verified",
+  "phase": "nuvio_stable_arm64_built",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -16,7 +16,7 @@
     "previous_branch": "integration/nuvio-initial",
     "previous_head": "061aa701d4fbd121bd72bce843e5c342037e0b98",
     "previous_baseline": "228e1fab929194ae7f3df5273165d080ca9115ee",
-    "android_build_status": "retry_runner_shutdown",
+    "android_build_status": "success",
     "android_host_status": "success",
     "source_sha": "fb4a1c36b5cd7290a585e97409208cf243d1a89c",
     "port_publish_run": 47464461246,
@@ -25,7 +25,7 @@
     "android_host_run": 47465493843,
     "rust_run": 47464548315,
     "android_runtime_run": 47464548220,
-    "android_runtime_status": "awaiting_first_build",
+    "android_runtime_status": "retry_with_first_stable_apk",
     "initial_source_sha": "cba712f1f9725b39229cae8a64b9100ef6a8ba80",
     "android_version_code": 163,
     "rust_status": "success",
@@ -36,7 +36,14 @@
       "job_id": 145498801324
     },
     "android_host_job": 145501119267,
-    "android_build_attempt": 2
+    "android_build_attempt": 2,
+    "android_host_test_count": 71,
+    "android_host_artifact_id": 15909262706,
+    "android_build_job": 145505328522,
+    "apk_artifact_id": 15908969499,
+    "apk_artifact_sha256": "be8763c6763ff96b77e872912af3ccbfeebafa8fa98527b60e63d37202c4cce8",
+    "apk_sha256": "8e5630073c0fe0d1200d19ebff39649b0963ca219a8852a1ab4a01d8d1b63872",
+    "android_runtime_attempt": 2
   },
   "download_engine_direction": "rust",
   "font_scale_percent": {
@@ -92,7 +99,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجحت اختبارات Android على fb4a1c3. بناء ARM64 قيد المحاولة الثانية بعد إيقاف عامل المحاولة الأولى من GitHub.",
+  "next_step": "نجح بناء APK و71 اختبار Android على fb4a1c3. فحص Android ARM64 الفعلي قيد التشغيل على الحزمة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",

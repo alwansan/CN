@@ -4,7 +4,7 @@
 
 فرع `integration/nuvio-stable-1.0.1` مبني على [إصدار NuvioMobile المستقر 1.0.1](https://github.com/NuvioMedia/NuvioMobile/releases/tag/1.0.1). نُقلت إليه إضافات CN من الفرع السابق [`integration/nuvio-initial`](https://github.com/alwansan/CN/tree/integration/nuvio-initial).
 
-[بناء Cinemana ARM64](https://github.com/alwansan/CN/actions/workflows/cn-android-baseline.yml?query=branch%3Aintegration%2Fnuvio-stable-1.0.1) · [الاستضافة ومزامنة C2](docs/C2_SYNC_AR.md) · [رخصة Nuvio](LICENSE)
+[تحميل APK ‏ARM64](https://github.com/alwansan/CN/actions/runs/47465493855/artifacts/15908969499) · [بناء Cinemana ARM64](https://github.com/alwansan/CN/actions/workflows/cn-android-baseline.yml?query=branch%3Aintegration%2Fnuvio-stable-1.0.1) · [الاستضافة ومزامنة C2](docs/C2_SYNC_AR.md) · [رخصة Nuvio](LICENSE)
 
 | الوثيقة | الغرض |
 | --- | --- |

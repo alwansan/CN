@@ -36,4 +36,4 @@
 
 ## نقطة المتابعة
 
-راجع [سجل الانتقال](../memory/sessions/2026-12-05_nuvio_stable_1.0.1.md) للتحقق من بناء ARM64 وفحوص Android على قاعدة `1.0.1`. أبقِ حزمة `c552d8b` مرجعًا للرجوع إلى نفس موضع الرئيسية، دون احتساب نتائجها تحققًا للفرع المستقر.
+نجح [بناء APK ‏ARM64 على 1.0.1](https://github.com/alwansan/CN/actions/runs/47465493855/artifacts/15908969499) وفحص [71 حالة Android](https://github.com/alwansan/CN/actions/runs/47465493843/job/145501119267) على `fb4a1c3`. تابع [حالة التشغيل](../memory/sessions/2026-12-05_nuvio_stable_1.0.1.md) لهذا الإصدار؛ نتائج الفروع السابقة للتاريخ.
