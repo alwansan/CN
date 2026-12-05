@@ -48,4 +48,6 @@
 
 ## تنقيح تفاصيل سينمانا
 
-[السجل](../memory/sessions/2026-12-05_cinemana_details_polish.md) يوثّق اعتماد ألوان Nuvio، ومعاينة 6 مقترحات أو درج أفقي، والانتقال إلى الكتالوج عند «عرض الكل»، وتكبير الملصق والسحب بين المواسم في القائمة العمودية، واستعادة البطاقات الأصلية بالوضعين. [اختبارات Android](https://github.com/alwansan/CN/actions/runs/47482081007) و[بناء ARM64](https://github.com/alwansan/CN/actions/runs/47482081143).
+[السجل](../memory/sessions/2026-12-05_cinemana_details_polish.md) يوثّق اعتماد ألوان Nuvio، ومعاينة 6 مقترحات أو درج أفقي، والانتقال إلى الكتالوج عند «عرض الكل»، وتكبير الملصق والسحب بين المواسم في القائمة العمودية، واستعادة البطاقات الأصلية بالوضعين. [اختبارات Android](https://github.com/alwansan/CN/actions/runs/47483368522) و[بناء ARM64](https://github.com/alwansan/CN/actions/runs/47483368463).
+
+تشمل الدفعة أيضًا تمويه كامل صفحة التفاصيل عند معاينة الملصق وطلب الصورة الأصلية من C2 عندما تتوفر، كما هو موضح في [السجل](../memory/sessions/2026-12-05_cinemana_details_polish.md).

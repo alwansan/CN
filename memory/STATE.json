@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نُفذت ملاحظات فيديوهات المالك عن الثيم والمقترحات والملصق والمواسم. فحص Android والبناء على GitHub قيد التشغيل.",
+  "next_step": "أضيف البلور في معاينة الملصق والصورة الأصلية من C2. نجحت 50 حالة للمزوّد؛ ينتظر فحص Android وبناء ARM64 للمصدر 327058e.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -604,9 +604,13 @@
     "android_runtime_job": 145543472014
   },
   "cinemana_details_polish": {
-    "source_sha": "b05096d1cdf4016368b15cda831f624f8f2993f1",
-    "android_host_run": 47482081007,
-    "android_build_run": 47482081143,
-    "previous_phone_source_sha": "6279e3f2ab83523bf0c11c4ca861a8b95cfa91fe"
+    "source_sha": "327058ef46642bdd70e2a0f94e21e77891d1af82",
+    "android_host_run": 47483368522,
+    "android_build_run": 47483368463,
+    "previous_phone_source_sha": "6279e3f2ab83523bf0c11c4ca861a8b95cfa91fe",
+    "first_polish_host_run": 47482081007,
+    "first_polish_host_status": "success",
+    "earlier_build_stopped_for_new_source": 47482081143,
+    "provider_tests": 50
   }
 }
