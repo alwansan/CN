@@ -818,6 +818,8 @@
     "apk_cert_sha256": "7e9b967be16dd6a94e0a5ea3c45c84e1e12a6c97076a0d68af6c5f8b33743b1a",
     "installed_cert_sha256": "82000c2d6d4f8f7c05ac240732fa93d3305ed0778a707e82a5c59e3360530ef2",
     "in_place_update": "blocked_by_signing_certificate",
-    "android_runtime_run": 47564856820
+    "android_runtime_run": 47565292528,
+    "android_runtime_prior_run": 47564856820,
+    "android_runtime_prior_result": "same-source restart and MKV checks passed; ordered fixture did not reach first launch"
   }
 }
