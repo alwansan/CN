@@ -29,6 +29,7 @@
     <string name="cn_details_episode_selection_motion">تحريك تحديد الحلقة</string>
     <string name="cn_details_episode_selection_motion_description">يظهر إطار الحلقة المحددة ويتغيّر رقمها في أعلى الصفحة بحركة ناعمة.</string>
     <string name="cn_details_episode_motion_speed">سرعة حركة الحلقات</string>
+    <string name="cn_details_episode_motion_speed_description">تحدّد سرعة انتقال بطاقات المعاينة وحركة التحديد.</string>
     <string name="cn_details_episode_motion_fast">سريعة</string>
     <string name="cn_details_episode_motion_normal">عادية</string>
     <string name="cn_details_episode_motion_slow">بطيئة</string>

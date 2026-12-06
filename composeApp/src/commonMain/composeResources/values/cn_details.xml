@@ -29,6 +29,7 @@
     <string name="cn_details_episode_selection_motion">Animate episode selection</string>
     <string name="cn_details_episode_selection_motion_description">Ease the selected card outline and the episode label into place.</string>
     <string name="cn_details_episode_motion_speed">Episode animation speed</string>
+    <string name="cn_details_episode_motion_speed_description">Sets the speed for preview transitions and selection effects.</string>
     <string name="cn_details_episode_motion_fast">Fast</string>
     <string name="cn_details_episode_motion_normal">Normal</string>
     <string name="cn_details_episode_motion_slow">Slow</string>

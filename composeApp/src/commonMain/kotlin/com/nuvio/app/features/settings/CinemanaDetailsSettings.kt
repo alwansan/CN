@@ -208,7 +208,11 @@ private fun CinemanaEpisodeSettings(
         onCheckedChange = { update(options.copy(episodeMotion = motion.copy(animateSelection = it))) },
     )
     if (motion.style != CinemanaEpisodeMotionStyle.Off || motion.animateSelection) {
-        SettingsChipRow(title = stringResource(Res.string.cn_details_episode_motion_speed), isTablet = isTablet) {
+        SettingsChipRow(
+            title = stringResource(Res.string.cn_details_episode_motion_speed),
+            description = stringResource(Res.string.cn_details_episode_motion_speed_description),
+            isTablet = isTablet,
+        ) {
             CinemanaEpisodeMotionSpeed.entries.forEach { speed ->
                 val label = when (speed) {
                     CinemanaEpisodeMotionSpeed.Fast -> Res.string.cn_details_episode_motion_fast
