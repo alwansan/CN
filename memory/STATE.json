@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-06",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_preview_continuity_verification",
+  "phase": "cinemana_preview_continuity_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجحت 98 حالة Android وحُفظ APK ‏653ca7f. يجري فحص تشغيل Android 15 على النسخة نفسها.",
+  "next_step": "تم تسليم APK ‏653ca7f بعد 98 حالة Android وتشغيل Android 15. التحقق البصري النهائي على هاتف المالك لم يُجرَ هنا.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -967,6 +967,8 @@
     "apk_sha256": "45bbe514e63b9adf84c3383fe657681cce72617ff989442c58b153a4173cdd8d",
     "apk_cert_sha256": "8220bb38ff12a03ba3e10e9c099da73cab9a173d566c5b99936b5d51ca4c7d43",
     "matches_previous_delivery_certificate": false,
-    "android_runtime_run": 47599361737
+    "android_runtime_run": 47599361737,
+    "android_runtime_conclusion": "success",
+    "android_runtime_job": 145923803780
   }
 }
