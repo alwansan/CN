@@ -123,6 +123,7 @@ import com.nuvio.app.features.details.components.DetailSeriesContent
 import com.nuvio.app.features.details.components.DetailSeriesListEpisode
 import com.nuvio.app.features.details.components.DetailSeriesListHeader
 import com.nuvio.app.features.details.components.EPISODE_PREVIEW_COUNT
+import com.nuvio.app.features.details.components.AnimatedEpisodePreviewSlot
 import com.nuvio.app.features.details.components.CinemanaDetailsArtwork
 import com.nuvio.app.features.details.components.rememberStableCinemanaArtwork
 import com.nuvio.app.features.details.components.EpisodeLookup
@@ -1410,6 +1411,7 @@ fun MetaDetailsScreen(
                                                                 episodeLabel = if (season != null && episode != null) {
                                                                     stringResource(Res.string.cn_details_episode_summary, season, episode)
                                                                 } else null,
+                                                                selectionMotionMillis = cinemanaOptions.episodeMotion.selectionMillis,
                                                             )
                                                         }
                                                         CinemanaDetailActions(
@@ -2417,9 +2419,11 @@ private fun LazyListScope.configuredMetaSectionItems(
             }
         }
         val showAll = settings.episodeShowAllEnabled && episodes.size > EPISODE_PREVIEW_COUNT
-        val preview = if (showAll) {
+        val animatePreview = showAll && settings.cinemana.centerEpisodePreview && onEpisodeArtworkClick != null
+        val window = if (showAll) {
             episodePreviewWindow(episodes, selectedEpisodeId.takeIf { settings.cinemana.centerEpisodePreview }, EPISODE_PREVIEW_COUNT)
-        } else episodes
+        } else EpisodePreviewWindow(episodes)
+        val preview = window.episodes
         itemsIndexed(
             items = preview,
             // Keep the visible slot and pixel offset as the five-episode window changes.
@@ -2438,27 +2442,35 @@ private fun LazyListScope.configuredMetaSectionItems(
             ) {
                 val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
                 AnimatedContent(
-                    targetState = currentSeason to episode,
+                    targetState = Triple(currentSeason, episode, window.firstIndex),
                     contentKey = { it.first },
                     transitionSpec = {
                         seasonSlide(seasonSlideDirection(episodeListSeasons, initialState.first, targetState.first, rtl))
                     },
                     label = "season-episode",
-                ) { (_, displayedEpisode) ->
-                    DetailSeriesListEpisode(
-                        meta = meta,
-                        episode = displayedEpisode,
-                        progressByVideoId = progressByVideoId,
-                        watchedKeys = watchedKeys,
-                        episodeRatings = episodeImdbRatings,
-                        episodeRatingsVisibility = settings.episodeRatingsVisibility,
-                        blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                        onEpisodeClick = onEpisodeClick,
-                        onEpisodeArtworkClick = onEpisodeArtworkClick,
-                        selected = displayedEpisode.id == selectedEpisodeId,
-                        onEpisodeLongPress = onEpisodeLongPress,
-                        onEpisodeDownload = onEpisodeDownload,
-                    )
+                ) { (_, seasonEpisode, windowStart) ->
+                    val card: @Composable (MetaVideo, Boolean) -> Unit = { displayedEpisode, isCurrent ->
+                        DetailSeriesListEpisode(
+                            meta = meta,
+                            episode = displayedEpisode,
+                            progressByVideoId = progressByVideoId,
+                            watchedKeys = watchedKeys,
+                            episodeRatings = episodeImdbRatings,
+                            episodeRatingsVisibility = settings.episodeRatingsVisibility,
+                            blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                            onEpisodeClick = onEpisodeClick.takeIf { isCurrent },
+                            onEpisodeArtworkClick = onEpisodeArtworkClick.takeIf { isCurrent },
+                            selected = displayedEpisode.id == selectedEpisodeId,
+                            selectionMotionMillis = settings.cinemana.episodeMotion.selectionMillis,
+                            onEpisodeLongPress = onEpisodeLongPress.takeIf { isCurrent },
+                            onEpisodeDownload = onEpisodeDownload.takeIf { isCurrent },
+                        )
+                    }
+                    if (animatePreview) {
+                        AnimatedEpisodePreviewSlot(
+                            seasonEpisode, windowStart, index, preview.size, settings.cinemana.episodeMotion, card,
+                        )
+                    } else card(seasonEpisode, true)
                 }
             }
         }
@@ -2480,6 +2492,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                             onEpisodeClick = onEpisodeClick,
                             onEpisodeArtworkClick = onEpisodeArtworkClick,
                             selectedEpisodeId = selectedEpisodeId,
+                            selectionMotionMillis = settings.cinemana.episodeMotion.selectionMillis,
                             onEpisodeLongPress = onEpisodeLongPress,
                             onEpisodeDownload = onEpisodeDownload,
                         )
@@ -2777,6 +2790,7 @@ private fun ConfiguredMetaSections(
                             episodeCardStyle = settings.episodeCardStyle,
                             episodeShowAllEnabled = settings.episodeShowAllEnabled,
                             centerEpisodePreview = settings.cinemana.centerEpisodePreview,
+                            episodeMotion = settings.cinemana.episodeMotion,
                             progressByVideoId = progressByVideoId,
                             watchedKeys = watchedKeys,
                             episodeRatings = episodeImdbRatings,

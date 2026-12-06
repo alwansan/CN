@@ -22,6 +22,16 @@
     <string name="cn_details_episode_info_description">Update the description, runtime, and rating on the same page when you select an episode.</string>
     <string name="cn_details_center_episode_preview">Center the five-episode preview</string>
     <string name="cn_details_center_episode_preview_description">In the vertical preview, show episodes before and after the selection without scrolling. Turn off to keep the first five.</string>
+    <string name="cn_details_episode_motion">Episode preview animation</string>
+    <string name="cn_details_episode_motion_description">Choose how cards enter and leave the five-episode vertical preview.</string>
+    <string name="cn_details_episode_motion_slide">Slide</string>
+    <string name="cn_details_episode_motion_fade">Fade</string>
+    <string name="cn_details_episode_selection_motion">Animate episode selection</string>
+    <string name="cn_details_episode_selection_motion_description">Ease the selected card outline and the episode label into place.</string>
+    <string name="cn_details_episode_motion_speed">Episode animation speed</string>
+    <string name="cn_details_episode_motion_fast">Fast</string>
+    <string name="cn_details_episode_motion_normal">Normal</string>
+    <string name="cn_details_episode_motion_slow">Slow</string>
     <string name="cn_details_action_size">Action buttons size</string>
     <string name="cn_details_text_size">Details text size</string>
     <string name="cn_details_title_size">Work title size</string>

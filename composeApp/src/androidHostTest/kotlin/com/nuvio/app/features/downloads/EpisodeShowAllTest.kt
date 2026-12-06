@@ -2,6 +2,8 @@ package com.nuvio.app.features.downloads
 
 import android.app.Application
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,17 +17,23 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.CinemanaEpisodeMotion
+import com.nuvio.app.features.details.CinemanaEpisodeMotionStyle
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.components.DetailSeriesContent
+import com.nuvio.app.features.details.components.AnimatedEpisodePreviewSlot
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "en-rUS-w411dp-h891dp")
@@ -38,6 +46,58 @@ class EpisodeShowAllTest {
 
     @Test
     fun horizontalStyleOpensTheSameSearchableList() = verifyLookup(MetaEpisodeCardStyle.Horizontal)
+
+    @Test
+    fun previewCardsEnterFromOppositeEdgesWithoutMovingTheSurroundingLayout() {
+        val episodes = (1..3).map { MetaVideo(id = "cn:$it", title = "Episode $it") }
+        var start by mutableStateOf(1)
+        var motion by mutableStateOf(CinemanaEpisodeMotion())
+        compose.setContent {
+            NuvioTheme {
+                Column {
+                    Text("Header", Modifier.height(160.dp))
+                    AnimatedEpisodePreviewSlot(episodes[start], start, slot = 0, windowSize = 5, motion = motion) { episode, _ ->
+                        Text(episode.title, Modifier.height(100.dp))
+                    }
+                    Text("Show all")
+                }
+            }
+        }
+        fun top(label: String) = compose.onNodeWithText(label).fetchSemanticsNode().positionInRoot.y
+        val slotTop = top("Episode 2")
+        val footerTop = top("Show all")
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { start = 2 }
+        compose.mainClock.advanceTimeBy(112)
+        assertTrue(top("Episode 3") > slotTop)
+        assertEquals(footerTop, top("Show all"))
+        compose.onNodeWithText("Episode 2").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(350)
+        assertEquals(slotTop, top("Episode 3"))
+
+        compose.runOnIdle { start = 1 }
+        compose.mainClock.advanceTimeBy(112)
+        assertTrue(top("Episode 2") < slotTop)
+        assertEquals(footerTop, top("Show all"))
+        compose.mainClock.advanceTimeBy(350)
+        assertEquals(slotTop, top("Episode 2"))
+
+        compose.runOnIdle { motion = motion.copy(style = CinemanaEpisodeMotionStyle.Fade) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnIdle { start = 2 }
+        compose.mainClock.advanceTimeBy(112)
+        assertEquals(slotTop, top("Episode 3"))
+        compose.mainClock.advanceTimeBy(350)
+        compose.runOnIdle {
+            motion = motion.copy(style = CinemanaEpisodeMotionStyle.Off)
+            start = 1
+        }
+        compose.mainClock.advanceTimeBy(112)
+        assertEquals(slotTop, top("Episode 2"))
+        compose.onNodeWithText("Episode 3").assertDoesNotExist()
+        assertEquals(footerTop, top("Show all"))
+        compose.mainClock.autoAdvance = true
+    }
 
     @Test
     fun verticalSelectionKeepsNearStartRowsAndCentersLaterEpisodes() {

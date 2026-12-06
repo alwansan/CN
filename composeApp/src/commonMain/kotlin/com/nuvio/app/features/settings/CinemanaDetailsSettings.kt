@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.Chip
 import com.nuvio.app.features.details.CinemanaDetailsOptions
+import com.nuvio.app.features.details.CinemanaEpisodeMotionSpeed
+import com.nuvio.app.features.details.CinemanaEpisodeMotionStyle
 import com.nuvio.app.features.details.CinemanaSectionOrder
 import com.nuvio.app.features.details.CinemanaSimilarPreviewCounts
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
@@ -178,6 +180,50 @@ private fun CinemanaEpisodeSettings(
         isTablet = isTablet,
         onCheckedChange = { update(options.copy(centerEpisodePreview = it)) },
     )
+    SettingsGroupDivider(isTablet = isTablet)
+    val motion = options.episodeMotion
+    SettingsChipRow(
+        title = stringResource(Res.string.cn_details_episode_motion),
+        description = stringResource(Res.string.cn_details_episode_motion_description),
+        isTablet = isTablet,
+    ) {
+        CinemanaEpisodeMotionStyle.entries.forEach { style ->
+            val label = when (style) {
+                CinemanaEpisodeMotionStyle.Slide -> Res.string.cn_details_episode_motion_slide
+                CinemanaEpisodeMotionStyle.Fade -> Res.string.cn_details_episode_motion_fade
+                CinemanaEpisodeMotionStyle.Off -> Res.string.cn_details_off
+            }
+            Chip(
+                label = stringResource(label),
+                selected = motion.style == style,
+                onClick = { update(options.copy(episodeMotion = motion.copy(style = style))) },
+            )
+        }
+    }
+    SettingsSwitchRow(
+        title = stringResource(Res.string.cn_details_episode_selection_motion),
+        description = stringResource(Res.string.cn_details_episode_selection_motion_description),
+        checked = motion.animateSelection,
+        isTablet = isTablet,
+        onCheckedChange = { update(options.copy(episodeMotion = motion.copy(animateSelection = it))) },
+    )
+    if (motion.style != CinemanaEpisodeMotionStyle.Off || motion.animateSelection) {
+        SettingsChipRow(title = stringResource(Res.string.cn_details_episode_motion_speed), isTablet = isTablet) {
+            CinemanaEpisodeMotionSpeed.entries.forEach { speed ->
+                val label = when (speed) {
+                    CinemanaEpisodeMotionSpeed.Fast -> Res.string.cn_details_episode_motion_fast
+                    CinemanaEpisodeMotionSpeed.Normal -> Res.string.cn_details_episode_motion_normal
+                    CinemanaEpisodeMotionSpeed.Slow -> Res.string.cn_details_episode_motion_slow
+                }
+                Chip(
+                    label = stringResource(label),
+                    selected = motion.speed == speed,
+                    onClick = { update(options.copy(episodeMotion = motion.copy(speed = speed))) },
+                )
+            }
+        }
+    }
+    SettingsGroupDivider(isTablet = isTablet)
     CinemanaInheritedSwitch(
         title = Res.string.settings_meta_blur_unwatched_episodes,
         description = Res.string.settings_meta_blur_unwatched_episodes_description,

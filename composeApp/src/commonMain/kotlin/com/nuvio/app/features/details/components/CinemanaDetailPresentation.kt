@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details.components
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -58,7 +62,12 @@ internal fun CinemanaDetailsTextScale(percent: Int, content: @Composable () -> U
 }
 
 @Composable
-internal fun CinemanaHeroSummary(meta: MetaDetails, showRatings: Boolean, episodeLabel: String?) {
+internal fun CinemanaHeroSummary(
+    meta: MetaDetails,
+    showRatings: Boolean,
+    episodeLabel: String?,
+    selectionMotionMillis: Int,
+) {
     val details = listOfNotNull(
         meta.releaseInfo?.takeIf(String::isNotBlank),
         meta.genres.take(2).joinToString(" / ").takeIf(String::isNotBlank),
@@ -86,12 +95,20 @@ internal fun CinemanaHeroSummary(meta: MetaDetails, showRatings: Boolean, episod
             )
         }
         if (episodeLabel != null) {
-            Text(
-                episodeLabel,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-            )
+            val label: @Composable (String) -> Unit = { text ->
+                Text(
+                    text,
+                    modifier = Modifier.fillMaxWidth().then(
+                        if (text == episodeLabel) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (selectionMotionMillis > 0) {
+                Crossfade(episodeLabel, animationSpec = tween(selectionMotionMillis), label = "episode_label", content = label)
+            } else label(episodeLabel)
         }
     }
 }

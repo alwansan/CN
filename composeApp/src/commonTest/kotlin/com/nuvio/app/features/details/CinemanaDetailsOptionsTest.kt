@@ -200,11 +200,26 @@ class CinemanaDetailsOptionsTest {
     @Test
     fun episodeWindowCentersByListPositionAndKeepsFiveAtEitherEnd() {
         val episodes = (1..9).map { MetaVideo(id = "cn:$it", title = "Episode $it", episode = it * 10) }
-        assertEquals(episodes.take(5), episodePreviewWindow(episodes, episodes[1].id, 5))
-        assertEquals(episodes.subList(2, 7), episodePreviewWindow(episodes, episodes[4].id, 5))
-        assertEquals(episodes.takeLast(5), episodePreviewWindow(episodes, episodes.last().id, 5))
-        assertEquals(episodes.take(5), episodePreviewWindow(episodes, "different-season", 5))
-        assertEquals(episodes.take(3), episodePreviewWindow(episodes.take(3), episodes[2].id, 5))
+        assertEquals(EpisodePreviewWindow(episodes.take(5)), episodePreviewWindow(episodes, episodes[1].id, 5))
+        assertEquals(EpisodePreviewWindow(episodes.subList(2, 7), 2), episodePreviewWindow(episodes, episodes[4].id, 5))
+        assertEquals(EpisodePreviewWindow(episodes.takeLast(5), 4), episodePreviewWindow(episodes, episodes.last().id, 5))
+        assertEquals(EpisodePreviewWindow(episodes.take(5)), episodePreviewWindow(episodes, "different-season", 5))
+        assertEquals(EpisodePreviewWindow(episodes.take(3)), episodePreviewWindow(episodes.take(3), episodes[2].id, 5))
+    }
+
+    @Test
+    fun episodeMotionLoadsDefaultsAndPersistsIndependentChoices() {
+        val legacy = Json.decodeFromString<CinemanaDetailsOptions>("""{"centerEpisodePreview":false}""")
+        assertFalse(legacy.centerEpisodePreview)
+        assertEquals(CinemanaEpisodeMotion(), legacy.episodeMotion)
+        val custom = legacy.copy(episodeMotion = CinemanaEpisodeMotion(
+            style = CinemanaEpisodeMotionStyle.Off,
+            speed = CinemanaEpisodeMotionSpeed.Slow,
+            animateSelection = false,
+        ))
+        val restored = Json.decodeFromString<CinemanaDetailsOptions>(Json.encodeToString(custom))
+        assertEquals(custom, restored)
+        assertEquals(0, restored.episodeMotion.selectionMillis)
     }
 
     @Test

@@ -56,9 +56,11 @@ internal fun MetaDetails.withCinemanaEpisodeInfo(episode: MetaVideo, details: Me
         imdbRating = details?.imdbRating ?: episode.rating?.toString() ?: imdbRating,
     )
 
-internal fun episodePreviewWindow(episodes: List<MetaVideo>, selectedEpisodeId: String?, count: Int): List<MetaVideo> {
-    if (episodes.size <= count) return episodes
+internal data class EpisodePreviewWindow(val episodes: List<MetaVideo>, val firstIndex: Int = 0)
+
+internal fun episodePreviewWindow(episodes: List<MetaVideo>, selectedEpisodeId: String?, count: Int): EpisodePreviewWindow {
+    if (episodes.size <= count) return EpisodePreviewWindow(episodes)
     val selectedIndex = episodes.indexOfFirst { it.id == selectedEpisodeId }
     val start = (selectedIndex - count / 2).coerceIn(0, episodes.size - count)
-    return episodes.subList(start, start + count)
+    return EpisodePreviewWindow(episodes.subList(start, start + count), firstIndex = start)
 }

@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.semantics
@@ -80,6 +81,8 @@ import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.CinemanaEpisodeMotion
+import com.nuvio.app.features.details.EpisodePreviewWindow
 import com.nuvio.app.features.details.EpisodeRatingsVisibility
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
 import com.nuvio.app.features.details.MetaVideo
@@ -131,6 +134,7 @@ fun DetailSeriesContent(
     selectedEpisodeId: String? = null,
     onEpisodeArtworkClick: ((MetaVideo) -> Unit)? = null,
     centerEpisodePreview: Boolean = true,
+    episodeMotion: CinemanaEpisodeMotion = CinemanaEpisodeMotion(),
 ) {
     val hasVideos = meta.videos.isNotEmpty()
     if (meta.type != "series" && !hasVideos) return
@@ -235,6 +239,7 @@ fun DetailSeriesContent(
                     }
                     val seasonEpisodes = groupedEpisodes.getValue(seasonForContent)
                     val showAll = episodeShowAllEnabled && seasonEpisodes.size > EPISODE_PREVIEW_COUNT
+                    val animatePreview = showAll && centerEpisodePreview && onEpisodeArtworkClick != null
                     if (episodeCardStyle == MetaEpisodeCardStyle.Horizontal) {
                         EpisodeHorizontalRow(
                             episodes = seasonEpisodes,
@@ -256,6 +261,7 @@ fun DetailSeriesContent(
                             onEpisodeClick = onEpisodeClick,
                             onEpisodeArtworkClick = onEpisodeArtworkClick,
                             selectedEpisodeId = selectedEpisodeId,
+                            selectionMotionMillis = episodeMotion.selectionMillis,
                             onEpisodeLongPress = onEpisodeLongPress,
                             onEpisodeDownload = onEpisodeDownload,
                         )
@@ -264,24 +270,30 @@ fun DetailSeriesContent(
                             modifier = Modifier.then(seasonSwipeModifier(seasons, seasonForContent, selectSeason)),
                             verticalArrangement = Arrangement.spacedBy(sizing.cardGap),
                         ) {
-                            val preview = if (showAll) {
+                            val window = if (showAll) {
                                 episodePreviewWindow(seasonEpisodes, selectedEpisodeId.takeIf { centerEpisodePreview }, EPISODE_PREVIEW_COUNT)
-                            } else seasonEpisodes
-                            preview.forEach { episode ->
-                                DetailSeriesListEpisode(
-                                    meta = meta,
-                                    episode = episode,
-                                    progressByVideoId = progressByVideoId,
-                                    watchedKeys = watchedKeys,
-                                    episodeRatings = episodeRatings,
-                                    episodeRatingsVisibility = episodeRatingsVisibility,
-                                    blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                                    onEpisodeClick = onEpisodeClick,
-                                    onEpisodeArtworkClick = onEpisodeArtworkClick,
-                                    selected = selectedEpisodeId == episode.id,
-                                    onEpisodeLongPress = onEpisodeLongPress,
-                                    onEpisodeDownload = onEpisodeDownload,
-                                )
+                            } else EpisodePreviewWindow(seasonEpisodes)
+                            window.episodes.forEachIndexed { index, episode ->
+                                val card: @Composable (MetaVideo, Boolean) -> Unit = { shownEpisode, isCurrent ->
+                                    DetailSeriesListEpisode(
+                                        meta = meta,
+                                        episode = shownEpisode,
+                                        progressByVideoId = progressByVideoId,
+                                        watchedKeys = watchedKeys,
+                                        episodeRatings = episodeRatings,
+                                        episodeRatingsVisibility = episodeRatingsVisibility,
+                                        blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                                        onEpisodeClick = onEpisodeClick.takeIf { isCurrent },
+                                        onEpisodeArtworkClick = onEpisodeArtworkClick.takeIf { isCurrent },
+                                        selected = selectedEpisodeId == shownEpisode.id,
+                                        selectionMotionMillis = episodeMotion.selectionMillis,
+                                        onEpisodeLongPress = onEpisodeLongPress.takeIf { isCurrent },
+                                        onEpisodeDownload = onEpisodeDownload.takeIf { isCurrent },
+                                    )
+                                }
+                                if (animatePreview) {
+                                    AnimatedEpisodePreviewSlot(episode, window.firstIndex, index, window.episodes.size, episodeMotion, card)
+                                } else card(episode, true)
                             }
                         }
                     }
@@ -297,6 +309,7 @@ fun DetailSeriesContent(
                             onEpisodeClick = onEpisodeClick,
                             onEpisodeArtworkClick = onEpisodeArtworkClick,
                             selectedEpisodeId = selectedEpisodeId,
+                            selectionMotionMillis = episodeMotion.selectionMillis,
                             onEpisodeLongPress = onEpisodeLongPress,
                             onEpisodeDownload = onEpisodeDownload,
                         )
@@ -359,6 +372,7 @@ internal fun DetailSeriesListEpisode(
     onEpisodeDownload: ((MetaVideo) -> Unit)? = null,
     onEpisodeArtworkClick: ((MetaVideo) -> Unit)? = null,
     selected: Boolean = false,
+    selectionMotionMillis: Int = 0,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val sizing = seriesContentSizing(maxWidth.value)
@@ -386,6 +400,7 @@ internal fun DetailSeriesListEpisode(
                 onClick = onEpisodeClick?.let { callback -> { callback(episode) } },
                 onArtworkClick = onEpisodeArtworkClick?.let { callback -> { callback(episode) } },
                 isSelected = selected,
+                selectionMotionMillis = selectionMotionMillis,
                 onLongPress = onEpisodeLongPress?.let { callback -> { callback(episode) } },
                 onDownload = onEpisodeDownload?.takeIf { episode.available }?.let { callback -> { callback(episode) } },
         )
@@ -761,6 +776,7 @@ private fun EpisodeHorizontalRow(
     onEpisodeDownload: ((MetaVideo) -> Unit)?,
     onEpisodeArtworkClick: ((MetaVideo) -> Unit)?,
     selectedEpisodeId: String?,
+    selectionMotionMillis: Int,
 ) {
     val rowMetrics = rememberEpisodeHorizontalCardMetrics(maxWidthDp)
     val listState = rememberLazyListState()
@@ -821,6 +837,7 @@ private fun EpisodeHorizontalRow(
                 onClick = onEpisodeClick?.let { callback -> { callback(episode) } },
                 onArtworkClick = onEpisodeArtworkClick?.let { callback -> { callback(episode) } },
                 isSelected = selectedEpisodeId == episode.id,
+                selectionMotionMillis = selectionMotionMillis,
                 onLongPress = onEpisodeLongPress?.let { callback -> { callback(episode) } },
                 onDownload = onEpisodeDownload?.takeIf { episode.available }?.let { callback -> { callback(episode) } },
             )
@@ -844,8 +861,10 @@ private fun EpisodeHorizontalCard(
     onDownload: (() -> Unit)? = null,
     onArtworkClick: (() -> Unit)? = null,
     isSelected: Boolean = false,
+    selectionMotionMillis: Int = 0,
 ) {
     val cardShape = RoundedCornerShape(metrics.cornerRadius)
+    val selection = episodeSelectionProgress(isSelected, selectionMotionMillis)
     val ratingLabel = remember(imdbRating, episodeRatingsVisibility, isWatched) {
         imdbRating?.takeIf { it > 0.0 && episodeRatingsVisibility.showRating(isWatched) }
             ?.let(::formatEpisodeRating)
@@ -873,8 +892,10 @@ private fun EpisodeHorizontalCard(
                 surface = NuvioCardDepthSurface.EpisodeCards,
                 fallbackBorderAlpha = 0.12f,
             )
-            .then(if (isSelected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, cardShape)
-                .semantics { selected = true } else Modifier)
+            .then(if (selection > 0f) {
+                Modifier.border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = selection), cardShape)
+            } else Modifier)
+            .then(if (isSelected) Modifier.semantics { selected = true } else Modifier)
             .posterCardClickable(
                 onClick = onArtworkClick ?: onClick,
                 onLongClick = onLongPress,
@@ -1250,9 +1271,13 @@ private fun EpisodeListCard(
     onDownload: (() -> Unit)? = null,
     onArtworkClick: (() -> Unit)? = null,
     isSelected: Boolean = false,
+    selectionMotionMillis: Int = 0,
 ) {
     val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
     val cardShape = RoundedCornerShape(cornerRadius)
+    val selection = episodeSelectionProgress(isSelected, selectionMotionMillis)
+    val colors = MaterialTheme.colorScheme
+    val cardColor = lerp(colors.surfaceVariant, colors.primary, selection * 0.12f).copy(alpha = 0.45f)
     val ratingLabel = remember(imdbRating, episodeRatingsVisibility, isWatched) {
         imdbRating?.takeIf { it > 0.0 && episodeRatingsVisibility.showRating(isWatched) }
             ?.let(::formatEpisodeRating)
@@ -1263,10 +1288,10 @@ private fun EpisodeListCard(
             .fillMaxWidth()
             .height(sizing.cardHeight)
             .clip(cardShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .background(cardColor)
             .border(
-                width = if (isSelected) 2.dp else 1.dp,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.1f),
+                width = (1f + selection).dp,
+                color = lerp(Color.White.copy(alpha = 0.1f), colors.primary, selection),
                 shape = cardShape,
             )
             .then(if (isSelected) Modifier.semantics { selected = true } else Modifier)
@@ -1431,6 +1456,14 @@ private fun EpisodeListCard(
                 )
             }
     }
+}
+
+@Composable
+private fun episodeSelectionProgress(selected: Boolean, durationMillis: Int): Float {
+    val target = if (selected) 1f else 0f
+    if (durationMillis == 0) return target
+    val progress by animateFloatAsState(target, tween(durationMillis), label = "episode_selection")
+    return progress
 }
 
 @Composable

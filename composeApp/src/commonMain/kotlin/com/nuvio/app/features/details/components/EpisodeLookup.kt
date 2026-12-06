@@ -59,6 +59,7 @@ internal fun EpisodeLookup(
     onEpisodeDownload: ((MetaVideo) -> Unit)?,
     onEpisodeArtworkClick: ((MetaVideo) -> Unit)? = null,
     selectedEpisodeId: String? = null,
+    selectionMotionMillis: Int = 0,
 ) {
     var opened by rememberSaveable(meta.id, episodes.firstOrNull()?.season) { mutableStateOf(false) }
     val title = stringResource(Res.string.episode_show_all)
@@ -108,6 +109,7 @@ internal fun EpisodeLookup(
                         onEpisodeClick = onEpisodeClick?.let { click -> { opened = false; click(it) } },
                         onEpisodeArtworkClick = onEpisodeArtworkClick?.let { click -> { opened = false; click(it) } },
                         selected = selectedEpisodeId == episode.id,
+                        selectionMotionMillis = selectionMotionMillis,
                         onEpisodeLongPress = onEpisodeLongPress?.let { longPress -> { opened = false; longPress(it) } },
                         onEpisodeDownload = onEpisodeDownload?.let { download -> { opened = false; download(it) } },
                     )

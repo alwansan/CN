@@ -23,6 +23,7 @@ data class CinemanaDetailsOptions(
     val episodeDetailsEnabled: Boolean = true,
     val episodeArtworkEnabled: Boolean = true,
     val centerEpisodePreview: Boolean = true,
+    val episodeMotion: CinemanaEpisodeMotion = CinemanaEpisodeMotion(),
 ) {
     internal fun normalized() = copy(
         actionPercent = actionPercent.coerceIn(75, 125),
@@ -31,6 +32,25 @@ data class CinemanaDetailsOptions(
         similarPreviewCount = similarPreviewCount.takeIf { it in CinemanaSimilarPreviewCounts } ?: DefaultCinemanaSimilarPreviewCount,
         hiddenSections = hiddenSections.intersect(CinemanaSectionOrder.toSet()),
     )
+}
+
+@Serializable
+data class CinemanaEpisodeMotion(
+    val style: CinemanaEpisodeMotionStyle = CinemanaEpisodeMotionStyle.Slide,
+    val speed: CinemanaEpisodeMotionSpeed = CinemanaEpisodeMotionSpeed.Normal,
+    val animateSelection: Boolean = true,
+) {
+    internal val selectionMillis: Int get() = if (animateSelection) speed.durationMillis * 2 / 3 else 0
+}
+
+@Serializable
+enum class CinemanaEpisodeMotionStyle { Slide, Fade, Off }
+
+@Serializable
+enum class CinemanaEpisodeMotionSpeed(internal val durationMillis: Int) {
+    Fast(180),
+    Normal(300),
+    Slow(440),
 }
 
 private const val DefaultCinemanaSimilarPreviewCount = 8
