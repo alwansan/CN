@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "فحص شريط 0–100٪ وفصل الحجز وتحديد الحلقة وقائمتها العمودية، ثم تسليم APK ARM64.",
+  "next_step": "نجحت اختبارات Android في المحاولة الثانية وRust/JNI. أُعيد بناء ARM64 يدويًا بعد تعليق خطوة Gradle في المحاولة الأولى، من نفس ملفات الكود.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -881,13 +881,19 @@
   "cinemana_episode_selection": {
     "source_sha": "9cfdd057cb2e5129ba502b4f65588a843ab6e9d5",
     "android_host_run": 47583602348,
-    "android_build_run": 47583602413,
+    "android_build_run": 47586655181,
     "rust_run": 47583602440,
     "default_download_share": 85,
     "share_range": [
       0,
       100,
       5
-    ]
+    ],
+    "android_host_conclusion": "success_second_attempt",
+    "rust_conclusion": "success",
+    "android_original_build_run": 47583602413,
+    "android_original_build_status": "cancel_requested_after_32_minutes_in_assemble",
+    "android_build_source_sha": "71ad43b1dd315ce0efca643416e88fd5a8a21029",
+    "local_rust_tests": 31
   }
 }
