@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-06",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_categories_polish_verified",
+  "phase": "cinemana_tab_history_verification",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-06_cinemana_categories_polish.md",
+  "latest_session": "memory/sessions/2026-12-06_cinemana_tab_history.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تم تسليم APK ARM64 الموقّع دون R8. فحص Android 15 أكد انضغاط الشريط داخل التنزيلات والعودة إلى وضعه الموسّع عبر الرئيسية، واستعادة الحساب والتنزيلات. اختبار تصفح الكتالوج الحي للمحاكي محدود بتعذّر تحميل المصدر؛ فحص C2 الحي مستقل.",
+  "next_step": "فحص بقاء صفحات كل تبويب والرجوع إلى بدايته على Android 15، وتسليم APK ARM64 الموقّع.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1047,5 +1047,12 @@
     "android_runtime_storage_restore_verified": true,
     "android_build_conclusion": "failure; runner ended with Gradle step unresolved; no APK; job log unavailable",
     "delivered_build": "signed ARM64 trial; Android 15 runtime verified"
+  },
+  "cinemana_tab_history": {
+    "code_sha": "4bbfda26f4fdec450de192c432600ed6adcf82f2",
+    "node_tests": 52,
+    "android_host_run": 47618354130,
+    "android_build_run": 47618354132,
+    "android_trial_run": 47618354076
   }
 }
