@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import com.nuvio.app.features.cinemana.CinemanaCategoriesScreen
+import com.nuvio.app.features.cinemana.CinemanaCategory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +82,7 @@ internal data class AppTabState(
 
 internal data class AppTabRequests(
     val homeScrollToTopRequests: Flow<Unit>,
+    val categoriesScrollToTopRequests: Flow<Unit>,
     val searchScrollToTopRequests: Flow<Unit>,
     val libraryScrollToTopRequests: Flow<Unit>,
     val settingsRootActionRequests: Flow<Unit>,
@@ -87,6 +90,7 @@ internal data class AppTabRequests(
 
 internal data class AppTabActions(
     val onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
+    val onCinemanaCategoryClick: (CinemanaCategory) -> Unit = {},
     val onPosterClick: ((MetaPreview) -> Unit)? = null,
     val onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     val onLibraryPosterClick: ((LibraryItem) -> Unit)? = null,
@@ -148,6 +152,15 @@ internal fun AppTabHost(
                         onFirstCatalogRendered = actions.onInitialHomeContentRendered,
                     )
                     }
+                }
+            }
+
+            AppScreenTab.Categories -> {
+                FontScaleRegion(FontArea.SEARCH) {
+                    CinemanaCategoriesScreen(
+                        scrollToTopRequests = requests.categoriesScrollToTopRequests,
+                        onCategoryClick = actions.onCinemanaCategoryClick,
+                    )
                 }
             }
 

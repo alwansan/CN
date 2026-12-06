@@ -14,6 +14,8 @@ sealed interface CatalogTarget {
         val catalogId: String,
         val genre: String? = null,
         override val supportsPagination: Boolean = false,
+        val language: String? = null,
+        val sort: String? = null,
     ) : CatalogTarget
 
     data class Library(

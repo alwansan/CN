@@ -262,6 +262,7 @@ internal fun MainAppContent(
         var selectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
         var searchFocusRequestCount by remember { mutableStateOf(0) }
         val homeScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+        val categoriesScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val searchScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val searchListState = rememberLazyListState()
         val libraryScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
@@ -425,6 +426,7 @@ internal fun MainAppContent(
 
         when (tab) {
             AppScreenTab.Home -> homeScrollToTopRequests.tryEmit(Unit)
+            AppScreenTab.Categories -> categoriesScrollToTopRequests.tryEmit(Unit)
             AppScreenTab.Search -> {
                 searchFocusRequestCount++
                 searchScrollToTopRequests.tryEmit(Unit)
@@ -1364,12 +1366,14 @@ internal fun MainAppContent(
                         liquidGlassNativeTabBarEnabled = liquidGlassNativeTabBarEnabled,
                         requests = remember(
                             homeScrollToTopRequests,
+                            categoriesScrollToTopRequests,
                             searchScrollToTopRequests,
                             libraryScrollToTopRequests,
                             settingsRootActionRequests,
                         ) {
                             AppTabRequests(
                                 homeScrollToTopRequests = homeScrollToTopRequests,
+                                categoriesScrollToTopRequests = categoriesScrollToTopRequests,
                                 searchScrollToTopRequests = searchScrollToTopRequests,
                                 libraryScrollToTopRequests = libraryScrollToTopRequests,
                                 settingsRootActionRequests = settingsRootActionRequests,
@@ -1400,6 +1404,16 @@ internal fun MainAppContent(
                         actions = { isTabletLayout ->
                             AppTabActions(
                                 onCatalogClick = onCatalogClick,
+                                onCinemanaCategoryClick = { category ->
+                                    val subtitle = category.description.orEmpty()
+                                    val launchId = CatalogLaunchStore.put(CatalogLaunch(
+                                        title = category.name,
+                                        subtitle = subtitle,
+                                        target = category.catalog("movie"),
+                                        cinemanaCategory = category,
+                                    ))
+                                    navController.navigate(CatalogRoute(launchId, category.name, subtitle))
+                                },
                                 onPosterClick = navController::openPreview,
                                 onPosterLongClick = { meta ->
                                     openPosterActions(PosterActionTarget(preview = meta))

@@ -18,6 +18,7 @@ on:
       - 'composeApp/src/**/cinemana/CinemanaDownload*.kt'
       - 'composeApp/src/**/cinemana/CinemanaBatchDownload*.kt'
       - 'composeApp/src/**/details/**'
+      - 'composeApp/src/**/cinemana/CinemanaCategor*.kt'
       - 'composeApp/src/**/settings/*DetailsSettings.kt'
       - 'composeApp/src/androidHostTest/**'
       - androidApp/build.gradle.kts
@@ -60,7 +61,8 @@ jobs:
             --tests com.nuvio.app.features.home.CinemanaHomeHeroTest \
             --tests com.nuvio.app.features.home.CinemanaHomeScrollTest \
             --tests com.nuvio.app.core.network.NetworkStatusRepositoryTest \
-            --tests com.nuvio.app.features.details.CinemanaDetailsOptionsTest
+            --tests com.nuvio.app.features.details.CinemanaDetailsOptionsTest \
+            --tests com.nuvio.app.RootTabHostTest
 
       - name: Upload the Android host test results
         if: always()

@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import com.nuvio.app.core.ui.FloatingNavigationItem
 import com.nuvio.app.core.ui.NuvioClassicNavigationBar
 import com.nuvio.app.core.ui.NuvioNavBarScrollState
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.features.cinemana.builtinCinemanaAvailable
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import nuvio.composeapp.generated.resources.*
@@ -48,11 +50,15 @@ internal fun NavigationBarPreview(style: NavBarStyle, isTablet: Boolean, glowEna
         }
     }
     var selectedIndex by remember { mutableIntStateOf(0) }
-    val items = listOf(
+    val searchIndex = if (builtinCinemanaAvailable) 2 else 1
+    val items = listOfNotNull(
         FloatingNavigationItem(stringResource(Res.string.compose_nav_home), selectedIndex == 0, { selectedIndex = 0 }, icon = Icons.Default.Home),
-        FloatingNavigationItem(stringResource(Res.string.compose_nav_search), selectedIndex == 1, { selectedIndex = 1 }, drawable = Res.drawable.sidebar_search),
-        FloatingNavigationItem(stringResource(Res.string.compose_nav_library), selectedIndex == 2, { selectedIndex = 2 }, drawable = Res.drawable.sidebar_library),
-        FloatingNavigationItem(stringResource(Res.string.compose_nav_profile), selectedIndex == 3, { selectedIndex = 3 }, icon = Icons.Default.Person),
+        if (builtinCinemanaAvailable) FloatingNavigationItem(
+            stringResource(Res.string.cn_categories_tab), selectedIndex == 1, { selectedIndex = 1 }, icon = Icons.Rounded.GridView,
+        ) else null,
+        FloatingNavigationItem(stringResource(Res.string.compose_nav_search), selectedIndex == searchIndex, { selectedIndex = searchIndex }, drawable = Res.drawable.sidebar_search),
+        FloatingNavigationItem(stringResource(Res.string.compose_nav_library), selectedIndex == searchIndex + 1, { selectedIndex = searchIndex + 1 }, drawable = Res.drawable.sidebar_library),
+        FloatingNavigationItem(stringResource(Res.string.compose_nav_profile), selectedIndex == searchIndex + 2, { selectedIndex = searchIndex + 2 }, icon = Icons.Default.Person),
     )
     Column(Modifier.padding(horizontal = 16.dp)) {
         Box(Modifier.fillMaxWidth().height(156.dp).clip(tokens.shapes.card)) {

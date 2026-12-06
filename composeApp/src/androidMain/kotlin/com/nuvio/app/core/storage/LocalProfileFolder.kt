@@ -69,7 +69,7 @@ internal object LocalProfileFolder {
     }
 
     fun shouldRestoreAtStartup(context: Context): Boolean =
-        CinemanaStorage.allowed(context) && LocalProfileFiles.isEmptyProfile(context)
+        CinemanaStorage.allowed(context) && LocalProfileFiles.canAutomaticallyRestore(context)
 
     /** Runs before the repositories open their local state on a fresh install. */
     fun stageAtStartup(context: Context): Boolean =
@@ -103,7 +103,7 @@ internal object LocalProfileFolder {
             check(settings(context).edit().putString(ROOT, location.toString()).commit())
         }
         val documents = CinemanaDocuments(context.contentResolver, location)
-        if (!waitingForRestart && LocalProfileFiles.isEmptyProfile(context)) {
+        if (!waitingForRestart && LocalProfileFiles.canAutomaticallyRestore(context)) {
             waitingForRestart = stageFrom(context, documents)
         }
         initialize(context)

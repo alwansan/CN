@@ -405,6 +405,13 @@ function catalogDefinitions(index, opts, {includeLanguageVariants=false}={}) {
 }
 class Discovery {
   constructor(api, config, log=()=>{}) { this.api=api;this.config=config;this.cache=new AsyncCache(16);this.log=log;this.status={ready:false}; }
+  async getCategories() {
+    return this.cache.get('native-categories', this.config.catalogTtl, async()=>{
+      const rows=await this.api.categories();
+      assert(Array.isArray(rows),'UPSTREAM_SHAPE','Invalid Cinemana categories',502);
+      return rows;
+    });
+  }
   async get(opts) {
     const key=`${opts.language}-${opts.level}-${this.config.authorization?createHash('sha256').update(this.config.authorization).digest('hex').slice(0,16):'guest'}`;
     return this.cache.get(key,this.config.catalogTtl,async()=>{
@@ -418,7 +425,7 @@ class Discovery {
       } catch {}
 
       try {
-        const [categories,home,collections]=await Promise.all([this.api.categories(),this.api.home(opts.language,opts.level),this.api.collections(opts.level)]);
+        const [categories,home,collections]=await Promise.all([this.getCategories(),this.api.home(opts.language,opts.level),this.api.collections(opts.level)]);
         assert(Array.isArray(categories)&&home&&Array.isArray(home.groups)&&Array.isArray(collections),'UPSTREAM_SHAPE','Invalid catalog discovery response',502);
         const entries=await mapLimit(collections,3,async collection=>{
           assert(valid(collection.id),'UPSTREAM_SHAPE','Invalid collection id',502);
@@ -590,18 +597,67 @@ Object.assign(exports,{HOME_GROUP_PREFIX,HOME_RECENT_ID,CinemanaHome});
 };
 factories['addon'] = exports => {
 const { assert }=require('errors');
-const { Discovery, catalogDefinitions, SORTS, mapLimit, validRef }=require('discovery');
+const { Discovery, catalogDefinitions, SORTS, mapLimit, validRef, slug, TYPES }=require('discovery');
 const { Pager }=require('pager');
 const { AsyncCache }=require('cache');
 const { buildManifest }=require('manifest');
 const { CinemanaHome, HOME_GROUP_PREFIX, HOME_RECENT_ID }=require('home');
-const { decodeId, encodeId, PREFIX, text, array, localized, mediaType, meta, personDetail, preview, streams, subtitles }=require('mapping');
+const { decodeId, encodeId, PREFIX, text, array, httpUrl, localized, mediaType, meta, personDetail, preview, streams, subtitles }=require('mapping');
+
+const nativeSortValues = new Set(Object.values(SORTS));
+const categoryArtwork = (...urls) => urls.map(httpUrl).find(url => url && !/\/loadingImages\//i.test(url));
+
 class CinemanaAddon {
   constructor(api, config, {log=()=>{}}={}) {
     this.api=api;this.config=config;this.discovery=new Discovery(api,config,log);this.pager=new Pager(config,log);this.cache=new AsyncCache(256);
     this.home=new CinemanaHome(api,this.cache,this.pager);
   }
   async manifest(opts,baseUrl) { return buildManifest(await this.discovery.get(opts),opts,baseUrl); }
+  async categories(opts) {
+    const rows = await this.discovery.getCategories();
+    const categories = new Map();
+    for (const row of rows) {
+      if (!validRef(row?.nb)) continue;
+      const id = text(row.nb);
+      if (categories.has(id)) continue;
+      const languages = new Map();
+      for (const lang of array(row.langArray)) {
+        if (!validRef(lang?.langNb)) continue;
+        const key = text(lang.langNb);
+        const name = text(opts.language === 'ar' ? lang.lang_ar_title : lang.lang_en_title) ||
+          text(lang.lang_en_title) || text(lang.lang_ar_title) || key;
+        languages.set(key, { id: key, name });
+      }
+      const position = Number(row.porder);
+      const order = id === '0' ? Number.MAX_SAFE_INTEGER : (position > 0 ? position : Number.MAX_SAFE_INTEGER - 1);
+      const catalog = `cinemana-category-${slug(id)}`;
+      categories.set(id, {
+        id, order, name: localized(row, 'title', opts.language) || id,
+        description: text(row.description) || undefined,
+        image: categoryArtwork(row.imgMediumThumbObjUrl, row.imgObjUrl, row.imgThumbObjUrl),
+        languages: [...languages.values()],
+        movieCatalogId: `${catalog}-movie`, seriesCatalogId: `${catalog}-series`,
+      });
+    }
+    return { categories: [...categories.values()].sort((a, b) => a.order - b.order).map(({order, ...category}) => category) };
+  }
+  async categoryCover(id, opts) {
+    const { categories } = await this.categories(opts);
+    const category = categories.find(row => row.id === id);
+    assert(category, 'CATALOG', 'Unknown Cinemana category', 404);
+    if (category.image) return { image: category.image };
+    return this.cache.get(`category-cover:${opts.level}:${id}`, 600000, async () => {
+      for (const type of TYPES) {
+        const rows = await this.api.catalog({type, category:id, level:opts.level, page:0});
+        assert(Array.isArray(rows), 'UPSTREAM_SHAPE', 'Invalid native catalog', 502);
+        for (const row of rows) {
+          const image = categoryArtwork(row.imgObjUrl, row.imgMediumThumbObjUrl, row.imgThumbObjUrl);
+          if (image) return { image };
+        }
+      }
+      return {};
+    });
+  }
   async detail(id) {
     return this.cache.get(`detail:${id}`,60000,()=>this.freshDetail(id));
   }
@@ -690,7 +746,10 @@ class CinemanaAddon {
     assert(Object.keys(extras).every(key=>known.includes(key)),'FILTER','Unknown catalog filter');
     assert(extras.skip===undefined || /^\d+$/.test(extras.skip),'OFFSET','Invalid skip');
     const skip=Number(extras.skip||0);
-    const index=await this.discovery.get(opts);
+    // A category has no dependency on home groups or collection discovery.
+    const index=id.startsWith('cinemana-category-')
+      ? {categories:await this.discovery.getCategories(),groups:[],collections:[],collectionItems:{}}
+      : await this.discovery.get(opts);
     const descriptor=catalogDefinitions(index,opts).find(d=>d.id===id&&d.type===type)
       || catalogDefinitions(index,opts,{includeLanguageVariants:true}).find(d=>d.id===id&&d.type===type);
     assert(descriptor,'CATALOG','Unknown Cinemana catalog',404);
@@ -727,7 +786,8 @@ class CinemanaAddon {
       [first,last]=year.split(',').map(Number);last??=first;assert(first<=last,'FILTER','Invalid year range');
     }
     const rating=text(extras.rating);assert(!rating||/^[0-9]$/.test(rating),'FILTER','Minimum IMDb rating must be 0–9');
-    const sort=extras.sort?SORTS[extras.sort]:undefined;assert(!extras.sort||sort,'FILTER','Invalid native sort');
+    const sort=extras.sort?(nativeSortValues.has(extras.sort)?extras.sort:SORTS[extras.sort]):undefined;
+    assert(!extras.sort||nativeSortValues.has(sort),'FILTER','Invalid native sort');
     assert(!((query||staff)&&sort),'FILTER','Native AdvancedSearch does not support sortParam; use sorting in a browse catalog');
     const request={type,category,lang,sort,query,staff,year:year?`${first},${last}`:undefined,rating:rating||undefined,level:opts.level};
     const key=JSON.stringify([descriptor.id,type,opts,request]);
@@ -805,5 +865,8 @@ async function cinemaRequest(url){const base='https://cinemana.internal';if(!url
 if(p==='diagnostics.json')return JSON.stringify({version:'0.1.1',runtime:'embedded',sourcePagesStartAt:0,ready:true});
 if(p==='manifest.json')return JSON.stringify(await addon.manifest(opts,base));
 if(p==='native/home.json')return JSON.stringify(await addon.home.load(opts));
+if(p==='native/categories.json')return JSON.stringify(await addon.categories(opts));
+const categoryCover=/^native\/category-cover\/([^/]+)\.json$/.exec(p);
+if(categoryCover)return JSON.stringify(await addon.categoryCover(decodeURIComponent(categoryCover[1]),opts));
 const parts=p.replace(/\.json$/,'').split('/');if(parts.length<3||parts.length>4)throw Error('Invalid resource');const extras={};for(const pair of (parts[3]||'').split('&')){if(!pair)continue;const n=pair.indexOf('=');extras[decodeURIComponent(pair.slice(0,n))]=decodeURIComponent(pair.slice(n+1));}
 return JSON.stringify(await addon.handle(parts[0],parts[1],decodeURIComponent(parts[2]),extras,opts));}

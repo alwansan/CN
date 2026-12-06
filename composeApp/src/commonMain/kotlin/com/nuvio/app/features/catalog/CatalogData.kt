@@ -76,6 +76,8 @@ suspend fun fetchCatalogPage(
     skip: Int? = null,
     maxItems: Int? = null,
     forceRefresh: Boolean = false,
+    language: String? = null,
+    sort: String? = null,
 ): CatalogPage {
     val url = buildCatalogUrl(
         manifestUrl = manifestUrl,
@@ -84,6 +86,8 @@ suspend fun fetchCatalogPage(
         genre = genre,
         search = search,
         skip = skip,
+        language = language,
+        sort = sort,
     )
     val payload = deduplicatedHttpGetText(
         url = url,
@@ -182,10 +186,14 @@ internal fun buildCatalogUrl(
     genre: String?,
     search: String?,
     skip: Int?,
+    language: String? = null,
+    sort: String? = null,
 ): String {
     val extraParts = buildList {
         if (!search.isNullOrBlank()) add("search=${search.encodeCatalogExtra()}")
         if (!genre.isNullOrBlank()) add("genre=${genre.encodeCatalogExtra()}")
+        if (!language.isNullOrBlank()) add("language=${language.encodeCatalogExtra()}")
+        if (!sort.isNullOrBlank()) add("sort=${sort.encodeCatalogExtra()}")
         if (skip != null && skip > 0) add("skip=$skip")
     }
 

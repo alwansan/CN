@@ -24,6 +24,7 @@ data class NuvioProfile(
     @SerialName("pin_locked_until") val pinLockedUntil: String? = null,
     @SerialName("created_at") val createdAt: String = "",
     @SerialName("updated_at") val updatedAt: String = "",
+    @SerialName("cn_automatic_guest") val automaticGuest: Boolean = false,
 )
 
 @Serializable

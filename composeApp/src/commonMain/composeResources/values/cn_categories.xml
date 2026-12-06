@@ -1,0 +1,20 @@
+<resources>
+    <string name="cn_categories_tab">Categories</string>
+    <string name="cn_categories_failed">Couldn’t load Cinemana categories.</string>
+    <string name="cn_categories_empty">Cinemana has no categories to show.</string>
+    <string name="cn_category_movies">Movies</string>
+    <string name="cn_category_series">Series</string>
+    <string name="cn_category_language">Language</string>
+    <string name="cn_category_all_languages">All</string>
+    <string name="cn_category_sort">Sort by</string>
+    <string name="cn_category_direction">Sort direction</string>
+    <string name="cn_category_descending">Descending</string>
+    <string name="cn_category_ascending">Ascending</string>
+    <string name="cn_category_sort_added">Date added</string>
+    <string name="cn_category_sort_released">Release date</string>
+    <string name="cn_category_sort_english">English title</string>
+    <string name="cn_category_sort_arabic">Arabic title</string>
+    <string name="cn_category_sort_views">Views</string>
+    <string name="cn_category_sort_rating">User rating</string>
+    <string name="cn_category_sort_imdb">IMDb rating</string>
+</resources>

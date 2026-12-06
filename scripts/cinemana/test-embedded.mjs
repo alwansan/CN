@@ -112,6 +112,47 @@ test('embedded C2 routes discovery, search and playback through the Android brid
   await assert.rejects(context.cinemaRequest('https://example.org/manifest.json'), /Foreign URL/);
 });
 
+test('category browsing loads independently with official covers, languages and native sorting', async () => {
+  const bundle = await readFile(new URL('../../composeApp/src/androidMain/assets/cinemana/bundle.js', import.meta.url), 'utf8');
+  const thumbnail = 'https://media.example/category.jpg';
+  const representative = 'https://media.example/movie.jpg';
+  const rows = [
+    { nb: '99', ar_title: 'Other', porder: '0', imgObjUrl: 'https://media.example/loadingImages/loading.gif' },
+    { nb: '84', ar_title: 'Action', porder: '1', imgMediumThumbObjUrl: thumbnail, langArray: [
+      { langNb: '7', lang_ar_title: 'Arabic' },
+    ] },
+    { nb: '0', ar_title: 'Unclassified', porder: '10000' },
+  ];
+  const requests = [];
+  const context = createContext({
+    __cinema_hash: bridgeHash,
+    __cinema_base64: value => Buffer.from(value).toString('base64url'),
+    __cinema_get: async (path, encoded) => {
+      const query = JSON.parse(encoded);
+      requests.push([path, query]);
+      if (path === 'categories') return JSON.stringify(rows);
+      assert.equal(path, 'video/V/2');
+      return JSON.stringify(query.pageNumber === 0 ? [video(5, query.videoKind, {imgObjUrl: representative})] : []);
+    },
+  });
+  runInContext(bundle, context);
+  const get = async path => JSON.parse(await context.cinemaRequest(`https://cinemana.internal/${path}`));
+  const { categories } = await get('native/categories.json');
+  assert.deepEqual(categories.map(x => x.id), ['84', '99', '0']);
+  assert.equal(categories[0].image, thumbnail);
+  assert.deepEqual(categories[0].languages, [{id:'7',name:'Arabic'}]);
+  assert.equal(categories[1].image, undefined);
+  assert.deepEqual(await get('native/category-cover/99.json'), {image:representative});
+  const contents = await get(`catalog/series/${categories[0].seriesCatalogId}/language=7&sort=stars_asc.json`);
+  assert.equal(contents.metas[0].type, 'series');
+  assert.equal(contents.metas[0].background, representative);
+  assert.deepEqual(requests.filter(([,q]) => q.categoryNb === '84')[0][1], {
+    categoryNb:'84',videoKind:'2',langNb:'7',sortParam:'stars_asc',itemsPerPage:30,pageNumber:0,level:'0',
+  });
+  assert.equal(requests.filter(([path]) => path === 'categories').length, 1);
+  await assert.rejects(get(`catalog/movie/${categories[0].movieCatalogId}/sort=__proto__.json`), /Invalid native sort/);
+});
+
 
 test('embedded subtitle endpoints return signed ASS and native languages without Termux', async () => {
   const bundle = await readFile(new URL('../../composeApp/src/androidMain/assets/cinemana/bundle.js', import.meta.url), 'utf8');

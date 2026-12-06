@@ -1,0 +1,20 @@
+<resources>
+    <string name="cn_categories_tab">الأقسام</string>
+    <string name="cn_categories_failed">تعذّر تحميل أقسام سينمانا.</string>
+    <string name="cn_categories_empty">لا توجد أقسام لعرضها في سينمانا.</string>
+    <string name="cn_category_movies">أفلام</string>
+    <string name="cn_category_series">مسلسلات</string>
+    <string name="cn_category_language">اللغة</string>
+    <string name="cn_category_all_languages">الكل</string>
+    <string name="cn_category_sort">الترتيب حسب</string>
+    <string name="cn_category_direction">اتجاه الترتيب</string>
+    <string name="cn_category_descending">تنازلي</string>
+    <string name="cn_category_ascending">تصاعدي</string>
+    <string name="cn_category_sort_added">تاريخ الرفع</string>
+    <string name="cn_category_sort_released">تاريخ الإصدار</string>
+    <string name="cn_category_sort_english">الاسم الإنكليزي</string>
+    <string name="cn_category_sort_arabic">الاسم العربي</string>
+    <string name="cn_category_sort_views">المشاهدات</string>
+    <string name="cn_category_sort_rating">تقييم المستخدمين</string>
+    <string name="cn_category_sort_imdb">تقييم IMDb</string>
+</resources>

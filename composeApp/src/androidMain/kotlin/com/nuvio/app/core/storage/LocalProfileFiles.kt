@@ -131,7 +131,23 @@ internal object LocalProfileFiles {
         return account.withPreferences(entries)
     }
 
-    fun isEmptyProfile(context: Context): Boolean = activeProfile(context) == null
+    /** A newly provisioned Guest must not block restoring an existing portable account. */
+    fun canAutomaticallyRestore(context: Context): Boolean {
+        val payload = cachedProfilePayload(context)
+        val profiles = payload?.get("profiles")?.jsonArray.orEmpty()
+        if (profiles.isEmpty()) return true
+        val automaticGuest = (profiles.singleOrNull() as? JsonObject)
+            ?.get("cn_automatic_guest")?.jsonPrimitive?.content == "true"
+        if (!automaticGuest || cpData(context).baseFile.exists()) return false
+        val userStores = listOf(
+            "nuvio_library", "nuvio_watch_progress", "nuvio_watched",
+            "nuvio_collections", "nuvio_search_history", "nuvio_downloads",
+        )
+        return userStores.all { context.getSharedPreferences(it, Context.MODE_PRIVATE).all.isEmpty() } &&
+            listOf("download-transfers", "cn-batches").none { name ->
+                File(context.filesDir, name).list()?.isNotEmpty() == true
+            }
+    }
 
     fun ownsAccount(context: Context, account: CpLocalAccount): Boolean {
         val entries = account.preferences()
@@ -143,9 +159,13 @@ internal object LocalProfileFiles {
         }.getOrDefault(false)
     }
 
-    private fun activeProfile(context: Context): NuvioProfile? = runCatching {
+    private fun cachedProfilePayload(context: Context): JsonObject? = runCatching {
         val prefs = context.getSharedPreferences("nuvio_profile_cache", Context.MODE_PRIVATE)
-        val payload = Json.parseToJsonElement(checkNotNull(prefs.getString("profile_payload", null))).jsonObject
+        Json.parseToJsonElement(checkNotNull(prefs.getString("profile_payload", null))).jsonObject
+    }.getOrNull()
+
+    private fun activeProfile(context: Context): NuvioProfile? = runCatching {
+        val payload = cachedProfilePayload(context) ?: return@runCatching null
         val activeIndex = payload["activeProfileIndex"]?.jsonPrimitive?.intOrNull
         val json = Json { ignoreUnknownKeys = true }
         val profiles = payload["profiles"]?.jsonArray.orEmpty()

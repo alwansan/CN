@@ -247,6 +247,14 @@ object ProfileRepository {
         pushProfiles(allPayloads)
     }
 
+    internal fun createLocalStartupGuest(name: String) {
+        if (!AuthRepository.state.value.isAnonymous || _state.value.profiles.isNotEmpty()) return
+        applyPayloadsLocally(
+            listOf(ProfilePushPayload(profileIndex = 1, name = name, avatarColorHex = "#1E88E5")),
+            automaticGuest = true,
+        )
+    }
+
     suspend fun updateProfile(
         profileIndex: Int,
         name: String,
@@ -406,7 +414,7 @@ object ProfileRepository {
         }
     }
 
-    private fun applyPayloadsLocally(payloads: List<ProfilePushPayload>) {
+    private fun applyPayloadsLocally(payloads: List<ProfilePushPayload>, automaticGuest: Boolean = false) {
         val authState = AuthRepository.state.value as? AuthState.Authenticated ?: return
         val profiles = payloads.map { p ->
             NuvioProfile(
@@ -421,6 +429,7 @@ object ProfileRepository {
                 profileBackgroundUrl = p.profileBackgroundUrl,
                 usesPrimaryAddons = p.usesPrimaryAddons,
                 usesPrimaryPlugins = p.usesPrimaryPlugins,
+                automaticGuest = automaticGuest,
             )
         }.sortedBy { it.profileIndex }
         _state.value = _state.value.copy(

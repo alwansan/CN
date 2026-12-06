@@ -62,6 +62,9 @@ class RootTabHostTest {
     private val tokens = mutableMapOf<AppScreenTab, Any>()
     private val owners = mutableMapOf<AppScreenTab, LifecycleOwner>()
     private val measures = mutableMapOf<AppScreenTab, Int>()
+    private val tabCycle = listOf(
+        AppScreenTab.Categories, AppScreenTab.Search, AppScreenTab.Library, AppScreenTab.Settings, AppScreenTab.Home,
+    )
 
     @Test
     fun switchingAllTabsRetainsVisitedContentWithoutMountingUnvisitedTabs() {
@@ -70,7 +73,7 @@ class RootTabHostTest {
         val homeToken = tokens.getValue(AppScreenTab.Home)
 
         repeat(2) {
-            for (tab in listOf(AppScreenTab.Search, AppScreenTab.Library, AppScreenTab.Settings, AppScreenTab.Home)) {
+            for (tab in tabCycle) {
                 select(tab)
                 compose.onNodeWithTag(tab.name).assertIsDisplayed()
                 AppScreenTab.entries.filter { it != tab }.forEach { hidden ->
@@ -115,7 +118,7 @@ class RootTabHostTest {
             }
         }
 
-        for (tab in listOf(AppScreenTab.Search, AppScreenTab.Library, AppScreenTab.Settings, AppScreenTab.Home)) {
+        for (tab in tabCycle) {
             select(tab)
             compose.runOnIdle { assertEquals(setOf(tab), runningEffects) }
         }
@@ -183,14 +186,14 @@ class RootTabHostTest {
             dispatcher = requireNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
             BackHandler { handled += tab }
         }
-        for (tab in listOf(AppScreenTab.Search, AppScreenTab.Library, AppScreenTab.Settings, AppScreenTab.Home)) {
+        for (tab in tabCycle) {
             select(tab)
             compose.runOnIdle { dispatcher.onBackPressed() }
         }
 
         compose.runOnIdle {
             assertEquals(
-                listOf(AppScreenTab.Search, AppScreenTab.Library, AppScreenTab.Settings, AppScreenTab.Home),
+                tabCycle,
                 handled,
             )
         }

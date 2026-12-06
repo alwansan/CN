@@ -345,9 +345,7 @@ internal fun AppGate(
                 val awaitingStartup = gateScreen == AppGateScreen.Loading.name || gateScreen == AppGateScreen.Auth.name ||
                     (authenticatedState.isAnonymous && gateScreen == AppGateScreen.ProfileSelection.name && autoSkipProfileSelection)
                 if (awaitingStartup) {
-                    if (authenticatedState.isAnonymous && ProfileRepository.state.value.profiles.isEmpty()) {
-                        ProfileRepository.createProfile(name = guestName, avatarColorHex = "#1E88E5")
-                    }
+                    if (authenticatedState.isAnonymous) ProfileRepository.createLocalStartupGuest(guestName)
                     enterProfileGate(
                         ProfileRepository.state.value.profiles,
                         syncOnEnter = !authenticatedState.isAnonymous,

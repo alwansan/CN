@@ -65,11 +65,18 @@ export function catalogDefinitions(index, opts, {includeLanguageVariants=false}=
 }
 export class Discovery {
   constructor(api, config, log=()=>{}) { this.api=api;this.config=config;this.cache=new AsyncCache(16);this.log=log;this.status={ready:false}; }
+  async getCategories() {
+    return this.cache.get('native-categories', this.config.catalogTtl, async()=>{
+      const rows=await this.api.categories();
+      assert(Array.isArray(rows),'UPSTREAM_SHAPE','Invalid Cinemana categories',502);
+      return rows;
+    });
+  }
   async get(opts) {
     const key=`${opts.language}-${opts.level}-${this.config.authorization?createHash('sha256').update(this.config.authorization).digest('hex').slice(0,16):'guest'}`;
     return this.cache.get(key,this.config.catalogTtl,async()=>{
       try {
-        const [categories,home,collections]=await Promise.all([this.api.categories(),this.api.home(opts.language,opts.level),this.api.collections(opts.level)]);
+        const [categories,home,collections]=await Promise.all([this.getCategories(),this.api.home(opts.language,opts.level),this.api.collections(opts.level)]);
         assert(Array.isArray(categories)&&home&&Array.isArray(home.groups)&&Array.isArray(collections),'UPSTREAM_SHAPE','Invalid catalog discovery response',502);
         const entries=await mapLimit(collections,3,async collection=>{
           assert(valid(collection.id),'UPSTREAM_SHAPE','Invalid collection id',502);

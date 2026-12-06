@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -83,6 +84,7 @@ fun CatalogScreen(
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    headerContent: (@Composable () -> Unit)? = null,
 ) {
     val uiState by CatalogRepository.uiState.collectAsStateWithLifecycle()
     val homeCatalogSettingsUiState by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
@@ -101,10 +103,12 @@ fun CatalogScreen(
             target = target,
         )
     }
-    val gridState = rememberLazyGridState(
-        initialFirstVisibleItemIndex = initialScrollPosition.firstVisibleItemIndex,
-        initialFirstVisibleItemScrollOffset = initialScrollPosition.firstVisibleItemScrollOffset,
-    )
+    val gridState = key(target) {
+        rememberLazyGridState(
+            initialFirstVisibleItemIndex = initialScrollPosition.firstVisibleItemIndex,
+            initialFirstVisibleItemScrollOffset = initialScrollPosition.firstVisibleItemScrollOffset,
+        )
+    }
     var headerHeightPx by remember { mutableIntStateOf(0) }
     var observedOfflineState by remember { mutableStateOf(false) }
 
@@ -248,6 +252,7 @@ fun CatalogScreen(
                 subtitle = subtitle,
                 modifier = Modifier.onSizeChanged { headerHeightPx = it.height },
                 onBack = onBack,
+                content = headerContent,
             )
         }
     }
@@ -259,14 +264,18 @@ private fun CatalogHeader(
     subtitle: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    content: (@Composable () -> Unit)? = null,
 ) {
     if (LocalUseNativeNavigation.current) {
-        Box(
+        Column(
             modifier = modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .height(44.dp),
-        )
+                .background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(WindowInsets.statusBars),
+        ) {
+            Spacer(Modifier.height(44.dp))
+            content?.let { Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { it() } }
+        }
         return
     }
 
@@ -303,6 +312,10 @@ private fun CatalogHeader(
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        if (content != null) {
+            Spacer(Modifier.height(10.dp))
+            content()
         }
     }
 }

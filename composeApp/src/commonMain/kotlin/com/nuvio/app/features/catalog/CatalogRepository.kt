@@ -150,6 +150,8 @@ object CatalogRepository {
                         genre = target.genre,
                         skip = requestedSkip.takeIf { it > 0 },
                         forceRefresh = forceRefresh,
+                        language = target.language,
+                        sort = target.sort,
                     )
 
                     is CatalogTarget.CollectionSource -> fetchCollectionSourcePage(
@@ -212,7 +214,8 @@ object CatalogRepository {
 
     private fun catalogRequest(target: CatalogTarget): CatalogRequest {
         val cinemanaHome = target is CatalogTarget.Addon &&
-            target.manifestUrl == CINEMANA_MANIFEST && target.catalogId.startsWith("cinemana-home-")
+            target.manifestUrl == CINEMANA_MANIFEST &&
+                (target.catalogId.startsWith("cinemana-home-") || target.catalogId.startsWith("cinemana-category-"))
         return CatalogRequest(
             target = target,
             hideUnreleasedContent = !cinemanaHome && target !is CatalogTarget.CinemanaSnapshot &&

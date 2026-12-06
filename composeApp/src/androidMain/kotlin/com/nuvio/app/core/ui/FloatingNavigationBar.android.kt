@@ -83,7 +83,11 @@ internal actual fun FloatingNavigationBar(
     val currentIsRtl by rememberUpdatedState(isRtl)
     val density = LocalDensity.current
     val trackHeight = 48.dp + (if (compactSize) 8.dp else 16.dp) * labelFraction
-    val horizontalPadding = 58.dp - 30.dp * labelFraction
+    val horizontalPadding = if (items.size >= 5) {
+        34.dp - 18.dp * labelFraction
+    } else {
+        58.dp - 30.dp * labelFraction
+    }
 
     LaunchedEffect(visualSelectedIndex, items.size) {
         motion.select(visualSelectedIndex)

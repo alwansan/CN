@@ -57,6 +57,9 @@ async function cinemaRequest(url){const base='https://cinemana.internal';if(!url
 if(p==='diagnostics.json')return JSON.stringify({version:'0.1.1',runtime:'embedded',sourcePagesStartAt:0,ready:true});
 if(p==='manifest.json')return JSON.stringify(await addon.manifest(opts,base));
 if(p==='native/home.json')return JSON.stringify(await addon.home.load(opts));
+if(p==='native/categories.json')return JSON.stringify(await addon.categories(opts));
+const categoryCover=/^native\\/category-cover\\/([^/]+)\\.json$/.exec(p);
+if(categoryCover)return JSON.stringify(await addon.categoryCover(decodeURIComponent(categoryCover[1]),opts));
 const parts=p.replace(/\\.json$/,'').split('/');if(parts.length<3||parts.length>4)throw Error('Invalid resource');const extras={};for(const pair of (parts[3]||'').split('&')){if(!pair)continue;const n=pair.indexOf('=');extras[decodeURIComponent(pair.slice(0,n))]=decodeURIComponent(pair.slice(n+1));}
 return JSON.stringify(await addon.handle(parts[0],parts[1],decodeURIComponent(parts[2]),extras,opts));}
 '''
