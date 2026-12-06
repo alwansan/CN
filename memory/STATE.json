@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "فحص ثبات صفحة سينمانا، نافذة الخمس حلقات حول الاختيار وفصل التعامل الذكي الافتراضي، وتسليم APK ARM64.",
+  "next_step": "نجحت 96 حالة Android. أعيد بناء ARM64 من نفس المصدر بعد إشارة إطفاء من عامل GitHub أثناء التجميع.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -914,6 +914,11 @@
     "code_sha": "27f9cdce9925fa03ed5a30b47a138977bada649b",
     "android_host_run": 47592121662,
     "android_build_run": 47592121636,
-    "default_full_download_speed": true
+    "default_full_download_speed": true,
+    "android_host_conclusion": "success",
+    "android_host_tests": 96,
+    "android_host_results_artifact": 15963481572,
+    "first_arm64_attempt": "runner_shutdown_during_assemble",
+    "android_build_attempt": 2
   }
 }
