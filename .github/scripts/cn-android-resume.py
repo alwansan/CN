@@ -575,6 +575,7 @@ def verify_direct_profile_start(directory):
     force_stop()
     original["profiles"].append({
         **original["profiles"][0], "profile_index": 2, "name": "Existing local profile",
+        "cn_automatic_guest": False,
     })
     original["activeProfileIndex"] = 2
     original["rememberLastProfileEnabled"] = False
@@ -584,9 +585,57 @@ def verify_direct_profile_start(directory):
     launch()
     wait_for("Home with two local profiles and the second active", at_home, seconds=65)
     assert read_profile_payload() == original
+    verify_categories_tab()
     force_stop()
     write_private_text(directory, storage_prefs, original_prompt or "<map />")
     print("Fresh launch created one Guest, relaunch reused it, and two profiles retained the existing active profile", flush=True)
+
+
+def verify_categories_tab():
+    home = ("Home", "الرئيسية")
+    categories = ("Categories", "الأقسام")
+    search = ("Search", "بحث", "البحث")
+
+    def category_navigation_positions():
+        nodes = [node for node in hierarchy().iter("node") if node.get("package") == PACKAGE]
+        positions = []
+        for labels in (home, categories, search):
+            matches = []
+            for node in nodes:
+                if node.get("text") not in labels and node.get("content-desc") not in labels:
+                    continue
+                bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
+                if len(bounds) == 4 and bounds[0] < bounds[2]:
+                    matches.append((bounds[3], (bounds[0] + bounds[2]) // 2))
+            if not matches:
+                return False
+            positions.append(max(matches)[1])
+        return positions
+
+    first, second, third = wait_for("Home, Categories and Search tabs", category_navigation_positions, seconds=35)
+    assert min(first, third) < second < max(first, third), (first, second, third)
+    tap_node(*categories)
+
+    def category_index_state():
+        labels = {node.get("text") for node in hierarchy().iter("node")}
+        if labels.intersection({"اكشن", "أكشن", "Action"}):
+            return "live"
+        if labels.intersection({
+            "Couldn’t load Cinemana categories.", "تعذّر تحميل أقسام سينمانا.",
+        }):
+            return "network-unavailable"
+        return None
+
+    state = wait_for("Categories shows its native list or an actionable source error", category_index_state, seconds=70)
+    if state == "live":
+        tap_node("اكشن", "أكشن", "Action")
+        tap_node("Series", "مسلسلات")
+        tap_node("Descending", "تنازلي")
+        tap_node("Ascending", "تصاعدي")
+        shell("input keyevent KEYCODE_BACK")
+        wait_for("navigation returned to the same category grid", category_index_state, seconds=30)
+    print(f"Categories is between Home and Search in the Nuvio navigation bar; category index: {state}", flush=True)
+    tap_node(*home)
 
 
 def tap_node(*labels, seconds=40):
