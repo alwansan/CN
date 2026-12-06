@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-06",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_categories_delivered",
+  "phase": "cinemana_categories_polish_verification",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-06_cinemana_categories.md",
+  "latest_session": "memory/sessions/2026-12-06_cinemana_categories_polish.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "حُفظ APK المحدّث. نجح Android 15 في فحص التنقّل والاستعادة والتنزيل؛ عرض المحاكي رسالة تعذّر التحميل، بينما نجح فحص كتالوج وفلاتر C2 الحي من خارج المحاكي.",
+  "next_step": "تأكيد بناء ARM64 المحدّث وفحص شريط التنقل المدمج داخل الصفحات على Android 15.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1023,5 +1023,13 @@
     "live_official_covers": 40,
     "live_representative_covers": 6,
     "live_categories_without_artwork": 4
+  },
+  "cinemana_categories_polish": {
+    "code_sha": "065a04c557cf4754f90566b87a795f1949cf7b56",
+    "android_build_run": 47612413121,
+    "android_host_run": 47612413126,
+    "visible_live_categories": 40,
+    "hidden_live_categories": 10,
+    "embedded_node_tests": 52
   }
 }
