@@ -28,7 +28,7 @@ import coil3.compose.AsyncImage
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioPosterWatchedOverlay
-import com.nuvio.app.core.ui.PosterImdbRating
+import com.nuvio.app.core.ui.PosterMetadataRow
 import com.nuvio.app.core.ui.SkeletonPoster
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.posterCardClickable
@@ -162,7 +162,6 @@ internal fun PosterGridTile(
                 )
             }
             NuvioPosterWatchedOverlay(isWatched = isWatched)
-            if (showImdbRating) PosterImdbRating(item.imdbRating)
         }
         if (!hideLabels) {
             Text(
@@ -172,19 +171,12 @@ internal fun PosterGridTile(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val detail = item.releaseInfo?.let { formatReleaseDateForDisplay(it) }
-            if (detail != null) {
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            } else {
-                Spacer(modifier = Modifier.height(8.dp))
-            }
         }
+        PosterMetadataRow(
+            detailLine = item.releaseInfo?.takeUnless { hideLabels }?.let { formatReleaseDateForDisplay(it) },
+            imdbRating = item.imdbRating.takeIf { showImdbRating },
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }
 

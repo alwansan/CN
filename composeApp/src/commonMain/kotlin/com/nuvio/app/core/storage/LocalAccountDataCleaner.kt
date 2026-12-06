@@ -5,7 +5,7 @@ import com.nuvio.app.core.sync.SyncManager
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
 import com.nuvio.app.features.addons.AddonRepository
-import com.nuvio.app.features.catalog.CatalogRepository
+import com.nuvio.app.CatalogLaunchStore
 import com.nuvio.app.features.collection.CollectionMobileSettingsRepository
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.details.MetaDetailsRepository
@@ -79,7 +79,7 @@ internal object LocalAccountDataCleaner {
         PlayerSettingsRepository.clearLocalState()
         StreamBadgeSettingsRepository.clearLocalState()
         P2pSettingsRepository.clearLocalState()
-        CatalogRepository.clear()
+        CatalogLaunchStore.clear()
         StreamsRepository.clear()
         MetaDetailsRepository.clear()
         SearchRepository.reset()

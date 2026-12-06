@@ -45,13 +45,17 @@ class ThemeSettingsStorageTest {
     fun alwaysVisibleNavigationSurvivesSyncWithoutChangingTheSelectedStyle() {
         ThemeSettingsStorage.saveNavBarStyle(NavBarStyle.EXPANDED.key)
         ThemeSettingsStorage.saveNavBarAlwaysVisible(true)
+        ThemeSettingsStorage.saveNavBarAlwaysRemember(true)
         val payload = ThemeSettingsStorage.exportToSyncPayload()
         assertEquals(true, payload.decodeSyncBoolean("cn_nav_bar_always_visible"))
+        assertEquals(true, payload.decodeSyncBoolean("cn_nav_bar_always_remember"))
 
         ThemeSettingsStorage.replaceFromSyncPayload(buildJsonObject {})
         assertNull(ThemeSettingsStorage.loadNavBarAlwaysVisible())
+        assertNull(ThemeSettingsStorage.loadNavBarAlwaysRemember())
         ThemeSettingsStorage.replaceFromSyncPayload(payload)
         assertEquals(true, ThemeSettingsStorage.loadNavBarAlwaysVisible())
+        assertEquals(true, ThemeSettingsStorage.loadNavBarAlwaysRemember())
         assertEquals(NavBarStyle.EXPANDED.key, ThemeSettingsStorage.loadNavBarStyle())
     }
 

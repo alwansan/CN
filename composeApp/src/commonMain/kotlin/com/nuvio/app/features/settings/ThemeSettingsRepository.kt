@@ -47,6 +47,9 @@ object ThemeSettingsRepository {
     private val _navBarAlwaysVisible = MutableStateFlow(false)
     val navBarAlwaysVisible: StateFlow<Boolean> = _navBarAlwaysVisible.asStateFlow()
 
+    private val _navBarAlwaysRemember = MutableStateFlow(false)
+    val navBarAlwaysRemember: StateFlow<Boolean> = _navBarAlwaysRemember.asStateFlow()
+
     private var hasLoaded = false
     private var observesMembership = false
 
@@ -74,6 +77,7 @@ object ThemeSettingsRepository {
         _selectedAppLanguage.value = AppLanguage.DEVICE
         _navBarGlowEnabled.value = true
         _navBarAlwaysVisible.value = false
+        _navBarAlwaysRemember.value = false
         _navBarStyle.value = NavBarStyle.ADAPTIVE
     }
 
@@ -101,6 +105,7 @@ object ThemeSettingsRepository {
         _selectedAppLanguage.value = appLanguage
         _navBarGlowEnabled.value = ThemeSettingsStorage.loadNavBarGlowEnabled() ?: true
         _navBarAlwaysVisible.value = ThemeSettingsStorage.loadNavBarAlwaysVisible() ?: false
+        _navBarAlwaysRemember.value = ThemeSettingsStorage.loadNavBarAlwaysRemember() ?: false
         _navBarStyle.value = NavBarStyle.fromKey(ThemeSettingsStorage.loadNavBarStyle())
     }
 
@@ -167,6 +172,13 @@ object ThemeSettingsRepository {
         if (_navBarAlwaysVisible.value == enabled) return
         _navBarAlwaysVisible.value = enabled
         ThemeSettingsStorage.saveNavBarAlwaysVisible(enabled)
+    }
+
+    fun setNavBarAlwaysRemember(enabled: Boolean) {
+        ensureLoaded()
+        if (_navBarAlwaysRemember.value == enabled) return
+        _navBarAlwaysRemember.value = enabled
+        ThemeSettingsStorage.saveNavBarAlwaysRemember(enabled)
     }
 
     private fun observeMembership() {

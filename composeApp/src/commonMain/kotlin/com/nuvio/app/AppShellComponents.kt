@@ -78,6 +78,7 @@ internal data class AppTabState(
     val libraryDisintegrationRequest: DisintegrationRequest<String>? = null,
     val continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     val requestedSettingsPageName: String? = null,
+    val settingsTabReset: Int = 0,
 )
 
 internal data class AppTabRequests(
@@ -201,6 +202,7 @@ internal fun AppTabHost(
                     SettingsScreen(
                     modifier = Modifier.fillMaxSize(),
                     rootActionRequests = requests.settingsRootActionRequests,
+                    resetToStartRequest = state.settingsTabReset,
                     requestedPageName = state.requestedSettingsPageName,
                     onRequestedPageConsumed = actions.onRequestedSettingsPageConsumed,
                     rootActionsEnabled = state.rootActionsEnabled,

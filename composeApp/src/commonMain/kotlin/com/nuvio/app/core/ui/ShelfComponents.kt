@@ -136,6 +136,7 @@ fun NuvioPosterCard(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     imdbRating: String? = null,
+    forceShowImdbRating: Boolean = false,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val tokens = MaterialTheme.nuvio
@@ -247,7 +248,6 @@ fun NuvioPosterCard(
             }
 
             NuvioPosterWatchedOverlay(isWatched = isWatched)
-            if (posterCardStyle.showImdbRating) PosterImdbRating(imdbRating)
         }
         if (shouldShowTitleBelow) {
             Text(
@@ -257,20 +257,11 @@ fun NuvioPosterCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (!detailLine.isNullOrBlank()) {
-                Text(
-                    text = detailLine,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.colors.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            } else {
-                Box(modifier = Modifier.height(NuvioTokens.Space.none))
-            }
-        } else {
-            Box(modifier = Modifier.height(NuvioTokens.Space.none))
         }
+        PosterMetadataRow(
+            detailLine = detailLine.takeIf { shouldShowTitleBelow },
+            imdbRating = imdbRating.takeIf { forceShowImdbRating || posterCardStyle.showImdbRating },
+        )
     }
 }
 

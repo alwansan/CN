@@ -376,7 +376,6 @@ internal fun NuvioSearchEpisodeStyleCard(
                     color = MaterialTheme.nuvio.colors.textPrimary,
                     modifier = Modifier.padding(10.dp), maxLines = 3)
             }
-            if (showPosterRating) PosterImdbRating(item.imdbRating)
         }
         Column(
             Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp),
@@ -394,7 +393,14 @@ internal fun NuvioSearchEpisodeStyleCard(
             val year = row.releaseYear()?.toString() ?: item.releaseInfo.orEmpty()
             val genres = item.genres.take(2).joinToString(" • ")
             val metadata = listOf(year, genres).filter { it.isNotBlank() }.joinToString(" • ")
-            if (metadata.isNotEmpty()) {
+            if (showPosterRating) {
+                PosterMetadataRow(year, item.imdbRating, style = MaterialTheme.typography.bodySmall)
+                if (genres.isNotBlank()) Text(
+                    genres, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.nuvio.colors.textMuted,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            } else if (metadata.isNotEmpty()) {
                 Text(metadata, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.nuvio.colors.textMuted,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)

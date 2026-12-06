@@ -67,11 +67,12 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun CatalogScreen(
+internal fun CatalogScreen(
     title: String,
     subtitle: String,
     target: CatalogTarget,
     onBack: () -> Unit,
+    repository: CatalogSession,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -80,6 +81,7 @@ fun CatalogScreen(
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         CatalogGrid(
             target = target,
+            repository = repository,
             onPosterClick = onPosterClick,
             onPosterLongClick = onPosterLongClick,
             topPadding = with(LocalDensity.current) { headerHeightPx.toDp() },
@@ -98,7 +100,7 @@ internal fun CatalogGrid(
     target: CatalogTarget,
     onPosterClick: ((MetaPreview) -> Unit)?,
     onPosterLongClick: ((MetaPreview) -> Unit)?,
-    repository: CatalogSession = CatalogRepository,
+    repository: CatalogSession,
     topPadding: Dp = 0.dp,
     alwaysShowImdbRating: Boolean = false,
 ) {

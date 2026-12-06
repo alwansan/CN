@@ -2,7 +2,7 @@ package com.nuvio.app.features.settings
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import com.nuvio.app.core.ui.PosterImdbRating
+import com.nuvio.app.core.ui.PosterMetadataRow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -892,10 +892,9 @@ private fun PosterCardLivePreview(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Box(
-                modifier = Modifier
-                    .width(previewFrameWidthDp.dp)
-                    .height(previewFrameHeightDp.dp),
+            Column(
+                modifier = Modifier.width(previewFrameWidthDp.dp).height((previewFrameHeightDp + 24).dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Box(
                     modifier = Modifier
@@ -908,9 +907,8 @@ private fun PosterCardLivePreview(
                             color = MaterialTheme.colorScheme.outlineVariant,
                             shape = RoundedCornerShape(animatedCornerRadius.value),
                         ),
-                ) {
-                    if (showImdbRating) PosterImdbRating("8.5")
-                }
+                )
+                if (showImdbRating) PosterMetadataRow("2026", "8.5", Modifier.width(animatedWidth.value))
             }
 
             Column(

@@ -191,6 +191,7 @@ internal fun LazyListScope.layoutSettingsContent(
             val selectedNavBarStyle by ThemeSettingsRepository.navBarStyle.collectAsStateWithLifecycle()
             val glowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
             val alwaysVisible by ThemeSettingsRepository.navBarAlwaysVisible.collectAsStateWithLifecycle()
+            val alwaysRemember by ThemeSettingsRepository.navBarAlwaysRemember.collectAsStateWithLifecycle()
             val liquidGlassNativeTabBarEnabled by ThemeSettingsRepository.liquidGlassNativeTabBarEnabled.collectAsStateWithLifecycle()
             val effectiveNavBarStyle = if (isTablet) NavBarStyle.COMPACT else selectedNavBarStyle
             val navBarStyleAvailable = !isIos
@@ -236,6 +237,8 @@ internal fun LazyListScope.layoutSettingsContent(
                     onGlowChanged = ThemeSettingsRepository::setNavBarGlowEnabled,
                     alwaysVisible = alwaysVisible,
                     onAlwaysVisibleChanged = ThemeSettingsRepository::setNavBarAlwaysVisible,
+                    alwaysRemember = alwaysRemember,
+                    onAlwaysRememberChanged = ThemeSettingsRepository::setNavBarAlwaysRemember,
                     onDismiss = { showNavBarStyleSheet = false },
                 )
             }

@@ -40,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
@@ -63,6 +65,7 @@ import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.collectMappedAsState
 import com.nuvio.app.navigation.PosterNavigationState
+import com.nuvio.app.navigation.TabBackStackHistory
 import com.nuvio.app.navigation.posterNavigationEntry
 import com.nuvio.app.navigation.cinemanaDetailsNavigationEntry
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -272,6 +275,11 @@ internal fun MainAppContent(
         val uriHandler = LocalUriHandler.current
         val coroutineScope = rememberCoroutineScope()
         var selectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
+        val tabHistory = remember { TabBackStackHistory() }
+        val rememberTabs by ThemeSettingsRepository.navBarAlwaysRemember.collectAsStateWithLifecycle()
+        LaunchedEffect(rememberTabs) {
+            if (!rememberTabs) tabHistory.clear()
+        }
         var searchFocusRequestCount by remember { mutableStateOf(0) }
         val homeScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val categoriesScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
@@ -279,6 +287,7 @@ internal fun MainAppContent(
         val searchListState = rememberLazyListState()
         val libraryScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val settingsRootActionRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+        var settingsTabReset by rememberSaveable { mutableIntStateOf(0) }
         val currentRoute = navBackStack.lastOrNull() as? AppRoute
         LaunchedEffect(currentRoute, posterNavigationEnabled) {
             val request = posterNavigation.active
@@ -333,6 +342,7 @@ internal fun MainAppContent(
             state.activeProfile ?: state.profiles.firstOrNull()
         }
         val activeProfileIndex by ProfileRepository.state.collectMappedAsState { it.activeProfile?.profileIndex }
+        LaunchedEffect(activeProfileIndex) { tabHistory.clear() }
     val playerSettingsUiState by remember {
         PlayerSettingsRepository.ensureLoaded()
         PlayerSettingsRepository.uiState
@@ -425,8 +435,14 @@ internal fun MainAppContent(
     fun activateTab(tab: AppScreenTab) {
         if (useNativeNavigation && onActivate != null) {
             onActivate(tab)
-        } else {
-            selectedTab = tab
+        } else if (selectedTab != tab) {
+            Snapshot.withMutableSnapshot {
+                if (!useNativeNavigation && rememberTabs) {
+                    posterNavigation.clear()
+                    tabHistory.switch(navBackStack, selectedTab, tab)
+                }
+                selectedTab = tab
+            }
         }
     }
 
@@ -1365,11 +1381,21 @@ internal fun MainAppContent(
                 (showNestedNavigation || (tabsActive && (isTabletLayout || navBarStyle != NavBarStyle.CLASSIC)))
             val topNavigation = tabsActive && isTabletLayout
             val onNavigationItemSelected: (AppScreenTab) -> Unit = { tab ->
-                if (navController.currentRoute is TabsRoute) handleRootTabClick(tab)
-                else if (navController.returnToTabs()) activateTab(tab)
+                when {
+                    rememberTabs && !useNativeNavigation && tab == selectedTab -> {
+                        val returned = navController.returnToTabs()
+                        if (tab == AppScreenTab.Settings) settingsTabReset++
+                        else if (!returned) handleRootTabClick(tab)
+                    }
+                    rememberTabs && !useNativeNavigation -> activateTab(tab)
+                    navController.currentRoute is TabsRoute -> handleRootTabClick(tab)
+                    navController.returnToTabs() -> activateTab(tab)
+                    else -> Unit
+                }
             }
             val onNavigationProfileSelected: (NuvioProfile) -> Unit = { profile ->
                 if (profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex) {
+                    tabHistory.clear()
                     navController.returnToTabs()
                     profileSwitchLoading = true
                     NativeTabBridge.publishTabBarVisible(false)
@@ -1394,19 +1420,7 @@ internal fun MainAppContent(
                     LocalVerticalBarPadding provides if (drawsUnderVerticalBar) verticalBarPadding else PaddingValues(),
                     LocalNuvioBottomNavigationOverlayPadding provides if (showNestedNavigation) 64.dp else 0.dp,
                 ) {
-                NavDisplay(
-                    backStack = navBackStack,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (showFloatingNavigation) Modifier.hazeSource(navBarHaze) else Modifier)
-                        .padding(if (drawsUnderVerticalBar) PaddingValues() else verticalBarPadding),
-                    onBack = { navController.popBackStack() },
-                    entryDecorators = listOf(
-                        rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
-                        routeDisposalDecorator,
-                    ),
-                    sharedTransitionScope = this@SharedTransitionLayout,
-                    entryProvider = entryProvider<NavKey> {
+                val pageProvider = entryProvider<NavKey> {
                 entry<TabsRoute> {
                     MainTabsDestination(
                         selectedTab = selectedTab,
@@ -1442,6 +1456,7 @@ internal fun MainAppContent(
                             libraryDisintegrationRequests.current,
                             continueWatchingDisintegrationRequests.current,
                             requestedSettingsPageName,
+                            settingsTabReset,
                         ) {
                             AppTabState(
                                 searchListState = searchListState,
@@ -1453,6 +1468,7 @@ internal fun MainAppContent(
                                 libraryDisintegrationRequest = libraryDisintegrationRequests.current,
                                 continueWatchingDisintegrationRequest = continueWatchingDisintegrationRequests.current,
                                 requestedSettingsPageName = requestedSettingsPageName,
+                                settingsTabReset = settingsTabReset,
                             )
                         },
                         actions = { isTabletLayout ->
@@ -1784,19 +1800,29 @@ internal fun MainAppContent(
                         onCatalogClick = onCatalogClick,
                     )
                 }
-                    }.let { provider ->
-                        { key ->
-                            val entry = cinemanaDetailsNavigationEntry(key, provider(key), layoutDirection)
-                            routeDisposalDecorator.register(
-                                key = key,
-                                entry = if (posterNavigationEnabled) {
-                                    posterNavigationEntry(key, entry, posterNavigation)
-                                } else {
-                                    entry
-                                },
-                            )
-                        }
-                    },
+                }
+                val allEntries = tabHistory.entries(navBackStack, selectedTab, pageProvider) { key, scoped ->
+                    val entry = cinemanaDetailsNavigationEntry(key, scoped, layoutDirection)
+                    routeDisposalDecorator.register(
+                        key,
+                        if (posterNavigationEnabled) posterNavigationEntry(key, entry, posterNavigation) else entry,
+                    )
+                }
+                val entries = rememberDecoratedNavEntries(
+                    entries = allEntries,
+                    entryDecorators = listOf(
+                        rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
+                        routeDisposalDecorator,
+                    ),
+                )
+                NavDisplay(
+                    entries = entries.take(navBackStack.size),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (showFloatingNavigation) Modifier.hazeSource(navBarHaze) else Modifier)
+                        .padding(if (drawsUnderVerticalBar) PaddingValues() else verticalBarPadding),
+                    onBack = { navController.popBackStack() },
+                    sharedTransitionScope = this@SharedTransitionLayout,
                 )
                 }
             }

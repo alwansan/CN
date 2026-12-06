@@ -1,7 +1,6 @@
 package com.nuvio.app.features.details.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioPosterCard
 import com.nuvio.app.core.ui.NuvioPrimaryButton
@@ -125,47 +123,22 @@ internal fun DetailTitleGrid(
     fullyWatchedSeriesKeys: Set<String>,
     onOpen: ((MetaPreview) -> Unit)?,
 ) {
-    val posterRatings = com.nuvio.app.core.ui.rememberPosterCardStyleUiState().showImdbRating
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cardWidth = (maxWidth - 8.dp * (columns - 1)) / columns
-        val imdbLogoWidth = (cardWidth * 0.20f).coerceIn(13.dp, 20.dp)
-        val ratingSize = (cardWidth.value * 0.15f).coerceIn(10f, 13f).sp
-        val ratingStyle = MaterialTheme.typography.labelMedium.copy(
-            fontSize = ratingSize,
-            lineHeight = ratingSize * 1.2f,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            items.chunked(columns).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { item ->
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            NuvioPosterCard(
-                                title = item.name,
-                                imageUrl = item.poster,
-                                modifier = Modifier.fillMaxWidth(),
-                                detailLine = listOfNotNull(item.releaseInfo, item.genres.firstOrNull()).joinToString(" · "),
-                                isWatched = WatchingState.isPosterWatched(watchedKeys, item, fullyWatchedSeriesKeys),
-                                onClick = onOpen?.let { open -> { open(item) } },
-                                imdbRating = item.imdbRating,
-                            )
-                            if (showRatings && !posterRatings) item.imdbRating?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0.0 }?.let { rating ->
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    ImdbRatingSourceLabel(ratingStyle, logoWidth = imdbLogoWidth)
-                                    Text(
-                                        rating,
-                                        style = ratingStyle,
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        items.chunked(columns).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { item ->
+                    NuvioPosterCard(
+                        title = item.name,
+                        imageUrl = item.poster,
+                        modifier = Modifier.weight(1f),
+                        detailLine = listOfNotNull(item.releaseInfo, item.genres.firstOrNull()).joinToString(" · "),
+                        isWatched = WatchingState.isPosterWatched(watchedKeys, item, fullyWatchedSeriesKeys),
+                        onClick = onOpen?.let { open -> { open(item) } },
+                        imdbRating = item.imdbRating,
+                        forceShowImdbRating = showRatings,
+                    )
                 }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

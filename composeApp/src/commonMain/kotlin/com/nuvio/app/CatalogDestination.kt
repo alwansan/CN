@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.nuvio.app.features.catalog.CatalogScreen
+import com.nuvio.app.features.catalog.CatalogSession
 import com.nuvio.app.features.catalog.CatalogTarget
 import com.nuvio.app.features.cinemana.CinemanaCategory
 import com.nuvio.app.features.cinemana.CinemanaCategoryCatalog
@@ -21,7 +22,9 @@ internal data class CatalogLaunch(
     val subtitle: String,
     val target: CatalogTarget,
     val cinemanaCategory: CinemanaCategory? = null,
-)
+) {
+    val sessions = List(if (cinemanaCategory == null) 1 else 2) { CatalogSession() }
+}
 
 internal object CatalogLaunchStore {
     private var nextLaunchId = 1L
@@ -36,7 +39,12 @@ internal object CatalogLaunchStore {
     fun get(launchId: Long): CatalogLaunch? = launches[launchId]
 
     fun remove(launchId: Long) {
-        launches.remove(launchId)
+        launches.remove(launchId)?.sessions?.forEach { it.clear() }
+    }
+
+    fun clear() {
+        launches.values.forEach { launch -> launch.sessions.forEach { it.clear() } }
+        launches.clear()
     }
 }
 
@@ -68,6 +76,7 @@ internal fun CatalogDestination(
     if (category != null) {
         CinemanaCategoryCatalog(
             category = category,
+            sessions = launch.sessions,
             onBack = onBack,
             onPosterClick = navController::openPreview,
             onPosterLongClick = { onPosterLongClick(PosterActionTarget(preview = it)) },
@@ -79,6 +88,7 @@ internal fun CatalogDestination(
         title = launch.title,
         subtitle = launch.subtitle,
         target = target,
+        repository = launch.sessions.single(),
         onBack = onBack,
         onPosterClick = navController::openPreview,
         onPosterLongClick = { meta: MetaPreview ->

@@ -131,6 +131,7 @@ private fun settingsPageTitles(): Map<SettingsPage, String> {
 fun SettingsScreen(
     modifier: Modifier = Modifier,
     rootActionRequests: Flow<Unit> = emptyFlow(),
+    resetToStartRequest: Int = 0,
     initialPageName: String = SettingsPage.Root.name,
     requestedPageName: String? = null,
     onRequestedPageConsumed: () -> Unit = {},
@@ -265,6 +266,7 @@ fun SettingsScreen(
                 ?: SettingsPage.Root
         }
         var currentPage by rememberSaveable(initialPageName) { mutableStateOf(initialPage.name) }
+        var handledReset by rememberSaveable { mutableStateOf(0) }
         val scrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val pageTitles = if (onNavigatePage != null) settingsPageTitles() else emptyMap()
         val page = remember(currentPage) {
@@ -357,6 +359,14 @@ fun SettingsScreen(
                 } else {
                     scrollToTopRequests.tryEmit(Unit)
                 }
+            }
+        }
+
+        ScreenActivityEffect(resetToStartRequest, rootActionsEnabled) { active ->
+            if (active && rootActionsEnabled && resetToStartRequest != handledReset) {
+                handledReset = resetToStartRequest
+                currentPage = SettingsPage.Root.name
+                scrollToTopRequests.tryEmit(Unit)
             }
         }
 

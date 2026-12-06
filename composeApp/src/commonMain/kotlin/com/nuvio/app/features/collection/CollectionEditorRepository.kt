@@ -91,9 +91,12 @@ object CollectionEditorRepository {
 
     private val _uiState = MutableStateFlow(CollectionEditorUiState())
     val uiState: StateFlow<CollectionEditorUiState> = _uiState.asStateFlow()
+    private var openedCollectionId: String? = null
 
     @OptIn(ExperimentalUuidApi::class)
     fun initialize(collectionId: String?) {
+        if (!_uiState.value.isLoading && openedCollectionId == collectionId) return
+        openedCollectionId = collectionId
         val catalogs = CollectionRepository.getAvailableCatalogs()
 
         if (collectionId != null) {
@@ -130,6 +133,7 @@ object CollectionEditorRepository {
     }
 
     fun clear() {
+        openedCollectionId = null
         _uiState.value = CollectionEditorUiState()
     }
 

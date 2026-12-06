@@ -22,6 +22,8 @@ internal expect object ThemeSettingsStorage {
     fun saveNavBarGlowEnabled(enabled: Boolean)
     fun loadNavBarAlwaysVisible(): Boolean?
     fun saveNavBarAlwaysVisible(enabled: Boolean)
+    fun loadNavBarAlwaysRemember(): Boolean?
+    fun saveNavBarAlwaysRemember(enabled: Boolean)
     fun exportToSyncPayload(): JsonObject
     fun replaceFromSyncPayload(payload: JsonObject)
 }

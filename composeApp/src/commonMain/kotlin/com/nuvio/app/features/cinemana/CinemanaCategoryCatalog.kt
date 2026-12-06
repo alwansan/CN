@@ -8,10 +8,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -27,15 +25,12 @@ private val categoryTypes = listOf("movie", "series")
 @Composable
 internal fun CinemanaCategoryCatalog(
     category: CinemanaCategory,
+    sessions: List<CatalogSession>,
     onBack: () -> Unit,
     onPosterClick: (MetaPreview) -> Unit,
     onPosterLongClick: (MetaPreview) -> Unit,
 ) {
     val pager = rememberPagerState { categoryTypes.size }
-    val sessions = remember(category.id) { List(categoryTypes.size) { CatalogSession() } }
-    DisposableEffect(sessions) {
-        onDispose { sessions.forEach { it.clear() } }
-    }
     val scope = rememberCoroutineScope()
     var language by rememberSaveable(category.id) { mutableStateOf("") }
     var sort by rememberSaveable(category.id) { mutableStateOf(CinemanaCategorySort.Added) }
