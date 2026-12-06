@@ -585,10 +585,15 @@ def verify_direct_profile_start(directory):
     launch()
     wait_for("Home with two local profiles and the second active", at_home, seconds=65)
     assert read_profile_payload() == original
-    verify_categories_tab()
-    force_stop()
-    write_private_text(directory, storage_prefs, original_prompt or "<map />")
     print("Fresh launch created one Guest, relaunch reused it, and two profiles retained the existing active profile", flush=True)
+    try:
+        verify_categories_tab()
+    except AssertionError as error:
+        print(f"Categories check failed: {error}; continuing with the independent storage fixture", flush=True)
+        return error
+    finally:
+        force_stop()
+        write_private_text(directory, storage_prefs, original_prompt or "<map />")
 
 
 def verify_categories_tab():
@@ -596,7 +601,7 @@ def verify_categories_tab():
     categories = ("Categories", "الأقسام")
     search = ("Search", "بحث", "البحث")
 
-    def category_navigation_positions():
+    def category_navigation_bounds():
         nodes = [node for node in hierarchy().iter("node") if node.get("package") == PACKAGE]
         positions = []
         for labels in (home, categories, search):
@@ -605,24 +610,30 @@ def verify_categories_tab():
                 if node.get("text") not in labels and node.get("content-desc") not in labels:
                     continue
                 bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
-                if len(bounds) == 4 and bounds[0] < bounds[2]:
-                    matches.append((bounds[3], (bounds[0] + bounds[2]) // 2))
+                if len(bounds) == 4 and bounds[0] < bounds[2] and bounds[1] < bounds[3]:
+                    matches.append((bounds[3], bounds))
             if not matches:
                 return False
             positions.append(max(matches)[1])
         return positions
 
-    first, second, third = wait_for("Home, Categories and Search tabs", category_navigation_positions, seconds=35)
+    buttons = wait_for("Home, Categories and Search tabs", category_navigation_bounds, seconds=35)
+    first, second, third = ((left + right) // 2 for left, _, right, _ in buttons)
     assert min(first, third) < second < max(first, third), (first, second, third)
-    tap_node(*categories)
+    print("Categories is between Home and Search in the Nuvio navigation bar", flush=True)
+    _, top, _, bottom = buttons[1]
+    shell(f"input tap {second} {(top + bottom) // 2}")
     last_labels = set()
+    last_category_nodes = []
 
     def category_index_state():
-        nonlocal last_labels
-        last_labels = {
-            node.get(attr) for node in hierarchy().iter("node")
-            for attr in ("text", "content-desc")
-        } - {None, ""}
+        nonlocal last_labels, last_category_nodes
+        nodes = [node for node in hierarchy().iter("node") if node.get("package") == PACKAGE]
+        last_labels = {node.get(attr) for node in nodes for attr in ("text", "content-desc")} - {None, ""}
+        last_category_nodes = [
+            (node.get("text"), node.get("content-desc"), node.get("selected"), node.get("bounds"))
+            for node in nodes if node.get("text") in categories or node.get("content-desc") in categories
+        ]
         if last_labels.intersection({"اكشن", "أكشن", "Action"}):
             return "live"
         if last_labels.intersection({
@@ -635,6 +646,7 @@ def verify_categories_tab():
         state = wait_for("Categories shows its native list or an actionable source error", category_index_state, seconds=70)
     except AssertionError:
         print("Category screen labels:", sorted(last_labels), flush=True)
+        print("Categories nodes (text, description, selected, bounds):", last_category_nodes, flush=True)
         raise
     if state == "live":
         tap_node("اكشن", "أكشن", "Action")
@@ -643,7 +655,7 @@ def verify_categories_tab():
         tap_node("Ascending", "تصاعدي")
         shell("input keyevent KEYCODE_BACK")
         wait_for("navigation returned to the same category grid", category_index_state, seconds=30)
-    print(f"Categories is between Home and Search in the Nuvio navigation bar; category index: {state}", flush=True)
+    print(f"Category index: {state}", flush=True)
     tap_node(*home)
 
 
@@ -943,11 +955,13 @@ def main():
                 shell("svc power stayon true")
                 shell("input keyevent KEYCODE_WAKEUP")
                 shell("wm dismiss-keyguard")
-                verify_direct_profile_start(directory)
+                category_failure = verify_direct_profile_start(directory)
                 prepare_shared_storage(directory)
                 output = test_resume(server, directory)
                 verify_shared_storage_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)
                 verify_batch_checkpoint(directory)
+                if category_failure is not None:
+                    raise category_failure
             finally:
                 server.shutdown()
                 worker.join()
