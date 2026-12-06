@@ -1044,6 +1044,8 @@
     "android_runtime_conclusion": "success",
     "android_runtime_navigation_verified": true,
     "android_runtime_category_index": "source load error shown; live catalog UI not verified",
-    "android_runtime_storage_restore_verified": true
+    "android_runtime_storage_restore_verified": true,
+    "android_build_conclusion": "failure; runner ended with Gradle step unresolved; no APK; job log unavailable",
+    "delivered_build": "signed ARM64 trial; Android 15 runtime verified"
   }
 }
