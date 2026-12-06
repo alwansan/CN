@@ -976,6 +976,11 @@
     "android_build_run": 47601308555,
     "guest_profile_index": 1,
     "android_build_conclusion": "success",
-    "artifact_url": "https://github.com/alwansan/CN/actions/runs/47601308555/artifacts/15967467667"
+    "artifact_url": "https://github.com/alwansan/CN/actions/runs/47601308555/artifacts/15967467667",
+    "apk_filename": "CN_ARM64_Cinemana_Direct_Start_1.0.1_e1c3762.apk",
+    "apk_sha256": "37ea58a2346488b73a6767646eecb16cf2558075aff6133f100b226be0588c02",
+    "apk_cert_sha256": "6336089df5cfe3d54fcd90d6235ce035e8bb6bde04764b568b1509f0c81bfb4d",
+    "matches_previous_delivery_certificate": false,
+    "android_runtime_run": 47602552187
   }
 }
