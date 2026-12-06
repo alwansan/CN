@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "فحص الدخول المباشر إلى الرئيسية وإنشاء ملف ضيف محلي عند أول فتح، ثم حفظ APK ARM64.",
+  "next_step": "نجح بناء ARM64. يجري فحص فتح الرئيسية بملف ضيف من تثبيت جديد وإعادة استخدام الملف المحلي النشط.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -974,6 +974,8 @@
   "cinemana_direct_start": {
     "code_sha": "e1c3762c7b9b3e25a35de4797c2244a9773a7a2a",
     "android_build_run": 47601308555,
-    "guest_profile_index": 1
+    "guest_profile_index": 1,
+    "android_build_conclusion": "success",
+    "artifact_url": "https://github.com/alwansan/CN/actions/runs/47601308555/artifacts/15967467667"
   }
 }

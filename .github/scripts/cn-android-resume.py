@@ -526,6 +526,48 @@ def hierarchy():
     return ET.fromstring(xml) if xml else ET.Element("hierarchy")
 
 
+def verify_direct_profile_start(directory):
+    # The workflow installed this APK on a fresh Android container; no profile was seeded.
+    prefs = f"{DATA}/shared_prefs/nuvio_profile_cache.xml"
+
+    def at_home():
+        labels = {
+            node.get(attr)
+            for node in hierarchy().iter("node") if node.get("package") == PACKAGE
+            for attr in ("text", "content-desc")
+        }
+        return ("Home" in labels and "Search" in labels and "Who's watching?" not in labels)
+
+    def read_profile_payload():
+        root = ET.fromstring(shell(f"cat {prefs}"))
+        return json.loads(root.find("./string[@name='profile_payload']").text)
+
+    launch()
+    wait_for("Home without a profile picker on the unseeded install", at_home, seconds=85)
+    original = read_profile_payload()
+    assert original["activeProfileIndex"] == 1
+    assert [(row["profile_index"], row["name"]) for row in original["profiles"]] == [(1, "Guest")]
+    assert original["userId"] and original["profiles"][0]["user_id"] == original["userId"]
+    force_stop()
+    launch()
+    wait_for("Home with the persisted guest after relaunch", at_home, seconds=65)
+    assert read_profile_payload() == original
+
+    force_stop()
+    original["profiles"].append({
+        **original["profiles"][0], "profile_index": 2, "name": "Existing local profile",
+    })
+    original["activeProfileIndex"] = 2
+    original["rememberLastProfileEnabled"] = False
+    xml = ET.Element("map")
+    ET.SubElement(xml, "string", {"name": "profile_payload"}).text = json.dumps(original)
+    write_private_text(directory, prefs, ET.tostring(xml, encoding="unicode"))
+    launch()
+    wait_for("Home with two local profiles and the second active", at_home, seconds=65)
+    assert read_profile_payload() == original
+    print("Fresh launch created one Guest, relaunch reused it, and two profiles retained the existing active profile", flush=True)
+
+
 def tap_node(*labels, seconds=40):
     last_nodes = []
 
@@ -822,6 +864,7 @@ def main():
                 shell("svc power stayon true")
                 shell("input keyevent KEYCODE_WAKEUP")
                 shell("wm dismiss-keyguard")
+                verify_direct_profile_start(directory)
                 prepare_shared_storage(directory)
                 output = test_resume(server, directory)
                 verify_shared_storage_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)
