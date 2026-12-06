@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "حُفظ APK ‏2e3e77f. جارٍ التحقق من اختبار الحركة بقياس موضع البطاقة أثناء الإطار، ومن فحص تشغيل Android 15.",
+  "next_step": "نجح فحص الحركة أثناء الانتقال ونجح تشغيل Android 15. أعيد فحص حزمة Android الكاملة بعد انتهاء ActivityThread في Robolectric أثناء عمل فحص أقدم.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -947,6 +947,10 @@
     "apk_sha256": "ba4b1775e0ffe10288f54418c21b5f1176078aece96764a1d9a5dd2139377c83",
     "apk_cert_sha256": "977f334e2920b331366d7e4ff49cc70f989e5a9a60ca243d41fa7d1674d967f8",
     "matches_previous_delivery_certificate": false,
-    "android_runtime_run": 47596972810
+    "android_runtime_run": 47596972810,
+    "preview_mid_frame_test": "success",
+    "android_runtime_conclusion": "success",
+    "android_runtime_job": 145916167805,
+    "android_host_retry_reason": "Robolectric ActivityThread teardown in DownloadsLiveStatusPlatform"
   }
 }
