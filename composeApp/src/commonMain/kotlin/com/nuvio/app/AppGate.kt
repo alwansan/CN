@@ -48,6 +48,9 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.profiles.ProfileSelectionScreen
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
 import com.nuvio.app.navigation.AppRoute
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.profile_local_guest_name
+import org.jetbrains.compose.resources.stringResource
 
 private enum class AppGateScreen {
     Loading,
@@ -272,7 +275,7 @@ internal fun AppGate(
         }
     }
 
-    fun enterProfileGate(profiles: List<NuvioProfile>, syncOnEnter: Boolean) {
+    fun enterProfileGate(profiles: List<NuvioProfile>, syncOnEnter: Boolean, localStartup: Boolean = false) {
         profileSelectionLoading = false
         profileSelectionTransitionActive = false
         if (profiles.isEmpty()) {
@@ -281,7 +284,9 @@ internal fun AppGate(
             return
         }
 
-        rememberedStartupProfile(profiles)?.let { profile ->
+        val localProfile = ProfileRepository.state.value.activeProfile
+            ?.takeIf { localStartup && !it.pinEnabled }
+        (localProfile ?: rememberedStartupProfile(profiles))?.let { profile ->
             selectProfile(profile, sync = syncOnEnter)
             gateScreen = AppGateScreen.Main.name
             autoSkipProfileSelection = false
@@ -303,6 +308,7 @@ internal fun AppGate(
         }
     }
 
+    val guestName = stringResource(Res.string.profile_local_guest_name)
     LaunchedEffect(authState, networkStatusUiState.condition, profileState.profiles) {
         val cachedProfiles = profileState.profiles
         val hasCachedProfileAccess =
@@ -336,8 +342,17 @@ internal fun AppGate(
             is AuthState.Authenticated -> {
                 val authenticatedState = authState as AuthState.Authenticated
                 ProfileRepository.ensureLoaded(authenticatedState.userId)
-                if (gateScreen == AppGateScreen.Loading.name || gateScreen == AppGateScreen.Auth.name) {
-                    enterProfileGate(ProfileRepository.state.value.profiles, syncOnEnter = true)
+                val awaitingStartup = gateScreen == AppGateScreen.Loading.name || gateScreen == AppGateScreen.Auth.name ||
+                    (authenticatedState.isAnonymous && gateScreen == AppGateScreen.ProfileSelection.name && autoSkipProfileSelection)
+                if (awaitingStartup) {
+                    if (authenticatedState.isAnonymous && ProfileRepository.state.value.profiles.isEmpty()) {
+                        ProfileRepository.createProfile(name = guestName, avatarColorHex = "#1E88E5")
+                    }
+                    enterProfileGate(
+                        ProfileRepository.state.value.profiles,
+                        syncOnEnter = !authenticatedState.isAnonymous,
+                        localStartup = authenticatedState.isAnonymous,
+                    )
                 }
             }
         }

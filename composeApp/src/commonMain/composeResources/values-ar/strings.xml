@@ -1658,6 +1658,7 @@
     <string name="profile_choose_avatar">اختر صورة رمزية</string>
     <string name="profile_choose_avatar_below">اختر صورة رمزية أدناه.</string>
     <string name="profile_create_profile">إنشاء ملف شخصي</string>
+    <string name="profile_local_guest_name">ضيف</string>
     <string name="profile_custom_avatar_selected">تم اختيار رابط صورة رمزية مخصصة.</string>
     <string name="profile_custom_avatar_url">رابط صورة رمزية مخصصة</string>
     <string name="profile_custom_avatar_url_description">الصق رابط صورة، أو اترك هذا الحقل فارغًا لاستخدام كتالوج الصور الرمزية المدمجة.</string>
