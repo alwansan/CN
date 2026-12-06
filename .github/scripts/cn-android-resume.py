@@ -587,13 +587,65 @@ def verify_direct_profile_start(directory):
     assert read_profile_payload() == original
     print("Fresh launch created one Guest, relaunch reused it, and two profiles retained the existing active profile", flush=True)
     try:
+        verify_always_visible_navigation(directory)
         verify_categories_tab()
     except AssertionError as error:
-        print(f"Categories check failed: {error}; continuing with the independent storage fixture", flush=True)
+        print(f"Navigation check failed: {error}; continuing with the independent storage fixture", flush=True)
         return error
     finally:
         force_stop()
         write_private_text(directory, storage_prefs, original_prompt or "<map />")
+
+
+def verify_always_visible_navigation(directory):
+    path = f"{DATA}/shared_prefs/nuvio_theme_settings.xml"
+    original = shell(f"cat {path} 2>/dev/null || true")
+    prefs = ET.fromstring(original or "<map />")
+    values = {"nav_bar_style_2": ("string", "expanded"), "cn_nav_bar_always_visible_2": ("boolean", "true")}
+    for key, (tag, value) in values.items():
+        existing = prefs.find(f"./*[@name='{key}']")
+        if existing is not None:
+            prefs.remove(existing)
+        item = ET.SubElement(prefs, tag, {"name": key})
+        if tag == "boolean":
+            item.set("value", value)
+        else:
+            item.text = value
+
+    def home_tab(on_downloads=False):
+        nodes = [node for node in hierarchy().iter("node") if node.get("package") == PACKAGE]
+        has_downloads_title = any(node.get("text") in ("Downloads", "التنزيلات") for node in nodes)
+        if has_downloads_title != on_downloads:
+            return None
+        account = any(node.get("content-desc") in ("Account", "الحساب") for node in nodes)
+        if not account:
+            return None
+        for node in nodes:
+            if node.get("content-desc") in ("Home", "الرئيسية"):
+                bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
+                if len(bounds) == 4 and bounds[1] < bounds[3]:
+                    return bounds
+        return None
+
+    force_stop()
+    write_private_text(directory, path, ET.tostring(prefs, encoding="unicode"))
+    try:
+        launch()
+        expanded = wait_for("expanded bar and Account tab on Home", home_tab, seconds=45)
+        open_downloads()
+        def compact_home_tab():
+            bounds = home_tab(on_downloads=True)
+            return bounds if bounds and (bounds[3] - bounds[1]) < 0.85 * (expanded[3] - expanded[1]) else None
+
+        compact = wait_for("compact bar on Downloads", compact_home_tab, seconds=40)
+        left, top, right, bottom = compact
+        shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+        wait_for("expanded bar restored after tapping Home from Downloads", lambda: home_tab() == expanded, seconds=35)
+        print("Always show kept the bar compact inside Downloads; tapping Home restored the expanded bar", flush=True)
+    finally:
+        force_stop()
+        write_private_text(directory, path, original or "<map />")
+        launch()
 
 
 def verify_categories_tab():

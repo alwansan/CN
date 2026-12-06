@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تأكيد بناء ARM64 المحدّث وفحص شريط التنقل المدمج داخل الصفحات على Android 15.",
+  "next_step": "بناء ARM64 التجريبي موقّع وحُفظ. شغّل فحص Android 15 للشريط المدمج والعودة إلى الشريط الموسّع؛ بناء الإصدار المضغوط لم ينتهِ.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1025,11 +1025,20 @@
     "live_categories_without_artwork": 4
   },
   "cinemana_categories_polish": {
-    "code_sha": "065a04c557cf4754f90566b87a795f1949cf7b56",
-    "android_build_run": 47612413121,
-    "android_host_run": 47612413126,
+    "code_sha": "becdd03a810975f2a7ebb8fee613b4459792934d",
+    "android_build_run": 47612939867,
+    "android_host_run": 47612939874,
     "visible_live_categories": 40,
     "hidden_live_categories": 10,
-    "embedded_node_tests": 52
+    "embedded_node_tests": 52,
+    "first_android_build_run": 47612413121,
+    "android_host_tests": 112,
+    "android_host_artifact": 15972361473,
+    "trial_run": 47614414423,
+    "trial_attempt": 2,
+    "trial_artifact_url": "https://github.com/alwansan/CN/actions/runs/47614414423/artifacts/15973188152",
+    "trial_filename": "CN_ARM64_Cinemana_Browsing_1.0.1_Trial_becdd03.apk",
+    "trial_sha256": "0a78f4610eeb9b884729a69ab3ce20c15bbe30311269f0ea57c2b393b8bbcba6",
+    "trial_cert_sha256": "2ea5581ecd9d08213947c8c75fc1104f8eb7a89d08acfb1d37651c8373e23a17"
   }
 }
