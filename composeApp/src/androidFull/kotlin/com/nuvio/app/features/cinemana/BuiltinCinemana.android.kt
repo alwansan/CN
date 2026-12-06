@@ -33,6 +33,9 @@ private object CinemaRuntime {
     private val workers = List(2) { scope.launch { runWorker(requests) } }
     private val subtitleWorker = scope.launch { runWorker(subtitleRequests) }
     private val mappingWorker = scope.launch { runWorker(downloadMapping) }
+    private val categoryRequests by lazy {
+        Channel<CinemaCall>(Channel.BUFFERED).also { queue -> scope.launch { runWorker(queue) } }
+    }
 
     private suspend fun runWorker(queue: Channel<CinemaCall>) {
         quickJs(pluginDispatcher) {
@@ -136,6 +139,11 @@ private object CinemaRuntime {
     }
     suspend fun fetch(url: String): String {
         AndroidRustTransfer.markForegroundNetwork()
+        if (url == "https://cinemana.internal/native/categories.json" ||
+            (url.startsWith("https://cinemana.internal/catalog/") && "/cinemana-category-" in url)
+        ) {
+            return submit(categoryRequests, "cinemaRequest(${JsonPrimitive(url)})")
+        }
         // Catalogue discovery and full searches can occupy both general workers.
         val dedicated = url.startsWith("https://cinemana.internal/subtitles/") && subtitleWorker.isActive
         if (!dedicated && workers.none { it.isActive }) error("Cinemana runtimes could not initialize")

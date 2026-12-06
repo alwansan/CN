@@ -52,6 +52,7 @@ import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -75,7 +76,8 @@ internal fun CinemanaCategoriesScreen(
         if (!active || categories != null) return@LaunchedEffect
         failed = false
         try {
-            categories = loadCinemanaCategories()
+            categories = withTimeoutOrNull(25_000) { loadCinemanaCategories() }
+            failed = categories == null
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
