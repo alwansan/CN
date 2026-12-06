@@ -384,7 +384,7 @@ def verify_bandwidth_mode(server, directory, port):
     prefs = f"{DATA}/shared_prefs/cn_download_limits.xml"
     old = shell(f"cat {prefs} 2>/dev/null || true")
     zero = '<int name="download_share" value="0" />'
-    write_private_text(directory, prefs, f"<map>{zero}</map>")
+    write_private_text(directory, prefs, f'<map>{zero}<boolean name="full_download_speed" value="false" /></map>')
     before = tuple(server.offsets)
     log = f"{SHARED}/work/log/cn-downloads.log"
     starts = lambda: int(shell(f"grep -c ' Video started$' {log} || true") or 0)
@@ -394,13 +394,13 @@ def verify_bandwidth_mode(server, directory, port):
     assert tuple(server.offsets) == before, server.offsets
     assert completed(record) is None
     force_stop()
-    write_private_text(directory, prefs, f'<map>{zero}<boolean name="full_download_speed" value="true" /></map>')
+    write_private_text(directory, prefs, f"<map>{zero}</map>")
     launch()
-    wait_for("full-speed mode to override zero percent", lambda: completed(record))
+    wait_for("default full-speed mode to override zero percent", lambda: completed(record))
     assert tuple(server.offsets) == (*before, 0), server.offsets
     force_stop()
     write_private_text(directory, prefs, old or "<map />")
-    print("Zero percent held the started worker without a video request; full-speed mode released it", flush=True)
+    print("Zero percent held without a video request when smart mode was saved; default full-speed mode released it", flush=True)
 
 
 def verify_ordered_batch(server, directory, port):
