@@ -921,6 +921,11 @@
     "first_arm64_attempt": "runner_shutdown_during_assemble",
     "android_build_attempt": 2,
     "android_build_conclusion": "success_second_attempt",
-    "artifact_url": "https://github.com/alwansan/CN/actions/runs/47592121636/artifacts/15963697990"
+    "artifact_url": "https://github.com/alwansan/CN/actions/runs/47592121636/artifacts/15963697990",
+    "apk_filename": "CN_ARM64_Cinemana_Steady_Details_1.0.1_27f9cdc.apk",
+    "apk_sha256": "3328443bbbb2f66f3a8df42f003894ea6f81148ab0b80b7229f0e1b30c5f69ce",
+    "apk_cert_sha256": "31327955107878ea2b596f1a9f08325cdedfa34864df26f0fc2690e3867e081c",
+    "matches_previous_delivery_certificate": false,
+    "android_runtime_run": 47593930668
   }
 }
