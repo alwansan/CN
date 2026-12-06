@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-06",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_categories_polish_verification",
+  "phase": "cinemana_categories_polish_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "بناء ARM64 التجريبي موقّع وحُفظ. شغّل فحص Android 15 للشريط المدمج والعودة إلى الشريط الموسّع؛ بناء الإصدار المضغوط لم ينتهِ.",
+  "next_step": "تم تسليم APK ARM64 الموقّع دون R8. فحص Android 15 أكد انضغاط الشريط داخل التنزيلات والعودة إلى وضعه الموسّع عبر الرئيسية، واستعادة الحساب والتنزيلات. اختبار تصفح الكتالوج الحي للمحاكي محدود بتعذّر تحميل المصدر؛ فحص C2 الحي مستقل.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1039,6 +1039,11 @@
     "trial_artifact_url": "https://github.com/alwansan/CN/actions/runs/47614414423/artifacts/15973188152",
     "trial_filename": "CN_ARM64_Cinemana_Browsing_1.0.1_Trial_becdd03.apk",
     "trial_sha256": "0a78f4610eeb9b884729a69ab3ce20c15bbe30311269f0ea57c2b393b8bbcba6",
-    "trial_cert_sha256": "2ea5581ecd9d08213947c8c75fc1104f8eb7a89d08acfb1d37651c8373e23a17"
+    "trial_cert_sha256": "2ea5581ecd9d08213947c8c75fc1104f8eb7a89d08acfb1d37651c8373e23a17",
+    "android_runtime_run": 47616355784,
+    "android_runtime_conclusion": "success",
+    "android_runtime_navigation_verified": true,
+    "android_runtime_category_index": "source load error shown; live catalog UI not verified",
+    "android_runtime_storage_restore_verified": true
   }
 }
