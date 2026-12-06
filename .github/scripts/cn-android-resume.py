@@ -529,24 +529,43 @@ def hierarchy():
 def verify_direct_profile_start(directory):
     # The workflow installed this APK on a fresh Android container; no profile was seeded.
     prefs = f"{DATA}/shared_prefs/nuvio_profile_cache.xml"
+    storage_prefs = f"{DATA}/shared_prefs/cn_storage_prompt.xml"
+    original_prompt = shell(f"cat {storage_prefs} 2>/dev/null || true")
+    skip_storage = ("Continue without permission", "المتابعة دون منح الإذن")
+    last_labels = set()
 
     def at_home():
-        labels = {
+        nonlocal last_labels
+        last_labels = {
             node.get(attr)
             for node in hierarchy().iter("node") if node.get("package") == PACKAGE
             for attr in ("text", "content-desc")
-        }
-        return ("Home" in labels and "Search" in labels and "Who's watching?" not in labels)
+        } - {None, ""}
+        if last_labels.intersection(skip_storage):
+            tap_node(*skip_storage, seconds=10)
+            return False
+        return (
+            bool(last_labels.intersection({"Home", "الرئيسية"}))
+            and bool(last_labels.intersection({"Search", "بحث", "البحث"}))
+            and not last_labels.intersection({"Who's watching?", "من يشاهد؟"})
+        )
 
     def read_profile_payload():
         root = ET.fromstring(shell(f"cat {prefs}"))
         return json.loads(root.find("./string[@name='profile_payload']").text)
 
     launch()
-    wait_for("Home without a profile picker on the unseeded install", at_home, seconds=85)
+    try:
+        wait_for("Home without a profile picker on the unseeded install", at_home, seconds=85)
+    except AssertionError:
+        print("Screen labels:", sorted(last_labels), flush=True)
+        print("Profile cache exists:", bool(shell(f"test -s {prefs} && echo yes || true")), flush=True)
+        raise
     original = read_profile_payload()
     assert original["activeProfileIndex"] == 1
-    assert [(row["profile_index"], row["name"]) for row in original["profiles"]] == [(1, "Guest")]
+    assert len(original["profiles"]) == 1
+    assert original["profiles"][0]["profile_index"] == 1
+    assert original["profiles"][0]["name"] in ("Guest", "ضيف")
     assert original["userId"] and original["profiles"][0]["user_id"] == original["userId"]
     force_stop()
     launch()
@@ -565,6 +584,8 @@ def verify_direct_profile_start(directory):
     launch()
     wait_for("Home with two local profiles and the second active", at_home, seconds=65)
     assert read_profile_payload() == original
+    force_stop()
+    write_private_text(directory, storage_prefs, original_prompt or "<map />")
     print("Fresh launch created one Guest, relaunch reused it, and two profiles retained the existing active profile", flush=True)
 
 
