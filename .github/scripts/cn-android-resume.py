@@ -316,6 +316,7 @@ def test_resume(server, directory):
     recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal)
     verify_automatic_retry(server, directory, port)
     verify_ordered_batch(server, directory, port)
+    verify_bandwidth_mode(server, directory, port)
     verify_no_sub(directory, port)
     adb("reverse", "--remove", f"tcp:{port}")
     return output
@@ -370,6 +371,36 @@ def verify_no_sub(directory, port):
         "(No Sub) Cinemana CI fixture S02 E03.mkv",
     ), path
     print("Unsubtitled episode finished with notification permission denied and used the CP-style No Sub folder", flush=True)
+
+
+def verify_bandwidth_mode(server, directory, port):
+    record = seed_task(directory, port, file_name="cn-bandwidth-fixture.mp4", job_id=8320)
+    transfer = json.loads(shell(f"cat {record}"))
+    transfer["item"].update(
+        id="android-arm64-bandwidth-fixture", videoId="alwan.cinemana:830050",
+        cinemanaVariantKey="cn-arm64-bandwidth", episodeNumber=50, sourceSubtitles=[],
+    )
+    write_private_json(directory, record, transfer)
+    prefs = f"{DATA}/shared_prefs/cn_download_limits.xml"
+    old = shell(f"cat {prefs} 2>/dev/null || true")
+    zero = '<int name="download_share" value="0" />'
+    write_private_text(directory, prefs, f"<map>{zero}</map>")
+    before = tuple(server.offsets)
+    log = f"{SHARED}/work/log/cn-downloads.log"
+    starts = lambda: int(shell(f"grep -c ' Video started$' {log} || true") or 0)
+    starts_before = starts()
+    launch()
+    wait_for("the video worker to wait at the zero-percent setting", lambda: starts() > starts_before)
+    assert tuple(server.offsets) == before, server.offsets
+    assert completed(record) is None
+    force_stop()
+    write_private_text(directory, prefs, f'<map>{zero}<boolean name="full_download_speed" value="true" /></map>')
+    launch()
+    wait_for("full-speed mode to override zero percent", lambda: completed(record))
+    assert tuple(server.offsets) == (*before, 0), server.offsets
+    force_stop()
+    write_private_text(directory, prefs, old or "<map />")
+    print("Zero percent held the started worker without a video request; full-speed mode released it", flush=True)
 
 
 def verify_ordered_batch(server, directory, port):
