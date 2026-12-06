@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-06",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_direct_start_verification",
+  "phase": "cinemana_categories_verification",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-06_cinemana_direct_start.md",
+  "latest_session": "memory/sessions/2026-12-06_cinemana_categories.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجح بناء ARM64. يجري فحص فتح الرئيسية بملف ضيف من تثبيت جديد وإعادة استخدام الملف المحلي النشط.",
+  "next_step": "فحص تبويب الأقسام الجديد في Android ARM64، وفلاتر العرض والحفاظ على استعادة الحساب بعد إنشاء ضيف فارغ.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -981,6 +981,18 @@
     "apk_sha256": "37ea58a2346488b73a6767646eecb16cf2558075aff6133f100b226be0588c02",
     "apk_cert_sha256": "6336089df5cfe3d54fcd90d6235ce035e8bb6bde04764b568b1509f0c81bfb4d",
     "matches_previous_delivery_certificate": false,
-    "android_runtime_run": 47602552187
+    "android_runtime_run": 47602967326,
+    "direct_start_verified": true,
+    "portable_restore_regression": "Auto-created Guest prevented staging account.bin.bak; candidate fix in Categories build."
+  },
+  "cinemana_categories": {
+    "code_sha": "9f32d4c26d9b80474fac9815a2f8f1917472748f",
+    "c2_sha": "8050594e2b151b7e0072f678e59996d72299bffa",
+    "cp_reference_sha": "c68c0d80722765409f8544d499938a656217967b",
+    "android_host_run": 47603907769,
+    "android_build_run": 47603907753,
+    "node_tests": 52,
+    "standalone_c2_tests": 47,
+    "reported_live_categories": 50
   }
 }
