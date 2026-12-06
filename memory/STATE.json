@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "التحقق من حركة البطاقات المتصلة بالضغط السريع وتبديل الجهات وثبات الصفحة، ثم تسليم APK ARM64.",
+  "next_step": "نجحت 98 حالة Android وحُفظ APK ‏653ca7f. يجري فحص تشغيل Android 15 على النسخة نفسها.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -956,6 +956,17 @@
   },
   "cinemana_preview_continuity": {
     "code_sha": "653ca7f5527fa29b37470a99dd53df1fcbf323bd",
-    "reference": "1006584074.mp4"
+    "reference": "1006584074.mp4",
+    "android_build_run": 47598332747,
+    "android_host_run": 47598332765,
+    "android_host_tests": 98,
+    "android_host_results_artifact": 15966282414,
+    "android_build_conclusion": "success",
+    "artifact_url": "https://github.com/alwansan/CN/actions/runs/47598332747/artifacts/15966357710",
+    "apk_filename": "CN_ARM64_Cinemana_Preview_Continuity_1.0.1_653ca7f.apk",
+    "apk_sha256": "45bbe514e63b9adf84c3383fe657681cce72617ff989442c58b153a4173cdd8d",
+    "apk_cert_sha256": "8220bb38ff12a03ba3e10e9c099da73cab9a173d566c5b99936b5d51ca4c7d43",
+    "matches_previous_delivery_certificate": false,
+    "android_runtime_run": 47599361737
   }
 }
