@@ -933,11 +933,13 @@
     "explicit_smart_mode_preserved": true
   },
   "cinemana_episode_motion": {
-    "code_sha": "4eb1c8138ac64433de0444c048fbbc51d35ab6a7",
+    "code_sha": "2e3e77f89518141b4915bd109d793efe783c931b",
     "default_style": "Slide",
     "default_speed": "Normal",
     "default_selection_animation": true,
-    "android_build_run": 47595555026,
-    "android_host_run": 47595554988
+    "android_build_run": 47595818175,
+    "android_host_run": 47595818293,
+    "initial_host_run": 47595554988,
+    "initial_android_compile_error": "SettingsChipRow required a description"
   }
 }
