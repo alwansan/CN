@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجح بناء ARM64 من المصدر نفسه. يجري فحص تموضع التبويبات وفتح الأقسام واستعادة الحساب على Android 15.",
+  "next_step": "نجح بناء APK المحدّث وحُفظ؛ نجحت الاستعادة من account.bin.bak على Android 15. فحص تحميل الأقسام على APK المحدّث جارٍ.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -983,29 +983,39 @@
     "matches_previous_delivery_certificate": false,
     "android_runtime_run": 47602967326,
     "direct_start_verified": true,
-    "portable_restore_regression": "Auto-created Guest prevented staging account.bin.bak; candidate fix in Categories build."
+    "portable_restore_regression": "Auto-created Guest prevented staging account.bin.bak; candidate fix in Categories build.",
+    "portable_restore_verified": true,
+    "portable_restore_verification_run": 47609992041
   },
   "cinemana_categories": {
-    "code_sha": "9f32d4c26d9b80474fac9815a2f8f1917472748f",
+    "code_sha": "4cccb2370aeec19f12ffea8e0a604530545750bf",
     "c2_sha": "8050594e2b151b7e0072f678e59996d72299bffa",
     "cp_reference_sha": "c68c0d80722765409f8544d499938a656217967b",
-    "android_host_run": 47603907769,
-    "android_build_run": 47603907753,
+    "android_host_run": 47609541672,
+    "android_build_run": 47609541653,
     "node_tests": 52,
     "standalone_c2_tests": 47,
     "reported_live_categories": 50,
     "android_host_tests": 106,
-    "android_host_results_artifact": 15968581702,
     "android_host_conclusion": "success",
-    "android_build_attempt": 2,
+    "android_build_attempt": 1,
     "initial_build_status": "gradle step cancelled; GitHub job timed out and logs unavailable",
     "live_action_languages": 38,
-    "android_build_conclusion": "success_second_attempt",
-    "artifact_url": "https://github.com/alwansan/CN/actions/runs/47603907753/artifacts/15970487058",
-    "apk_filename": "CN_ARM64_Cinemana_Categories_1.0.1_9f32d4c.apk",
-    "apk_sha256": "2574140f79f3ebca9fc06bff28390d01acff048deb8129994aaf071e8b4199df",
-    "apk_cert_sha256": "c2008470f3def47956e7527c85205aaf9956947b0cfe9b96018be28cd7acc538",
+    "android_build_conclusion": "success",
+    "artifact_url": "https://github.com/alwansan/CN/actions/runs/47609541653/artifacts/15971370804",
+    "apk_filename": "CN_ARM64_Cinemana_Categories_1.0.1_4cccb23.apk",
+    "apk_sha256": "41ee407a8790053d50c0d2d7d606e61e2cfb49ee2ded7110690bb10ecb7e722e",
+    "apk_cert_sha256": "fa0cca56c15ee363da210a11b5bd1643d7169340f34069e32faa28dfdf3b7f3e",
     "matches_previous_delivery_certificate": false,
-    "android_runtime_run": 47609135830
+    "android_runtime_run": 47610619701,
+    "initial_delivery": {
+      "code_sha": "9f32d4c26d9b80474fac9815a2f8f1917472748f",
+      "artifact_url": "https://github.com/alwansan/CN/actions/runs/47603907753/artifacts/15970487058",
+      "apk_filename": "CN_ARM64_Cinemana_Categories_1.0.1_9f32d4c.apk",
+      "android_runtime_run": 47609992041,
+      "category_index_status": "timed out; tab selected and heading visible",
+      "portable_restore_verified": true
+    },
+    "android_runtime_conclusion": "in_progress"
   }
 }
