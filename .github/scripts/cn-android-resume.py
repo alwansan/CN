@@ -615,18 +615,27 @@ def verify_categories_tab():
     first, second, third = wait_for("Home, Categories and Search tabs", category_navigation_positions, seconds=35)
     assert min(first, third) < second < max(first, third), (first, second, third)
     tap_node(*categories)
+    last_labels = set()
 
     def category_index_state():
-        labels = {node.get("text") for node in hierarchy().iter("node")}
-        if labels.intersection({"اكشن", "أكشن", "Action"}):
+        nonlocal last_labels
+        last_labels = {
+            node.get(attr) for node in hierarchy().iter("node")
+            for attr in ("text", "content-desc")
+        } - {None, ""}
+        if last_labels.intersection({"اكشن", "أكشن", "Action"}):
             return "live"
-        if labels.intersection({
-            "Couldn’t load Cinemana categories.", "تعذّر تحميل أقسام سينمانا.",
+        if last_labels.intersection({
+            "Couldn’t load Cinemana categories.", "Couldn't load Cinemana categories.", "تعذّر تحميل أقسام سينمانا.",
         }):
             return "network-unavailable"
         return None
 
-    state = wait_for("Categories shows its native list or an actionable source error", category_index_state, seconds=70)
+    try:
+        state = wait_for("Categories shows its native list or an actionable source error", category_index_state, seconds=70)
+    except AssertionError:
+        print("Category screen labels:", sorted(last_labels), flush=True)
+        raise
     if state == "live":
         tap_node("اكشن", "أكشن", "Action")
         tap_node("Series", "مسلسلات")
