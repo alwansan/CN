@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "فحص بقاء صفحات كل تبويب والرجوع إلى بدايته على Android 15، وتسليم APK ARM64 الموقّع.",
+  "next_step": "حُفظ APK ARM64 الموقّع دون R8 ونجحت 114 حالة Android. فحص Android 15 يستهدف العودة إلى التنزيلات بعد تغيير التبويب ثم العودة إلى جذر المكتبة عند إعادة الضغط.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1053,6 +1053,13 @@
     "node_tests": 52,
     "android_host_run": 47618354130,
     "android_build_run": 47618354132,
-    "android_trial_run": 47618354076
+    "android_trial_run": 47618354076,
+    "android_host_tests": 114,
+    "android_host_artifact": 15974946027,
+    "automatic_r8_build": "cancelled by request",
+    "android_artifact_url": "https://github.com/alwansan/CN/actions/runs/47618354076/artifacts/15974601605",
+    "apk_filename": "CN_ARM64_Cinemana_Tab_History_1.0.1_4bbfda2.apk",
+    "apk_sha256": "c24ae266c1982bc3b412a7c58481294a888d44541acfcac1e07e51d106e39118",
+    "apk_cert_sha256": "bbc12e6c702473827b8202d847f1e6f0d161c1d5275faa0c0f14f6aa4dfcd33d"
   }
 }

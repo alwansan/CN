@@ -601,7 +601,11 @@ def verify_always_visible_navigation(directory):
     path = f"{DATA}/shared_prefs/nuvio_theme_settings.xml"
     original = shell(f"cat {path} 2>/dev/null || true")
     prefs = ET.fromstring(original or "<map />")
-    values = {"nav_bar_style_2": ("string", "expanded"), "cn_nav_bar_always_visible_2": ("boolean", "true")}
+    values = {
+        "nav_bar_style_2": ("string", "expanded"),
+        "cn_nav_bar_always_visible_2": ("boolean", "true"),
+        "cn_nav_bar_always_remember_2": ("boolean", "true"),
+    }
     for key, (tag, value) in values.items():
         existing = prefs.find(f"./*[@name='{key}']")
         if existing is not None:
@@ -612,13 +616,15 @@ def verify_always_visible_navigation(directory):
         else:
             item.text = value
 
-    def home_tab(on_downloads=False):
+    def home_tab(on_downloads=False, selected=None):
         nodes = [node for node in hierarchy().iter("node") if node.get("package") == PACKAGE]
         has_downloads_title = any(node.get("text") in ("Downloads", "التنزيلات") for node in nodes)
         if has_downloads_title != on_downloads:
             return None
         account = any(node.get("content-desc") in ("Account", "الحساب") for node in nodes)
         if not account:
+            return None
+        if selected and not any(node.get("content-desc") in selected and node.get("selected") == "true" for node in nodes):
             return None
         for node in nodes:
             if node.get("content-desc") in ("Home", "الرئيسية"):
@@ -642,6 +648,12 @@ def verify_always_visible_navigation(directory):
         shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
         wait_for("expanded bar restored after tapping Home from Downloads", lambda: home_tab() == expanded, seconds=35)
         print("Always show kept the bar compact inside Downloads; tapping Home restored the expanded bar", flush=True)
+        tap_node("Library", "المكتبة")
+        wait_for("Downloads remembered after returning to Library", compact_home_tab, seconds=35)
+        tap_node("Library", "المكتبة")
+        wait_for("retapping Library returned to its start",
+                 lambda: home_tab(selected=("Library", "المكتبة")) == expanded, seconds=35)
+        print("Always remember restored Downloads after a tab switch and reset Library on a second tap", flush=True)
     finally:
         force_stop()
         write_private_text(directory, path, original or "<map />")
