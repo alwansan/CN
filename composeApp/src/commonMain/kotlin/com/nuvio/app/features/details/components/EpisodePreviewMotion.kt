@@ -1,72 +1,112 @@
 package com.nuvio.app.features.details.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.unit.Dp
 import com.nuvio.app.features.details.CinemanaEpisodeMotion
 import com.nuvio.app.features.details.CinemanaEpisodeMotionStyle
+import com.nuvio.app.features.details.EpisodePreviewWindow
 import com.nuvio.app.features.details.MetaVideo
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
-private data class PreviewSlotContent(val episode: MetaVideo, val windowStart: Int)
-
-/** The outer list keeps its slot keys. Only the cards inside the preview move. */
+/** One viewport and one position for the entire strip. An episode keeps its identity across moves. */
 @Composable
-internal fun AnimatedEpisodePreviewSlot(
-    episode: MetaVideo,
-    windowStart: Int,
-    slot: Int,
-    windowSize: Int,
+internal fun AnimatedEpisodePreview(
+    episodes: List<MetaVideo>,
+    window: EpisodePreviewWindow,
     motion: CinemanaEpisodeMotion,
+    spacing: Dp,
     content: @Composable (episode: MetaVideo, isCurrent: Boolean) -> Unit,
 ) {
+    val size = window.episodes.size
+    if (size == 0) return
     if (motion.style == CinemanaEpisodeMotionStyle.Off) {
-        content(episode, true)
+        Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+            window.episodes.forEach { episode -> key(episode.id) { content(episode, true) } }
+        }
         return
     }
+
+    val maxStart = episodes.size - size
+    val position = remember(size) { Animatable(window.firstIndex.toFloat()) }
+    val opacity = remember(size) { Animatable(1f) }
+    val target = window.firstIndex.toFloat()
     val duration = motion.speed.durationMillis
-    AnimatedContent(
-        targetState = PreviewSlotContent(episode, windowStart),
-        contentKey = { it.episode.id },
-        modifier = Modifier.clipToBounds(),
-        transitionSpec = {
-            val shift = targetState.windowStart - initialState.windowStart
-            val canSlide = motion.style == CinemanaEpisodeMotionStyle.Slide && abs(shift) in 1..2
-            val transition = if (canSlide) {
-                val direction = if (shift > 0) 1 else -1
-                val oldIndex = initialState.windowStart + slot
-                val newIndex = targetState.windowStart + slot
-                val enteringWindow = newIndex !in initialState.windowStart until (initialState.windowStart + windowSize)
-                val leavingWindow = oldIndex !in targetState.windowStart until (targetState.windowStart + windowSize)
-                val enter = slideInVertically(tween(duration, easing = FastOutSlowInEasing)) { direction * it } +
-                    if (enteringWindow) fadeIn(tween(duration)) else EnterTransition.None
-                val exit = slideOutVertically(tween(duration, easing = FastOutSlowInEasing)) { -direction * it } +
-                    if (leavingWindow) fadeOut(tween(duration)) else ExitTransition.None
-                enter togetherWith exit
+    LaunchedEffect(target, maxStart, motion.style, duration) {
+        val start = position.value.coerceIn(0f, maxStart.toFloat())
+        if (start != position.value) position.snapTo(start)
+        if (start != target) {
+            if (motion.style == CinemanaEpisodeMotionStyle.Slide && abs(start - target) <= size - 1 &&
+                opacity.value == 1f
+            ) {
+                // Retarget the live position if the user taps again before the previous move ends.
+                position.animateTo(target, tween(duration, easing = FastOutSlowInEasing))
             } else {
-                // An episode picked far away through “Show all” shouldn't fly past the preview.
-                fadeIn(tween(duration)) togetherWith fadeOut(tween(duration))
+                // Swap an unrelated window while invisible instead of drawing two windows over each other.
+                opacity.animateTo(0f, tween(duration / 3))
+                position.snapTo(target)
             }
-            transition.using(null)
+        }
+        if (opacity.value != 1f) opacity.animateTo(1f, tween(duration * 2 / 3))
+    }
+    val coverage by remember(position, size, maxStart) {
+        derivedStateOf {
+            val start = position.value.coerceIn(0f, maxStart.toFloat())
+            (floor(start).toInt() - 1).coerceAtLeast(0) until
+                (ceil(start).toInt() + size + 1).coerceAtMost(maxStart + size)
+        }
+    }
+    // Capture the measured rows' indices, even if a new animation frame arrives before placement.
+    val indexes = coverage
+    val active = window.firstIndex until (window.firstIndex + size)
+    Layout(
+        modifier = Modifier.fillMaxWidth().clipToBounds().graphicsLayer { alpha = opacity.value },
+        content = {
+            for (index in indexes) {
+                val episode = episodes[index]
+                key(episode.id) {
+                    val current = index in active
+                    Box(if (current) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }) {
+                        content(episode, current)
+                    }
+                }
+            }
         },
-        label = "episode_preview_slot",
-    ) { shown ->
-        val isCurrent = shown.episode.id == episode.id
-        Box(if (isCurrent) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }) {
-            content(shown.episode, isCurrent)
+    ) { measurables, constraints ->
+        val rows = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
+        val rowHeight = rows.maxOf { it.height }
+        val gap = spacing.roundToPx()
+        val stride = rowHeight + gap
+        val height = stride * size - gap
+        layout(rows.maxOf { it.width }, height) {
+            val offset = (position.value.coerceIn(0f, maxStart.toFloat()) * stride).roundToInt()
+            rows.forEachIndexed { slot, row ->
+                val top = (indexes.first + slot) * stride - offset
+                val visibleHeight = (minOf(top + row.height, height) - maxOf(top, 0)).coerceAtLeast(0)
+                row.placeRelativeWithLayer(0, top) {
+                    alpha = if (row.height == 0) 1f else (visibleHeight / (row.height * 0.55f)).coerceIn(0f, 1f)
+                }
+            }
         }
     }
 }

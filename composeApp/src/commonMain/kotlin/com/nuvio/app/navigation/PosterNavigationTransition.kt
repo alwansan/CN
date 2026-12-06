@@ -2,6 +2,9 @@ package com.nuvio.app.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -10,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -29,6 +33,29 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
 import com.nuvio.app.core.ui.PosterOpenMotion
+import com.nuvio.app.features.cinemana.isCinemanaVideoId
+
+/** Move an opaque details surface so search results cannot show through its text and cards. */
+internal fun cinemanaDetailsNavigationEntry(
+    key: NavKey,
+    entry: NavEntry<NavKey>,
+    direction: LayoutDirection,
+): NavEntry<NavKey> {
+    if (key !is DetailRoute || !isCinemanaVideoId(key.id)) return entry
+    val side = if (direction == LayoutDirection.Rtl) -1 else 1
+    val metadata = entry.metadata + NavDisplay.transitionSpec {
+        slideInHorizontally(tween(240)) { side * it } togetherWith ExitTransition.KeepUntilTransitionsFinished
+    } + NavDisplay.popTransitionSpec {
+        EnterTransition.None togetherWith slideOutHorizontally(tween(220)) { side * it }
+    } + NavDisplay.predictivePopTransitionSpec {
+        EnterTransition.None togetherWith slideOutHorizontally(tween(220)) { side * it }
+    }
+    return NavEntry(key = key, contentKey = entry.contentKey, metadata = metadata) {
+        Box(Modifier.fillMaxSize().clipToBounds().background(MaterialTheme.colorScheme.background)) {
+            entry.Content()
+        }
+    }
+}
 
 internal fun posterNavigationEntry(
     key: NavKey,

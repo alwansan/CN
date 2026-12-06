@@ -3,6 +3,9 @@ package com.nuvio.app.features.details.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
@@ -221,7 +224,11 @@ fun DetailSeriesContent(
             AnimatedContent(
                 targetState = currentSeason,
                 transitionSpec = {
-                    seasonSlide(seasonSlideDirection(seasons, initialState, targetState, rtl))
+                    if (episodeCardStyle == MetaEpisodeCardStyle.List && onEpisodeArtworkClick != null) {
+                        (EnterTransition.None togetherWith ExitTransition.None).using(null)
+                    } else {
+                        seasonSlide(seasonSlideDirection(seasons, initialState, targetState, rtl))
+                    }
                 },
                 label = "season_episodes",
             ) { seasonForContent ->
@@ -273,28 +280,26 @@ fun DetailSeriesContent(
                             val window = if (showAll) {
                                 episodePreviewWindow(seasonEpisodes, selectedEpisodeId.takeIf { centerEpisodePreview }, EPISODE_PREVIEW_COUNT)
                             } else EpisodePreviewWindow(seasonEpisodes)
-                            window.episodes.forEachIndexed { index, episode ->
-                                val card: @Composable (MetaVideo, Boolean) -> Unit = { shownEpisode, isCurrent ->
-                                    DetailSeriesListEpisode(
-                                        meta = meta,
-                                        episode = shownEpisode,
-                                        progressByVideoId = progressByVideoId,
-                                        watchedKeys = watchedKeys,
-                                        episodeRatings = episodeRatings,
-                                        episodeRatingsVisibility = episodeRatingsVisibility,
-                                        blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                                        onEpisodeClick = onEpisodeClick.takeIf { isCurrent },
-                                        onEpisodeArtworkClick = onEpisodeArtworkClick.takeIf { isCurrent },
-                                        selected = selectedEpisodeId == shownEpisode.id,
-                                        selectionMotionMillis = episodeMotion.selectionMillis,
-                                        onEpisodeLongPress = onEpisodeLongPress.takeIf { isCurrent },
-                                        onEpisodeDownload = onEpisodeDownload.takeIf { isCurrent },
-                                    )
-                                }
-                                if (animatePreview) {
-                                    AnimatedEpisodePreviewSlot(episode, window.firstIndex, index, window.episodes.size, episodeMotion, card)
-                                } else card(episode, true)
+                            val card: @Composable (MetaVideo, Boolean) -> Unit = { shownEpisode, isCurrent ->
+                                DetailSeriesListEpisode(
+                                    meta = meta,
+                                    episode = shownEpisode,
+                                    progressByVideoId = progressByVideoId,
+                                    watchedKeys = watchedKeys,
+                                    episodeRatings = episodeRatings,
+                                    episodeRatingsVisibility = episodeRatingsVisibility,
+                                    blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                                    onEpisodeClick = onEpisodeClick.takeIf { isCurrent },
+                                    onEpisodeArtworkClick = onEpisodeArtworkClick.takeIf { isCurrent },
+                                    selected = selectedEpisodeId == shownEpisode.id,
+                                    selectionMotionMillis = episodeMotion.selectionMillis,
+                                    onEpisodeLongPress = onEpisodeLongPress.takeIf { isCurrent },
+                                    onEpisodeDownload = onEpisodeDownload.takeIf { isCurrent },
+                                )
                             }
+                            if (animatePreview) {
+                                AnimatedEpisodePreview(seasonEpisodes, window, episodeMotion, sizing.cardGap, card)
+                            } else window.episodes.forEach { card(it, true) }
                         }
                     }
                     if (showAll) {

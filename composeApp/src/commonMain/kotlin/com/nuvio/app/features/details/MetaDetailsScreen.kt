@@ -123,7 +123,7 @@ import com.nuvio.app.features.details.components.DetailSeriesContent
 import com.nuvio.app.features.details.components.DetailSeriesListEpisode
 import com.nuvio.app.features.details.components.DetailSeriesListHeader
 import com.nuvio.app.features.details.components.EPISODE_PREVIEW_COUNT
-import com.nuvio.app.features.details.components.AnimatedEpisodePreviewSlot
+import com.nuvio.app.features.details.components.AnimatedEpisodePreview
 import com.nuvio.app.features.details.components.CinemanaDetailsArtwork
 import com.nuvio.app.features.details.components.rememberStableCinemanaArtwork
 import com.nuvio.app.features.details.components.EpisodeLookup
@@ -1289,7 +1289,9 @@ fun MetaDetailsScreen(
                     }
 
                     Box(modifier = Modifier.fillMaxSize()) {
-                        Box(Modifier.fillMaxSize().detailsContentReveal(metaScreenSettingsUiState.posterTransitionEnabled)) {
+                        Box(Modifier.fillMaxSize().detailsContentReveal(
+                            metaScreenSettingsUiState.posterTransitionEnabled && !isCinemanaDetails,
+                        )) {
                             if (useTabletLayout) {
                                 TabletDetailBackdrop(
                                     meta = meta,
@@ -2424,53 +2426,61 @@ private fun LazyListScope.configuredMetaSectionItems(
             episodePreviewWindow(episodes, selectedEpisodeId.takeIf { settings.cinemana.centerEpisodePreview }, EPISODE_PREVIEW_COUNT)
         } else EpisodePreviewWindow(episodes)
         val preview = window.episodes
-        itemsIndexed(
-            items = preview,
-            // Keep the visible slot and pixel offset as the five-episode window changes.
-            key = { index, _ -> "$key-episode-slot-$index" },
-            contentType = { _, _ -> "detail-episode" },
-        ) { index, episode ->
-            DetailSectionContainer(
-                horizontalPadding = contentHorizontalPadding,
-                contentMaxWidth = contentMaxWidth,
-                bottomPadding = if (index == preview.lastIndex && !showAll) 20.dp else 12.dp,
-                modifier = Modifier.animateItem(
-                    fadeInSpec = tween(200),
-                    fadeOutSpec = tween(180),
-                    placementSpec = null,
-                ).then(seasonSwipeModifier(episodeListSeasons, currentSeason, onEpisodeListSeasonSelect)),
-            ) {
-                val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-                AnimatedContent(
-                    targetState = Triple(currentSeason, episode, window.firstIndex),
-                    contentKey = { it.first },
-                    transitionSpec = {
-                        seasonSlide(seasonSlideDirection(episodeListSeasons, initialState.first, targetState.first, rtl))
-                    },
-                    label = "season-episode",
-                ) { (_, seasonEpisode, windowStart) ->
-                    val card: @Composable (MetaVideo, Boolean) -> Unit = { displayedEpisode, isCurrent ->
-                        DetailSeriesListEpisode(
-                            meta = meta,
-                            episode = displayedEpisode,
-                            progressByVideoId = progressByVideoId,
-                            watchedKeys = watchedKeys,
-                            episodeRatings = episodeImdbRatings,
-                            episodeRatingsVisibility = settings.episodeRatingsVisibility,
-                            blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                            onEpisodeClick = onEpisodeClick.takeIf { isCurrent },
-                            onEpisodeArtworkClick = onEpisodeArtworkClick.takeIf { isCurrent },
-                            selected = displayedEpisode.id == selectedEpisodeId,
-                            selectionMotionMillis = settings.cinemana.episodeMotion.selectionMillis,
-                            onEpisodeLongPress = onEpisodeLongPress.takeIf { isCurrent },
-                            onEpisodeDownload = onEpisodeDownload.takeIf { isCurrent },
-                        )
+        val card: @Composable (MetaVideo, Boolean) -> Unit = { episode, isCurrent ->
+            DetailSeriesListEpisode(
+                meta = meta,
+                episode = episode,
+                progressByVideoId = progressByVideoId,
+                watchedKeys = watchedKeys,
+                episodeRatings = episodeImdbRatings,
+                episodeRatingsVisibility = settings.episodeRatingsVisibility,
+                blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                onEpisodeClick = onEpisodeClick.takeIf { isCurrent },
+                onEpisodeArtworkClick = onEpisodeArtworkClick.takeIf { isCurrent },
+                selected = episode.id == selectedEpisodeId,
+                selectionMotionMillis = settings.cinemana.episodeMotion.selectionMillis,
+                onEpisodeLongPress = onEpisodeLongPress.takeIf { isCurrent },
+                onEpisodeDownload = onEpisodeDownload.takeIf { isCurrent },
+            )
+        }
+        if (animatePreview) {
+            item(key = "$key-episode-preview", contentType = "detail-episode-preview") {
+                DetailSectionContainer(
+                    horizontalPadding = contentHorizontalPadding,
+                    contentMaxWidth = contentMaxWidth,
+                    bottomPadding = 12.dp,
+                    modifier = seasonSwipeModifier(episodeListSeasons, currentSeason, onEpisodeListSeasonSelect),
+                ) {
+                    compositionKey(currentSeason) {
+                        AnimatedEpisodePreview(episodes, window, settings.cinemana.episodeMotion, 12.dp, card)
                     }
-                    if (animatePreview) {
-                        AnimatedEpisodePreviewSlot(
-                            seasonEpisode, windowStart, index, preview.size, settings.cinemana.episodeMotion, card,
-                        )
-                    } else card(seasonEpisode, true)
+                }
+            }
+        } else {
+            itemsIndexed(
+                items = preview,
+                key = { index, _ -> "$key-episode-slot-$index" },
+                contentType = { _, _ -> "detail-episode" },
+            ) { index, episode ->
+                DetailSectionContainer(
+                    horizontalPadding = contentHorizontalPadding,
+                    contentMaxWidth = contentMaxWidth,
+                    bottomPadding = if (index == preview.lastIndex && !showAll) 20.dp else 12.dp,
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = tween(200),
+                        fadeOutSpec = tween(180),
+                        placementSpec = null,
+                    ).then(seasonSwipeModifier(episodeListSeasons, currentSeason, onEpisodeListSeasonSelect)),
+                ) {
+                    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                    AnimatedContent(
+                        targetState = currentSeason to episode,
+                        contentKey = { it.first },
+                        transitionSpec = {
+                            seasonSlide(seasonSlideDirection(episodeListSeasons, initialState.first, targetState.first, rtl))
+                        },
+                        label = "season-episode",
+                    ) { (_, shownEpisode) -> card(shownEpisode, true) }
                 }
             }
         }

@@ -57,6 +57,8 @@ import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.collectMappedAsState
 import com.nuvio.app.navigation.PosterNavigationState
 import com.nuvio.app.navigation.posterNavigationEntry
+import com.nuvio.app.navigation.cinemanaDetailsNavigationEntry
+import androidx.compose.ui.platform.LocalLayoutDirection
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.auth.DeviceSessionRegistration
@@ -1329,6 +1331,7 @@ internal fun MainAppContent(
                     .background(MaterialTheme.nuvio.colors.background),
             ) {
             val verticalBarPadding = LocalVerticalBarPadding.current
+            val layoutDirection = LocalLayoutDirection.current
             val drawsUnderVerticalBar = currentRoute.drawsUnderVerticalBar(selectedTab)
             SharedTransitionLayout {
                 CompositionLocalProvider(
@@ -1726,12 +1729,13 @@ internal fun MainAppContent(
                 }
                     }.let { provider ->
                         { key ->
+                            val entry = cinemanaDetailsNavigationEntry(key, provider(key), layoutDirection)
                             routeDisposalDecorator.register(
                                 key = key,
                                 entry = if (posterNavigationEnabled) {
-                                    posterNavigationEntry(key, provider(key), posterNavigation)
+                                    posterNavigationEntry(key, entry, posterNavigation)
                                 } else {
-                                    provider(key)
+                                    entry
                                 },
                             )
                         }
