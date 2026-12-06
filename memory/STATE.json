@@ -911,9 +911,9 @@
     "full_speed_override_verified": true
   },
   "cinemana_steady_details": {
-    "code_sha": "ce8ee517efb1f69288d4ddc9c3e881e6b7b45a5f",
-    "android_host_run": 47591927628,
-    "android_build_run": 47591927676,
+    "code_sha": "27f9cdce9925fa03ed5a30b47a138977bada649b",
+    "android_host_run": 47592121662,
+    "android_build_run": 47592121636,
     "default_full_download_speed": true
   }
 }
