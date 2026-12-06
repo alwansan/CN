@@ -900,6 +900,10 @@
     "android_build_conclusion": "success",
     "android_assemble_duration_seconds": 532,
     "artifact_url": "https://github.com/alwansan/CN/actions/runs/47586655181/artifacts/15961825610",
-    "android_runtime_run": 47589710579
+    "android_runtime_run": 47589710579,
+    "apk_filename": "CN_ARM64_Cinemana_Episode_Selection_1.0.1_71ad43b.apk",
+    "apk_sha256": "1ee1142355ea7da118e65b984d615c4661f2c31c0c8cbc464af656d8e95feace",
+    "apk_cert_sha256": "b5eae05b3cdb5995570f094204ac09774c7d123a88334d3d10d543e80a37b6f7",
+    "matches_previous_delivery_certificate": false
   }
 }
