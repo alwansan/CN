@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "فحص تبويب الأقسام الجديد في Android ARM64، وفلاتر العرض والحفاظ على استعادة الحساب بعد إنشاء ضيف فارغ.",
+  "next_step": "نجحت 106 حالات Android. أُعيد بناء ARM64 من المصدر نفسه بعد توقف مهمة GitHub أثناء التجميع.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -993,6 +993,12 @@
     "android_build_run": 47603907753,
     "node_tests": 52,
     "standalone_c2_tests": 47,
-    "reported_live_categories": 50
+    "reported_live_categories": 50,
+    "android_host_tests": 106,
+    "android_host_results_artifact": 15968581702,
+    "android_host_conclusion": "success",
+    "android_build_attempt": 2,
+    "initial_build_status": "gradle step cancelled; GitHub job timed out and logs unavailable",
+    "live_action_languages": 38
   }
 }
