@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-06",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_tab_history_verification",
+  "phase": "cinemana_tab_history_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "حُفظ APK ARM64 الموقّع دون R8 ونجحت 114 حالة Android. فحص Android 15 يستهدف العودة إلى التنزيلات بعد تغيير التبويب ثم العودة إلى جذر المكتبة عند إعادة الضغط.",
+  "next_step": "APK ARM64 الموقّع دون R8 سُلّم. نجح Android 15 في العودة إلى التنزيلات عند تبديل التبويب، ثم العودة إلى جذر المكتبة عند إعادة الضغط، واستعادة الحساب والتنزيلات.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1060,6 +1060,12 @@
     "android_artifact_url": "https://github.com/alwansan/CN/actions/runs/47618354076/artifacts/15974601605",
     "apk_filename": "CN_ARM64_Cinemana_Tab_History_1.0.1_4bbfda2.apk",
     "apk_sha256": "c24ae266c1982bc3b412a7c58481294a888d44541acfcac1e07e51d106e39118",
-    "apk_cert_sha256": "bbc12e6c702473827b8202d847f1e6f0d161c1d5275faa0c0f14f6aa4dfcd33d"
+    "apk_cert_sha256": "bbc12e6c702473827b8202d847f1e6f0d161c1d5275faa0c0f14f6aa4dfcd33d",
+    "android_runtime_run": 47619370537,
+    "android_runtime_conclusion": "success",
+    "remembered_page_restore_verified": true,
+    "active_tab_reselect_verified": true,
+    "android_runtime_storage_restore_verified": true,
+    "android_runtime_category_index": "source load error shown; live category poster layout not verified"
   }
 }
