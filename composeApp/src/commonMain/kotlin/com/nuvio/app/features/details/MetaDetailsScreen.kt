@@ -771,12 +771,7 @@ fun MetaDetailsScreen(
                         video.title, video.thumbnail, progress?.lastPositionMs,
                     )
                 } ?: defaultSeriesAction
-                val highlightedEpisodeId = if (isCinemanaDetails) {
-                    selectedCinemanaEpisodeId ?: meta.videos.firstOrNull { video ->
-                        video.season == seriesAction?.seasonNumber && video.episode == seriesAction?.episodeNumber
-                    }?.id
-                } else null
-                val seriesActionVideo = remember(seriesAction, meta.id, meta.videos) {
+                val seriesActionVideo = selectedCinemanaEpisode ?: remember(seriesAction, meta.id, meta.videos) {
                     val action = seriesAction ?: return@remember null
                     meta.videos.firstOrNull { video ->
                         if (action.seasonNumber != null && action.episodeNumber != null) {
@@ -792,6 +787,7 @@ fun MetaDetailsScreen(
                         }
                     }
                 }
+                val highlightedEpisodeId = seriesActionVideo?.id.takeIf { isCinemanaDetails }
                 val seriesPauseDescription = remember(seriesActionVideo) {
                     seriesActionVideo?.overview
                 }
