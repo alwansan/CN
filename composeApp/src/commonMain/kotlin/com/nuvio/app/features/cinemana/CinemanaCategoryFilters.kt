@@ -111,8 +111,8 @@ private fun CategoryTypeTabs(pager: PagerState, onType: (Int) -> Unit, modifier:
                 val position = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
                 IntOffset((segmentWidth.toPx() * position).roundToInt(), 0)
             }.width(segmentWidth).height(48.dp)
-                .background(colors.overlay, CircleShape)
-                .border(1.dp, colors.textMuted, CircleShape),
+                .background(colors.overlaySelected, CircleShape)
+                .border(1.dp, colors.borderSelected, CircleShape),
         )
         Row {
             labels.forEachIndexed { page, label ->

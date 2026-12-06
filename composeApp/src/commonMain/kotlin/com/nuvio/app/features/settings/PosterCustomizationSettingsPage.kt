@@ -72,6 +72,8 @@ import com.nuvio.app.core.ui.PosterCardStyleUiState
 import com.nuvio.app.core.ui.cardDepthVisual
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_reset
+import nuvio.composeapp.generated.resources.cn_poster_imdb_rating
+import nuvio.composeapp.generated.resources.cn_poster_imdb_rating_description
 import nuvio.composeapp.generated.resources.settings_card_depth_apply_to
 import nuvio.composeapp.generated.resources.settings_card_depth_description
 import nuvio.composeapp.generated.resources.settings_card_depth_edge
