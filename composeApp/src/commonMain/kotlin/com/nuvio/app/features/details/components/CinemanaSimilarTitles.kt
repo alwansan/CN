@@ -125,6 +125,7 @@ internal fun DetailTitleGrid(
     fullyWatchedSeriesKeys: Set<String>,
     onOpen: ((MetaPreview) -> Unit)?,
 ) {
+    val posterRatings = com.nuvio.app.core.ui.rememberPosterCardStyleUiState().showImdbRating
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cardWidth = (maxWidth - 8.dp * (columns - 1)) / columns
         val imdbLogoWidth = (cardWidth * 0.20f).coerceIn(13.dp, 20.dp)
@@ -145,8 +146,9 @@ internal fun DetailTitleGrid(
                                 detailLine = listOfNotNull(item.releaseInfo, item.genres.firstOrNull()).joinToString(" · "),
                                 isWatched = WatchingState.isPosterWatched(watchedKeys, item, fullyWatchedSeriesKeys),
                                 onClick = onOpen?.let { open -> { open(item) } },
+                                imdbRating = item.imdbRating,
                             )
-                            if (showRatings) item.imdbRating?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0.0 }?.let { rating ->
+                            if (showRatings && !posterRatings) item.imdbRating?.takeIf { (it.toDoubleOrNull() ?: 0.0) > 0.0 }?.let { rating ->
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                                     verticalAlignment = Alignment.CenterVertically,

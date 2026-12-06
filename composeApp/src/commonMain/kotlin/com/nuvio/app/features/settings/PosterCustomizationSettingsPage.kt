@@ -2,6 +2,7 @@ package com.nuvio.app.features.settings
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import com.nuvio.app.core.ui.PosterImdbRating
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -164,11 +165,13 @@ internal fun LazyListScope.posterCustomizationSettingsContent(
                     catalogLandscapeModeEnabled = uiState.catalogLandscapeModeEnabled,
                     hideLabelsEnabled = uiState.hideLabelsEnabled,
                     alwaysShowLandscapeClearlogo = uiState.alwaysShowLandscapeClearlogo,
+                    showImdbRating = uiState.showImdbRating,
                     onWidthSelected = PosterCardStyleRepository::setWidthDp,
                     onCornerRadiusSelected = PosterCardStyleRepository::setCornerRadiusDp,
                     onCatalogLandscapeModeChange = PosterCardStyleRepository::setCatalogLandscapeModeEnabled,
                     onHideLabelsChange = PosterCardStyleRepository::setHideLabelsEnabled,
                     onAlwaysShowLandscapeClearlogoChange = PosterCardStyleRepository::setAlwaysShowLandscapeClearlogo,
+                    onShowImdbRatingChange = PosterCardStyleRepository::setShowImdbRating,
                 )
             }
         }
@@ -721,11 +724,13 @@ private fun PosterCardStyleControls(
     catalogLandscapeModeEnabled: Boolean,
     hideLabelsEnabled: Boolean,
     alwaysShowLandscapeClearlogo: Boolean,
+    showImdbRating: Boolean,
     onWidthSelected: (Int) -> Unit,
     onCornerRadiusSelected: (Int) -> Unit,
     onCatalogLandscapeModeChange: (Boolean) -> Unit,
     onHideLabelsChange: (Boolean) -> Unit,
     onAlwaysShowLandscapeClearlogoChange: (Boolean) -> Unit,
+    onShowImdbRatingChange: (Boolean) -> Unit,
 ) {
     val widthOptions = listOf(
         PresetOption(stringResource(Res.string.settings_poster_width_compact), 104),
@@ -757,6 +762,7 @@ private fun PosterCardStyleControls(
         PosterCardLivePreview(
             widthDp = widthDp,
             cornerRadiusDp = cornerRadiusDp,
+            showImdbRating = showImdbRating,
         )
         PosterStyleOptionRow(
             title = stringResource(Res.string.settings_poster_card_width),
@@ -784,6 +790,12 @@ private fun PosterCardStyleControls(
             checked = alwaysShowLandscapeClearlogo,
             onCheckedChange = onAlwaysShowLandscapeClearlogoChange,
         )
+        PosterToggleRow(
+            title = stringResource(Res.string.cn_poster_imdb_rating),
+            description = stringResource(Res.string.cn_poster_imdb_rating_description),
+            checked = showImdbRating,
+            onCheckedChange = onShowImdbRatingChange,
+        )
     }
 }
 
@@ -804,19 +816,26 @@ private fun PosterToggleRow(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    description: String? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f).padding(end = 16.dp),
-        )
+        Column(Modifier.weight(1f).padding(end = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+            )
+            if (description != null) Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
@@ -834,6 +853,7 @@ private fun PosterToggleRow(
 private fun PosterCardLivePreview(
     widthDp: Int,
     cornerRadiusDp: Int,
+    showImdbRating: Boolean,
 ) {
     val targetHeightDp = (widthDp * 3) / 2
     val previewFrameWidthDp = 140
@@ -886,7 +906,9 @@ private fun PosterCardLivePreview(
                             color = MaterialTheme.colorScheme.outlineVariant,
                             shape = RoundedCornerShape(animatedCornerRadius.value),
                         ),
-                )
+                ) {
+                    if (showImdbRating) PosterImdbRating("8.5")
+                }
             }
 
             Column(

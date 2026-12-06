@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,7 +22,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import com.nuvio.app.features.search.AlwanSearchResult
 import com.nuvio.app.features.search.NuvioSearchEpisodeStyleCard
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.nuvio.app.core.ui.NuvioBackButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,9 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -49,22 +46,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
-import com.nuvio.app.core.ui.NuvioCardDepthSurface
-import coil3.compose.AsyncImage
-import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
-import com.nuvio.app.core.ui.NuvioPosterWatchedOverlay
 import com.nuvio.app.core.ui.SkeletonPoster
-import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
-import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
-import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
+import com.nuvio.app.features.home.components.PosterGridTile
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watching.application.WatchingState
@@ -84,9 +75,34 @@ fun CatalogScreen(
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     modifier: Modifier = Modifier,
-    headerContent: (@Composable () -> Unit)? = null,
 ) {
-    val uiState by CatalogRepository.uiState.collectAsStateWithLifecycle()
+    var headerHeightPx by remember { mutableIntStateOf(0) }
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        CatalogGrid(
+            target = target,
+            onPosterClick = onPosterClick,
+            onPosterLongClick = onPosterLongClick,
+            topPadding = with(LocalDensity.current) { headerHeightPx.toDp() },
+        )
+        CatalogHeader(
+            title = title,
+            subtitle = subtitle,
+            modifier = Modifier.onSizeChanged { headerHeightPx = it.height },
+            onBack = onBack,
+        )
+    }
+}
+
+@Composable
+internal fun CatalogGrid(
+    target: CatalogTarget,
+    onPosterClick: ((MetaPreview) -> Unit)?,
+    onPosterLongClick: ((MetaPreview) -> Unit)?,
+    repository: CatalogSession = CatalogRepository,
+    topPadding: Dp = 0.dp,
+    alwaysShowImdbRating: Boolean = false,
+) {
+    val uiState by repository.uiState.collectAsStateWithLifecycle()
     val homeCatalogSettingsUiState by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
     val posterCardStyle = rememberPosterCardStyleUiState()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
@@ -99,7 +115,7 @@ fun CatalogScreen(
         target,
         homeCatalogSettingsUiState.hideUnreleasedContent,
     ) {
-        CatalogRepository.scrollPosition(
+        repository.scrollPosition(
             target = target,
         )
     }
@@ -109,11 +125,10 @@ fun CatalogScreen(
             initialFirstVisibleItemScrollOffset = initialScrollPosition.firstVisibleItemScrollOffset,
         )
     }
-    var headerHeightPx by remember { mutableIntStateOf(0) }
     var observedOfflineState by remember { mutableStateOf(false) }
 
     LaunchedEffect(target, homeCatalogSettingsUiState.hideUnreleasedContent) {
-        CatalogRepository.load(
+        repository.load(
             target = target,
         )
     }
@@ -122,7 +137,7 @@ fun CatalogScreen(
         snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
             .distinctUntilChanged()
             .collect { (index, offset) ->
-                CatalogRepository.saveScrollPosition(
+                repository.saveScrollPosition(
                     target = target,
                     firstVisibleItemIndex = index,
                     firstVisibleItemScrollOffset = offset,
@@ -139,7 +154,7 @@ fun CatalogScreen(
             .distinctUntilChanged()
             .filter { it && uiState.canLoadMore && !uiState.isLoading }
             .collect {
-                CatalogRepository.loadMore()
+                repository.loadMore()
             }
     }
 
@@ -154,7 +169,7 @@ fun CatalogScreen(
             NetworkCondition.Online -> {
                 if (!observedOfflineState) return@LaunchedEffect
                 observedOfflineState = false
-                CatalogRepository.load(
+                repository.load(
                     target = target,
                     force = true,
                 )
@@ -167,69 +182,66 @@ fun CatalogScreen(
     }
 
     BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
+        modifier = Modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
         val isFilmography = (target as? CatalogTarget.CinemanaSnapshot)?.filmography == true
         val columns = if (isFilmography) 1 else remember(maxWidth) { catalogGridColumnsForWidth(maxWidth) }
 
-        Box(modifier = Modifier.fillMaxSize()) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                state = gridState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    top = with(androidx.compose.ui.platform.LocalDensity.current) { headerHeightPx.toDp() } + 12.dp,
-                    end = 16.dp,
-                    bottom = nuvioSafeBottomPadding(28.dp),
-                ),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                if (uiState.items.isEmpty() && uiState.isLoading) {
-                    items(columns * 3) {
-                        SkeletonPoster(
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            state = gridState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = topPadding + 12.dp,
+                end = 16.dp,
+                bottom = nuvioSafeBottomPadding(28.dp),
+            ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            if (uiState.items.isEmpty() && uiState.isLoading) {
+                items(columns * 3) {
+                    SkeletonPoster(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = posterCardStyle.cornerRadiusDp.dp,
+                        showLabels = !posterCardStyle.hideLabelsEnabled,
+                    )
+                }
+            } else if (uiState.items.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    CatalogEmptyState(
+                        errorMessage = uiState.errorMessage,
+                        networkCondition = networkStatusUiState.condition,
+                        onRetry = {
+                            NetworkStatusRepository.requestRefresh(force = true)
+                            repository.load(target = target, force = true)
+                        },
+                    )
+                }
+            } else {
+                items(
+                    items = uiState.items.withDuplicateSafeLazyKeys { item -> item.stableKey() },
+                    key = { item -> item.lazyKey },
+                ) { keyedItem ->
+                    val item = keyedItem.value
+                    if (isFilmography) {
+                        NuvioSearchEpisodeStyleCard(
+                            row = AlwanSearchResult(item, provider = ""),
+                            cornerRadiusDp = posterCardStyle.cornerRadiusDp,
+                            posterWidthDp = posterCardStyle.widthDp,
+                            onClick = { onPosterClick?.invoke(item) },
+                            onLongClick = onPosterLongClick?.let { { it(item) } },
                             modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = posterCardStyle.cornerRadiusDp.dp,
-                            showLabels = !posterCardStyle.hideLabelsEnabled,
+                            useSearchPosterSettings = false,
                         )
-                    }
-                } else if (uiState.items.isEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        CatalogEmptyState(
-                            errorMessage = uiState.errorMessage,
-                            networkCondition = networkStatusUiState.condition,
-                            onRetry = {
-                                NetworkStatusRepository.requestRefresh(force = true)
-                                CatalogRepository.load(
-                                    target = target,
-                                    force = true,
-                                )
-                            },
-                        )
-                    }
-                } else {
-                    items(
-                        items = uiState.items.withDuplicateSafeLazyKeys { item -> item.stableKey() },
-                        key = { item -> item.lazyKey },
-                    ) { keyedItem ->
-                        val item = keyedItem.value
-                        if (isFilmography) {
-                            NuvioSearchEpisodeStyleCard(
-                                row = AlwanSearchResult(item, provider = ""),
-                                cornerRadiusDp = posterCardStyle.cornerRadiusDp,
-                                posterWidthDp = posterCardStyle.widthDp,
-                                onClick = { onPosterClick?.invoke(item) },
-                                onLongClick = onPosterLongClick?.let { { it(item) } },
-                                modifier = Modifier.fillMaxWidth(),
-                                useSearchPosterSettings = false,
-                            )
-                        } else CatalogPosterTile(
+                    } else {
+                        PosterGridTile(
                             item = item,
                             cornerRadiusDp = posterCardStyle.cornerRadiusDp,
                             hideLabels = posterCardStyle.hideLabelsEnabled,
+                            showImdbRating = alwaysShowImdbRating || posterCardStyle.showImdbRating,
                             isWatched = WatchingState.isPosterWatched(
                                 watchedKeys = watchedUiState.watchedKeys,
                                 item = item,
@@ -239,27 +251,17 @@ fun CatalogScreen(
                             onLongClick = onPosterLongClick?.let { { it(item) } },
                         )
                     }
-                    if (uiState.isLoading) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            CatalogLoadingFooter()
-                        }
-                    }
+                }
+                if (uiState.isLoading) item(span = { GridItemSpan(maxLineSpan) }) {
+                    CatalogLoadingFooter()
                 }
             }
-
-            CatalogHeader(
-                title = title,
-                subtitle = subtitle,
-                modifier = Modifier.onSizeChanged { headerHeightPx = it.height },
-                onBack = onBack,
-                content = headerContent,
-            )
         }
     }
 }
 
 @Composable
-private fun CatalogHeader(
+internal fun CatalogHeader(
     title: String,
     subtitle: String,
     onBack: () -> Unit,
@@ -321,83 +323,6 @@ private fun CatalogHeader(
 }
 
 @Composable
-private fun CatalogPosterTile(
-    item: MetaPreview,
-    cornerRadiusDp: Int,
-    hideLabels: Boolean,
-    isWatched: Boolean,
-    onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
-) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(item.posterShape.catalogAspectRatio())
-                .clip(RoundedCornerShape(cornerRadiusDp.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .nuvioCardDepth(
-                    shape = RoundedCornerShape(cornerRadiusDp.dp),
-                    surface = NuvioCardDepthSurface.Posters,
-                )
-                .posterCardClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    zoomImageUrl = item.poster,
-                    zoomCornerRadius = cornerRadiusDp.dp,
-                ),
-        ) {
-            if (item.poster != null) {
-                val platformContext = coil3.compose.LocalPlatformContext.current
-                val hasFallback = !item.rawPosterUrl.isNullOrBlank() && item.rawPosterUrl != item.poster
-                val imageModel = remember(item.poster, item.rawPosterUrl, platformContext) {
-                    if (hasFallback) {
-                        coil3.request.ImageRequest.Builder(platformContext)
-                            .data(item.poster)
-                            .memoryCacheKeyExtras(
-                                mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to item.rawPosterUrl!!)
-                            )
-                            .build()
-                    } else {
-                        item.poster
-                    }
-                }
-                AsyncImage(
-                    model = imageModel,
-                    contentDescription = item.name,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-            NuvioPosterWatchedOverlay(isWatched = isWatched)
-        }
-        if (!hideLabels) {
-            Text(
-                text = item.name,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val detail = item.releaseInfo?.let { formatReleaseDateForDisplay(it) }
-            if (detail != null) {
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            } else {
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-        }
-    }
-}
-
-@Composable
 private fun CatalogEmptyState(
     errorMessage: String?,
     networkCondition: NetworkCondition,
@@ -438,13 +363,6 @@ private fun CatalogLoadingFooter() {
         )
     }
 }
-
-private fun PosterShape.catalogAspectRatio(): Float =
-    when (this) {
-        PosterShape.Poster -> 0.68f
-        PosterShape.Square -> 1f
-        PosterShape.Landscape -> 1.78f
-    }
 
 private fun catalogGridColumnsForWidth(screenWidth: Dp): Int =
     when {

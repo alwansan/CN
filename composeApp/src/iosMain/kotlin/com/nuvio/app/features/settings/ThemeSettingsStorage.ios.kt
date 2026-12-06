@@ -18,6 +18,7 @@ actual object ThemeSettingsStorage {
     private const val selectedAppLanguageKey = "selected_app_language"
     private const val navBarStyleKey = "nav_bar_style"
     private const val navBarGlowEnabledKey = "nav_bar_glow_enabled"
+    private const val navBarAlwaysVisibleKey = "cn_nav_bar_always_visible"
     private const val fontSizeOverridesKey = "alwan_font_size_overrides_v1"
     private val profileScopedSyncKeys = listOf(
         fontSizeOverridesKey,
@@ -25,6 +26,7 @@ actual object ThemeSettingsStorage {
         customThemeColorsKey,
         amoledEnabledKey,
         navBarGlowEnabledKey,
+        navBarAlwaysVisibleKey,
         liquidGlassNativeTabBarEnabledKey,
         navBarStyleKey,
     )
@@ -69,6 +71,16 @@ actual object ThemeSettingsStorage {
 
     actual fun saveNavBarGlowEnabled(enabled: Boolean) {
         NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(navBarGlowEnabledKey))
+    }
+
+    actual fun loadNavBarAlwaysVisible(): Boolean? {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = ProfileScopedKey.of(navBarAlwaysVisibleKey)
+        return if (defaults.objectForKey(key) != null) defaults.boolForKey(key) else null
+    }
+
+    actual fun saveNavBarAlwaysVisible(enabled: Boolean) {
+        NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(navBarAlwaysVisibleKey))
     }
 
     actual fun loadLiquidGlassNativeTabBarEnabled(): Boolean? {
@@ -136,6 +148,7 @@ actual object ThemeSettingsStorage {
         loadFontSizeOverrides()?.let { put(fontSizeOverridesKey, encodeSyncString(it)) }
         loadCustomThemeColors()?.let { put(customThemeColorsKey, encodeSyncString(it)) }
         loadNavBarGlowEnabled()?.let { put(navBarGlowEnabledKey, encodeSyncBoolean(it)) }
+        loadNavBarAlwaysVisible()?.let { put(navBarAlwaysVisibleKey, encodeSyncBoolean(it)) }
         loadAmoledEnabled()?.let { put(amoledEnabledKey, encodeSyncBoolean(it)) }
         loadLiquidGlassNativeTabBarEnabled()?.let { put(liquidGlassNativeTabBarEnabledKey, encodeSyncBoolean(it)) }
         loadNavBarStyle()?.let { put(navBarStyleKey, encodeSyncString(it)) }
@@ -150,6 +163,7 @@ actual object ThemeSettingsStorage {
         payload.decodeSyncString(fontSizeOverridesKey)?.let(::saveFontSizeOverrides)
         payload.decodeSyncString(customThemeColorsKey)?.let(::saveCustomThemeColors)
         payload.decodeSyncBoolean(navBarGlowEnabledKey)?.let(::saveNavBarGlowEnabled)
+        payload.decodeSyncBoolean(navBarAlwaysVisibleKey)?.let(::saveNavBarAlwaysVisible)
         payload.decodeSyncBoolean(amoledEnabledKey)?.let(::saveAmoledEnabled)
         payload.decodeSyncBoolean(liquidGlassNativeTabBarEnabledKey)?.let(::saveLiquidGlassNativeTabBarEnabled)
         payload.decodeSyncString(navBarStyleKey)?.let(::saveNavBarStyle)

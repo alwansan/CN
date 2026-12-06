@@ -62,6 +62,14 @@ internal class NuvioNavigator(
         onExternalBack?.invoke()
         return onExternalBack != null
     }
+
+    fun returnToTabs(): Boolean {
+        val tabIndex = backStack.indexOfLast { it is TabsRoute }
+        if (tabIndex < 0 || tabIndex == backStack.lastIndex) return false
+        onLocalPop?.invoke()
+        backStack.subList(tabIndex + 1, backStack.size).clear()
+        return true
+    }
 }
 
 internal class NuvioNavigateOptions {

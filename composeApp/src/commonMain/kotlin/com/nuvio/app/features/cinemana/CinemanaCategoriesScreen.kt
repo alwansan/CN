@@ -48,6 +48,7 @@ import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.SkeletonPoster
 import com.nuvio.app.core.ui.nuvioCardDepth
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import kotlinx.coroutines.CancellationException
@@ -65,6 +66,7 @@ internal fun CinemanaCategoriesScreen(
     val active = LocalScreenActive.current
     val listState = rememberLazyGridState()
     val cardStyle = rememberPosterCardStyleUiState()
+    val colors = MaterialTheme.nuvio.colors
     val cornerRadius = cardStyle.cornerRadiusDp.dp
     val options by CinemanaBuiltinSettings.options.collectAsState()
     val covers = remember(options.level) { mutableStateMapOf<String, String?>() }
@@ -97,13 +99,20 @@ internal fun CinemanaCategoriesScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
-            Text(stringResource(Res.string.cn_categories_tab), style = MaterialTheme.typography.displaySmall)
+            Text(
+                stringResource(Res.string.cn_categories_tab),
+                style = MaterialTheme.typography.displaySmall,
+                color = colors.textPrimary,
+            )
         }
         val loaded = categories
         when {
             failed || loaded?.isEmpty() == true -> item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(if (failed) Res.string.cn_categories_failed else Res.string.cn_categories_empty))
+                    Text(
+                        stringResource(if (failed) Res.string.cn_categories_failed else Res.string.cn_categories_empty),
+                        color = colors.textMuted,
+                    )
                     NuvioPrimaryButton(text = stringResource(Res.string.action_retry), onClick = {
                         categories = null
                         retry++
@@ -138,12 +147,12 @@ internal fun CinemanaCategoriesScreen(
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)))))
                     } else {
                         Icon(Icons.Rounded.GridView, null, Modifier.align(Alignment.Center),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            tint = colors.textMuted)
                     }
                     Text(
                         text = category.name,
                         modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
-                        color = if (image == null) MaterialTheme.colorScheme.onSurface else Color.White,
+                        color = if (image == null) colors.textPrimary else Color.White,
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

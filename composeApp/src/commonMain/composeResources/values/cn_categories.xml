@@ -17,4 +17,8 @@
     <string name="cn_category_sort_views">Views</string>
     <string name="cn_category_sort_rating">User rating</string>
     <string name="cn_category_sort_imdb">IMDb rating</string>
+    <string name="cn_poster_imdb_rating">Show IMDb ratings on posters</string>
+    <string name="cn_poster_imdb_rating_description">Show available ratings while browsing Home, Search, Library and other catalogs. Ratings are always shown inside Categories when available.</string>
+    <string name="cn_nav_always_visible">Always show</string>
+    <string name="cn_nav_always_visible_description">Keep the navigation bar compact inside pages. On the main tabs, it returns to your selected style. Full-screen playback stays unobstructed.</string>
 </resources>

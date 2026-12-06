@@ -300,6 +300,7 @@ private fun TabbedGridContent(
                                 fallbackImageUrl = item.rawPosterUrl,
                                 shape = NuvioPosterShape.Poster,
                                 detailLine = item.releaseInfo,
+                                imdbRating = item.imdbRating,
                                 isWatched = WatchingState.isPosterWatched(
                                     watchedKeys = watchedKeys,
                                     item = item,

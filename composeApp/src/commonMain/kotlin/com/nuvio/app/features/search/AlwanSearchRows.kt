@@ -330,6 +330,7 @@ internal fun NuvioSearchEpisodeStyleCard(
         val actualPattern = if (CustomPosterScreen.SEARCH in enabledScreens) pattern else ""
         remember(row.preview, actualPattern) { row.preview.reapplyCustomPosterUrl(actualPattern) }
     } else row.preview
+    val showPosterRating = rememberPosterCardStyleUiState().showImdbRating
     val context = LocalPlatformContext.current
     val imageModel = remember(item.poster, item.rawPosterUrl, context) {
         if (!item.poster.isNullOrBlank() && !item.rawPosterUrl.isNullOrBlank() &&
@@ -375,6 +376,7 @@ internal fun NuvioSearchEpisodeStyleCard(
                     color = MaterialTheme.nuvio.colors.textPrimary,
                     modifier = Modifier.padding(10.dp), maxLines = 3)
             }
+            if (showPosterRating) PosterImdbRating(item.imdbRating)
         }
         Column(
             Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp),
@@ -397,7 +399,7 @@ internal fun NuvioSearchEpisodeStyleCard(
                     color = MaterialTheme.nuvio.colors.textMuted,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            row.rating()?.let {
+            row.rating()?.takeUnless { showPosterRating }?.let {
                 Text("IMDb ${item.imdbRating}", style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.nuvio.colors.textPrimary)
             }

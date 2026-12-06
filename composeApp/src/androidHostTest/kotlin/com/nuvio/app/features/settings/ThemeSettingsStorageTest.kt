@@ -42,6 +42,20 @@ class ThemeSettingsStorageTest {
     }
 
     @Test
+    fun alwaysVisibleNavigationSurvivesSyncWithoutChangingTheSelectedStyle() {
+        ThemeSettingsStorage.saveNavBarStyle(NavBarStyle.EXPANDED.key)
+        ThemeSettingsStorage.saveNavBarAlwaysVisible(true)
+        val payload = ThemeSettingsStorage.exportToSyncPayload()
+        assertEquals(true, payload.decodeSyncBoolean("cn_nav_bar_always_visible"))
+
+        ThemeSettingsStorage.replaceFromSyncPayload(buildJsonObject {})
+        assertNull(ThemeSettingsStorage.loadNavBarAlwaysVisible())
+        ThemeSettingsStorage.replaceFromSyncPayload(payload)
+        assertEquals(true, ThemeSettingsStorage.loadNavBarAlwaysVisible())
+        assertEquals(NavBarStyle.EXPANDED.key, ThemeSettingsStorage.loadNavBarStyle())
+    }
+
+    @Test
     fun olderPayloadClearsOnlyTheCurrentProfilesGlowPreference() {
         val preferences = RuntimeEnvironment.getApplication()
             .getSharedPreferences("nuvio_theme_settings", Context.MODE_PRIVATE)

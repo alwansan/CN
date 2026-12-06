@@ -20,6 +20,7 @@ private data class StoredPosterCardStylePreferences(
     val catalogLandscapeModeEnabled: Boolean = false,
     val hideLabelsEnabled: Boolean = false,
     val alwaysShowLandscapeClearlogo: Boolean = false,
+    val showImdbRating: Boolean = false,
 )
 
 data class PosterCardStyleUiState(
@@ -29,6 +30,7 @@ data class PosterCardStyleUiState(
     val catalogLandscapeModeEnabled: Boolean = false,
     val hideLabelsEnabled: Boolean = false,
     val alwaysShowLandscapeClearlogo: Boolean = false,
+    val showImdbRating: Boolean = false,
 )
 
 object PosterCardStyleRepository {
@@ -103,6 +105,13 @@ object PosterCardStyleRepository {
         persist()
     }
 
+    fun setShowImdbRating(enabled: Boolean) {
+        ensureLoaded()
+        if (_uiState.value.showImdbRating == enabled) return
+        _uiState.value = _uiState.value.copy(showImdbRating = enabled)
+        persist()
+    }
+
     private fun loadFromDisk() {
         hasLoaded = true
 
@@ -127,6 +136,7 @@ object PosterCardStyleRepository {
                 catalogLandscapeModeEnabled = stored.catalogLandscapeModeEnabled,
                 hideLabelsEnabled = stored.hideLabelsEnabled,
                 alwaysShowLandscapeClearlogo = stored.alwaysShowLandscapeClearlogo,
+                showImdbRating = stored.showImdbRating,
             )
         } else {
             PosterCardStyleUiState()
@@ -143,6 +153,7 @@ object PosterCardStyleRepository {
                     catalogLandscapeModeEnabled = _uiState.value.catalogLandscapeModeEnabled,
                     hideLabelsEnabled = _uiState.value.hideLabelsEnabled,
                     alwaysShowLandscapeClearlogo = _uiState.value.alwaysShowLandscapeClearlogo,
+                    showImdbRating = _uiState.value.showImdbRating,
                 ),
             ),
         )

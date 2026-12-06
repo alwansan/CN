@@ -9,9 +9,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -43,6 +48,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -53,6 +59,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.nuvio.app.core.ui.FontScaleRegion
 import com.nuvio.app.core.ui.FontArea
 import com.nuvio.app.core.ui.LocalPosterClickAnchor
+import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.collectMappedAsState
 import com.nuvio.app.navigation.PosterNavigationState
@@ -73,6 +80,7 @@ import com.nuvio.app.core.sync.AppVisibility
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.sync.SyncManager
 import com.nuvio.app.core.ui.DisintegrationRequestController
+import com.nuvio.app.core.ui.FloatingNavigationBar
 import com.nuvio.app.core.ui.NativeTabBridge
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioContinueWatchingActionSheet
@@ -90,6 +98,8 @@ import com.nuvio.app.core.ui.isLiquidGlassNativeTabBarSupported
 import com.nuvio.app.core.ui.localizedContinueWatchingSubtitle
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.platformExitApp
+import com.nuvio.app.core.ui.floatingNavigationBarPadding
+import com.nuvio.app.core.ui.rememberNuvioNavBarScrollState
 import com.nuvio.app.features.addons.AddAddonResult
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
@@ -151,6 +161,7 @@ import com.nuvio.app.features.player.prepareExternalPlayerLaunch
 import com.nuvio.app.features.player.LockPlayerToLandscape
 import com.nuvio.app.features.player.HidePlayerSystemBars
 import com.nuvio.app.features.player.rememberExternalPlayerLauncher
+import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.settings.AccountSettingsScreen
 import com.nuvio.app.features.settings.AddonsSettingsScreen
@@ -161,6 +172,7 @@ import com.nuvio.app.features.settings.MetaScreenSettingsScreen
 import com.nuvio.app.features.settings.PluginsSettingsScreen
 import com.nuvio.app.features.settings.SupportersContributorsSettingsScreen
 import com.nuvio.app.features.settings.ThemeSettingsRepository
+import com.nuvio.app.features.settings.NavBarStyle
 import com.nuvio.app.features.streams.BingeGroupCacheRepository
 import com.nuvio.app.features.streams.StreamAutoPlayPolicy
 import com.nuvio.app.features.streams.StreamLaunch
@@ -1320,7 +1332,7 @@ internal fun MainAppContent(
                     .fillMaxSize()
                     .background(MaterialTheme.nuvio.colors.background),
             ) {
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(
@@ -1335,17 +1347,58 @@ internal fun MainAppContent(
             val verticalBarPadding = LocalVerticalBarPadding.current
             val layoutDirection = LocalLayoutDirection.current
             val drawsUnderVerticalBar = currentRoute.drawsUnderVerticalBar(selectedTab)
+            val isTabletLayout = useTabletFloatingTabBar || maxWidth >= 768.dp
+            val useNativeBottomTabs = if (useNativeNavigation) useNativeTabBar else
+                liquidGlassNativeTabBarSupported && liquidGlassNativeTabBarEnabled && initialHomeReady
+            val navBarStyle by ThemeSettingsRepository.navBarStyle.collectAsStateWithLifecycle()
+            val navBarGlow by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
+            val navBarAlwaysVisible by ThemeSettingsRepository.navBarAlwaysVisible.collectAsStateWithLifecycle()
+            val tabScrollState = rememberNuvioNavBarScrollState()
+            val compactScrollState = rememberNuvioNavBarScrollState()
+            val navBarHaze = rememberHazeState()
+            LaunchedEffect(compactScrollState) { compactScrollState.collapse() }
+            val tabsActive = currentRoute is TabsRoute
+            val showNestedNavigation = !useNativeNavigation && !useNativeBottomTabs && navBarAlwaysVisible &&
+                currentRoute != null && !tabsActive && !currentRoute.hidesNavigationBar &&
+                visiblePlayerEntries == 0 && !streamLandscapeLoadingVisible
+            val showFloatingNavigation = initialHomeReady && !useNativeBottomTabs &&
+                (showNestedNavigation || (tabsActive && (isTabletLayout || navBarStyle != NavBarStyle.CLASSIC)))
+            val topNavigation = tabsActive && isTabletLayout
+            val onNavigationItemSelected: (AppScreenTab) -> Unit = { tab ->
+                if (navController.currentRoute is TabsRoute) handleRootTabClick(tab)
+                else if (navController.returnToTabs()) activateTab(tab)
+            }
+            val onNavigationProfileSelected: (NuvioProfile) -> Unit = { profile ->
+                if (profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex) {
+                    navController.returnToTabs()
+                    profileSwitchLoading = true
+                    NativeTabBridge.publishTabBarVisible(false)
+                    activateTab(AppScreenTab.Home)
+                    ProfileRepository.selectProfile(profile.profileIndex)
+                    SyncManager.pullAllForProfile(profile.profileIndex)
+                }
+            }
+            val navigationItems = mainNavigationItems(
+                selectedTab = selectedTab,
+                onTabSelected = onNavigationItemSelected,
+                onProfileSelected = onNavigationProfileSelected,
+                onAddProfileRequested = onSwitchProfile,
+                hazeState = navBarHaze.takeIf { showFloatingNavigation },
+                popupBelowAnchor = topNavigation,
+            )
             SharedTransitionLayout {
                 CompositionLocalProvider(
                     LocalPosterClickAnchor provides if (posterNavigationEnabled) posterNavigation::prepare else null,
                     LocalUseNativeNavigation provides useNativeNavigation,
                     LocalNativeNavigationBarHidden provides (currentRoute?.hidesNavigationBar == true),
                     LocalVerticalBarPadding provides if (drawsUnderVerticalBar) verticalBarPadding else PaddingValues(),
+                    LocalNuvioBottomNavigationOverlayPadding provides if (showNestedNavigation) 64.dp else 0.dp,
                 ) {
                 NavDisplay(
                     backStack = navBackStack,
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(if (showFloatingNavigation) Modifier.hazeSource(navBarHaze) else Modifier)
                         .padding(if (drawsUnderVerticalBar) PaddingValues() else verticalBarPadding),
                     onBack = { navController.popBackStack() },
                     entryDecorators = listOf(
@@ -1359,11 +1412,12 @@ internal fun MainAppContent(
                         selectedTab = selectedTab,
                         initialHomeReady = initialHomeReady,
                         rootRouteActive = currentRoute is TabsRoute,
-                        useTabletFloatingTabBar = useTabletFloatingTabBar,
-                        useNativeNavigation = useNativeNavigation,
-                        useNativeTabBar = useNativeTabBar,
-                        liquidGlassNativeTabBarSupported = liquidGlassNativeTabBarSupported,
-                        liquidGlassNativeTabBarEnabled = liquidGlassNativeTabBarEnabled,
+                        isTabletLayout = isTabletLayout,
+                        useNativeBottomTabs = useNativeBottomTabs,
+                        navBarStyle = navBarStyle,
+                        navBarScrollState = tabScrollState,
+                        classicNavigationItems = navigationItems,
+                        showClassicNavigation = !showNestedNavigation,
                         requests = remember(
                             homeScrollToTopRequests,
                             categoriesScrollToTopRequests,
@@ -1544,17 +1598,6 @@ internal fun MainAppContent(
                                 showExitConfirmation = !showExitConfirmation
                             }
                         },
-                        onTabSelected = ::handleRootTabClick,
-                        onProfileSelected = { profile ->
-                            if (profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex) {
-                                profileSwitchLoading = true
-                                NativeTabBridge.publishTabBarVisible(false)
-                                activateTab(AppScreenTab.Home)
-                                ProfileRepository.selectProfile(profile.profileIndex)
-                                SyncManager.pullAllForProfile(profile.profileIndex)
-                            }
-                        },
-                        onAddProfileRequested = onSwitchProfile,
                     )
                 }
                 entry<DetailRoute> { route ->
@@ -1756,6 +1799,25 @@ internal fun MainAppContent(
                     },
                 )
                 }
+            }
+            if (showFloatingNavigation) {
+                FloatingNavigationBar(
+                    items = navigationItems,
+                    modifier = if (topNavigation) Modifier.align(Alignment.TopCenter).widthIn(max = 416.dp)
+                        else Modifier.align(Alignment.BottomCenter),
+                    scrollState = when {
+                        showNestedNavigation || topNavigation || navBarStyle == NavBarStyle.COMPACT -> compactScrollState
+                        navBarStyle == NavBarStyle.ADAPTIVE -> tabScrollState
+                        else -> null
+                    },
+                    hazeState = navBarHaze,
+                    contentPadding = if (topNavigation) PaddingValues(
+                        top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 10.dp,
+                        bottom = 8.dp,
+                    ) else floatingNavigationBarPadding(),
+                    compactSize = topNavigation,
+                    glowEnabled = navBarGlow,
+                )
             }
             }
 

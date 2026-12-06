@@ -257,7 +257,11 @@ internal fun RatingsRow(
 }
 
 @Composable
-internal fun ImdbRatingSourceLabel(storeTextStyle: TextStyle, logoWidth: androidx.compose.ui.unit.Dp = 30.dp) {
+internal fun ImdbRatingSourceLabel(
+    storeTextStyle: TextStyle,
+    logoWidth: androidx.compose.ui.unit.Dp = 30.dp,
+    fallbackColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
     if (AppFeaturePolicy.imdbRatingLogoEnabled) {
         Image(
             painter = painterResource(Res.drawable.rating_imdb),
@@ -268,7 +272,7 @@ internal fun ImdbRatingSourceLabel(storeTextStyle: TextStyle, logoWidth: android
         Text(
             text = stringResource(Res.string.source_imdb),
             style = storeTextStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = fallbackColor,
             maxLines = 1,
         )
     }

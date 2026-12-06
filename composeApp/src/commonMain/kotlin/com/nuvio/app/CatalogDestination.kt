@@ -3,17 +3,12 @@ package com.nuvio.app
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.nuvio.app.features.catalog.CatalogScreen
 import com.nuvio.app.features.catalog.CatalogTarget
 import com.nuvio.app.features.cinemana.CinemanaCategory
-import com.nuvio.app.features.cinemana.CinemanaCategoryFilters
-import com.nuvio.app.features.cinemana.CinemanaCategorySort
+import com.nuvio.app.features.cinemana.CinemanaCategoryCatalog
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.toLibraryItem
 import com.nuvio.app.features.servers.ServerCatalog
@@ -70,19 +65,16 @@ internal fun CatalogDestination(
     }
 
     val category = launch.cinemanaCategory
-    var contentType by rememberSaveable(route.launchId) { mutableStateOf("movie") }
-    var language by rememberSaveable(route.launchId) { mutableStateOf("") }
-    var sortName by rememberSaveable(route.launchId) { mutableStateOf(CinemanaCategorySort.Added.name) }
-    var ascending by rememberSaveable(route.launchId) { mutableStateOf(false) }
-    val sort = CinemanaCategorySort.valueOf(sortName)
-    val target = category?.catalog(contentType, language.ifEmpty { null }, sort.nativeSort(ascending)) ?: launch.target
-    val header: (@Composable () -> Unit)? = if (category != null) {
-        {
-            CinemanaCategoryFilters(category, contentType, language, sort, ascending,
-                onType = { contentType = it }, onLanguage = { language = it },
-                onSort = { sortName = it.name }, onDirection = { ascending = it })
-        }
-    } else null
+    if (category != null) {
+        CinemanaCategoryCatalog(
+            category = category,
+            onBack = onBack,
+            onPosterClick = navController::openPreview,
+            onPosterLongClick = { onPosterLongClick(PosterActionTarget(preview = it)) },
+        )
+        return
+    }
+    val target = launch.target
     CatalogScreen(
         title = launch.title,
         subtitle = launch.subtitle,
@@ -103,6 +95,5 @@ internal fun CatalogDestination(
             )
         },
         modifier = Modifier.fillMaxSize(),
-        headerContent = header,
     )
 }

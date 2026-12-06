@@ -36,10 +36,13 @@ private data class CategoryCover(val image: String? = null)
 
 private val categoriesJson = Json { ignoreUnknownKeys = true }
 
+// Provider IDs are stable across languages and catalog ordering.
+private val hiddenCategoryIds = setOf("149", "152", "155", "158", "161", "164", "167", "170", "173", "0")
+
 internal suspend fun loadCinemanaCategories(): List<CinemanaCategory> =
     categoriesJson.decodeFromString<CategoryIndex>(
         fetchBuiltinCinemana("https://cinemana.internal/native/categories.json"),
-    ).categories
+    ).categories.filterNot { it.id in hiddenCategoryIds }
 
 internal suspend fun loadCinemanaCategoryCover(id: String): String? =
     categoriesJson.decodeFromString<CategoryCover>(

@@ -1,15 +1,34 @@
 package com.nuvio.app.features.cinemana
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.ui.Chip
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
+import com.nuvio.app.core.ui.nuvio
+import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -33,11 +52,11 @@ internal enum class CinemanaCategorySort(
 @Composable
 internal fun CinemanaCategoryFilters(
     category: CinemanaCategory,
-    contentType: String,
+    pager: PagerState,
     language: String,
     sort: CinemanaCategorySort,
     ascending: Boolean,
-    onType: (String) -> Unit,
+    onType: (Int) -> Unit,
     onLanguage: (String) -> Unit,
     onSort: (CinemanaCategorySort) -> Unit,
     onDirection: (Boolean) -> Unit,
@@ -49,11 +68,8 @@ internal fun CinemanaCategoryFilters(
         NuvioDropdownOption("descending", stringResource(Res.string.cn_category_descending)),
         NuvioDropdownOption("ascending", stringResource(Res.string.cn_category_ascending)),
     )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip(stringResource(Res.string.cn_category_movies), selected = contentType == "movie", onClick = { onType("movie") })
-            Chip(stringResource(Res.string.cn_category_series), selected = contentType == "series", onClick = { onType("series") })
-        }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        CategoryTypeTabs(pager, onType, Modifier.align(Alignment.CenterHorizontally))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             NuvioDropdownChip(
                 title = stringResource(Res.string.cn_category_language),
@@ -80,6 +96,36 @@ internal fun CinemanaCategoryFilters(
                 onSelected = { onDirection(it.key == "ascending") },
                 modifier = Modifier.weight(1f),
             )
+        }
+    }
+}
+
+@Composable
+private fun CategoryTypeTabs(pager: PagerState, onType: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.nuvio.colors
+    val segmentWidth = 104.dp
+    val labels = listOf(Res.string.cn_category_movies, Res.string.cn_category_series)
+    Box(modifier.selectableGroup()) {
+        Box(
+            Modifier.offset {
+                val position = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                IntOffset((segmentWidth.toPx() * position).roundToInt(), 0)
+            }.width(segmentWidth).height(48.dp)
+                .background(colors.overlay, CircleShape)
+                .border(1.dp, colors.textMuted, CircleShape),
+        )
+        Row {
+            labels.forEachIndexed { page, label ->
+                val selected = pager.currentPage == page
+                val color by animateColorAsState(if (selected) colors.textPrimary else colors.textMuted)
+                Box(
+                    Modifier.width(segmentWidth).height(48.dp).clip(CircleShape)
+                        .selectable(selected, role = Role.Tab, onClick = { onType(page) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(stringResource(label), color = color, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
+            }
         }
     }
 }

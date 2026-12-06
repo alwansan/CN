@@ -17,4 +17,8 @@
     <string name="cn_category_sort_views">المشاهدات</string>
     <string name="cn_category_sort_rating">تقييم المستخدمين</string>
     <string name="cn_category_sort_imdb">تقييم IMDb</string>
+    <string name="cn_poster_imdb_rating">عرض تقييم IMDb على الملصقات</string>
+    <string name="cn_poster_imdb_rating_description">اعرض التقييم المتاح في الرئيسية والبحث والمكتبة وباقي صفحات التصفح. يظهر التقييم داخل الأقسام دائمًا عند توفره.</string>
+    <string name="cn_nav_always_visible">يظهر دائمًا</string>
+    <string name="cn_nav_always_visible_description">يبقى شريط التنقل مدمجًا داخل الصفحات ويعود للنمط المختار عند الرجوع إلى التبويبات الرئيسية. يختفي أثناء التشغيل بملء الشاشة.</string>
 </resources>

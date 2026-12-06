@@ -39,6 +39,8 @@ internal fun NavigationBarSettingsSheet(
     onStyleSelected: (NavBarStyle) -> Unit,
     glowEnabled: Boolean,
     onGlowChanged: (Boolean) -> Unit,
+    alwaysVisible: Boolean,
+    onAlwaysVisibleChanged: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -90,6 +92,16 @@ internal fun NavigationBarSettingsSheet(
                         )
                     }
                 }
+            }
+            item {
+                NuvioBottomSheetDivider()
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.cn_nav_always_visible),
+                    description = stringResource(Res.string.cn_nav_always_visible_description),
+                    checked = alwaysVisible,
+                    isTablet = isTablet,
+                    onCheckedChange = onAlwaysVisibleChanged,
+                )
             }
             item {
                 NuvioPrimaryButton(
