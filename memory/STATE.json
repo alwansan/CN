@@ -1001,6 +1001,11 @@
     "initial_build_status": "gradle step cancelled; GitHub job timed out and logs unavailable",
     "live_action_languages": 38,
     "android_build_conclusion": "success_second_attempt",
-    "artifact_url": "https://github.com/alwansan/CN/actions/runs/47603907753/artifacts/15970487058"
+    "artifact_url": "https://github.com/alwansan/CN/actions/runs/47603907753/artifacts/15970487058",
+    "apk_filename": "CN_ARM64_Cinemana_Categories_1.0.1_9f32d4c.apk",
+    "apk_sha256": "2574140f79f3ebca9fc06bff28390d01acff048deb8129994aaf071e8b4199df",
+    "apk_cert_sha256": "c2008470f3def47956e7527c85205aaf9956947b0cfe9b96018be28cd7acc538",
+    "matches_previous_delivery_certificate": false,
+    "android_runtime_run": 47609135830
   }
 }
