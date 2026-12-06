@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-06",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_categories_verification",
+  "phase": "cinemana_categories_delivered",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجح بناء APK المحدّث وحُفظ؛ نجحت الاستعادة من account.bin.bak على Android 15. فحص تحميل الأقسام على APK المحدّث جارٍ.",
+  "next_step": "حُفظ APK المحدّث. نجح Android 15 في فحص التنقّل والاستعادة والتنزيل؛ عرض المحاكي رسالة تعذّر التحميل، بينما نجح فحص كتالوج وفلاتر C2 الحي من خارج المحاكي.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1016,6 +1016,12 @@
       "category_index_status": "timed out; tab selected and heading visible",
       "portable_restore_verified": true
     },
-    "android_runtime_conclusion": "in_progress"
+    "android_runtime_conclusion": "success",
+    "android_runtime_categories_navigation_verified": true,
+    "android_runtime_category_index": "source load error shown; live catalog UI not verified",
+    "android_runtime_storage_restore_verified": true,
+    "live_official_covers": 40,
+    "live_representative_covers": 6,
+    "live_categories_without_artwork": 4
   }
 }
