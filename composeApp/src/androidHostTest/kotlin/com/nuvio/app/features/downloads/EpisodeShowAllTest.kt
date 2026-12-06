@@ -40,8 +40,8 @@ class EpisodeShowAllTest {
     fun horizontalStyleOpensTheSameSearchableList() = verifyLookup(MetaEpisodeCardStyle.Horizontal)
 
     @Test
-    fun selectedVerticalEpisodeKeepsFollowingRowsAndArtworkHasItsOwnAction() {
-        val episodes = (1..5).map { number ->
+    fun verticalSelectionKeepsNearStartRowsAndCentersLaterEpisodes() {
+        val episodes = (1..9).map { number ->
             MetaVideo(
                 id = "alwan.cinemana:$number", title = "Clip $number",
                 thumbnail = "file:///missing-thumbnail-$number.jpg", season = 1, episode = number,
@@ -64,15 +64,21 @@ class EpisodeShowAllTest {
                 )
             }
         }
-        compose.onNodeWithText("Clip 2").performClick()
-        compose.onNodeWithText("Clip 1").assertDoesNotExist()
+        val second = compose.onNodeWithText("Clip 2")
+        val initialTop = second.fetchSemanticsNode().boundsInRoot.top
+        second.performClick()
+        compose.onNodeWithText("Clip 1").assertIsDisplayed()
         compose.onNodeWithText("Clip 3").assertIsDisplayed()
+        assertEquals(initialTop, second.fetchSemanticsNode().boundsInRoot.top)
         compose.runOnIdle { assertEquals(null, opened) }
-        compose.onNodeWithText("Clip 2").performClick()
+        second.performClick()
         compose.runOnIdle { assertEquals(episodes[1], opened) }
         compose.onNodeWithContentDescription("Clip 3").performClick()
         compose.runOnIdle { assertEquals(episodes[2], opened) }
+        compose.onNodeWithText("Clip 5").performClick()
         compose.onNodeWithText("Clip 2").assertDoesNotExist()
+        compose.onNodeWithText("Clip 3").assertIsDisplayed()
+        compose.onNodeWithText("Clip 7").assertExists()
         compose.onNode(hasText("Show all") and hasClickAction()).performClick()
         compose.onNode(hasSetTextAction()).performTextInput("1")
         compose.onNodeWithText("Clip 1").assertIsDisplayed()

@@ -112,6 +112,7 @@ fun DetailHero(
             listOfNotNull(meta.background, meta.cinemanaOriginalArtwork, meta.poster).distinct()
         }
         var artworkIndex by remember(artworkUrls) { mutableIntStateOf(0) }
+        var previousCover by remember(meta.id) { mutableStateOf<Painter?>(null) }
 
         val heroBaseHeightPx = with(LocalDensity.current) { heroHeight.roundToPx() }
         LaunchedEffect(heroBaseHeightPx) { onHeightChanged(heroBaseHeightPx) }
@@ -139,6 +140,7 @@ fun DetailHero(
                         val backdropFocus = rememberBackdropFocusState(imageUrl)
                         AsyncImage(
                             model = if (meta.cinemanaOriginalArtwork != null) rememberCinemanaArtworkRequest(imageUrl) else imageUrl,
+                            placeholder = previousCover.takeIf { meta.cinemanaOriginalArtwork != null },
                             contentDescription = meta.name,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
@@ -164,6 +166,7 @@ fun DetailHero(
                             contentScale = ContentScale.Crop,
                             onSuccess = { state ->
                                 backdropFocus.onImageLoaded(state.result.image)
+                                if (meta.cinemanaOriginalArtwork != null) previousCover = state.painter
                                 onBackdropLoaded(
                                     state.painter,
                                     loadedBackdropImageBitmap(state.result),

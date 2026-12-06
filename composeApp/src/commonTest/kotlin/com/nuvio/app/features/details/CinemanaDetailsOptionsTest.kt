@@ -5,9 +5,11 @@ import androidx.compose.ui.geometry.Size
 import com.nuvio.app.core.ui.CardDepthStyleUiState
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.PosterCardStyleUiState
+import com.nuvio.app.core.ui.SampledPixels
 import com.nuvio.app.features.details.components.clampPosterPan
 import com.nuvio.app.features.details.components.posterPreviewBounds
 import com.nuvio.app.features.details.components.shouldThrowPoster
+import com.nuvio.app.features.details.components.similarCinemanaCovers
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -193,6 +195,45 @@ class CinemanaDetailsOptionsTest {
         assertEquals("https://example.test/season2.jpg", displayed.background)
         assertEquals("Season two", displayed.description)
         assertEquals("New actor", displayed.cast.single().name)
+    }
+
+    @Test
+    fun episodeWindowCentersByListPositionAndKeepsFiveAtEitherEnd() {
+        val episodes = (1..9).map { MetaVideo(id = "cn:$it", title = "Episode $it", episode = it * 10) }
+        assertEquals(episodes.take(5), episodePreviewWindow(episodes, episodes[1].id, 5))
+        assertEquals(episodes.subList(2, 7), episodePreviewWindow(episodes, episodes[4].id, 5))
+        assertEquals(episodes.takeLast(5), episodePreviewWindow(episodes, episodes.last().id, 5))
+        assertEquals(episodes.take(5), episodePreviewWindow(episodes, "different-season", 5))
+        assertEquals(episodes.take(3), episodePreviewWindow(episodes.take(3), episodes[2].id, 5))
+    }
+
+    @Test
+    fun similarCoverIgnoresSizeAndSmallColorChangesButDetectsDifferentArt() {
+        fun cover(width: Int, height: Int, tint: Int = 0, reverse: Boolean = false): SampledPixels {
+            val pixels = IntArray(width * height) { index ->
+                val left = index % width < width / 2
+                val red = (if (left != reverse) 180 else 40) + tint
+                val blue = (if (left != reverse) 40 else 180) + tint
+                0xff000000.toInt() or (red shl 16) or blue
+            }
+            return SampledPixels(pixels, width, height)
+        }
+        val original = cover(32, 48)
+        assertTrue(similarCinemanaCovers(original, cover(24, 36, tint = 3)))
+        assertFalse(similarCinemanaCovers(original, cover(32, 48, reverse = true)))
+        assertFalse(similarCinemanaCovers(original, cover(32, 32)))
+    }
+
+    @Test
+    fun episodeInfoLeavesArtworkAndSeriesSectionsIntact() {
+        val episode = MetaVideo(id = "cn:2", title = "Episode", overview = "List synopsis", runtime = 24)
+        val series = MetaDetails(
+            id = "cn:1", type = "series", name = "Series", background = "series-cover", videos = listOf(episode),
+        )
+        val remote = series.copy(id = episode.id, description = "Exact synopsis", background = "episode-cover", videos = emptyList())
+        val displayed = series.withCinemanaEpisodeInfo(episode, remote)
+        assertEquals(series.copy(description = "Exact synopsis", runtime = "24 min"), displayed)
+        assertEquals("List synopsis", series.withCinemanaEpisodeInfo(episode, null).description)
     }
 
     @Test

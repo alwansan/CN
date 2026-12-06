@@ -19,6 +19,10 @@ data class CinemanaDetailsOptions(
     val episodeCardStyle: MetaEpisodeCardStyle? = null,
     val episodeShowAll: Boolean? = null,
     val blurUnwatchedEpisodes: Boolean? = null,
+    val episodeInfoTapSelects: Boolean = true,
+    val episodeDetailsEnabled: Boolean = true,
+    val episodeArtworkEnabled: Boolean = true,
+    val centerEpisodePreview: Boolean = true,
 ) {
     internal fun normalized() = copy(
         actionPercent = actionPercent.coerceIn(75, 125),

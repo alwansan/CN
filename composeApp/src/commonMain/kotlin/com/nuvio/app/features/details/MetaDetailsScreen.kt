@@ -36,7 +36,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
@@ -124,6 +123,8 @@ import com.nuvio.app.features.details.components.DetailSeriesContent
 import com.nuvio.app.features.details.components.DetailSeriesListEpisode
 import com.nuvio.app.features.details.components.DetailSeriesListHeader
 import com.nuvio.app.features.details.components.EPISODE_PREVIEW_COUNT
+import com.nuvio.app.features.details.components.CinemanaDetailsArtwork
+import com.nuvio.app.features.details.components.rememberStableCinemanaArtwork
 import com.nuvio.app.features.details.components.EpisodeLookup
 import com.nuvio.app.features.cinemana.CinemanaBatchDownloadSheet
 import com.nuvio.app.features.cinemana.CinemanaSingleDownloadSheet
@@ -271,28 +272,43 @@ fun MetaDetailsScreen(
     }
     val seasonNumber = selectedCinemanaSeason ?: defaultSeasonNumber
     val seasonPreview = seasonNumber?.let { baseMeta?.cinemanaSeasonPreviews?.get(it) }
-    val presentation = when {
-        selectedCinemanaEpisode != null -> cinemanaEpisodePreview(selectedCinemanaEpisode, seasonPreview)
-        isCinemanaDetails && cinemanaOptions.seasonDetailsEnabled -> seasonPreview
-        else -> null
-    }
+    val presentedSeason = seasonPreview.takeIf { isCinemanaDetails && cinemanaOptions.seasonDetailsEnabled }
+    val episodeToLoad = selectedCinemanaEpisode
+        ?.takeIf { cinemanaOptions.episodeDetailsEnabled || cinemanaOptions.episodeArtworkEnabled }?.id
+        ?: presentedSeason?.episodeId
     val seasonSeriesId = baseMeta?.let { it.cinemanaSeriesId ?: it.id }
-    LaunchedEffect(seasonSeriesId, seasonNumber, presentation?.episodeId) {
+    LaunchedEffect(seasonSeriesId, seasonNumber, episodeToLoad) {
         val seriesId = seasonSeriesId ?: return@LaunchedEffect
         val season = seasonNumber ?: return@LaunchedEffect
-        val episodeId = presentation?.episodeId ?: return@LaunchedEffect
+        val episodeId = episodeToLoad ?: return@LaunchedEffect
         if (episodeId == seriesId || episodeDetails.containsKey(episodeId)) return@LaunchedEffect
         try {
             loadCinemanaSeasonDetails(seriesId, season, episodeId)?.let { episodeDetails[episodeId] = it }
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            // The season list already supplies the artwork and overview.
+            // Keep the existing cover; the episode list already supplies an overview.
         }
     }
-    val loadedPresentation = presentation?.episodeId?.let(episodeDetails::get)
-    val displayedMeta = remember(baseMeta, presentation, loadedPresentation) {
-        baseMeta?.withCinemanaSeason(presentation, loadedPresentation)
-    }
+    val loadedSeason = presentedSeason?.episodeId?.let(episodeDetails::get)
+    val loadedEpisode = selectedCinemanaEpisode?.id?.let(episodeDetails::get)
+    val displayedMeta = if (isCinemanaDetails && baseMeta != null) {
+        val seasonMeta = remember(baseMeta, presentedSeason, loadedSeason) {
+            baseMeta.withCinemanaSeason(presentedSeason, loadedSeason)
+        }
+        val requestedArtwork = if (cinemanaOptions.episodeArtworkEnabled && selectedCinemanaEpisode != null &&
+            selectedCinemanaEpisode.id != seasonSeriesId
+        ) {
+            // Wait for the original episode artwork instead of briefly showing its row thumbnail.
+            loadedEpisode?.let(::CinemanaDetailsArtwork)
+        } else CinemanaDetailsArtwork(seasonMeta)
+        val artwork = rememberStableCinemanaArtwork("$type:$id", CinemanaDetailsArtwork(seasonMeta), requestedArtwork)
+        remember(seasonMeta, artwork, selectedCinemanaEpisode, loadedEpisode, cinemanaOptions.episodeDetailsEnabled) {
+            val episodeMeta = if (selectedCinemanaEpisode != null && cinemanaOptions.episodeDetailsEnabled) {
+                seasonMeta.withCinemanaEpisodeInfo(selectedCinemanaEpisode, loadedEpisode)
+            } else seasonMeta
+            artwork.applyTo(episodeMeta)
+        }
+    } else baseMeta
     val useCinemanaLayout = cinemanaOptions.layoutEnabled
     val posterPreviewAvailable = isCinemanaDetails && cinemanaOptions.posterPreviewEnabled
     val previewImage = if (posterPreviewAvailable) {
@@ -490,8 +506,9 @@ fun MetaDetailsScreen(
         )
     }
 
-    LaunchedEffect(type, id, displayedMeta, uiState.isLoading, autoLoadAttempted) {
-        if (!autoLoadAttempted && displayedMeta == null && !uiState.isLoading) {
+    val hasBaseMeta = baseMeta != null
+    LaunchedEffect(type, id, hasBaseMeta, uiState.isLoading, autoLoadAttempted) {
+        if (!autoLoadAttempted && !hasBaseMeta && !uiState.isLoading) {
             autoLoadAttempted = true
             MetaDetailsRepository.load(type, id)
         }
@@ -514,7 +531,7 @@ fun MetaDetailsScreen(
         }
     }
 
-    LaunchedEffect(networkStatusUiState.condition, displayedMeta, uiState.isLoading, type, id) {
+    LaunchedEffect(networkStatusUiState.condition, hasBaseMeta, uiState.isLoading, type, id) {
         when (networkStatusUiState.condition) {
             NetworkCondition.NoInternet,
             NetworkCondition.ServersUnreachable,
@@ -525,7 +542,7 @@ fun MetaDetailsScreen(
             NetworkCondition.Online -> {
                 if (!observedOfflineState) return@LaunchedEffect
                 observedOfflineState = false
-                if (displayedMeta == null && !uiState.isLoading) {
+                if (!hasBaseMeta && !uiState.isLoading) {
                     MetaDetailsRepository.load(type, id)
                 }
             }
@@ -725,17 +742,9 @@ fun MetaDetailsScreen(
                 } else {
                     null
                 }
-                val seriesAction = remember(watchProgressUiState.entries, watchedUiState.items, meta, todayIsoDate, cwPrefs.upNextFromFurthestEpisode, watchedUiState.watchedKeys, shuffleSettings, shuffleVisit, shuffleProfileId, selectedCinemanaEpisode) {
-                    if (selectedCinemanaEpisode != null) {
-                        val video = selectedCinemanaEpisode
-                        val progress = watchProgressUiState.progressForVideo(
-                            video.id, meta.id, video.season, video.episode,
-                        )?.takeUnless { it.isCompleted }
-                        SeriesPrimaryAction(
-                            progress?.resumeLabel() ?: video.playLabel(), video.id, video.season, video.episode,
-                            video.title, video.thumbnail, progress?.lastPositionMs,
-                        )
-                    } else if (shuffleSettings.enabled) meta.shufflePrimaryAction(
+                val defaultSeriesAction = remember(watchProgressUiState.entries, watchedUiState.items, baseMeta, todayIsoDate, cwPrefs.upNextFromFurthestEpisode, watchedUiState.watchedKeys, shuffleSettings, shuffleVisit, shuffleProfileId) {
+                    val series = baseMeta ?: meta
+                    if (shuffleSettings.enabled) series.shufflePrimaryAction(
                         profileId = shuffleProfileId,
                         settings = shuffleSettings,
                         entries = watchProgressUiState.entries,
@@ -743,7 +752,7 @@ fun MetaDetailsScreen(
                         visit = shuffleVisit,
                     ) else {
                         EpisodeShuffleRepository.shuffle.clearSelection(shuffleProfileId, meta.id, ShuffleSurface.DETAIL)
-                        meta.seriesPrimaryAction(
+                        series.seriesPrimaryAction(
                             entries = watchProgressUiState.entries,
                             watchedItems = watchedUiState.items,
                             todayIsoDate = todayIsoDate,
@@ -753,6 +762,20 @@ fun MetaDetailsScreen(
                         )
                     }
                 }
+                val seriesAction = selectedCinemanaEpisode?.let { video ->
+                    val progress = watchProgressUiState.progressForVideo(
+                        video.id, meta.id, video.season, video.episode,
+                    )?.takeUnless { it.isCompleted }
+                    SeriesPrimaryAction(
+                        progress?.resumeLabel() ?: video.playLabel(), video.id, video.season, video.episode,
+                        video.title, video.thumbnail, progress?.lastPositionMs,
+                    )
+                } ?: defaultSeriesAction
+                val highlightedEpisodeId = if (isCinemanaDetails) {
+                    selectedCinemanaEpisodeId ?: meta.videos.firstOrNull { video ->
+                        video.season == seriesAction?.seasonNumber && video.episode == seriesAction?.episodeNumber
+                    }?.id
+                } else null
                 val seriesActionVideo = remember(seriesAction, meta.id, meta.videos) {
                     val action = seriesAction ?: return@remember null
                     meta.videos.firstOrNull { video ->
@@ -1048,13 +1071,7 @@ fun MetaDetailsScreen(
                     if (isCinemanaDetails) selectCinemanaEpisode(video)
                     val season = video.season
                     val episode = video.episode
-                    val playbackMeta = if (isCinemanaDetails && selectedCinemanaEpisode?.id != video.id) {
-                        val show = baseMeta ?: meta
-                        show.withCinemanaSeason(
-                            cinemanaEpisodePreview(video, season?.let(show.cinemanaSeasonPreviews::get)),
-                            episodeDetails[video.id],
-                        )
-                    } else meta
+                    val episodeMeta = if (isCinemanaDetails) episodeDetails[video.id] else null
                     val playbackVideoId = buildPlaybackVideoId(
                         parentMetaId = meta.id,
                         seasonNumber = season,
@@ -1076,18 +1093,18 @@ fun MetaDetailsScreen(
                         meta.type,
                         meta.name,
                         meta.logo,
-                        playbackMeta.poster,
-                        playbackMeta.background,
+                        episodeMeta?.poster ?: meta.poster,
+                        episodeMeta?.background ?: meta.background,
                         season,
                         episode,
                         video.title,
                         video.thumbnail,
-                        playbackMeta.description.takeIf { isCinemanaDetails } ?: video.overview,
+                        episodeMeta?.description ?: video.overview ?: baseMeta?.description.takeIf { isCinemanaDetails },
                         savedProgress?.lastPositionMs,
                     )
                 }
                 val onEpisodeRowClick: (MetaVideo) -> Unit = { video ->
-                    if (isCinemanaDetails && selectedCinemanaEpisodeId != video.id) {
+                    if (isCinemanaDetails && cinemanaOptions.episodeInfoTapSelects && highlightedEpisodeId != video.id) {
                         selectCinemanaEpisode(video)
                     } else {
                         onEpisodePlayClick(video)
@@ -1198,14 +1215,16 @@ fun MetaDetailsScreen(
                     val cinematicBackdrop = rememberArtworkBackdrop(
                         imageUrl = backdropUrl.takeIf { cinematicBackground },
                         enabled = deferredMetaWorkAllowed,
+                        retainPrevious = isCinemanaDetails,
                     )
                     val dominantColorEnabled = backgroundMode == MetaScreenBackgroundMode.DominantColor &&
                         deferredMetaWorkAllowed &&
                         !backdropUrl.isNullOrBlank()
-                    var dominantBackdropPainter by remember(meta.id, backdropUrl) {
+                    val paletteKey = backdropUrl.takeUnless { isCinemanaDetails }
+                    var dominantBackdropPainter by remember(meta.id, paletteKey) {
                         mutableStateOf<Painter?>(null)
                     }
-                    var dominantBackdropImageBitmap by remember(meta.id, backdropUrl) {
+                    var dominantBackdropImageBitmap by remember(meta.id, paletteKey) {
                         mutableStateOf<ImageBitmap?>(null)
                     }
                     val dominantImageBitmapColorState = rememberDominantColorState(
@@ -1433,7 +1452,6 @@ fun MetaDetailsScreen(
                                     }
 
                                     configuredMetaSectionItems(
-                                        listState = listState,
                                         settings = if (useTabletLayout) {
                                             metaScreenSettingsUiState.copy(
                                                 items = metaScreenSettingsUiState.items.filterNot { it.key in tabletHeroSectionKeys },
@@ -1466,8 +1484,8 @@ fun MetaDetailsScreen(
                                         onSaveLongClick = openLibraryListPicker,
                                         onWatchedClick = toggleWatched,
                                         showManualPlayOption = showManualPlayOption,
-                                        preferredEpisodeSeasonNumber = seriesAction?.seasonNumber,
-                                        preferredEpisodeNumber = seriesAction?.episodeNumber,
+                                        preferredEpisodeSeasonNumber = defaultSeriesAction?.seasonNumber,
+                                        preferredEpisodeNumber = defaultSeriesAction?.episodeNumber,
                                         hasProductionSection = hasProductionSection,
                                         hasTrailersSection = hasTrailersSection,
                                         hasEpisodes = hasEpisodes,
@@ -1529,7 +1547,7 @@ fun MetaDetailsScreen(
                                         blurUnwatchedEpisodes = metaScreenSettingsUiState.blurUnwatchedEpisodes,
                                         onEpisodeClick = onEpisodeRowClick,
                                         onEpisodeArtworkClick = onEpisodePlayClick.takeIf { isCinemanaDetails },
-                                        selectedEpisodeId = selectedCinemanaEpisodeId,
+                                        selectedEpisodeId = highlightedEpisodeId,
                                         onEpisodeLongPress = { video ->
                                             selectedEpisodeZoomAnchor = PosterZoomAnchorHolder.consume()
                                             selectedEpisodeForActions = video
@@ -2206,7 +2224,6 @@ private fun MetaDetails.toMetaPreview(): MetaPreview =
     )
 
 private fun LazyListScope.configuredMetaSectionItems(
-    listState: LazyListState,
     settings: MetaScreenSettingsUiState,
     isCinemanaDetails: Boolean,
     heroSummaryShown: Boolean,
@@ -2403,25 +2420,13 @@ private fun LazyListScope.configuredMetaSectionItems(
                 }
             }
         }
-        val following = episodesStartingAtSelection(episodes, selectedEpisodeId)
-        val showAll = following.size < episodes.size ||
-            (settings.episodeShowAllEnabled && following.size > EPISODE_PREVIEW_COUNT)
-        val preview = if (settings.episodeShowAllEnabled) following.take(EPISODE_PREVIEW_COUNT) else following
-        val selectFromList: (MetaVideo) -> Unit = { episode ->
-            if (onEpisodeArtworkClick != null && episode.id != selectedEpisodeId) {
-                val prefix = "$key-episode-slot-"
-                val firstIndex = listState.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { item ->
-                    val itemKey = item.key as? String ?: return@firstNotNullOfOrNull null
-                    if (itemKey == "$key-show-all") item.index - preview.size
-                    else itemKey.takeIf { it.startsWith(prefix) }?.removePrefix(prefix)?.toIntOrNull()
-                        ?.let { item.index - it }
-                }
-                firstIndex?.let { listState.requestScrollToItem(it) }
-            }
-            onEpisodeClick(episode)
-        }
+        val showAll = settings.episodeShowAllEnabled && episodes.size > EPISODE_PREVIEW_COUNT
+        val preview = if (showAll) {
+            episodePreviewWindow(episodes, selectedEpisodeId.takeIf { settings.cinemana.centerEpisodePreview }, EPISODE_PREVIEW_COUNT)
+        } else episodes
         itemsIndexed(
             items = preview,
+            // Keep the visible slot and pixel offset as the five-episode window changes.
             key = { index, _ -> "$key-episode-slot-$index" },
             contentType = { _, _ -> "detail-episode" },
         ) { index, episode ->
@@ -2452,7 +2457,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                         episodeRatings = episodeImdbRatings,
                         episodeRatingsVisibility = settings.episodeRatingsVisibility,
                         blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                        onEpisodeClick = selectFromList,
+                        onEpisodeClick = onEpisodeClick,
                         onEpisodeArtworkClick = onEpisodeArtworkClick,
                         selected = displayedEpisode.id == selectedEpisodeId,
                         onEpisodeLongPress = onEpisodeLongPress,
@@ -2476,7 +2481,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                             episodeRatings = episodeImdbRatings,
                             episodeRatingsVisibility = settings.episodeRatingsVisibility,
                             blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                            onEpisodeClick = selectFromList,
+                            onEpisodeClick = onEpisodeClick,
                             onEpisodeArtworkClick = onEpisodeArtworkClick,
                             selectedEpisodeId = selectedEpisodeId,
                             onEpisodeLongPress = onEpisodeLongPress,
@@ -2775,6 +2780,7 @@ private fun ConfiguredMetaSections(
                             preferredEpisodeNumber = preferredEpisodeNumber,
                             episodeCardStyle = settings.episodeCardStyle,
                             episodeShowAllEnabled = settings.episodeShowAllEnabled,
+                            centerEpisodePreview = settings.cinemana.centerEpisodePreview,
                             progressByVideoId = progressByVideoId,
                             watchedKeys = watchedKeys,
                             episodeRatings = episodeImdbRatings,

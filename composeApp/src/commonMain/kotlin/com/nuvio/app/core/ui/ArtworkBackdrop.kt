@@ -52,12 +52,20 @@ private val backdropScrim = Brush.verticalGradient(
 )
 
 @Composable
-internal fun rememberArtworkBackdrop(imageUrl: String?, enabled: Boolean = true): ImageBitmap? {
+internal fun rememberArtworkBackdrop(
+    imageUrl: String?,
+    enabled: Boolean = true,
+    retainPrevious: Boolean = false,
+): ImageBitmap? {
     val context = LocalPlatformContext.current
-    var image by remember(imageUrl) { mutableStateOf(backdropCache[imageUrl]) }
+    var image by remember(imageUrl.takeUnless { retainPrevious }) { mutableStateOf(backdropCache[imageUrl]) }
 
     LaunchedEffect(imageUrl, enabled, context) {
-        if (!enabled || imageUrl.isNullOrBlank() || image != null) return@LaunchedEffect
+        if (!enabled || imageUrl.isNullOrBlank()) return@LaunchedEffect
+        backdropCache[imageUrl]?.let {
+            image = it
+            return@LaunchedEffect
+        }
         val request = ImageRequest.Builder(context)
             .data(imageUrl)
             .size(128)

@@ -47,18 +47,18 @@ internal fun MetaDetails.withCinemanaSeason(
     )
 }
 
-internal fun cinemanaEpisodePreview(episode: MetaVideo, season: CinemanaSeasonPreview?): CinemanaSeasonPreview =
-    CinemanaSeasonPreview(
-        episodeId = episode.id,
-        background = episode.thumbnail ?: season?.background,
-        poster = episode.thumbnail ?: season?.poster,
-        description = episode.overview ?: season?.description,
-        releaseInfo = season?.releaseInfo,
-        runtime = episode.runtime?.let { "$it min" } ?: season?.runtime,
-        imdbRating = episode.rating?.toString() ?: season?.imdbRating,
+/** Keep the season's layout and credits intact when updating an individual episode. */
+internal fun MetaDetails.withCinemanaEpisodeInfo(episode: MetaVideo, details: MetaDetails?): MetaDetails =
+    copy(
+        description = details?.description ?: episode.overview ?: description,
+        releaseInfo = details?.releaseInfo ?: releaseInfo,
+        runtime = details?.runtime ?: episode.runtime?.let { "$it min" } ?: runtime,
+        imdbRating = details?.imdbRating ?: episode.rating?.toString() ?: imdbRating,
     )
 
-internal fun episodesStartingAtSelection(episodes: List<MetaVideo>, selectedEpisodeId: String?): List<MetaVideo> {
-    val index = episodes.indexOfFirst { it.id == selectedEpisodeId }
-    return if (index > 0) episodes.subList(index, episodes.size) else episodes
+internal fun episodePreviewWindow(episodes: List<MetaVideo>, selectedEpisodeId: String?, count: Int): List<MetaVideo> {
+    if (episodes.size <= count) return episodes
+    val selectedIndex = episodes.indexOfFirst { it.id == selectedEpisodeId }
+    val start = (selectedIndex - count / 2).coerceIn(0, episodes.size - count)
+    return episodes.subList(start, start + count)
 }

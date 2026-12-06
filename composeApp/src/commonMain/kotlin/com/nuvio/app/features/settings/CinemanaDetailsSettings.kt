@@ -59,6 +59,13 @@ internal fun CinemanaDetailsLayoutSettings(options: CinemanaDetailsOptions, isTa
             isTablet = isTablet,
             onCheckedChange = { update(options.copy(seasonDetailsEnabled = it)) },
         )
+        SettingsSwitchRow(
+            title = stringResource(Res.string.cn_details_episode_artwork),
+            description = stringResource(Res.string.cn_details_episode_artwork_description),
+            checked = options.episodeArtworkEnabled,
+            isTablet = isTablet,
+            onCheckedChange = { update(options.copy(episodeArtworkEnabled = it)) },
+        )
         DetailsSizeSlider(Res.string.cn_details_title_size, options.titleFontPercent, 50..175, options.layoutEnabled) {
             update(options.copy(titleFontPercent = it))
         }
@@ -124,6 +131,20 @@ private fun CinemanaEpisodeSettings(
     isTablet: Boolean,
     update: (CinemanaDetailsOptions) -> Unit,
 ) {
+    SettingsSwitchRow(
+        title = stringResource(Res.string.cn_details_episode_tap_select),
+        description = stringResource(Res.string.cn_details_episode_tap_select_description),
+        checked = options.episodeInfoTapSelects,
+        isTablet = isTablet,
+        onCheckedChange = { update(options.copy(episodeInfoTapSelects = it)) },
+    )
+    SettingsSwitchRow(
+        title = stringResource(Res.string.cn_details_episode_info),
+        description = stringResource(Res.string.cn_details_episode_info_description),
+        checked = options.episodeDetailsEnabled,
+        isTablet = isTablet,
+        onCheckedChange = { update(options.copy(episodeDetailsEnabled = it)) },
+    )
     SettingsChipRow(
         title = stringResource(Res.string.settings_meta_episode_cards),
         description = stringResource(Res.string.settings_meta_episode_cards_description),
@@ -148,6 +169,14 @@ private fun CinemanaEpisodeSettings(
         value = options.episodeShowAll,
         isTablet = isTablet,
         onChange = { update(options.copy(episodeShowAll = it)) },
+    )
+    SettingsSwitchRow(
+        title = stringResource(Res.string.cn_details_center_episode_preview),
+        description = stringResource(Res.string.cn_details_center_episode_preview_description),
+        checked = options.centerEpisodePreview,
+        enabled = options.episodeCardStyle != MetaEpisodeCardStyle.Horizontal && options.episodeShowAll != false,
+        isTablet = isTablet,
+        onCheckedChange = { update(options.copy(centerEpisodePreview = it)) },
     )
     CinemanaInheritedSwitch(
         title = Res.string.settings_meta_blur_unwatched_episodes,

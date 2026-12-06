@@ -86,7 +86,7 @@ import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.SeasonViewMode
 import com.nuvio.app.features.details.SeasonViewModeStorage
 import com.nuvio.app.features.details.formatRuntimeFromMinutes
-import com.nuvio.app.features.details.episodesStartingAtSelection
+import com.nuvio.app.features.details.episodePreviewWindow
 import com.nuvio.app.features.details.groupedEpisodesForDisplay
 import com.nuvio.app.features.details.preferredEpisodeNumberForSeason
 import com.nuvio.app.features.details.seasonSortKey
@@ -130,6 +130,7 @@ fun DetailSeriesContent(
     onSeasonSelect: ((Int) -> Unit)? = null,
     selectedEpisodeId: String? = null,
     onEpisodeArtworkClick: ((MetaVideo) -> Unit)? = null,
+    centerEpisodePreview: Boolean = true,
 ) {
     val hasVideos = meta.videos.isNotEmpty()
     if (meta.type != "series" && !hasVideos) return
@@ -233,9 +234,7 @@ fun DetailSeriesContent(
                         )
                     }
                     val seasonEpisodes = groupedEpisodes.getValue(seasonForContent)
-                    val following = if (episodeCardStyle == MetaEpisodeCardStyle.List) {
-                        episodesStartingAtSelection(seasonEpisodes, selectedEpisodeId)
-                    } else seasonEpisodes
+                    val showAll = episodeShowAllEnabled && seasonEpisodes.size > EPISODE_PREVIEW_COUNT
                     if (episodeCardStyle == MetaEpisodeCardStyle.Horizontal) {
                         EpisodeHorizontalRow(
                             episodes = seasonEpisodes,
@@ -265,7 +264,9 @@ fun DetailSeriesContent(
                             modifier = Modifier.then(seasonSwipeModifier(seasons, seasonForContent, selectSeason)),
                             verticalArrangement = Arrangement.spacedBy(sizing.cardGap),
                         ) {
-                            val preview = if (episodeShowAllEnabled) following.take(EPISODE_PREVIEW_COUNT) else following
+                            val preview = if (showAll) {
+                                episodePreviewWindow(seasonEpisodes, selectedEpisodeId.takeIf { centerEpisodePreview }, EPISODE_PREVIEW_COUNT)
+                            } else seasonEpisodes
                             preview.forEach { episode ->
                                 DetailSeriesListEpisode(
                                     meta = meta,
@@ -284,9 +285,7 @@ fun DetailSeriesContent(
                             }
                         }
                     }
-                    if (following.size < seasonEpisodes.size ||
-                        (episodeShowAllEnabled && seasonEpisodes.size > EPISODE_PREVIEW_COUNT)
-                    ) {
+                    if (showAll) {
                         EpisodeLookup(
                             meta = meta,
                             episodes = seasonEpisodes,

@@ -14,6 +14,14 @@
     <string name="cn_details_poster_preview">تكبير الملصق عند الضغط على الصورة</string>
     <string name="cn_details_season_presentation">عرض تفاصيل الموسم المحدد</string>
     <string name="cn_details_season_presentation_description">يتبدّل الغلاف والمعلومات حسب الموسم الذي تختاره في سينمانا.</string>
+    <string name="cn_details_episode_artwork">عرض غلاف الحلقة المحددة</string>
+    <string name="cn_details_episode_artwork_description">يبقى الغلاف الحالي ظاهرًا إلى أن يجهز غلاف مختلف. الأغلفة المتطابقة أو المتشابهة لا تتبدّل.</string>
+    <string name="cn_details_episode_tap_select">تحديد الحلقة بالضغط على معلوماتها</string>
+    <string name="cn_details_episode_tap_select_description">اضغط على اسم الحلقة أو معلوماتها لتحديدها، واضغط مرة ثانية لفتحها. الضغط على الصورة يفتحها مباشرة.</string>
+    <string name="cn_details_episode_info">عرض تفاصيل الحلقة المحددة</string>
+    <string name="cn_details_episode_info_description">يتحدّث الوصف والمدة والتقييم في نفس الصفحة عند تحديد حلقة.</string>
+    <string name="cn_details_center_episode_preview">توسيط الحلقة في معاينة الخمس</string>
+    <string name="cn_details_center_episode_preview_description">تعرض المعاينة العمودية حلقات قبل المحددة وبعدها دون تحريك الصفحة. عند الإيقاف تبقى أول خمس حلقات.</string>
     <string name="cn_details_action_size">حجم أزرار الإجراءات</string>
     <string name="cn_details_text_size">حجم خط التفاصيل</string>
     <string name="cn_details_title_size">حجم خط عنوان العمل</string>

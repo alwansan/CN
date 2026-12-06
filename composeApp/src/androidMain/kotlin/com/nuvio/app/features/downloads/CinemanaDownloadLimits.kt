@@ -13,7 +13,7 @@ internal object CinemanaDownloadLimits {
         val metadata: Int = 100,
         val videoMiB: Int = 0,
         val downloadShare: Int = 85,
-        val fullDownloadSpeed: Boolean = false,
+        val fullDownloadSpeed: Boolean = true,
         val orderBatchEpisodes: Boolean = true,
     )
 
@@ -33,7 +33,7 @@ internal object CinemanaDownloadLimits {
             metadata = settings.getInt("metadata", 100).coerceIn(1, 100),
             videoMiB = settings.getInt("video_mib", 0).coerceIn(0, 100),
             downloadShare = settings.getInt("download_share", 85).coerceIn(0, 100),
-            fullDownloadSpeed = settings.getBoolean("full_download_speed", false),
+            fullDownloadSpeed = settings.getBoolean("full_download_speed", Values().fullDownloadSpeed),
             orderBatchEpisodes = settings.getBoolean("order_batch_episodes", true),
         )
         apply(saved)

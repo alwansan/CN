@@ -162,6 +162,7 @@ private fun BackdropArtwork(
     )
     val artworkModifier = Modifier
         .fillMaxSize()
+    var previousCover by remember(meta.id) { mutableStateOf<Painter?>(null) }
 
     Box(
         modifier = modifier
@@ -180,11 +181,13 @@ private fun BackdropArtwork(
         if (imageUrl != null) {
             AsyncImage(
                 model = if (meta.cinemanaOriginalArtwork != null) rememberCinemanaArtworkRequest(imageUrl) else imageUrl,
+                placeholder = previousCover.takeIf { meta.cinemanaOriginalArtwork != null },
                 contentDescription = meta.name,
                 modifier = artworkModifier,
                 alignment = BiasAlignment(0f, BackdropVerticalBias),
                 contentScale = ContentScale.Crop,
                 onSuccess = { state ->
+                    if (meta.cinemanaOriginalArtwork != null) previousCover = state.painter
                     onBackdropLoaded(state.painter, loadedBackdropImageBitmap(state.result))
                 },
             )
