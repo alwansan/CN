@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-06",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_episode_selection_verification",
+  "phase": "cinemana_episode_selection_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجح البناء البديل وفحص 93 Android وإصدار Rust/JNI. فحص Android ARM64 لحالة صفر وفصل الحجز جارٍ.",
+  "next_step": "تم تسليم APK ‏71ad43b. نجحت واجهة تحديد الحلقة والقائمة العمودية في فحص Android، ونجح فحص 0٪ وتجاوزها بوضع السرعة الكاملة على Android 15 المعزول. لم يُثبّت على هاتف المالك.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -904,6 +904,10 @@
     "apk_filename": "CN_ARM64_Cinemana_Episode_Selection_1.0.1_71ad43b.apk",
     "apk_sha256": "1ee1142355ea7da118e65b984d615c4661f2c31c0c8cbc464af656d8e95feace",
     "apk_cert_sha256": "b5eae05b3cdb5995570f094204ac09774c7d123a88334d3d10d543e80a37b6f7",
-    "matches_previous_delivery_certificate": false
+    "matches_previous_delivery_certificate": false,
+    "android_runtime_conclusion": "success",
+    "android_runtime_job": 145892990767,
+    "zero_share_held_before_http": true,
+    "full_speed_override_verified": true
   }
 }
