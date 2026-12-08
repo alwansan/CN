@@ -633,14 +633,22 @@ def verify_direct_profile_start(directory, port):
     wait_for("Home with two local profiles and the second active", at_home, seconds=65)
     assert read_profile_payload() == original
     print("Fresh launch created one Guest, relaunch reused it, and two profiles retained the existing active profile", flush=True)
+    failures = []
     try:
-        verify_always_visible_navigation(directory)
-        verify_library_downloads_tab()
-        verify_search_history(directory, port)
-        verify_categories_tab()
-    except AssertionError as error:
-        print(f"Navigation check failed: {error}; continuing with the independent storage fixture", flush=True)
-        return error
+        for check in (
+            lambda: verify_always_visible_navigation(directory),
+            verify_library_downloads_tab,
+            lambda: verify_search_history(directory, port),
+            verify_categories_tab,
+        ):
+            try:
+                check()
+            except AssertionError as error:
+                print(f"Navigation check failed: {error}", flush=True)
+                failures.append(error)
+                force_stop()
+                launch()
+        return AssertionError("; ".join(map(str, failures))) if failures else None
     finally:
         force_stop()
         write_private_text(directory, storage_prefs, original_prompt or "<map />")
@@ -882,7 +890,10 @@ def verify_always_visible_navigation(directory):
 
     def home_tab(on_downloads=False, selected=None):
         nodes = [node for node in hierarchy().iter("node") if node.get("package") == PACKAGE]
-        has_downloads_title = any(node.get("text") in ("Downloads", "التنزيلات") for node in nodes)
+        titles = {node.get("text") for node in nodes}
+        has_downloads_title = bool(titles & {"Downloads", "التنزيلات"}) and not (
+            titles & {"Items", "العناصر", "Groups", "المجموعات"}
+        )
         if has_downloads_title != on_downloads:
             return None
         account = any(node.get("content-desc") in ("Account", "الحساب") for node in nodes)
