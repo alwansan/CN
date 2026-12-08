@@ -2,9 +2,9 @@
   "schema_version": 1,
   "repository": "alwansan/CN",
   "branch": "integration/nuvio-stable-1.0.1",
-  "updated_on": "2026-12-06",
+  "updated_on": "2026-12-08",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_tab_history_verified",
+  "phase": "vertical_search_verification",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-06_cinemana_tab_history.md",
+  "latest_session": "memory/sessions/2026-12-08_vertical_search.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "APK ARM64 الموقّع دون R8 سُلّم. نجح Android 15 في العودة إلى التنزيلات عند تبديل التبويب، ثم العودة إلى جذر المكتبة عند إعادة الضغط، واستعادة الحساب والتنزيلات.",
+  "next_step": "فحص بناء ARM64 بتصغير R8 حسب موافقة المالك، والتحقق من سجل الكلمات وسجل الأعمال والإعدادات على Android.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1067,5 +1067,12 @@
     "active_tab_reselect_verified": true,
     "android_runtime_storage_restore_verified": true,
     "android_runtime_category_index": "source load error shown; live category poster layout not verified"
+  },
+  "vertical_search_update": {
+    "code_sha": "b74a72480824ce96f0676a87e3e972439a65e438",
+    "node_tests": 52,
+    "android_host_run": 47981497365,
+    "android_build_run": 47981497345,
+    "r8_approved": true
   }
 }
