@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-08",
   "timezone": "Asia/Baghdad",
-  "phase": "vertical_search_phone_feedback_verification",
+  "phase": "vertical_search_phone_feedback_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تأكيد نتائج اختبار التنقل والبطاقات على Android 15 رقم 48001505277؛ ملف APK المصغّر محفوظ ومتحقق من توقيعه.",
+  "next_step": "دفعة تحسينات البحث موثقة ومختبرة على APK ‏130e1a8؛ متابعة ملاحظات المالك عندما تتوفر.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1101,7 +1101,9 @@
     "apk_size_bytes": 54455638,
     "host_tests": 118,
     "r8_build_conclusion": "success",
-    "runtime_fixture_sha": "43f15e55cdd2da780e0c8db80dee2bf09b27b60b",
-    "android_runtime_run": 48001505277
+    "runtime_fixture_sha": "afd3626987ffaf0afe82fc76edcdfe11e5d4bcf7",
+    "android_runtime_run": 48002485522,
+    "initial_android_runtime_run": 48001505277,
+    "android_runtime_conclusion": "success"
   }
 }
