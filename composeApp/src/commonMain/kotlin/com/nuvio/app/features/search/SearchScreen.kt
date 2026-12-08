@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +41,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
@@ -64,6 +66,8 @@ import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
+import com.nuvio.app.core.ui.NuvioStatusModal
+import androidx.compose.material3.TextButton
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
@@ -112,6 +116,11 @@ import nuvio.composeapp.generated.resources.compose_search_remove_recent_search
 import nuvio.composeapp.generated.resources.cn_search_history_empty
 import nuvio.composeapp.generated.resources.cn_search_opened_titles
 import nuvio.composeapp.generated.resources.cn_search_opened_titles_empty
+import nuvio.composeapp.generated.resources.cn_search_clear_queries
+import nuvio.composeapp.generated.resources.cn_search_clear_titles
+import nuvio.composeapp.generated.resources.cn_search_clear_confirm
+import nuvio.composeapp.generated.resources.action_yes
+import nuvio.composeapp.generated.resources.action_no
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -136,8 +145,10 @@ fun SearchScreen(
     val scope = rememberCoroutineScope()
     var isSearchFocused by remember { mutableStateOf(false) }
     var historyOpen by rememberSaveable { mutableStateOf(false) }
+    var clearHistory by rememberSaveable { mutableStateOf<String?>(null) }
     var handledReselectCount by rememberSaveable { mutableStateOf(searchTabReselectCount) }
     var query by rememberSaveable { mutableStateOf("") }
+    var replayCount by rememberSaveable { mutableStateOf(0) }
     var lastRecordedQuery by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun clearSearch() {
@@ -189,6 +200,11 @@ fun SearchScreen(
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
     var observedOfflineState by remember { mutableStateOf(false) }
     val normalizedQuery = query.trim()
+    val (resultPager, resultLists) = key(normalizedQuery.lowercase(), replayCount) {
+        rememberPagerState { 3 } to List(3) { rememberLazyListState() }
+    }
+    val horizontalResults = key(normalizedQuery.lowercase(), replayCount) { rememberLazyListState() }
+    val visibleList = if (normalizedQuery.isBlank()) listState else horizontalResults
     val requestMatches = uiState.query.equals(normalizedQuery, ignoreCase = true)
     val showVerticalResults = settings.enabled && normalizedQuery.isNotEmpty() && requestMatches && uiState.sections.isNotEmpty()
     val discoverInFocus by remember(query, listState, settings.useDiscover) {
@@ -205,10 +221,10 @@ fun SearchScreen(
         }
     }
 
-    ScreenActivityEffect(scrollToTopRequests, showVerticalResults) { screenActive ->
+    ScreenActivityEffect(scrollToTopRequests, showVerticalResults, visibleList) { screenActive ->
         if (!screenActive || showVerticalResults) return@ScreenActivityEffect
         scrollToTopRequests.collect {
-            listState.animateScrollToItem(0)
+            visibleList.animateScrollToItem(0)
         }
     }
 
@@ -301,9 +317,11 @@ fun SearchScreen(
             onDismissRequest = { historyOpen = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
-            SearchRecentSection(
+            Column {
+              SearchRecentSection(
                 recentSearches = recentSearches,
                 onSearchPress = {
+                    replayCount++
                     if (it.equals(normalizedQuery, ignoreCase = true)) {
                         SearchRepository.search(it, addonsUiState.addons, forceRefresh = true)
                     }
@@ -313,9 +331,34 @@ fun SearchScreen(
                 },
                 onRemoveSearch = SearchHistoryRepository::removeSearch,
                 showEmpty = true,
-                modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp),
-            )
+                modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 10.dp),
+              )
+              TextButton(onClick = { clearHistory = "queries" }, enabled = recentSearches.isNotEmpty()) {
+                  Text(stringResource(Res.string.cn_search_clear_queries))
+              }
+              TextButton(onClick = { clearHistory = "titles" }, enabled = openedTitles.isNotEmpty()) {
+                  Text(stringResource(Res.string.cn_search_clear_titles))
+              }
+            }
         }
+    }
+    clearHistory?.let { target ->
+        NuvioStatusModal(
+            title = stringResource(if (target == "queries") Res.string.cn_search_clear_queries else Res.string.cn_search_clear_titles),
+            message = stringResource(Res.string.cn_search_clear_confirm),
+            isVisible = true,
+            destructive = true,
+            confirmText = stringResource(Res.string.action_yes),
+            dismissText = stringResource(Res.string.action_no),
+            onConfirm = {
+                if (target == "queries") {
+                    lastRecordedQuery = normalizedQuery
+                    SearchHistoryRepository.clearSearches()
+                } else SearchHistoryRepository.clearOpenedTitles()
+                clearHistory = null
+            },
+            onDismiss = { clearHistory = null },
+        )
     }
 
     BoxWithConstraints(
@@ -534,6 +577,8 @@ fun SearchScreen(
                         isLoading = uiState.isLoading,
                         watchedKeys = watchedUiState.watchedKeys,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        pager = resultPager,
+                        pageLists = resultLists,
                         scrollToTopRequests = scrollToTopRequests,
                         onClick = openResult,
                         onLongClick = onPosterLongClick,
@@ -543,7 +588,7 @@ fun SearchScreen(
                     NuvioScreen(
                         topPadding = 0.dp,
                         horizontalPadding = 0.dp,
-                        listState = listState,
+                        listState = visibleList,
                         modifier = Modifier.weight(1f),
                         itemSpacing = if (settings.useDiscover) MaterialTheme.nuvio.spacing.listGap else settings.cardSpacingDp.dp,
                         content = searchContent,
@@ -551,7 +596,7 @@ fun SearchScreen(
                 }
             }
         } else {
-            NuvioScreen(horizontalPadding = 0.dp, listState = listState, modifier = Modifier.fillMaxSize()) {
+            NuvioScreen(horizontalPadding = 0.dp, listState = visibleList, modifier = Modifier.fillMaxSize()) {
                 stickyHeader { header() }
                 searchContent()
             }

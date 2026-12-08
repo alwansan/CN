@@ -7,10 +7,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,6 +67,8 @@ internal fun VerticalSearchResults(
     isLoading: Boolean,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String>,
+    pager: PagerState,
+    pageLists: List<LazyListState>,
     scrollToTopRequests: Flow<Unit>,
     onClick: ((MetaPreview) -> Unit)?,
     onLongClick: ((MetaPreview) -> Unit)? = null,
@@ -75,7 +76,6 @@ internal fun VerticalSearchResults(
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     fun tr(ar: String, en: String) = if (rtl) ar else en
-    val pager = rememberPagerState { resultTypes.size }
     val scope = rememberCoroutineScope()
     var provider by rememberSaveable { mutableStateOf("") }
     var genre by rememberSaveable { mutableStateOf("") }
@@ -94,9 +94,10 @@ internal fun VerticalSearchResults(
     val genres = remember(originalRows) { originalRows.flatMap { it.preview.genres }.distinct().sorted() }
     val years = remember(originalRows) { originalRows.mapNotNull { it.releaseYear() }.distinct().sortedDescending() }
     val state = AlwanSearchFilterState("all", provider, genre, minRating, maxRating, fromYear, toYear, sort)
-    val accepted by produceState(emptyList<AlwanSearchResult>(), originalRows, state) {
+    val filtered by produceState<List<AlwanSearchResult>?>(null, originalRows, state) {
         value = withContext(Dispatchers.Default) { filterAlwanSearchResults(originalRows, state) }
     }
+    val accepted = filtered.orEmpty()
     val grouped = remember(accepted) { accepted.groupBy { it.preview.type } }
     val titles = listOf(tr("الكل", "All"), tr("أفلام", "Movies"), tr("مسلسلات", "Series"))
     val selectPage: (Int) -> Unit = { page -> scope.launch { pager.animateScrollToPage(page) } }
@@ -185,13 +186,17 @@ internal fun VerticalSearchResults(
             if (rtl) filter()
         }
         HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().weight(1f)) { page ->
-            val listState = rememberLazyListState()
+            val listState = pageLists[page]
             ScreenActivityEffect(scrollToTopRequests, page, pager.settledPage) { active ->
                 if (active && page == pager.settledPage) scrollToTopRequests.collect { listState.animateScrollToItem(0) }
             }
             val groups = when (page) {
                 0 -> listOf(2, 1)
                 else -> listOf(page)
+            }
+            if (filtered == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { NuvioLoadingIndicator() }
+                return@HorizontalPager
             }
             NuvioScreen(
                 topPadding = 8.dp,

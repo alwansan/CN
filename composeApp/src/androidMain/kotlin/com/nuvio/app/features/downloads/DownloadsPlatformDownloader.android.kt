@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.core.storage.LocalProfileFolder
 import com.nuvio.app.core.storage.CinemanaStorage
+import com.nuvio.app.core.storage.CinemanaDocuments
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -165,6 +166,46 @@ internal actual object DownloadsPlatformDownloader {
         val scheduler = downloadScheduler ?: return false
         scheduler.remove(destinationFileName)
         return true
+    }
+
+    actual suspend fun deleteDownloadFiles(item: DownloadItem): Boolean = withContext(Dispatchers.IO) {
+        val context = appContext ?: return@withContext false
+        if (item.id.startsWith("cp-")) {
+            val storage = CinemanaMediaLibrary.storage(context) ?: return@withContext false
+            return@withContext CinemanaCpImport.delete(storage, item)
+        }
+        val scheduler = downloadScheduler ?: return@withContext false
+        scheduler.deleteFiles(item) { current ->
+            val value = current.localFileUri ?: item.localFileUri
+            val local = value?.toLocalFileOrNull()?.absoluteFile
+            val directShared = local != null && listOf(CinemanaStorage.location, CinemanaStorage.legacyLocation)
+                .any { local.path.startsWith(checkNotNull(it.path) + File.separator) }
+            if (value != null && (value.startsWith("content://") || directShared)) {
+                CinemanaMediaLibrary.delete(context, value, current) || run {
+                    val profile = current.cinemanaProfile ?: return@deleteFiles false
+                    CinemanaMediaLibrary.restore(context, profile, verifyBytes = false)
+                    CinemanaMediaLibrary.delete(context, value, current)
+                }
+            } else {
+                val file = local ?: File(scheduler.directory, current.fileName)
+                if (file == File(scheduler.directory, current.fileName)) {
+                    file.canonicalFile == file.absoluteFile && (!file.exists() || file.delete())
+                } else {
+                    val root = File(context.filesDir, "Cinemana")
+                    val parts = current.cinemanaOutput?.relativePath?.split('/').orEmpty()
+                    if (parts.size !in 2..3 || parts.first().equals("work", true) ||
+                        parts.any { !CinemanaDocuments.validComponent(it) } ||
+                        file != File(root, parts.joinToString("/")) || file.canonicalFile != file
+                    ) {
+                        return@deleteFiles false
+                    }
+                    if (file.exists() && !file.delete()) return@deleteFiles false
+                    var parent = file.parentFile
+                    while (parent != null && parent != root && parent.delete()) parent = parent.parentFile
+                    true
+                }
+            }
+        }
     }
 
     actual fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String): String? {

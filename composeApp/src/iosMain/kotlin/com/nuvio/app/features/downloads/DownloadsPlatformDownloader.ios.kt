@@ -171,6 +171,14 @@ internal actual object DownloadsPlatformDownloader {
         return removePathIfExists("$destinationPath.part")
     }
 
+    actual suspend fun deleteDownloadFiles(item: DownloadItem): Boolean {
+        if (item.fileName.isBlank() || item.fileName.any { it == '/' || it == '\\' } ||
+            item.fileName in listOf(".", "..")
+        ) return false
+        val path = "${downloadsDirectoryPath()}/${item.fileName}"
+        return removePartialFile(item.fileName) && removePathIfExists(path)
+    }
+
     actual fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String): String? {
         localFileUri?.toLocalPath()
             ?.takeIf { NSFileManager.defaultManager.fileExistsAtPath(it) }

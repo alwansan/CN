@@ -25,6 +25,8 @@ internal expect object DownloadsPlatformDownloader {
 
     fun removeFile(localFileUri: String?): Boolean
 
+    suspend fun deleteDownloadFiles(item: DownloadItem): Boolean
+
     fun removePartialFile(destinationFileName: String): Boolean
 
     fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String): String?

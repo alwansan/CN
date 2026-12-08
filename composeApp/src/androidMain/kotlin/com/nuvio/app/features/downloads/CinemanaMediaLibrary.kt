@@ -207,20 +207,27 @@ internal object CinemanaMediaLibrary {
         }
     }
 
-    fun delete(context: Context, value: String): Boolean {
-        val index = paths[value] ?: return false
+    suspend fun delete(context: Context, value: String, owner: DownloadItem? = null): Boolean = lock.withLock {
+        val index = paths[value] ?: return@withLock false
+        if (owner != null && !sameDownload(owner, index.record.item)) return@withLock false
         val root = if (index.uri.scheme == "file") {
             val legacy = legacyLocation(context)
             if (legacy != null && index.uri.path.orEmpty().startsWith(checkNotNull(legacy.path) + File.separator)) legacy
             else CinemanaStorage.location
-        } else grantedTree(context) ?: return false
+        } else grantedTree(context) ?: return@withLock false
         val documents = CinemanaDocuments(context.contentResolver, root, readLegacy = true)
-        return runCatching {
+        runCatching {
             // The record is the portable visibility boundary. Remove the video first so a
             // dead process cannot make a deleted download reappear at the next import.
-            if (!documents.delete(index.uri)) return false
+            val parts = components(index.record.relativePath)
+            val media = documents.find(documents.folder(parts.dropLast(1), create = false), parts.last())
+            if (media != null && (media.uri != index.uri ||
+                    !matches(documents, media.uri, index.record.receipt, verifyBytes = false) ||
+                    !documents.delete(media.uri))
+            ) return@withLock false
             paths.remove(value)
             runCatching { documents.delete(index.recordUri) }
+            runCatching { documents.pruneEmptyMediaFolders(parts.dropLast(1)) }
             true
         }.getOrDefault(false)
     }

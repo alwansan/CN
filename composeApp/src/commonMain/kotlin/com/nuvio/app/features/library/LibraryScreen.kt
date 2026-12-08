@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,6 +89,8 @@ import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
+import com.nuvio.app.features.downloads.DownloadItem
+import com.nuvio.app.features.downloads.DownloadsLibraryPanel
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.features.watched.WatchedRepository
@@ -113,7 +116,7 @@ fun LibraryScreen(
     onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
     onPreviewClick: ((MetaPreview) -> Unit)? = null,
     onPreviewLongClick: ((MetaPreview) -> Unit)? = null,
-    onDownloadsClick: (() -> Unit)? = null,
+    onDownloadPlay: ((DownloadItem) -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
 ) {
     val uiState by remember {
@@ -149,7 +152,9 @@ fun LibraryScreen(
         ServerRepository.uiState
     }.collectAsStateWithLifecycle()
     val hasServers = serversUiState.connections.any { it.enabled }
-    var sourceModeName by rememberSaveable { mutableStateOf(LibraryViewMode.Saved.name) }
+    val startMode = if (onDownloadPlay == null) LibraryViewMode.Saved else LibraryViewMode.Downloads
+    val downloadsState = rememberSaveableStateHolder()
+    var sourceModeName by rememberSaveable { mutableStateOf(startMode.name) }
     val sourceMode = remember(sourceModeName, hasServers) {
         runCatching { LibraryViewMode.valueOf(sourceModeName) }.getOrDefault(LibraryViewMode.Saved)
             .takeUnless { it == LibraryViewMode.Servers && !hasServers }
@@ -294,6 +299,41 @@ fun LibraryScreen(
         emptyList()
     }
 
+    if (sourceMode == LibraryViewMode.Downloads && onDownloadPlay != null) {
+        downloadsState.SaveableStateProvider("library-downloads") {
+            DownloadsLibraryPanel(
+                modifier = modifier.padding(LocalVerticalBarPadding.current),
+                onPlay = onDownloadPlay,
+                onDetails = { item ->
+                    onPreviewClick?.invoke(com.nuvio.app.features.home.MetaPreview(
+                        id = item.parentMetaId,
+                        type = item.parentMetaType,
+                        name = item.title,
+                        poster = item.poster,
+                        banner = item.background,
+                        logo = item.logo,
+                    ))
+                },
+                header = { groupTitle, onBack, actions ->
+                    NuvioScreenHeader(
+                        title = groupTitle ?: stringResource(Res.string.library_title),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        onBack = onBack,
+                        actions = actions,
+                    )
+                    if (groupTitle == null) LibrarySourceSwitch(
+                        selectedMode = sourceMode,
+                        showDownloads = true,
+                        showServers = hasServers,
+                        onModeSelected = { sourceModeName = it.name },
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                },
+            )
+        }
+        return
+    }
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val gridColumns = remember(maxWidth) { posterGridColumnCountForWidth(maxWidth) }
 
@@ -365,13 +405,11 @@ fun LibraryScreen(
                                         }
                                     }
                                 }
-                                if (onDownloadsClick != null) {
-                                    LibraryDownloadsButton(onClick = onDownloadsClick)
-                                }
                             },
                         )
                         LibrarySourceSwitch(
                             selectedMode = sourceMode,
+                            showDownloads = onDownloadPlay != null,
                             showServers = hasServers,
                             onModeSelected = { mode ->
                                 sourceModeName = mode.name
@@ -735,6 +773,7 @@ private fun LazyListScope.cloudLibrarySkeletonItems() {
 @Composable
 private fun LibrarySourceSwitch(
     selectedMode: LibraryViewMode,
+    showDownloads: Boolean,
     showServers: Boolean,
     onModeSelected: (LibraryViewMode) -> Unit,
     modifier: Modifier = Modifier,
@@ -743,6 +782,12 @@ private fun LibrarySourceSwitch(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (showDownloads) LibraryChip(
+            label = stringResource(Res.string.compose_settings_root_downloads_title),
+            selected = selectedMode == LibraryViewMode.Downloads,
+            indicator = { LibraryDownloadsIndicator() },
+            onClick = { onModeSelected(LibraryViewMode.Downloads) },
+        )
         LibraryChip(
             label = stringResource(Res.string.library_source_saved),
             selected = selectedMode == LibraryViewMode.Saved,
@@ -860,6 +905,7 @@ private fun LibraryChip(
     selected: Boolean,
     loading: Boolean = false,
     error: Boolean = false,
+    indicator: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -871,11 +917,14 @@ private fun LibraryChip(
         color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerLow,
         border = if (selected) BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.45f)) else null,
     ) {
-        Text(
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
             text = label,
-            modifier = Modifier
-                .padding(horizontal = 14.dp, vertical = 8.dp)
-                .shimmer(loading),
+            modifier = Modifier.shimmer(loading),
             style = MaterialTheme.typography.labelMedium,
             color = when {
                 error -> colorScheme.error
@@ -885,7 +934,9 @@ private fun LibraryChip(
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-        )
+          )
+          indicator?.invoke()
+        }
     }
 }
 
@@ -1221,6 +1272,7 @@ private fun CloudLibrarySkeletonRow(
 }
 
 private enum class LibraryViewMode {
+    Downloads,
     Saved,
     Cloud,
     Servers,

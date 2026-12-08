@@ -23,6 +23,7 @@ import androidx.work.workDataOf
 import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
 import com.nuvio.app.features.cinemana.CinemanaBatchDownloads
 import com.nuvio.app.core.storage.CinemanaStorage
+import com.nuvio.app.core.storage.CinemanaDocuments
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -294,6 +295,25 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     DownloadSubtitleStorage(File(directory, fileName).toURI().toString()).remove()
                 }
             }
+        }
+    }
+
+    suspend fun deleteFiles(item: DownloadItem, deleteMedia: suspend (DownloadItem) -> Boolean): Boolean {
+        val name = item.fileName
+        if (!CinemanaDocuments.validComponent(name)) return false
+        store.get(name)?.takeIf { it.item.id == item.id }?.let(::cancelScheduled)
+        return lock(name).withLock {
+            val transfer = store.get(name)
+            if (transfer != null && transfer.item.id != item.id) return@withLock false
+            val partial = File(directory, "$name.part")
+            if (partial.exists() && !partial.delete()) return@withLock false
+            if (!deleteMedia(transfer?.item ?: item)) return@withLock false
+            if (transfer != null) runCatching { AndroidRustTransfer.discardCinemana(context, transfer.item) }
+            DownloadSubtitleStorage(File(directory, name).toURI().toString()).remove()
+            store.remove(name)
+            DownloadsLiveStatusPlatform.removeNotification(item.id)
+            if (item.cinemanaOrderedBatch != null) scheduleOrderedTransfers()
+            true
         }
     }
 

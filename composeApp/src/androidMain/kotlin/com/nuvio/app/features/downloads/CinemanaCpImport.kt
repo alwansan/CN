@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.coroutines.coroutineContext
 
-/** Import CP only from an explicitly selected folder; never modify its files. */
+/** Import verified CP media from the selected folder. Explicit deletion is limited to matching media. */
 internal object CinemanaCpImport {
     private const val archiveLimit = 64 * 1024 * 1024 + 44
     private val numericId = Regex("[1-9][0-9]*")
@@ -75,6 +75,19 @@ internal object CinemanaCpImport {
     fun hide(context: Context, uri: String): Boolean =
         context.getSharedPreferences("cn_hidden_legacy_media", Context.MODE_PRIVATE)
             .edit().putBoolean(key(uri), true).commit()
+
+    fun delete(storage: CinemanaDocuments, item: DownloadItem): Boolean {
+        val data = storage.folder(listOf("work", "data"), create = false)
+        val archive = decodeLatestValid(storage, data, "library.v1.bin") ?: return false
+        val source = archive.episodes.singleOrNull {
+            item.id == "cp-${key("${it.workId}/${it.episodeId}/${it.quality}/${it.relativeMkv}")}"
+        } ?: return false
+        val verified = download(storage, source, item.cinemanaProfile ?: return false) ?: return false
+        if (verified.localFileUri != item.localFileUri) return false
+        if (!storage.delete(Uri.parse(verified.localFileUri ?: return false))) return false
+        runCatching { storage.pruneEmptyMediaFolders(source.relativeMkv.split('/').dropLast(1)) }
+        return true
+    }
 
     private fun hidden(context: Context, uri: String): Boolean =
         context.getSharedPreferences("cn_hidden_legacy_media", Context.MODE_PRIVATE).getBoolean(key(uri), false)

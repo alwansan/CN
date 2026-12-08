@@ -16,7 +16,7 @@ internal data class VerticalSearchSettings(
     val hideDiscover: Boolean = true,
     val showHistoryButton: Boolean = true,
     val cardRadiusDp: Int? = null,
-    val cardHeightDp: Int = 132,
+    val cardHeightDp: Int = 125,
     val cardSpacingDp: Int = 3,
     val titleFontPercent: Int = 100,
     val metadataFontPercent: Int = 100,

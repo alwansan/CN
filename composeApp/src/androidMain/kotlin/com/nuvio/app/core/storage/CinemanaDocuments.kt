@@ -91,6 +91,14 @@ internal class CinemanaDocuments(
     fun delete(uri: Uri): Boolean = if (direct) localFile(uri).delete()
         else DocumentsContract.deleteDocument(resolver, uri)
 
+    fun pruneEmptyMediaFolders(parts: List<String>) {
+        require(parts.size in 1..2 && !parts.first().equals("work", ignoreCase = true))
+        for (depth in parts.size downTo 1) {
+            val directory = folder(parts.take(depth), create = false)
+            if (children(directory).isNotEmpty() || !delete(directory)) return
+        }
+    }
+
     fun rename(uri: Uri, name: String): Uri? {
         require(validComponent(name))
         if (!direct) return DocumentsContract.renameDocument(resolver, uri, name)

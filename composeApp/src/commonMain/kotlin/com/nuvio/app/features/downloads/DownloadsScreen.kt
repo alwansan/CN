@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +46,7 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.cinemana.CinemanaBatchDownloads
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+import kotlinx.coroutines.launch
 
 @Composable
 fun DownloadsScreen(
@@ -59,6 +61,8 @@ fun DownloadsScreen(
         DownloadsRepository.uiState
     }.collectAsStateWithLifecycle()
     val cinemanaBatch by CinemanaBatchDownloads.progress.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val deletionFailed = stringResource(Res.string.cn_download_delete_failed)
     LaunchedEffect(uiState.completedItems.size) {
         DownloadsRepository.markCompletedSeen()
     }
@@ -172,7 +176,11 @@ fun DownloadsScreen(
             confirmText = stringResource(Res.string.action_yes),
             dismissText = stringResource(Res.string.action_no),
             onConfirm = {
-                DownloadsRepository.cancelDownload(pendingDeletionId)
+                scope.launch {
+                    if (DownloadsRepository.deleteDownloads(listOf(pendingDeletionId)).isNotEmpty()) {
+                        NuvioToastController.show(deletionFailed)
+                    }
+                }
                 downloadPendingDeletionId = null
             },
             onDismiss = { downloadPendingDeletionId = null },
@@ -492,7 +500,7 @@ private fun DownloadRow(
     }
 }
 
-private fun DownloadItem.displayTitle(): String =
+internal fun DownloadItem.displayTitle(): String =
     if (isEpisode) {
         episodeTitle?.trim()?.takeIf { it.isNotBlank() } ?: title
     } else {
@@ -500,7 +508,7 @@ private fun DownloadItem.displayTitle(): String =
     }
 
 @Composable
-private fun downloadDisplaySubtitle(
+internal fun downloadDisplaySubtitle(
     item: DownloadItem,
     displayTitle: String,
 ): String {
@@ -534,7 +542,7 @@ private fun SectionTitle(title: String) {
 }
 
 @Composable
-private fun statusText(item: DownloadItem): String {
+internal fun statusText(item: DownloadItem): String {
     if (item.status == DownloadStatus.Downloading && item.cinemanaQueued) {
         return stringResource(Res.string.cn_download_queued_in_order)
     }
@@ -561,7 +569,7 @@ private fun statusText(item: DownloadItem): String {
     }
 }
 
-private fun formatBytes(bytes: Long): String {
+internal fun formatBytes(bytes: Long): String {
     if (bytes <= 0L) return "0 ${localizedByteUnit("B")}"
     val kib = 1024.0
     val mib = kib * 1024.0

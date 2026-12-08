@@ -1,4 +1,7 @@
 <resources>
+    <string name="cn_search_clear_queries">حذف سجل عمليات البحث الأخيرة</string>
+    <string name="cn_search_clear_titles">حذف سجل الأعمال المفتوحة مؤخرًا</string>
+    <string name="cn_search_clear_confirm">مسح هذا السجل بالكامل من الملف الشخصي الحالي؟</string>
     <string name="cn_vertical_search">البحث العمودي</string>
     <string name="cn_vertical_search_summary">إدارة النتائج العمودية وسجل البحث وشكل البطاقات.</string>
     <string name="cn_vertical_search_enable">تشغيل البحث العمودي</string>

@@ -1,4 +1,7 @@
 <resources>
+    <string name="cn_search_clear_queries">Clear all recent searches</string>
+    <string name="cn_search_clear_titles">Clear all recently opened titles</string>
+    <string name="cn_search_clear_confirm">Clear this history for the current profile?</string>
     <string name="cn_vertical_search">Vertical search</string>
     <string name="cn_vertical_search_summary">Manage vertical results, search history and card appearance.</string>
     <string name="cn_vertical_search_enable">Enable vertical search</string>

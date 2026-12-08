@@ -6,6 +6,9 @@ import com.nuvio.app.features.player.SubtitleRequestExtras
 import com.nuvio.app.features.player.addonSubtitleRequests
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +28,8 @@ object DownloadsRepository {
     val hasUnseenCompleted: StateFlow<Boolean> = _hasUnseenCompleted.asStateFlow()
 
     private val activeHandles = mutableMapOf<String, DownloadsTaskHandle>()
+    private val deleting = mutableSetOf<Pair<Int, String>>()
+    private val deleted = mutableSetOf<Pair<Int, String>>()
     private var hasLoaded = false
     private var nextDownloadOrdinal = 0L
 
@@ -53,7 +58,9 @@ object DownloadsRepository {
         if (items.isEmpty()) return
         ensureLoaded()
         val existing = _uiState.value.items
-        val restored = items.associateBy(DownloadItem::id)
+        val profile = ProfileRepository.activeProfileId
+        val available = items.filter { (profile to it.id) !in deleting && (profile to it.id) !in deleted }
+        val restored = available.associateBy(DownloadItem::id)
         val currentIds = existing.mapTo(hashSetOf(), DownloadItem::id)
         val refreshed = existing.map { current ->
             val candidate = restored[current.id]
@@ -69,7 +76,7 @@ object DownloadsRepository {
                     totalBytes = candidate.totalBytes,
                 )
             } else current
-        } + items.filter { it.id !in currentIds }
+        } + available.filter { it.id !in currentIds }
         if (refreshed != existing) {
             publish(refreshed.sortedByDescending(DownloadItem::createdAtEpochMs))
             persist()
@@ -197,7 +204,9 @@ object DownloadsRepository {
                     it.cinemanaVariantKey == cinemanaVariant && it.cinemanaProfile == cinemanaProfile
             }
             if (same != null) {
-                if (same.status == DownloadStatus.Downloading || same.isPlayable) {
+                if (same.status == DownloadStatus.Downloading || same.isPlayable ||
+                    (ProfileRepository.activeProfileId to same.id) in deleting
+                ) {
                     return DownloadEnqueueResult.AlreadySaved
                 }
                 val updatedTracks = stream.externalSubtitles.associateBy { it.providerTrackId }
@@ -218,6 +227,7 @@ object DownloadsRepository {
             null
         }
         if (existing != null) {
+            if ((ProfileRepository.activeProfileId to existing.id) in deleting) return DownloadEnqueueResult.AlreadySaved
             replacedExisting = true
             activeHandles.remove(existing.id)?.cancel()
             DownloadsPlatformDownloader.removeFile(playableLocalFileUri(existing) ?: existing.localFileUri)
@@ -318,6 +328,7 @@ object DownloadsRepository {
 
     fun resumeDownload(downloadId: String) {
         ensureLoaded()
+        if ((ProfileRepository.activeProfileId to downloadId) in deleting) return
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
         if (item.status != DownloadStatus.Paused && item.status != DownloadStatus.Failed) return
 
@@ -346,16 +357,40 @@ object DownloadsRepository {
         if (restored.status == DownloadStatus.Downloading && downloadId !in activeHandles) startDownload(restored)
     }
 
-    fun cancelDownload(downloadId: String) {
+    internal suspend fun deleteDownloads(ids: Collection<String>): Set<String> = withContext(NonCancellable) {
         ensureLoaded()
-        val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
-
-        activeHandles.remove(downloadId)?.cancel()
-        DownloadsPlatformDownloader.removeFile(playableLocalFileUri(item) ?: item.localFileUri)
-        if (!item.id.startsWith("cp-")) DownloadsPlatformDownloader.removePartialFile(item.fileName)
-
-        publish(_uiState.value.items.filterNot { it.id == downloadId })
-        persist()
+        val profile = ProfileRepository.activeProfileId
+        val items = _uiState.value.items.filter { it.id in ids }
+        val failures = mutableSetOf<String>()
+        items.forEach { item ->
+            val key = profile to item.id
+            if (!deleting.add(key)) {
+                failures += item.id
+                return@forEach
+            }
+            try {
+                if (ProfileRepository.activeProfileId == profile) pauseDownload(item.id)
+                val removed = try {
+                    DownloadsPlatformDownloader.deleteDownloadFiles(item)
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    false
+                }
+                if (removed) {
+                    deleted += key
+                    if (ProfileRepository.activeProfileId == profile) {
+                        publish(_uiState.value.items.filterNot { it.id == item.id })
+                        persist()
+                    } else {
+                        val stored = DownloadsStorage.loadPayload(profile)?.let(DownloadsCodec::decodeItems).orEmpty()
+                        DownloadsStorage.savePayload(DownloadsCodec.encodeItems(stored.filterNot { it.id == item.id }), profile)
+                    }
+                } else failures += item.id
+            } finally {
+                deleting.remove(key)
+            }
+        }
+        failures
     }
 
     private fun loadFromDisk() {

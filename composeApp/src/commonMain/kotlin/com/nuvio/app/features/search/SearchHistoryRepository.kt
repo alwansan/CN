@@ -58,6 +58,19 @@ object SearchHistoryRepository {
         saveTitles(recentTitles.filterNot { it.id == title.id && it.type == title.type })
     }
 
+    fun clearOpenedTitles() {
+        ensureLoaded()
+        saveTitles(emptyList())
+    }
+
+    fun clearSearches() {
+        ensureLoaded()
+        if (recentSearches.isEmpty()) return
+        recentSearches = emptyList()
+        publish()
+        persist()
+    }
+
     private fun saveTitles(titles: List<LibraryItem>) {
         if (titles == recentTitles) return
         SearchHistoryStorage.saveOpenedTitles(json.encodeToString(titles))
