@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "قراءة نتيجة بناء 47985732888 واختبارات المضيف 47985789119، ثم تشغيل Android 15 باستخدام رقم البناء الصريح والتحقق من نسخة APK وإيداعها.",
+  "next_step": "قراءة تشغيل Android 15 رقم 47986910461 على ملف البناء 47985732888 وتسجيل النتيجة؛ فحص البحث المباشر لم يصل إلى سينمانا من شبكة الاختبار.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1078,6 +1078,10 @@
     "first_android_host_run": 47981497365,
     "first_android_build_run": 47981497345,
     "first_artifact_id": 16132607522,
-    "android_runtime_fixture_run": 47985732870
+    "android_runtime_fixture_run": 47986910461,
+    "artifact_id": 16133379912,
+    "apk_sha256": "5cced0ef413ee7a45ad0d19d19feae97f215675d993a1a7ea09cef82595a515c",
+    "apk_size_bytes": 54454154,
+    "fixture_diagnostic_run": 47985732870
   }
 }
