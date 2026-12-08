@@ -82,6 +82,7 @@ fun NuvioScreen(
     topPadding: Dp? = null,
     listState: LazyListState = rememberLazyListState(),
     fastScroll: Boolean = false,
+    itemSpacing: Dp = MaterialTheme.nuvio.spacing.listGap,
     content: LazyListScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -98,7 +99,7 @@ fun NuvioScreen(
                 end = horizontalPadding,
                 bottom = contentBottom,
             ).withVerticalBar(),
-            verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
+            verticalArrangement = Arrangement.spacedBy(itemSpacing),
             content = content,
         )
     }

@@ -10,6 +10,8 @@
     <string name="cn_search_card_appearance">تخصيص بطاقة النتائج</string>
     <string name="cn_search_card_appearance_description">عدّل شكل المستطيل والنص والمعلومات. تتبع الصور إعدادات نمط بطاقات الملصقات.</string>
     <string name="cn_search_card_radius">استدارة زوايا البطاقة</string>
+    <string name="cn_search_follow_poster_corners">مطابقة زوايا الملصقات</string>
+    <string name="cn_search_card_height">ارتفاع بطاقة النتائج</string>
     <string name="cn_search_card_spacing">المسافة بين البطاقات</string>
     <string name="cn_search_card_title_size">حجم خط العنوان</string>
     <string name="cn_search_card_metadata_size">حجم خط المعلومات</string>

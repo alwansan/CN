@@ -72,7 +72,7 @@ internal data class AppTabState(
     val searchListState: LazyListState,
     val homeContentGeneration: Int = 0,
     val profileId: Int? = null,
-    val searchFocusRequestCount: Int = 0,
+    val searchTabReselectCount: Int = 0,
     val rootActionsEnabled: Boolean = true,
     val animateHomeCollectionGifs: Boolean = true,
     val libraryDisintegrationRequest: DisintegrationRequest<String>? = null,
@@ -173,7 +173,7 @@ internal fun AppTabHost(
                     listState = state.searchListState,
                     onPosterClick = actions.onPosterClick,
                     onPosterLongClick = actions.onPosterLongClick,
-                    searchFocusRequestCount = state.searchFocusRequestCount,
+                    searchTabReselectCount = state.searchTabReselectCount,
                     onOpenedTitleLongClick = actions.onOpenedSearchTitleLongClick,
                     scrollToTopRequests = requests.searchScrollToTopRequests,
                 )

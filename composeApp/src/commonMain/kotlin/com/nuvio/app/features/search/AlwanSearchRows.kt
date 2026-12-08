@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -192,7 +193,12 @@ internal fun VerticalSearchResults(
                 0 -> listOf(2, 1)
                 else -> listOf(page)
             }
-            NuvioScreen(topPadding = 8.dp, horizontalPadding = 16.dp, listState = listState) {
+            NuvioScreen(
+                topPadding = 8.dp,
+                horizontalPadding = 16.dp,
+                listState = listState,
+                itemSpacing = settings.cardSpacingDp.dp,
+            ) {
                 groups.forEach { index ->
                     val group = resultTypes[index]
                     val rows = grouped[group].orEmpty()
@@ -200,6 +206,7 @@ internal fun VerticalSearchResults(
                         item(key = "search_header_$group") {
                             Text(
                                 titles[index],
+                                modifier = Modifier.padding(vertical = 6.dp),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.nuvio.colors.textPrimary,
                             )
@@ -211,7 +218,7 @@ internal fun VerticalSearchResults(
                                 isWatched = WatchingState.isPosterWatched(watchedKeys, row.preview, fullyWatchedSeriesKeys),
                                 onClick = { onClick?.invoke(row.preview) },
                                 onLongClick = onLongClick?.let { callback -> { callback(row.preview) } },
-                                modifier = Modifier.fillMaxWidth().padding(vertical = settings.cardVerticalPadding),
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                         if (page == 0 && rows.size > 5) item(key = "search_more_$group") {
@@ -358,17 +365,49 @@ internal fun VerticalSearchCard(
     val cardShape = RoundedCornerShape((settings.cardRadiusDp ?: posterStyle.cornerRadiusDp).coerceIn(0, 40).dp)
     val posterRadius = posterStyle.cornerRadiusDp.coerceIn(0, 40).dp
     val posterShape = RoundedCornerShape(posterRadius)
-    val metadataStyle = MaterialTheme.typography.bodySmall.scaled(settings.metadataFontPercent)
+    val cardHeight = settings.cardHeightDp.dp
+    val cardInset = (cardHeight * 0.06f).coerceIn(4.dp, 12.dp)
+    val textSpacing = (cardHeight * 0.035f).coerceIn(2.dp, 7.dp)
+    val titleVisible = !posterStyle.hideLabelsEnabled && settings.titleFontPercent > 0
+    val showMetadata = settings.metadataFontPercent > 0
+    val releaseDate = item.releaseInfo?.takeIf { showMetadata && settings.showReleaseDate && !posterStyle.hideLabelsEnabled }
+        ?.let { formatReleaseDateForDisplay(it) }
+    val imdbRating = item.imdbRating.takeIf { showMetadata && (settings.showImdb ?: posterStyle.showImdbRating) }
+    val genres = if (showMetadata && settings.showGenres && !posterStyle.hideLabelsEnabled) {
+        item.genres.take(2).joinToString(" • ")
+    } else ""
+    val titleLines = if (settings.cardHeightDp < 100) 1 else 2
+    val geometryScale = (settings.cardHeightDp / 132f).coerceIn(0.85f, 1.2f)
+    val titleStyle = MaterialTheme.typography.titleMedium.scaled(settings.titleFontPercent * geometryScale / 100f)
+    val metadataStyle = MaterialTheme.typography.bodySmall.scaled(settings.metadataFontPercent * geometryScale / 100f)
     BoxWithConstraints(
         modifier = modifier
+            .height(cardHeight)
             .clip(cardShape)
             .background(tokens.colors.surfaceCard)
             .border(tokens.borders.thin, tokens.colors.borderDefault, cardShape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(8.dp),
+            .padding(cardInset),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        val posterWidth = artwork.shape.cardWidth(posterStyle.widthDp).coerceAtMost(maxWidth * 0.45f)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        val posterWidth = minOf(
+            artwork.shape.cardWidth(posterStyle.widthDp) * (maxHeight / DefaultPosterCardHeightDp.dp),
+            maxHeight * artwork.shape.aspectRatio,
+            maxWidth * 0.45f,
+        )
+        val metadataLines = listOf(releaseDate, imdbRating, genres).count { !it.isNullOrBlank() }
+        val textHeight = with(LocalDensity.current) {
+            val titleHeight = if (titleVisible) titleStyle.estimatedLineHeight().toDp() * titleLines else 0.dp
+            titleHeight + if (metadataLines > 0) metadataStyle.estimatedLineHeight().toDp() * metadataLines else 0.dp
+        }
+        val fit = if (textHeight > 0.dp) {
+            ((maxHeight - textSpacing * 2) / textHeight).coerceIn(0.1f, 1f)
+        } else 1f
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy((cardInset * 1.5f).coerceAtMost(14.dp)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(
                 modifier = Modifier.width(posterWidth).aspectRatio(artwork.shape.aspectRatio)
                     .clip(posterShape)
@@ -379,7 +418,7 @@ internal fun VerticalSearchCard(
             ) {
                 if (imageModel != null) {
                     AsyncImage(imageModel, item.name, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-                } else {
+                } else if (titleVisible) {
                     Text(
                         item.name, style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted,
                         modifier = Modifier.padding(4.dp), maxLines = 3, overflow = TextOverflow.Ellipsis,
@@ -387,31 +426,31 @@ internal fun VerticalSearchCard(
                 }
                 if (artwork.showLandscapeOverlay && !item.logo.isNullOrBlank()) AsyncImage(
                     item.logo, null,
-                    Modifier.align(Alignment.BottomStart).fillMaxWidth(0.65f).height(28.dp).padding(4.dp),
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth(0.65f)
+                        .height((posterWidth / artwork.shape.aspectRatio * 0.3f).coerceAtMost(28.dp)).padding(2.dp),
                     contentScale = ContentScale.Fit,
                 )
                 NuvioPosterWatchedOverlay(isWatched = isWatched)
             }
             Column(
-                Modifier.weight(1f).padding(vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(textSpacing),
             ) {
-                if (!posterStyle.hideLabelsEnabled) Text(
+                if (titleVisible) Text(
                     item.name,
-                    style = MaterialTheme.typography.titleMedium.scaled(settings.titleFontPercent),
+                    style = titleStyle.scaled(fit),
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 2,
+                    maxLines = titleLines,
                     overflow = TextOverflow.Ellipsis,
                 )
-                PosterMetadataRow(
-                    detailLine = item.releaseInfo?.takeIf { settings.showReleaseDate && !posterStyle.hideLabelsEnabled }
-                        ?.let { formatReleaseDateForDisplay(it) },
-                    imdbRating = item.imdbRating.takeIf { settings.showImdb ?: posterStyle.showImdbRating },
-                    style = metadataStyle,
+                if (releaseDate != null || imdbRating != null) PosterMetadataRow(
+                    detailLine = releaseDate,
+                    imdbRating = imdbRating,
+                    style = metadataStyle.scaled(fit),
                 )
-                if (settings.showGenres && !posterStyle.hideLabelsEnabled && item.genres.isNotEmpty()) Text(
-                    item.genres.take(2).joinToString(" • "), style = metadataStyle,
+                if (genres.isNotEmpty()) Text(
+                    genres, style = metadataStyle.scaled(fit),
                     color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -432,10 +471,9 @@ internal fun rememberResultPosterModel(imageUrl: String?, fallbackUrl: String?):
     }
 }
 
-private fun TextStyle.scaled(percent: Int): TextStyle {
-    val scale = percent.coerceIn(75, 150) / 100f
-    return copy(
-        fontSize = if (fontSize.isSpecified) fontSize * scale else fontSize,
-        lineHeight = if (lineHeight.isSpecified) lineHeight * scale else lineHeight,
-    )
-}
+private fun TextStyle.scaled(scale: Float): TextStyle = copy(
+    fontSize = if (fontSize.isSpecified) fontSize * scale else fontSize,
+    lineHeight = if (lineHeight.isSpecified) lineHeight * scale else lineHeight,
+)
+
+private fun TextStyle.estimatedLineHeight() = if (lineHeight.isSpecified) lineHeight else fontSize * 1.25f

@@ -20,7 +20,12 @@ import com.nuvio.app.core.ui.Chip
 import com.nuvio.app.core.ui.NuvioBottomSheetDivider
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioPrimaryButton
+import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.search.AlwanSearchSettings
+import com.nuvio.app.features.search.searchCardFontRange
+import com.nuvio.app.features.search.searchCardHeightRange
+import com.nuvio.app.features.search.searchCardRadiusRange
+import com.nuvio.app.features.search.searchCardSpacingRange
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -28,6 +33,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun VerticalSearchSettingsSheet(isTablet: Boolean, onDismiss: () -> Unit) {
     val settings by AlwanSearchSettings.settings.collectAsStateWithLifecycle()
+    val posterStyle = rememberPosterCardStyleUiState()
     var appearance by rememberSaveable { mutableStateOf(false) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     NuvioModalBottomSheet(sheetState = sheet, onDismissRequest = onDismiss) {
@@ -71,31 +77,60 @@ internal fun VerticalSearchSettingsSheet(isTablet: Boolean, onDismiss: () -> Uni
             }
             if (appearance) item(key = "appearance") {
                 Column {
-                    SettingsChipRow(
-                        stringResource(Res.string.cn_search_card_radius),
-                        stringResource(Res.string.cn_search_card_appearance_description), isTablet,
-                    ) {
-                        Chip(stringResource(Res.string.cn_search_follow_posters), settings.cardRadiusDp == null, {
-                            AlwanSearchSettings.update { it.copy(cardRadiusDp = null) }
-                        })
-                        listOf(0, 4, 8, 12, 16, 24).forEach { radius ->
-                            Chip("$radius dp", settings.cardRadiusDp == radius, {
-                                AlwanSearchSettings.update { it.copy(cardRadiusDp = radius) }
-                            })
-                        }
-                    }
-                    SearchNumberOptions(
-                        stringResource(Res.string.cn_search_card_spacing), settings.cardSpacingDp,
-                        listOf(4, 8, 10, 14, 18), " dp", isTablet,
-                    ) { spacing -> AlwanSearchSettings.update { it.copy(cardSpacingDp = spacing) } }
-                    SearchNumberOptions(
-                        stringResource(Res.string.cn_search_card_title_size), settings.titleFontPercent,
-                        listOf(75, 90, 100, 115, 130, 150), "%", isTablet,
-                    ) { size -> AlwanSearchSettings.update { it.copy(titleFontPercent = size) } }
-                    SearchNumberOptions(
-                        stringResource(Res.string.cn_search_card_metadata_size), settings.metadataFontPercent,
-                        listOf(75, 90, 100, 115, 130, 150), "%", isTablet,
-                    ) { size -> AlwanSearchSettings.update { it.copy(metadataFontPercent = size) } }
+                    SettingsSliderRow(
+                        title = stringResource(Res.string.cn_search_card_height),
+                        value = settings.cardHeightDp,
+                        valueText = { "$it dp" },
+                        valueRange = searchCardHeightRange,
+                        step = 1,
+                        isTablet = isTablet,
+                        onValueChange = { height -> AlwanSearchSettings.update { it.copy(cardHeightDp = height) } },
+                    )
+                    SettingsSliderRow(
+                        title = stringResource(Res.string.cn_search_card_spacing),
+                        value = settings.cardSpacingDp,
+                        valueText = { "$it dp" },
+                        valueRange = searchCardSpacingRange,
+                        step = 1,
+                        isTablet = isTablet,
+                        onValueChange = { spacing -> AlwanSearchSettings.update { it.copy(cardSpacingDp = spacing) } },
+                    )
+                    SettingsSliderRow(
+                        title = stringResource(Res.string.cn_search_card_title_size),
+                        value = settings.titleFontPercent,
+                        valueText = { "$it%" },
+                        valueRange = searchCardFontRange,
+                        step = 1,
+                        isTablet = isTablet,
+                        onValueChange = { size -> AlwanSearchSettings.update { it.copy(titleFontPercent = size) } },
+                    )
+                    SettingsSliderRow(
+                        title = stringResource(Res.string.cn_search_card_metadata_size),
+                        value = settings.metadataFontPercent,
+                        valueText = { "$it%" },
+                        valueRange = searchCardFontRange,
+                        step = 1,
+                        isTablet = isTablet,
+                        onValueChange = { size -> AlwanSearchSettings.update { it.copy(metadataFontPercent = size) } },
+                    )
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.cn_search_follow_poster_corners),
+                        checked = settings.cardRadiusDp == null,
+                        isTablet = isTablet,
+                        onCheckedChange = { follow ->
+                            AlwanSearchSettings.update { it.copy(cardRadiusDp = posterStyle.cornerRadiusDp.takeUnless { follow }) }
+                        },
+                    )
+                    SettingsSliderRow(
+                        title = stringResource(Res.string.cn_search_card_radius),
+                        value = settings.cardRadiusDp ?: posterStyle.cornerRadiusDp,
+                        valueText = { "$it dp" },
+                        valueRange = searchCardRadiusRange,
+                        step = 1,
+                        isTablet = isTablet,
+                        enabled = settings.cardRadiusDp != null,
+                        onValueChange = { radius -> AlwanSearchSettings.update { it.copy(cardRadiusDp = radius) } },
+                    )
                     SettingsSwitchRow(
                         stringResource(Res.string.cn_search_show_release), checked = settings.showReleaseDate, isTablet = isTablet,
                         onCheckedChange = { enabled -> AlwanSearchSettings.update { it.copy(showReleaseDate = enabled) } },
@@ -125,14 +160,5 @@ internal fun VerticalSearchSettingsSheet(isTablet: Boolean, onDismiss: () -> Uni
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SearchNumberOptions(
-    title: String, selected: Int, options: List<Int>, suffix: String, isTablet: Boolean, onSelected: (Int) -> Unit,
-) {
-    SettingsChipRow(title, "", isTablet) {
-        options.forEach { value -> Chip("$value$suffix", selected == value, { onSelected(value) }) }
     }
 }

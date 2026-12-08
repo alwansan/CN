@@ -10,6 +10,8 @@
     <string name="cn_search_card_appearance">Result card appearance</string>
     <string name="cn_search_card_appearance_description">Adjust the rectangle, text and metadata. Artwork follows your Poster Card Style.</string>
     <string name="cn_search_card_radius">Card corners</string>
+    <string name="cn_search_follow_poster_corners">Match poster corners</string>
+    <string name="cn_search_card_height">Result card height</string>
     <string name="cn_search_card_spacing">Card spacing</string>
     <string name="cn_search_card_title_size">Title size</string>
     <string name="cn_search_card_metadata_size">Metadata text size</string>

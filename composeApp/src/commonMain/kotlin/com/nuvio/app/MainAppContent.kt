@@ -281,7 +281,7 @@ internal fun MainAppContent(
         LaunchedEffect(rememberTabs) {
             if (!rememberTabs) tabHistory.clear()
         }
-        var searchFocusRequestCount by remember { mutableStateOf(0) }
+        var searchTabReselectCount by rememberSaveable { mutableIntStateOf(0) }
         val homeScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val categoriesScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val searchScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
@@ -457,7 +457,7 @@ internal fun MainAppContent(
             AppScreenTab.Home -> homeScrollToTopRequests.tryEmit(Unit)
             AppScreenTab.Categories -> categoriesScrollToTopRequests.tryEmit(Unit)
             AppScreenTab.Search -> {
-                searchFocusRequestCount++
+                searchTabReselectCount++
                 searchScrollToTopRequests.tryEmit(Unit)
             }
             AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
@@ -519,9 +519,6 @@ internal fun MainAppContent(
     LaunchedEffect(initialTab) {
         snapshotFlow { selectedTab }.collectLatest { tab ->
             NativeTabBridge.publishSelectedTab(tab.toNativeNavigationTab())
-            if (tab != AppScreenTab.Search) {
-                searchFocusRequestCount = 0
-            }
         }
     }
 
@@ -1452,7 +1449,7 @@ internal fun MainAppContent(
                             searchListState,
                             appContentGeneration,
                             activeProfileIndex,
-                            searchFocusRequestCount,
+                            searchTabReselectCount,
                             currentRoute is TabsRoute,
                             libraryDisintegrationRequests.current,
                             continueWatchingDisintegrationRequests.current,
@@ -1463,7 +1460,7 @@ internal fun MainAppContent(
                                 searchListState = searchListState,
                                 homeContentGeneration = appContentGeneration,
                                 profileId = activeProfileIndex,
-                                searchFocusRequestCount = searchFocusRequestCount,
+                                searchTabReselectCount = searchTabReselectCount,
                                 rootActionsEnabled = currentRoute is TabsRoute,
                                 animateHomeCollectionGifs = currentRoute is TabsRoute,
                                 libraryDisintegrationRequest = libraryDisintegrationRequests.current,

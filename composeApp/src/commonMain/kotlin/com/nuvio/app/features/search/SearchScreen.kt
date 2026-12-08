@@ -40,6 +40,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
@@ -49,6 +50,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +64,8 @@ import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
+import com.nuvio.app.core.ui.LocalScreenActive
+import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioPlatformExtraTopPadding
@@ -88,6 +92,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.compose_nav_search
@@ -117,7 +122,7 @@ fun SearchScreen(
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     onOpenedTitleLongClick: ((MetaPreview) -> Unit)? = null,
-    searchFocusRequestCount: Int = 0,
+    searchTabReselectCount: Int = 0,
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
 ) {
     val settings by remember {
@@ -126,9 +131,25 @@ fun SearchScreen(
     }.collectAsStateWithLifecycle()
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val screenActive = LocalScreenActive.current
+    val scope = rememberCoroutineScope()
     var isSearchFocused by remember { mutableStateOf(false) }
     var historyOpen by rememberSaveable { mutableStateOf(false) }
-    var handledFocus by rememberSaveable { mutableStateOf(searchFocusRequestCount) }
+    var handledReselectCount by rememberSaveable { mutableStateOf(searchTabReselectCount) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var lastRecordedQuery by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun clearSearch() {
+        keyboard?.hide()
+        focusManager.clearFocus()
+        query = ""
+        lastRecordedQuery = null
+        SearchRepository.clear()
+        scope.launch { listState.scrollToItem(0) }
+    }
+
+    PlatformBackHandler(enabled = screenActive && query.isNotBlank()) { clearSearch() }
 
     ScreenActivityEffect(listState) { screenActive ->
         if (!screenActive) {
@@ -137,10 +158,14 @@ fun SearchScreen(
         }
     }
 
-    ScreenActivityEffect(searchFocusRequestCount) { screenActive ->
-        if (screenActive && searchFocusRequestCount != handledFocus) {
-            handledFocus = searchFocusRequestCount
+    ScreenActivityEffect(searchTabReselectCount) { active ->
+        if (!active || searchTabReselectCount == handledReselectCount) return@ScreenActivityEffect
+        handledReselectCount = searchTabReselectCount
+        if (query.isNotBlank()) {
+            clearSearch()
+        } else {
             focusRequester.requestFocus()
+            keyboard?.show()
         }
     }
 
@@ -162,8 +187,6 @@ fun SearchScreen(
     val watchedUiState by WatchedRepository.uiState.collectAsStateWithLifecycle()
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
-    var query by rememberSaveable { mutableStateOf("") }
-    var lastRecordedQuery by rememberSaveable { mutableStateOf<String?>(null) }
     var observedOfflineState by remember { mutableStateOf(false) }
     val normalizedQuery = query.trim()
     val requestMatches = uiState.query.equals(normalizedQuery, ignoreCase = true)
@@ -330,7 +353,11 @@ fun SearchScreen(
                             focusManager.clearFocus()
                             historyOpen = true
                         }) {
-                            Icon(Icons.Rounded.History, stringResource(Res.string.compose_search_recent_searches))
+                            Icon(
+                                Icons.Rounded.History,
+                                stringResource(Res.string.compose_search_recent_searches),
+                                tint = MaterialTheme.nuvio.colors.textPrimary,
+                            )
                         }
                     }
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
@@ -401,9 +428,7 @@ fun SearchScreen(
                             ),
                             onClick = { openResult?.invoke(title) },
                             onLongClick = onOpenedTitleLongClick?.let { action -> { action(title) } },
-                            modifier = Modifier.fillMaxWidth().padding(
-                                horizontal = 16.dp, vertical = settings.cardVerticalPadding,
-                            ),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         )
                     }
                 } else {
@@ -520,6 +545,7 @@ fun SearchScreen(
                         horizontalPadding = 0.dp,
                         listState = listState,
                         modifier = Modifier.weight(1f),
+                        itemSpacing = if (settings.useDiscover) MaterialTheme.nuvio.spacing.listGap else settings.cardSpacingDp.dp,
                         content = searchContent,
                     )
                 }

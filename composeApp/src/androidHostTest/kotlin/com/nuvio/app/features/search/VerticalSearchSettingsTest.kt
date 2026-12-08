@@ -52,6 +52,22 @@ class VerticalSearchSettingsTest {
     }
 
     @Test
+    fun cardSlidersKeepZeroValuesAndResetToAThreeDpGap() {
+        assertEquals(3, AlwanSearchSettings.settings.value.cardSpacingDp)
+        AlwanSearchSettings.update {
+            it.copy(cardHeightDp = 86, cardSpacingDp = 0, cardRadiusDp = 0, titleFontPercent = 0, metadataFontPercent = 0)
+        }
+        AlwanSearchSettings.onProfileChanged()
+
+        assertEquals(
+            VerticalSearchSettings(cardHeightDp = 86, cardSpacingDp = 0, cardRadiusDp = 0, titleFontPercent = 0, metadataFontPercent = 0),
+            AlwanSearchSettings.settings.value,
+        )
+        AlwanSearchSettings.reset()
+        assertEquals(VerticalSearchSettings(), AlwanSearchSettings.settings.value)
+    }
+
+    @Test
     fun openedTitlesAndTypedQueriesReloadAndDeleteIndependently() {
         val movie = MetaPreview("1", "movie", "A film", imdbRating = "8.0", rawPosterUrl = "https://example.test/a.jpg")
         val series = MetaPreview("1", "series", "A series")
