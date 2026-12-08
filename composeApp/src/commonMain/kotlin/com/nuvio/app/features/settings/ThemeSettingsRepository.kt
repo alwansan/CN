@@ -44,10 +44,10 @@ object ThemeSettingsRepository {
     private val _navBarGlowEnabled = MutableStateFlow(true)
     val navBarGlowEnabled: StateFlow<Boolean> = _navBarGlowEnabled.asStateFlow()
 
-    private val _navBarAlwaysVisible = MutableStateFlow(false)
+    private val _navBarAlwaysVisible = MutableStateFlow(true)
     val navBarAlwaysVisible: StateFlow<Boolean> = _navBarAlwaysVisible.asStateFlow()
 
-    private val _navBarAlwaysRemember = MutableStateFlow(false)
+    private val _navBarAlwaysRemember = MutableStateFlow(true)
     val navBarAlwaysRemember: StateFlow<Boolean> = _navBarAlwaysRemember.asStateFlow()
 
     private var hasLoaded = false
@@ -76,8 +76,8 @@ object ThemeSettingsRepository {
         NativeTabBridge.publishLiquidGlassEnabled(false)
         _selectedAppLanguage.value = AppLanguage.DEVICE
         _navBarGlowEnabled.value = true
-        _navBarAlwaysVisible.value = false
-        _navBarAlwaysRemember.value = false
+        _navBarAlwaysVisible.value = true
+        _navBarAlwaysRemember.value = true
         _navBarStyle.value = NavBarStyle.ADAPTIVE
     }
 
@@ -104,8 +104,8 @@ object ThemeSettingsRepository {
         ThemeSettingsStorage.applySelectedAppLanguage(appLanguage.code)
         _selectedAppLanguage.value = appLanguage
         _navBarGlowEnabled.value = ThemeSettingsStorage.loadNavBarGlowEnabled() ?: true
-        _navBarAlwaysVisible.value = ThemeSettingsStorage.loadNavBarAlwaysVisible() ?: false
-        _navBarAlwaysRemember.value = ThemeSettingsStorage.loadNavBarAlwaysRemember() ?: false
+        _navBarAlwaysVisible.value = ThemeSettingsStorage.loadNavBarAlwaysVisible() ?: true
+        _navBarAlwaysRemember.value = ThemeSettingsStorage.loadNavBarAlwaysRemember() ?: true
         _navBarStyle.value = NavBarStyle.fromKey(ThemeSettingsStorage.loadNavBarStyle())
     }
 

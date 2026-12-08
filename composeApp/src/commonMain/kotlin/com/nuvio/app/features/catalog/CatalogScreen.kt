@@ -231,8 +231,6 @@ internal fun CatalogGrid(
                     if (isFilmography) {
                         NuvioSearchEpisodeStyleCard(
                             row = AlwanSearchResult(item, provider = ""),
-                            cornerRadiusDp = posterCardStyle.cornerRadiusDp,
-                            posterWidthDp = posterCardStyle.widthDp,
                             onClick = { onPosterClick?.invoke(item) },
                             onLongClick = onPosterLongClick?.let { { it(item) } },
                             modifier = Modifier.fillMaxWidth(),

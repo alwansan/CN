@@ -1,0 +1,23 @@
+<resources>
+    <string name="cn_vertical_search">Vertical search</string>
+    <string name="cn_vertical_search_summary">Manage vertical results, search history and card appearance.</string>
+    <string name="cn_vertical_search_enable">Enable vertical search</string>
+    <string name="cn_vertical_search_enable_description">Turn off to return to the original horizontal search.</string>
+    <string name="cn_search_hide_discover">Hide Discover</string>
+    <string name="cn_search_hide_discover_description">Show titles opened from search instead of Discover when the search field is empty.</string>
+    <string name="cn_search_show_history_button">Show search history button</string>
+    <string name="cn_search_show_history_description">Open recent search terms from the button beside the Search title.</string>
+    <string name="cn_search_card_appearance">Result card appearance</string>
+    <string name="cn_search_card_appearance_description">Adjust the rectangle, text and metadata. Artwork follows your Poster Card Style.</string>
+    <string name="cn_search_card_radius">Card corners</string>
+    <string name="cn_search_card_spacing">Card spacing</string>
+    <string name="cn_search_card_title_size">Title size</string>
+    <string name="cn_search_card_metadata_size">Metadata text size</string>
+    <string name="cn_search_follow_posters">Match posters</string>
+    <string name="cn_search_show_release">Show release date</string>
+    <string name="cn_search_show_genres">Show genres</string>
+    <string name="cn_search_show_imdb">Show IMDb rating</string>
+    <string name="cn_search_history_empty">No recent searches yet.</string>
+    <string name="cn_search_opened_titles">Recently opened titles</string>
+    <string name="cn_search_opened_titles_empty">Titles you open from search will appear here.</string>
+</resources>

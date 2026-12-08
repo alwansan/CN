@@ -1,0 +1,23 @@
+<resources>
+    <string name="cn_vertical_search">البحث العمودي</string>
+    <string name="cn_vertical_search_summary">إدارة النتائج العمودية وسجل البحث وشكل البطاقات.</string>
+    <string name="cn_vertical_search_enable">تشغيل البحث العمودي</string>
+    <string name="cn_vertical_search_enable_description">أوقفه للعودة إلى البحث الأفقي الأصلي.</string>
+    <string name="cn_search_hide_discover">إخفاء الاستكشاف</string>
+    <string name="cn_search_hide_discover_description">عندما يكون حقل البحث فارغًا، اعرض الأعمال المفتوحة من البحث بدل الاستكشاف.</string>
+    <string name="cn_search_show_history_button">إظهار زر سجل البحث</string>
+    <string name="cn_search_show_history_description">افتح عمليات البحث الأخيرة من الزر بجانب عنوان البحث.</string>
+    <string name="cn_search_card_appearance">تخصيص بطاقة النتائج</string>
+    <string name="cn_search_card_appearance_description">عدّل شكل المستطيل والنص والمعلومات. تتبع الصور إعدادات نمط بطاقات الملصقات.</string>
+    <string name="cn_search_card_radius">استدارة زوايا البطاقة</string>
+    <string name="cn_search_card_spacing">المسافة بين البطاقات</string>
+    <string name="cn_search_card_title_size">حجم خط العنوان</string>
+    <string name="cn_search_card_metadata_size">حجم خط المعلومات</string>
+    <string name="cn_search_follow_posters">مثل الملصقات</string>
+    <string name="cn_search_show_release">إظهار تاريخ الإصدار</string>
+    <string name="cn_search_show_genres">إظهار التصنيفات</string>
+    <string name="cn_search_show_imdb">إظهار تقييم IMDb</string>
+    <string name="cn_search_history_empty">لا توجد عمليات بحث حديثة.</string>
+    <string name="cn_search_opened_titles">الأعمال المفتوحة مؤخرًا</string>
+    <string name="cn_search_opened_titles_empty">تظهر هنا الأعمال التي تفتحها من نتائج البحث.</string>
+</resources>

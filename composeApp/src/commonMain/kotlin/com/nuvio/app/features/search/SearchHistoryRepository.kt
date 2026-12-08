@@ -1,5 +1,9 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.toLibraryItem
+import com.nuvio.app.features.library.toMetaPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,6 +13,7 @@ import kotlinx.serialization.json.Json
 
 object SearchHistoryRepository {
     private const val MAX_RECENT_SEARCHES = 10
+    private const val MAX_OPENED_TITLES = 50
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -17,12 +22,15 @@ object SearchHistoryRepository {
 
     private val _uiState = MutableStateFlow<List<String>>(emptyList())
     val uiState: StateFlow<List<String>> = _uiState.asStateFlow()
+    private val _openedTitles = MutableStateFlow<List<MetaPreview>>(emptyList())
+    val openedTitles: StateFlow<List<MetaPreview>> = _openedTitles.asStateFlow()
 
     private val _enabled = MutableStateFlow(true)
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 
     private var hasLoaded = false
     private var recentSearches: List<String> = emptyList()
+    private var recentTitles: List<LibraryItem> = emptyList()
 
     fun ensureLoaded() {
         if (hasLoaded) return
@@ -31,6 +39,29 @@ object SearchHistoryRepository {
 
     fun onProfileChanged() {
         loadFromDisk()
+    }
+
+    fun recordOpenedTitle(title: MetaPreview) {
+        ensureLoaded()
+        if (!_enabled.value) return
+        val entry = title.toLibraryItem(savedAtEpochMs = 0L).copy(
+            rawPosterUrl = title.rawPosterUrl,
+            landscapePoster = title.landscapePoster,
+        )
+        saveTitles((listOf(entry) + recentTitles.filterNot { it.id == title.id && it.type == title.type })
+            .take(MAX_OPENED_TITLES))
+    }
+
+    fun removeOpenedTitle(title: MetaPreview) {
+        ensureLoaded()
+        saveTitles(recentTitles.filterNot { it.id == title.id && it.type == title.type })
+    }
+
+    private fun saveTitles(titles: List<LibraryItem>) {
+        if (titles == recentTitles) return
+        SearchHistoryStorage.saveOpenedTitles(json.encodeToString(titles))
+        recentTitles = titles
+        publish()
     }
 
     fun setEnabled(enabled: Boolean) {
@@ -84,11 +115,16 @@ object SearchHistoryRepository {
                 .distinct()
                 .take(MAX_RECENT_SEARCHES)
         }
+        recentTitles = SearchHistoryStorage.loadOpenedTitles()?.let { stored ->
+            runCatching { json.decodeFromString<List<LibraryItem>>(stored) }.getOrDefault(emptyList())
+                .distinctBy { it.type to it.id }.take(MAX_OPENED_TITLES)
+        }.orEmpty()
         publish()
     }
 
     private fun publish() {
         _uiState.value = if (_enabled.value) recentSearches else emptyList()
+        _openedTitles.value = if (_enabled.value) recentTitles.map(LibraryItem::toMetaPreview) else emptyList()
     }
 
     private fun persist() {

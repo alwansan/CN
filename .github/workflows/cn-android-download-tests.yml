@@ -19,6 +19,7 @@ on:
       - 'composeApp/src/**/cinemana/CinemanaBatchDownload*.kt'
       - 'composeApp/src/**/details/**'
       - 'composeApp/src/**/cinemana/CinemanaCategor*.kt'
+      - 'composeApp/src/**/search/**'
       - 'composeApp/src/**/settings/*DetailsSettings.kt'
       - 'composeApp/src/androidHostTest/**'
       - androidApp/build.gradle.kts
@@ -64,6 +65,7 @@ jobs:
             --tests com.nuvio.app.features.details.CinemanaDetailsOptionsTest \
             --tests com.nuvio.app.RootTabHostTest \
             --tests com.nuvio.app.navigation.TabBackStackHistoryTest \
+            --tests com.nuvio.app.features.search.VerticalSearchSettingsTest \
             --tests com.nuvio.app.features.settings.ThemeSettingsStorageTest
 
       - name: Upload the Android host test results

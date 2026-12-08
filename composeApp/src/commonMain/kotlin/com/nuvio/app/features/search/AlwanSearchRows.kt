@@ -1,12 +1,17 @@
 package com.nuvio.app.features.search
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FilterList
@@ -19,10 +24,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -35,8 +46,16 @@ import com.nuvio.app.core.poster.reapplyCustomPosterUrl
 import com.nuvio.app.core.ui.*
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.components.posterArtwork
+import com.nuvio.app.core.format.formatReleaseDateForDisplay
+import com.nuvio.app.features.watching.application.WatchingState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+private val resultTypes = listOf("all", "movie", "series")
 
 /**
  * Vertical results use the existing Nuvio episode-list card geometry, poster-radius settings,
@@ -44,14 +63,21 @@ import kotlinx.coroutines.withContext
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AlwanSearchRows(
+internal fun VerticalSearchResults(
     sections: List<HomeCatalogSection>,
+    settings: VerticalSearchSettings,
+    isLoading: Boolean,
+    watchedKeys: Set<String>,
+    fullyWatchedSeriesKeys: Set<String>,
+    scrollToTopRequests: Flow<Unit>,
     onClick: ((MetaPreview) -> Unit)?,
     onLongClick: ((MetaPreview) -> Unit)? = null,
-): LazyListScope.() -> Unit {
+    modifier: Modifier = Modifier,
+) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     fun tr(ar: String, en: String) = if (rtl) ar else en
-    var type by rememberSaveable { mutableStateOf("all") }
+    val pager = rememberPagerState { resultTypes.size }
+    val scope = rememberCoroutineScope()
     var provider by rememberSaveable { mutableStateOf("") }
     var genre by rememberSaveable { mutableStateOf("") }
     var minRating by rememberSaveable { mutableStateOf("") }
@@ -68,11 +94,13 @@ internal fun AlwanSearchRows(
     val providers = remember(originalRows) { originalRows.map { it.provider }.distinct().sorted() }
     val genres = remember(originalRows) { originalRows.flatMap { it.preview.genres }.distinct().sorted() }
     val years = remember(originalRows) { originalRows.mapNotNull { it.releaseYear() }.distinct().sortedDescending() }
-    val state = AlwanSearchFilterState(type, provider, genre, minRating, maxRating, fromYear, toYear, sort)
+    val state = AlwanSearchFilterState("all", provider, genre, minRating, maxRating, fromYear, toYear, sort)
     val accepted by produceState(emptyList<AlwanSearchResult>(), originalRows, state) {
         value = withContext(Dispatchers.Default) { filterAlwanSearchResults(originalRows, state) }
     }
-    val posterStyle = rememberPosterCardStyleUiState()
+    val grouped = remember(accepted) { accepted.groupBy { it.preview.type } }
+    val titles = listOf(tr("الكل", "All"), tr("أفلام", "Movies"), tr("مسلسلات", "Series"))
+    val selectPage: (Int) -> Unit = { page -> scope.launch { pager.animateScrollToPage(page) } }
 
     if (filtersVisible) {
         NuvioModalBottomSheet(
@@ -144,101 +172,98 @@ internal fun AlwanSearchRows(
         }
     }
 
-    return {
-        item(key = "alwan_search_controls") {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // Always keep the filter control at the physical left edge.
-                    // In RTL the chips come first so that All remains the right-most option.
-                    if (!rtl) {
-                        SearchFilterIcon(state.hasActiveFilters(), { filtersVisible = true },
-                            tr("فلاتر البحث", "Search filters"))
-                    }
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        listOf(
-                            "all" to tr("الكل", "All"),
-                            "movie" to tr("أفلام", "Movies"),
-                            "series" to tr("مسلسلات", "Series"),
-                        ).forEach { (key, title) ->
-                            SearchTypeChip(
-                                label = title,
-                                selected = type == key,
-                                onClick = { type = key },
-                                modifier = Modifier.weight(1f),
+    Column(modifier) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val filter: @Composable () -> Unit = {
+                SearchFilterIcon(state.hasActiveFilters(), { filtersVisible = true }, tr("فلاتر البحث", "Search filters"))
+            }
+            if (!rtl) filter()
+            SearchTypeTabs(titles, pager, selectPage, Modifier.weight(1f))
+            if (rtl) filter()
+        }
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().weight(1f)) { page ->
+            val listState = rememberLazyListState()
+            ScreenActivityEffect(scrollToTopRequests, page, pager.settledPage) { active ->
+                if (active && page == pager.settledPage) scrollToTopRequests.collect { listState.animateScrollToItem(0) }
+            }
+            val groups = when (page) {
+                0 -> listOf(2, 1)
+                else -> listOf(page)
+            }
+            NuvioScreen(topPadding = 8.dp, horizontalPadding = 16.dp, listState = listState) {
+                groups.forEach { index ->
+                    val group = resultTypes[index]
+                    val rows = grouped[group].orEmpty()
+                    if (rows.isNotEmpty()) {
+                        item(key = "search_header_$group") {
+                            Text(
+                                titles[index],
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.nuvio.colors.textPrimary,
                             )
                         }
-                    }
-                    if (rtl) {
-                        SearchFilterIcon(state.hasActiveFilters(), { filtersVisible = true },
-                            tr("فلاتر البحث", "Search filters"))
-                    }
-                }
-                if (state.hasActiveFilters()) {
-                    Text(
-                        tr("${accepted.size} نتيجة مطابقة", "${accepted.size} matching results"),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        // Avoid eager rendering: only visible items are composed by NuvioScreen's LazyColumn.
-        listOf("series", "movie").filter { type == "all" || type == it }.forEach { group ->
-            val filtered = accepted.filter { it.preview.type == group }
-            if (filtered.isNotEmpty()) {
-                item(key = "alwan_search_header_$group") {
-                    Text(
-                        if (group == "movie") tr("أفلام", "Movies") else tr("مسلسلات", "Series"),
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.nuvio.colors.textPrimary,
-                    )
-                }
-                val visible = if (type == "all") filtered.take(5) else filtered
-                items(visible, key = { "alwan_${it.preview.type}:${it.preview.id}" }) { row ->
-                    NuvioSearchEpisodeStyleCard(
-                        row = row,
-                        cornerRadiusDp = posterStyle.cornerRadiusDp,
-                        posterWidthDp = posterStyle.widthDp,
-                        onClick = { onClick?.invoke(row.preview) },
-                        onLongClick = onLongClick?.let { callback -> { callback(row.preview) } },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
-                    )
-                }
-                if (type == "all" && filtered.size > 5) {
-                    item(key = "alwan_search_more_$group") {
-                        TextButton(onClick = { type = group }, modifier = Modifier.fillMaxWidth()) {
-                            Text(tr("عرض الكل (${filtered.size})", "Show all (${filtered.size})"))
+                        items(if (page == 0) rows.take(5) else rows, key = { "${it.preview.type}:${it.preview.id}" }) { row ->
+                            NuvioSearchEpisodeStyleCard(
+                                row = row,
+                                settings = settings,
+                                isWatched = WatchingState.isPosterWatched(watchedKeys, row.preview, fullyWatchedSeriesKeys),
+                                onClick = { onClick?.invoke(row.preview) },
+                                onLongClick = onLongClick?.let { callback -> { callback(row.preview) } },
+                                modifier = Modifier.fillMaxWidth().padding(vertical = (settings.cardSpacingDp.coerceIn(4, 18) / 2f).dp),
+                            )
+                        }
+                        if (page == 0 && rows.size > 5) item(key = "search_more_$group") {
+                            TextButton(onClick = { selectPage(index) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(tr("عرض الكل (${rows.size})", "Show all (${rows.size})"))
+                            }
                         }
                     }
                 }
-            }
-        }
-        if (accepted.isEmpty()) {
-            item(key = "alwan_search_no_matches") {
-                Text(
-                    tr("لا توجد نتائج مطابقة. عدّل الفلاتر أو أعد ضبطها.",
-                        "No matching results. Adjust or reset your filters."),
-                    modifier = Modifier.padding(20.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (isLoading) item(key = "search_loading") {
+                    NuvioLoadingIndicator(Modifier.padding(12.dp))
+                }
+                if (!isLoading && groups.all { grouped[resultTypes[it]].isNullOrEmpty() }) item(key = "search_no_matches") {
+                    Text(
+                        tr("لا توجد نتائج مطابقة. عدّل الفلاتر أو أعد ضبطها.",
+                            "No matching results. Adjust or reset your filters."),
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.nuvio.colors.textMuted,
+                    )
+                }
             }
         }
     }
 }
 
-/** The standard Nuvio chip palette with centered labels for equal-width search filters. */
+@Composable
+private fun SearchTypeTabs(
+    labels: List<String>, pager: PagerState, onSelect: (Int) -> Unit, modifier: Modifier = Modifier,
+) {
+    val tokens = MaterialTheme.nuvio
+    val shape = RoundedCornerShape(NuvioTokens.Radius.md)
+    val gap = 6.dp
+    BoxWithConstraints(modifier.selectableGroup()) {
+        val width = (maxWidth - gap * (labels.size - 1)) / labels.size
+        Box(
+            Modifier.offset {
+                val page = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, labels.lastIndex.toFloat())
+                IntOffset(((width + gap).toPx() * page).roundToInt(), 0)
+            }.width(width).height(44.dp)
+                .background(tokens.colors.overlaySelected, shape),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            labels.forEachIndexed { index, label ->
+                SearchTypeChip(label, pager.currentPage == index, { onSelect(index) }, Modifier.weight(1f).height(44.dp))
+            }
+        }
+    }
+}
+
 @Composable
 private fun SearchTypeChip(
     label: String,
@@ -247,15 +272,16 @@ private fun SearchTypeChip(
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
+    val contentColor by animateColorAsState(if (selected) tokens.colors.textPrimary else tokens.colors.textMuted)
+    val borderColor by animateColorAsState(if (selected) tokens.colors.borderSelected else tokens.colors.borderStrong)
     Surface(
         selected = selected,
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.semantics { role = Role.Tab },
         shape = RoundedCornerShape(NuvioTokens.Radius.md),
-        color = if (selected) tokens.colors.overlaySelected else Color.Transparent,
-        contentColor = tokens.colors.textPrimary,
-        border = BorderStroke(tokens.borders.thin,
-            if (selected) tokens.colors.borderDefault else tokens.colors.borderStrong),
+        color = Color.Transparent,
+        contentColor = contentColor,
+        border = BorderStroke(tokens.borders.thin, borderColor),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
@@ -316,12 +342,12 @@ private fun SearchFilterDropdown(
 @Composable
 internal fun NuvioSearchEpisodeStyleCard(
     row: AlwanSearchResult,
-    cornerRadiusDp: Int,
-    posterWidthDp: Int,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     useSearchPosterSettings: Boolean = true,
+    settings: VerticalSearchSettings = VerticalSearchSettings(),
+    isWatched: Boolean = false,
 ) {
     val item = if (useSearchPosterSettings) {
         CustomPosterUrlRepository.ensureLoaded()
@@ -330,90 +356,88 @@ internal fun NuvioSearchEpisodeStyleCard(
         val actualPattern = if (CustomPosterScreen.SEARCH in enabledScreens) pattern else ""
         remember(row.preview, actualPattern) { row.preview.reapplyCustomPosterUrl(actualPattern) }
     } else row.preview
-    val showPosterRating = rememberPosterCardStyleUiState().showImdbRating
+    val posterStyle = rememberPosterCardStyleUiState()
+    val artwork = item.posterArtwork(posterStyle)
     val context = LocalPlatformContext.current
-    val imageModel = remember(item.poster, item.rawPosterUrl, context) {
-        if (!item.poster.isNullOrBlank() && !item.rawPosterUrl.isNullOrBlank() &&
-            item.poster != item.rawPosterUrl
+    val imageModel = remember(artwork, context) {
+        if (!artwork.imageUrl.isNullOrBlank() && !artwork.fallbackUrl.isNullOrBlank() &&
+            artwork.imageUrl != artwork.fallbackUrl
         ) {
             ImageRequest.Builder(context)
-                .data(item.poster)
-                .memoryCacheKeyExtras(mapOf(CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to item.rawPosterUrl!!))
+                .data(artwork.imageUrl)
+                .memoryCacheKeyExtras(mapOf(CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to artwork.fallbackUrl))
                 .build()
-        } else item.poster
+        } else artwork.imageUrl
     }
-    val shape = RoundedCornerShape(cornerRadiusDp.coerceIn(0, 40).dp)
-    val actualPosterWidth = posterWidthDp.coerceIn(104, 140) // Keep all six Nuvio size presets.
-    // A compact search result is shorter than a 3:2 poster card, as in the native list.
-    val cardHeight = maxOf(136, actualPosterWidth * 4 / 3).dp
-    // Same shape, surface/background and border as DetailSeriesContent.EpisodeListCard.
-    Row(
+    val tokens = MaterialTheme.nuvio
+    val cardShape = RoundedCornerShape((settings.cardRadiusDp ?: posterStyle.cornerRadiusDp).coerceIn(0, 40).dp)
+    val posterRadius = posterStyle.cornerRadiusDp.coerceIn(0, 40).dp
+    val posterShape = RoundedCornerShape(posterRadius)
+    val metadataStyle = MaterialTheme.typography.bodySmall.scaled(settings.metadataFontPercent)
+    BoxWithConstraints(
         modifier = modifier
-            .height(cardHeight)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-            .border(1.dp, Color.White.copy(alpha = 0.1f), shape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(cardShape)
+            .background(tokens.colors.surfaceCard)
+            .border(tokens.borders.thin, tokens.colors.borderDefault, cardShape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(8.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .width(actualPosterWidth.dp)
-                .fillMaxHeight()
-                .padding(horizontal = 8.dp, vertical = 9.dp)
-                .clip(shape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (item.poster != null) {
-                AsyncImage(
-                    model = imageModel,
-                    contentDescription = item.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+        val posterWidth = artwork.shape.cardWidth(posterStyle.widthDp).coerceAtMost(maxWidth * 0.45f)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.width(posterWidth).aspectRatio(artwork.shape.aspectRatio)
+                    .clip(posterShape)
+                    .background(tokens.colors.surface)
+                    .nuvioCardDepth(shape = posterShape, surface = NuvioCardDepthSurface.Posters)
+                    .posterCardClickable(onClick, onLongClick, artwork.imageUrl, posterRadius),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (imageModel != null) {
+                    AsyncImage(imageModel, item.name, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                } else {
+                    Text(
+                        item.name, style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted,
+                        modifier = Modifier.padding(4.dp), maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (artwork.showLandscapeOverlay && !item.logo.isNullOrBlank()) AsyncImage(
+                    item.logo, null,
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth(0.65f).height(28.dp).padding(4.dp),
+                    contentScale = ContentScale.Fit,
                 )
-            } else {
-                Text(item.name.take(36), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.nuvio.colors.textPrimary,
-                    modifier = Modifier.padding(10.dp), maxLines = 3)
+                NuvioPosterWatchedOverlay(isWatched = isWatched)
             }
-        }
-        Column(
-            Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Text(
-                item.name,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.nuvio.colors.textPrimary,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(bottom = 3.dp),
-            )
-            val year = row.releaseYear()?.toString() ?: item.releaseInfo.orEmpty()
-            val genres = item.genres.take(2).joinToString(" • ")
-            val metadata = listOf(year, genres).filter { it.isNotBlank() }.joinToString(" • ")
-            if (showPosterRating) {
-                PosterMetadataRow(year, item.imdbRating, style = MaterialTheme.typography.bodySmall)
-                if (genres.isNotBlank()) Text(
-                    genres, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.nuvio.colors.textMuted,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Column(
+                Modifier.weight(1f).padding(vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                if (!posterStyle.hideLabelsEnabled) Text(
+                    item.name,
+                    style = MaterialTheme.typography.titleMedium.scaled(settings.titleFontPercent),
+                    color = tokens.colors.textPrimary,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            } else if (metadata.isNotEmpty()) {
-                Text(metadata, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.nuvio.colors.textMuted,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            row.rating()?.takeUnless { showPosterRating }?.let {
-                Text("IMDb ${item.imdbRating}", style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.nuvio.colors.textPrimary)
-            }
-            if (row.provider.isNotBlank()) {
-                Text(row.provider, style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.nuvio.colors.textMuted,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                PosterMetadataRow(
+                    detailLine = item.releaseInfo?.takeIf { settings.showReleaseDate && !posterStyle.hideLabelsEnabled }
+                        ?.let { formatReleaseDateForDisplay(it) },
+                    imdbRating = item.imdbRating.takeIf { settings.showImdb },
+                    style = metadataStyle,
+                )
+                if (settings.showGenres && !posterStyle.hideLabelsEnabled && item.genres.isNotEmpty()) Text(
+                    item.genres.take(2).joinToString(" • "), style = metadataStyle,
+                    color = tokens.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
+}
+
+private fun TextStyle.scaled(percent: Int): TextStyle {
+    val scale = percent.coerceIn(75, 150) / 100f
+    return copy(
+        fontSize = if (fontSize.isSpecified) fontSize * scale else fontSize,
+        lineHeight = if (lineHeight.isSpecified) lineHeight * scale else lineHeight,
+    )
 }

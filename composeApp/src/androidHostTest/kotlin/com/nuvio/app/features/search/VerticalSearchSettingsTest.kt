@@ -1,0 +1,73 @@
+package com.nuvio.app.features.search
+
+import android.app.Application
+import android.content.Context
+import com.nuvio.app.features.home.MetaPreview
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class VerticalSearchSettingsTest {
+    @BeforeTest
+    fun initStorage() {
+        val context = RuntimeEnvironment.getApplication()
+        context.getSharedPreferences("nuvio_search_history", Context.MODE_PRIVATE).edit().clear().commit()
+        SearchHistoryStorage.initialize(context)
+        SearchHistoryRepository.onProfileChanged()
+        AlwanSearchSettings.setLegacyEnabled(true)
+        AlwanSearchSettings.onProfileChanged()
+    }
+
+    @Test
+    fun turningOffVerticalSearchRestoresDiscoverAndKeepsSavedCardPreferences() {
+        assertFalse(AlwanSearchSettings.settings.value.useDiscover)
+        assertTrue(AlwanSearchSettings.settings.value.useHistoryButton)
+
+        AlwanSearchSettings.update { it.copy(enabled = false, titleFontPercent = 130) }
+        AlwanSearchSettings.onProfileChanged()
+        assertTrue(AlwanSearchSettings.settings.value.useDiscover)
+        assertFalse(AlwanSearchSettings.settings.value.useHistoryButton)
+
+        AlwanSearchSettings.update { it.copy(enabled = true) }
+        assertEquals(130, AlwanSearchSettings.settings.value.titleFontPercent)
+        assertFalse(AlwanSearchSettings.settings.value.useDiscover)
+    }
+
+    @Test
+    fun oldHorizontalChoiceIsUsedBeforeTheNewSettingsAreSaved() {
+        AlwanSearchSettings.setLegacyEnabled(false)
+        AlwanSearchSettings.onProfileChanged()
+        assertFalse(AlwanSearchSettings.settings.value.enabled)
+        AlwanSearchSettings.update { it.copy(enabled = true) }
+        AlwanSearchSettings.onProfileChanged()
+        assertTrue(AlwanSearchSettings.settings.value.enabled)
+    }
+
+    @Test
+    fun openedTitlesAndTypedQueriesReloadAndDeleteIndependently() {
+        val movie = MetaPreview("1", "movie", "A film", imdbRating = "8.0", rawPosterUrl = "https://example.test/a.jpg")
+        val series = MetaPreview("1", "series", "A series")
+        SearchHistoryRepository.recordSearch("naruto")
+        SearchHistoryRepository.recordOpenedTitle(movie)
+        SearchHistoryRepository.recordOpenedTitle(series)
+        SearchHistoryRepository.recordOpenedTitle(movie)
+        SearchHistoryRepository.onProfileChanged()
+
+        assertEquals(listOf(movie, series), SearchHistoryRepository.openedTitles.value)
+        assertEquals(listOf("naruto"), SearchHistoryRepository.uiState.value)
+        SearchHistoryRepository.removeOpenedTitle(movie)
+        SearchHistoryRepository.onProfileChanged()
+        assertEquals(listOf(series), SearchHistoryRepository.openedTitles.value)
+        assertEquals(listOf("naruto"), SearchHistoryRepository.uiState.value)
+        SearchHistoryRepository.removeSearch("naruto")
+        assertEquals(listOf(series), SearchHistoryRepository.openedTitles.value)
+    }
+}

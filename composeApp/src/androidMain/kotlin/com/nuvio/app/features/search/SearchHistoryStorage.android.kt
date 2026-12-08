@@ -8,6 +8,8 @@ actual object SearchHistoryStorage {
     private const val preferencesName = "nuvio_search_history"
     private const val payloadKey = "search_history_payload"
     private const val enabledKey = "recent_searches_enabled"
+    private const val openedTitlesKey = "cn_opened_search_titles"
+    private const val layoutKey = "cn_vertical_search_layout"
 
     private var preferences: SharedPreferences? = null
 
@@ -36,5 +38,17 @@ actual object SearchHistoryStorage {
             ?.edit()
             ?.putBoolean(ProfileScopedKey.of(enabledKey), enabled)
             ?.apply()
+    }
+
+    actual fun loadOpenedTitles(): String? = preferences?.getString(ProfileScopedKey.of(openedTitlesKey), null)
+
+    actual fun saveOpenedTitles(payload: String) {
+        preferences?.edit()?.putString(ProfileScopedKey.of(openedTitlesKey), payload)?.apply()
+    }
+
+    actual fun loadLayout(): String? = preferences?.getString(ProfileScopedKey.of(layoutKey), null)
+
+    actual fun saveLayout(payload: String) {
+        preferences?.edit()?.putString(ProfileScopedKey.of(layoutKey), payload)?.apply()
     }
 }

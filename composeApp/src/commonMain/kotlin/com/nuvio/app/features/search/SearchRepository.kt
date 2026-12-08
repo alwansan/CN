@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
@@ -95,6 +96,7 @@ object SearchRepository {
             activeJob?.cancel()
             lastRequestKey = null
             _uiState.value = SearchUiState(
+                query = normalizedQuery,
                 isLoading = hasPendingAddonManifests,
                 emptyStateReason = when {
                     hasPendingAddonManifests -> null
@@ -114,6 +116,7 @@ object SearchRepository {
             activeJob?.cancel()
             lastRequestKey = null
             _uiState.value = SearchUiState(
+                query = normalizedQuery,
                 isLoading = hasPendingAddonManifests,
                 emptyStateReason = if (hasPendingAddonManifests) null else SearchEmptyStateReason.NoSearchCatalogs,
             )
@@ -152,7 +155,7 @@ object SearchRepository {
         lastRequestKey = requestKey
 
         activeJob?.cancel()
-        _uiState.value = SearchUiState(isLoading = true)
+        _uiState.value = SearchUiState(isLoading = true, query = normalizedQuery)
 
         activeJob = scope.launch {
             val resultChannel = Channel<IndexedSearchResult>(Channel.UNLIMITED)
@@ -188,10 +191,12 @@ object SearchRepository {
 
             try {
                 for (result in resultChannel) {
+                    ensureActive()
                     results[result.index] = result
                     val sections = results.orderedSections()
                     if (sections.isNotEmpty()) {
                         _uiState.value = SearchUiState(
+                            query = normalizedQuery,
                             isLoading = true,
                             sections = sections,
                         )
@@ -207,7 +212,9 @@ object SearchRepository {
             val firstFailure = completedResults.firstNotNullOfOrNull { result -> result.error?.let { it.serverMessage() ?: it.message } }
             val allFailed = completedResults.isNotEmpty() && completedResults.all { it.error != null }
 
+            ensureActive()
             _uiState.value = SearchUiState(
+                query = normalizedQuery,
                 isLoading = sections.isEmpty() && hasPendingAddonManifests,
                 sections = sections,
                 emptyStateReason = when {
@@ -225,6 +232,11 @@ object SearchRepository {
         activeJob?.cancel()
         lastRequestKey = null
         _uiState.value = SearchUiState()
+    }
+
+    fun pauseDiscover() {
+        activeDiscoverJob?.cancel()
+        lastDiscoverRequestKey = null
     }
 
     fun reset() {

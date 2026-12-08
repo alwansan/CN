@@ -13,7 +13,6 @@ internal object AlwanSearchPreferences {
         val prefs = applicationContext.getSharedPreferences("alwan_layout", Context.MODE_PRIVATE)
         CinemanaBuiltinSettings.restore(prefs.getString("cinemana_options", null))
         CinemanaBuiltinSettings.persist = { prefs.edit().putString("cinemana_options", it).apply() }
-        AlwanSearchSettings.enabled.value = prefs.getBoolean("vertical_search", true)
-        AlwanSearchSettings.persist = { prefs.edit().putBoolean("vertical_search", it).apply() }
+        AlwanSearchSettings.setLegacyEnabled(prefs.getBoolean("vertical_search", true))
     }
 }

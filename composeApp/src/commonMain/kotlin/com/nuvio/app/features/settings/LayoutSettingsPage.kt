@@ -30,6 +30,8 @@ import nuvio.composeapp.generated.resources.action_reset
 import nuvio.composeapp.generated.resources.cn_layout_reset
 import nuvio.composeapp.generated.resources.cn_layout_reset_description
 import nuvio.composeapp.generated.resources.cn_layout_reset_done
+import nuvio.composeapp.generated.resources.cn_vertical_search
+import nuvio.composeapp.generated.resources.cn_vertical_search_summary
 import nuvio.composeapp.generated.resources.collections_header
 import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
 import nuvio.composeapp.generated.resources.compose_settings_page_homescreen
@@ -66,14 +68,17 @@ internal fun LazyListScope.layoutSettingsContent(
     onFontSizeClick: () -> Unit,
 ) {
     item {
-        val verticalSearch by AlwanSearchSettings.enabled.collectAsStateWithLifecycle()
+        var showSearchSettings by rememberSaveable { mutableStateOf(false) }
         var showLayoutReset by rememberSaveable { mutableStateOf(false) }
         val arabic = LocalLayoutDirection.current == LayoutDirection.Rtl
         SettingsSection(title=if(arabic) "التخطيط" else "Layout",isTablet=isTablet) {
             SettingsGroup(isTablet=isTablet) {
-                SettingsSwitchRow(title=if(arabic) "البحث العمودي" else "Vertical search",
-                    description=if(arabic) "الكل والأفلام والمسلسلات، مع فلترة النتائج. إيقافه يعيد بحث Nuvio الأصلي." else "All, movies and series with filters. Turn off to restore original Nuvio search.",
-                    checked=verticalSearch,isTablet=isTablet,onCheckedChange=AlwanSearchSettings::setEnabled)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.cn_vertical_search),
+                    description = stringResource(Res.string.cn_vertical_search_summary),
+                    isTablet = isTablet,
+                    onClick = { showSearchSettings = true },
+                )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_font_size),
@@ -92,6 +97,10 @@ internal fun LazyListScope.layoutSettingsContent(
                 }
             }
         }
+        if (showSearchSettings) {
+            remember { AlwanSearchSettings.ensureLoaded() }
+            VerticalSearchSettingsSheet(isTablet, onDismiss = { showSearchSettings = false })
+        }
         if (showLayoutReset) {
             val done = stringResource(Res.string.cn_layout_reset_done)
             val shuffleSaveFailed = stringResource(Res.string.shuffle_save_failed)
@@ -106,7 +115,7 @@ internal fun LazyListScope.layoutSettingsContent(
                             MetaScreenSettingsRepository.resetCinemanaLayout()
                             PosterCardStyleRepository.resetToDefaults()
                             CardDepthStyleRepository.resetToDefaults()
-                            AlwanSearchSettings.setEnabled(true)
+                            AlwanSearchSettings.reset()
                             NuvioToastController.show(done)
                         } else {
                             NuvioToastController.show(shuffleSaveFailed)

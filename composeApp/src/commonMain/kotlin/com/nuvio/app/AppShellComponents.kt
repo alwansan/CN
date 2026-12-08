@@ -94,6 +94,7 @@ internal data class AppTabActions(
     val onCinemanaCategoryClick: (CinemanaCategory) -> Unit = {},
     val onPosterClick: ((MetaPreview) -> Unit)? = null,
     val onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    val onOpenedSearchTitleLongClick: ((MetaPreview) -> Unit)? = null,
     val onLibraryPosterClick: ((LibraryItem) -> Unit)? = null,
     val onLibraryPosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = null,
     val onLibrarySectionViewAllClick: ((LibrarySection, LibrarySortOption) -> Unit)? = null,
@@ -173,6 +174,7 @@ internal fun AppTabHost(
                     onPosterClick = actions.onPosterClick,
                     onPosterLongClick = actions.onPosterLongClick,
                     searchFocusRequestCount = state.searchFocusRequestCount,
+                    onOpenedTitleLongClick = actions.onOpenedSearchTitleLongClick,
                     scrollToTopRequests = requests.searchScrollToTopRequests,
                 )
                 }

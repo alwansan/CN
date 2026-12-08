@@ -12,16 +12,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.gestures.stopScroll
@@ -37,6 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,6 +58,10 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
 import com.nuvio.app.core.ui.NuvioScreenHeader
+import com.nuvio.app.core.ui.NuvioModalBottomSheet
+import com.nuvio.app.core.ui.NuvioLoadingIndicator
+import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.nuvioPlatformExtraTopPadding
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.core.ui.ScreenActivityEffect
@@ -56,6 +70,8 @@ import com.nuvio.app.features.addons.firstEnabledManifestError
 import com.nuvio.app.features.addons.hasPendingEnabledManifests
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.stableKey
+import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.home.buildAddonCatalogRefreshSignature
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
@@ -85,20 +101,31 @@ import nuvio.composeapp.generated.resources.compose_search_empty_no_search_catal
 import nuvio.composeapp.generated.resources.compose_search_placeholder
 import nuvio.composeapp.generated.resources.compose_search_recent_searches
 import nuvio.composeapp.generated.resources.compose_search_remove_recent_search
+import nuvio.composeapp.generated.resources.cn_search_history_empty
+import nuvio.composeapp.generated.resources.cn_search_opened_titles
+import nuvio.composeapp.generated.resources.cn_search_opened_titles_empty
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    onOpenedTitleLongClick: ((MetaPreview) -> Unit)? = null,
     searchFocusRequestCount: Int = 0,
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
 ) {
-    val verticalSearch by AlwanSearchSettings.enabled.collectAsStateWithLifecycle()
+    val settings by remember {
+        AlwanSearchSettings.ensureLoaded()
+        AlwanSearchSettings.settings
+    }.collectAsStateWithLifecycle()
     val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     var isSearchFocused by remember { mutableStateOf(false) }
+    var historyOpen by rememberSaveable { mutableStateOf(false) }
+    var handledFocus by rememberSaveable { mutableStateOf(searchFocusRequestCount) }
 
     ScreenActivityEffect(listState) { screenActive ->
         if (!screenActive) {
@@ -108,7 +135,8 @@ fun SearchScreen(
     }
 
     ScreenActivityEffect(searchFocusRequestCount) { screenActive ->
-        if (screenActive && searchFocusRequestCount > 0) {
+        if (screenActive && searchFocusRequestCount != handledFocus) {
+            handledFocus = searchFocusRequestCount
             focusRequester.requestFocus()
         }
     }
@@ -127,20 +155,32 @@ fun SearchScreen(
         HomeCatalogSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
     val recentSearches by SearchHistoryRepository.uiState.collectAsStateWithLifecycle()
+    val openedTitles by SearchHistoryRepository.openedTitles.collectAsStateWithLifecycle()
     val watchedUiState by WatchedRepository.uiState.collectAsStateWithLifecycle()
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
-    var lastRequestedQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastRecordedQuery by rememberSaveable { mutableStateOf<String?>(null) }
     var observedOfflineState by remember { mutableStateOf(false) }
-    val discoverInFocus by remember(query, listState) {
+    val normalizedQuery = query.trim()
+    val requestMatches = uiState.query.equals(normalizedQuery, ignoreCase = true)
+    val showVerticalResults = settings.enabled && normalizedQuery.isNotEmpty() && requestMatches && uiState.sections.isNotEmpty()
+    val discoverInFocus by remember(query, listState, settings.useDiscover) {
         derivedStateOf {
-            query.isBlank() && listState.firstVisibleItemIndex > 0
+            settings.useDiscover && query.isBlank() && listState.firstVisibleItemIndex > 0
+        }
+    }
+    val openResult: ((MetaPreview) -> Unit)? = onPosterClick?.let { open ->
+        { item ->
+            focusManager.clearFocus()
+            SearchHistoryRepository.recordOpenedTitle(item)
+            SearchHistoryRepository.recordSearch(normalizedQuery)
+            open(item)
         }
     }
 
-    ScreenActivityEffect(scrollToTopRequests) { screenActive ->
-        if (!screenActive) return@ScreenActivityEffect
+    ScreenActivityEffect(scrollToTopRequests, showVerticalResults) { screenActive ->
+        if (!screenActive || showVerticalResults) return@ScreenActivityEffect
         scrollToTopRequests.collect {
             listState.animateScrollToItem(0)
         }
@@ -151,20 +191,20 @@ fun SearchScreen(
     }
     val addonManifestsLoading = addonsUiState.addons.hasPendingEnabledManifests()
 
-    ScreenActivityEffect(addonRefreshKey, homeCatalogSettingsUiState.hideUnreleasedContent) { screenActive ->
+    ScreenActivityEffect(addonRefreshKey, homeCatalogSettingsUiState.hideUnreleasedContent, settings.useDiscover) { screenActive ->
         if (!screenActive) return@ScreenActivityEffect
-        SearchRepository.refreshDiscover(addonsUiState.addons)
+        if (settings.useDiscover) SearchRepository.refreshDiscover(addonsUiState.addons)
+        else SearchRepository.pauseDiscover()
     }
 
     ScreenActivityEffect(query, addonRefreshKey, homeCatalogSettingsUiState.hideUnreleasedContent) { screenActive ->
         if (!screenActive) return@ScreenActivityEffect
         val normalizedQuery = query.trim()
         if (normalizedQuery.isBlank()) {
-            lastRequestedQuery = null
+            lastRecordedQuery = null
             SearchRepository.clear()
         } else {
             delay(350)
-            lastRequestedQuery = normalizedQuery
             SearchRepository.search(
                 query = normalizedQuery,
                 addons = addonsUiState.addons,
@@ -172,8 +212,8 @@ fun SearchScreen(
         }
     }
 
-    ScreenActivityEffect(listState, query, discoverUiState.canLoadMore, discoverUiState.isLoading) { screenActive ->
-        if (!screenActive || query.isNotBlank()) return@ScreenActivityEffect
+    ScreenActivityEffect(listState, query, discoverUiState.canLoadMore, discoverUiState.isLoading, settings.useDiscover) { screenActive ->
+        if (!screenActive || query.isNotBlank() || !settings.useDiscover) return@ScreenActivityEffect
 
         snapshotFlow { listState.layoutInfo }
             .map { layoutInfo ->
@@ -187,16 +227,16 @@ fun SearchScreen(
             }
     }
 
-    ScreenActivityEffect(query, lastRequestedQuery, uiState.isLoading, uiState.sections) { screenActive ->
-        if (!screenActive) return@ScreenActivityEffect
-        val normalizedQuery = query.trim()
-        if (normalizedQuery.isBlank()) return@ScreenActivityEffect
-        if (lastRequestedQuery != normalizedQuery) return@ScreenActivityEffect
-        if (uiState.isLoading || uiState.sections.isEmpty()) return@ScreenActivityEffect
-        SearchHistoryRepository.recordSearch(normalizedQuery)
+    ScreenActivityEffect(normalizedQuery, uiState) { screenActive ->
+        if (screenActive && requestMatches && normalizedQuery != lastRecordedQuery && !uiState.isLoading &&
+            (uiState.sections.isNotEmpty() || uiState.emptyStateReason == SearchEmptyStateReason.NoResults)
+        ) {
+            lastRecordedQuery = normalizedQuery
+            SearchHistoryRepository.recordSearch(normalizedQuery)
+        }
     }
 
-    ScreenActivityEffect(networkStatusUiState.condition, query, addonRefreshKey) { screenActive ->
+    ScreenActivityEffect(networkStatusUiState.condition, query, addonRefreshKey, settings.useDiscover) { screenActive ->
         if (!screenActive) return@ScreenActivityEffect
         when (networkStatusUiState.condition) {
             NetworkCondition.NoInternet,
@@ -210,12 +250,12 @@ fun SearchScreen(
                 observedOfflineState = false
 
                 val normalizedQuery = query.trim()
-                if (normalizedQuery.isBlank()) {
+                if (normalizedQuery.isBlank() && settings.useDiscover) {
                     SearchRepository.refreshDiscover(
                         addons = addonsUiState.addons,
                         forceRefresh = true,
                     )
-                } else {
+                } else if (normalizedQuery.isNotBlank()) {
                     SearchRepository.search(
                         query = normalizedQuery,
                         addons = addonsUiState.addons,
@@ -227,6 +267,25 @@ fun SearchScreen(
             NetworkCondition.Unknown,
             NetworkCondition.Checking,
             -> Unit
+        }
+    }
+
+    if (historyOpen && settings.useHistoryButton) {
+        NuvioModalBottomSheet(
+            onDismissRequest = { historyOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            SearchRecentSection(
+                recentSearches = recentSearches,
+                onSearchPress = {
+                    query = it
+                    SearchHistoryRepository.recordSearch(it)
+                    historyOpen = false
+                },
+                onRemoveSearch = SearchHistoryRepository::removeSearch,
+                showEmpty = true,
+                modifier = Modifier.padding(vertical = 10.dp),
+            )
         }
     }
 
@@ -245,13 +304,7 @@ fun SearchScreen(
             else -> stringResource(Res.string.compose_nav_search)
         }
 
-        val alwanRows = if (verticalSearch) AlwanSearchRows(uiState.sections, onPosterClick, onPosterLongClick) else null
-        NuvioScreen(
-            horizontalPadding = 0.dp,
-            listState = listState,
-            modifier = Modifier.fillMaxSize(),
-        ) {
-        stickyHeader {
+        val header: @Composable () -> Unit = {
             Box(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
@@ -265,7 +318,14 @@ fun SearchScreen(
                     NuvioScreenHeader(
                         title = headerTitle,
                         modifier = Modifier.padding(horizontal = 16.dp),
-                    )
+                    ) {
+                        if (settings.useHistoryButton) IconButton(onClick = {
+                            focusManager.clearFocus()
+                            historyOpen = true
+                        }) {
+                            Icon(Icons.Rounded.History, stringResource(Res.string.compose_search_recent_searches))
+                        }
+                    }
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
                     androidx.compose.foundation.layout.Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         NuvioInputField(
@@ -276,6 +336,11 @@ fun SearchScreen(
                             modifier = Modifier
                                 .focusRequester(focusRequester)
                                 .onFocusChanged { isSearchFocused = it.isFocused },
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = {
+                                SearchHistoryRepository.recordSearch(query)
+                                focusManager.clearFocus()
+                            }),
                             trailingContent = if (query.isNotBlank()) {
                                 {
                                     IconButton(onClick = { query = "" }) {
@@ -295,9 +360,28 @@ fun SearchScreen(
                 }
             }
         }
+        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
+            MaterialTheme.nuvio.spacing.screenTop + nuvioPlatformExtraTopPadding
+        Column(Modifier.fillMaxSize().padding(top = top)) {
+            header()
+            if (showVerticalResults) {
+                VerticalSearchResults(
+                    sections = uiState.sections,
+                    settings = settings,
+                    isLoading = uiState.isLoading,
+                    watchedKeys = watchedUiState.watchedKeys,
+                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                    scrollToTopRequests = scrollToTopRequests,
+                    onClick = openResult,
+                    onLongClick = onPosterLongClick,
+                    modifier = Modifier.weight(1f),
+                )
+                return@Column
+            }
 
+        NuvioScreen(topPadding = 0.dp, horizontalPadding = 0.dp, listState = listState, modifier = Modifier.weight(1f)) {
         if (query.isBlank()) {
-            if (isSearchFocused && recentSearches.isNotEmpty()) {
+            if (!settings.enabled && isSearchFocused && recentSearches.isNotEmpty()) {
                 item(key = "recent_searches") {
                     SearchRecentSection(
                         recentSearches = recentSearches,
@@ -306,6 +390,26 @@ fun SearchScreen(
                     )
                 }
             }
+            if (!settings.useDiscover) {
+                item(key = "opened_search_titles_header") {
+                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(Res.string.cn_search_opened_titles), style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.nuvio.colors.textPrimary)
+                        if (openedTitles.isEmpty()) Text(stringResource(Res.string.cn_search_opened_titles_empty),
+                            color = MaterialTheme.nuvio.colors.textMuted)
+                    }
+                }
+                items(openedTitles, key = { "search_history:${it.stableKey()}" }) { title ->
+                    NuvioSearchEpisodeStyleCard(
+                        row = AlwanSearchResult(title, provider = ""),
+                        settings = settings,
+                        isWatched = WatchingState.isPosterWatched(watchedUiState.watchedKeys, title, fullyWatchedSeriesKeys),
+                        onClick = { openResult?.invoke(title) },
+                        onLongClick = onOpenedTitleLongClick?.let { action -> { action(title) } },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    )
+                }
+            } else {
                 discoverContent(
                     state = discoverUiState,
                     isSourceLoading = addonManifestsLoading,
@@ -330,23 +434,17 @@ fun SearchScreen(
                     onPosterClick = onPosterClick,
                     onPosterLongClick = onPosterLongClick,
                 )
+            }
             } else {
-                val normalizedQuery = query.trim()
-                val isWaitingForSearch = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
+                val isWaitingForSearch = normalizedQuery.isNotBlank() && !requestMatches
                 when {
-                    isWaitingForSearch -> {
-                        items(2) {
-                            HomeSkeletonRow(
-                                horizontalPadding = homeSectionPadding,
-                            )
-                        }
-                    }
-
-                    (uiState.isLoading || addonManifestsLoading) && uiState.sections.isEmpty() -> {
-                        items(2) {
-                            HomeSkeletonRow(
-                                horizontalPadding = homeSectionPadding,
-                            )
+                    isWaitingForSearch || ((uiState.isLoading || addonManifestsLoading) && uiState.sections.isEmpty()) -> {
+                        if (settings.enabled) item {
+                            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                                NuvioLoadingIndicator()
+                            }
+                        } else items(2) {
+                            HomeSkeletonRow(horizontalPadding = homeSectionPadding)
                         }
                     }
 
@@ -375,10 +473,6 @@ fun SearchScreen(
                         }
                     }
 
-                    verticalSearch -> {
-                        alwanRows?.invoke(this)
-                        if(uiState.isLoading) item { HomeSkeletonRow(horizontalPadding=homeSectionPadding) }
-                    }
                     else -> {
                         items(
                             items = uiState.sections.withDuplicateSafeLazyKeys { section -> section.key },
@@ -390,7 +484,7 @@ fun SearchScreen(
                                 modifier = Modifier.padding(bottom = 12.dp),
                                 watchedKeys = watchedUiState.watchedKeys,
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                                onPosterClick = onPosterClick,
+                                onPosterClick = openResult,
                                 onPosterLongClick = onPosterLongClick,
                             )
                         }
@@ -404,6 +498,7 @@ fun SearchScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -472,6 +567,7 @@ private fun SearchRecentSection(
     onSearchPress: (String) -> Unit,
     onRemoveSearch: (String) -> Unit,
     modifier: Modifier = Modifier,
+    showEmpty: Boolean = false,
 ) {
     Column(
         modifier = modifier
@@ -485,6 +581,9 @@ private fun SearchRecentSection(
             color = MaterialTheme.colorScheme.onBackground,
         )
         Spacer(modifier = Modifier.height(4.dp))
+        if (showEmpty && recentSearches.isEmpty()) {
+            Text(stringResource(Res.string.cn_search_history_empty), color = MaterialTheme.nuvio.colors.textMuted)
+        }
         recentSearches.forEach { recentQuery ->
             SearchRecentRow(
                 query = recentQuery,

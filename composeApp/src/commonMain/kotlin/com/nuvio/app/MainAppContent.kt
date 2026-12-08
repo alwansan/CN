@@ -166,6 +166,7 @@ import com.nuvio.app.features.player.HidePlayerSystemBars
 import com.nuvio.app.features.player.rememberExternalPlayerLauncher
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.search.SearchHistoryRepository
 import com.nuvio.app.features.settings.AccountSettingsScreen
 import com.nuvio.app.features.settings.AddonsSettingsScreen
 import com.nuvio.app.features.settings.ContinueWatchingSettingsScreen
@@ -1488,6 +1489,9 @@ internal fun MainAppContent(
                                 onPosterLongClick = { meta ->
                                     openPosterActions(PosterActionTarget(preview = meta))
                                 },
+                                onOpenedSearchTitleLongClick = { meta ->
+                                    openPosterActions(PosterActionTarget(preview = meta, openedFromSearchHistory = true))
+                                },
                                 onLibraryPosterClick = { item ->
                                     navController.navigate(
                                         DetailRoute(type = item.type, id = item.id, title = item.name),
@@ -2000,7 +2004,15 @@ internal fun MainAppContent(
                                     }
                                 },
                             ),
-                        ),
+                        ) + if (posterActionTarget.openedFromSearchHistory) listOf(
+                            PosterZoomOverlayAction(
+                                icon = Icons.Default.DeleteOutline,
+                                label = stringResource(Res.string.action_remove),
+                                isDestructive = true,
+                                exitAnimation = PosterZoomOverlayExitAnimation.DISINTEGRATE,
+                                onSelected = { SearchHistoryRepository.removeOpenedTitle(preview) },
+                            ),
+                        ) else emptyList(),
                         hazeState = posterOverlayHazeState,
                         onDismissed = {
                             selectedPosterActionTarget = null
