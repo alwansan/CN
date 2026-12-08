@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "فحص بناء ARM64، اختبار تمرير البحث وسجلّيه، ثم المجموعات والحذف وملفات المواسم على حاوية Android 15 مع عينات.",
+  "next_step": "قراءة نتائج التشغيل على Android 15 باستخدام العينة؛ APK ARM64 تم التحقق منه وحفظه.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1111,6 +1111,12 @@
     "android_host_run": 48186516346,
     "android_build_run": 48186516333,
     "node_tests": 52,
-    "cp_reference": "c68c0d80722765409f8544d499938a656217967b"
+    "cp_reference": "c68c0d80722765409f8544d499938a656217967b",
+    "host_tests": 121,
+    "artifact_id": 16230591762,
+    "apk_sha256": "73d84cee1cc780befe094672cb850c01080639287beb64720f84a861fd35adc9",
+    "apk_size_bytes": 54503197,
+    "android_runtime_run": 48189582188,
+    "runtime_fixture_sha": "d1c056109fbabfd67edc8264bfdd912dca354496"
   }
 }

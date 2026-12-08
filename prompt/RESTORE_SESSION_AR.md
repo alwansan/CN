@@ -2,7 +2,7 @@
 
 > اقرأ هذه الرسالة من فرع `integration/nuvio-stable-1.0.1` في `alwansan/CN` وتابع معي من آخر حالة مثبتة. CN مشروع Android مبني على NuvioMobile ومخصّص لسينمانا. اقرأ [AGENTS.md](../AGENTS.md) ثم [متطلبات المالك](../docs/OWNER_REQUIREMENTS_AR.md) و[الحالة](../memory/STATE.json) و[الذاكرة](../memory/MEMORY.md) و[الخطة](../memory/PLAN_AR.md) و[القضايا المفتوحة](../memory/ISSUES_AR.md). افتح أحدث سجل جلسة تشير إليه الحالة وتحقّق من رأس الفرع الحي وتوجيه المالك الأخير.
 
-**الدفعة الحالية:** [تنزيلات المكتبة وثبات موضع البحث](../memory/sessions/2026-12-09_library_downloads.md) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/48186516333).
+**الدفعة الحالية:** [تنزيلات المكتبة وثبات موضع البحث](../memory/sessions/2026-12-09_library_downloads.md) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/48186516333/artifacts/16230591762).
 
 **الدفعة السابقة:** [تحسينات البحث بعد تجربة الهاتف](../memory/sessions/2026-12-08_vertical_search_phone_feedback.md) · [Android 15](https://github.com/alwansan/CN/actions/runs/48002485522) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/47992232063/artifacts/16141527600).
 
