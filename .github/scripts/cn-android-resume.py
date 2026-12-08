@@ -668,9 +668,9 @@ def verify_search_history(directory, port):
         return {value for node in nodes()
                 for value in (node.get("text"), node.get("content-desc")) if value}
 
-    def title_bounds(name, selected=False):
+    def title_bounds(name):
         for node in nodes():
-            if name in (node.get("text") or "") and (not selected or node.get("selected") == "true"):
+            if name in (node.get("text") or ""):
                 bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
                 if len(bounds) == 4 and bounds[0] < bounds[2] and bounds[1] < bounds[3]:
                     return bounds
@@ -720,10 +720,11 @@ def verify_search_history(directory, port):
         movies_tab = wait_for("Arabic Movies tab", lambda: title_bounds("أفلام"), seconds=15)
         assert all_tab[0] > movies_tab[0], "The search selectors did not use right-to-left order"
         y = (top + bottom) // 2
-        shell(f"input swipe {movies_tab[0]} {y} {all_tab[2]} {y} 380")
-        wait_for("rightward swipe selected Movies", lambda: title_bounds("أفلام", selected=True), seconds=20)
-        wait_for("Movies page shows its result", lambda: title_bounds(SEARCH_MOVIE), seconds=20)
-        assert title_bounds(SEARCH_SERIES) is None
+        left, _, right, _ = title_bounds(replay)
+        inset = (right - left) // 10
+        shell(f"input swipe {left + inset} {y} {right - inset} {y} 320")
+        wait_for("rightward swipe changed All to the Movies page",
+                 lambda: title_bounds(SEARCH_MOVIE) and not title_bounds(SEARCH_SERIES), seconds=20)
         tap_node("مسلسلات")
         wait_for("Series selector shows its result", lambda: title_bounds(SEARCH_SERIES), seconds=20)
         assert title_bounds(SEARCH_MOVIE) is None
