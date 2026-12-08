@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "التحقق من ناتج إعادة بناء R8 أو النسخة الموقعة التجريبية، ثم تشغيل فحص Android 15 على رقم البناء نفسه وحفظ APK.",
+  "next_step": "تأكيد نتائج اختبار التنقل والبطاقات على Android 15 رقم 48001505277؛ ملف APK المصغّر محفوظ ومتحقق من توقيعه.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1095,6 +1095,13 @@
     "node_tests": 52,
     "android_host_conclusion": "success",
     "r8_run_attempt": 2,
-    "android_trial_run": 47999538724
+    "android_trial_run": 47999538724,
+    "artifact_id": 16141527600,
+    "apk_sha256": "11fca5dd5eb51c24d5094ebbfc1b7af37527791a8ef3105b9ad344ac89255c95",
+    "apk_size_bytes": 54455638,
+    "host_tests": 118,
+    "r8_build_conclusion": "success",
+    "runtime_fixture_sha": "43f15e55cdd2da780e0c8db80dee2bf09b27b60b",
+    "android_runtime_run": 48001505277
   }
 }
