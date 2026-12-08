@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "فحص بناء ARM64 بتصغير R8 واختبارات المضيف ثم إجراء فحص التنقل والقياسات على Android 15 باستخدام نفس APK.",
+  "next_step": "التحقق من ناتج إعادة بناء R8 أو النسخة الموقعة التجريبية، ثم تشغيل فحص Android 15 على رقم البناء نفسه وحفظ APK.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1092,6 +1092,9 @@
     "code_sha": "130e1a82a59e09edf5859990bee5c56922280988",
     "android_build_run": 47992232063,
     "android_host_run": 47992232315,
-    "node_tests": 52
+    "node_tests": 52,
+    "android_host_conclusion": "success",
+    "r8_run_attempt": 2,
+    "android_trial_run": 47999538724
   }
 }
