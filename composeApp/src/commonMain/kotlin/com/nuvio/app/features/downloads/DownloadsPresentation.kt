@@ -48,7 +48,7 @@ internal data class DownloadsPresentation(
         val personal = personalGroups.map { DownloadGroup(it.id, it.info, ordered(it.itemIds.mapNotNull(byId::get))) }
         val groups = automatic + personal
         val compared = when (sort) {
-            DownloadSort.Date -> groups.sortedBy { it.items.maxOfOrNull(DownloadItem::updatedAtEpochMs) ?: 0L }
+            DownloadSort.Date -> groups.sortedBy { it.items.maxOfOrNull(DownloadItem::createdAtEpochMs) ?: 0L }
             DownloadSort.Title -> groups.sortedBy { it.title.lowercase() }
             DownloadSort.Episode -> groups.sortedWith(compareBy<DownloadGroup> { group ->
                 group.items.minOfOrNull { it.seasonNumber ?: Int.MAX_VALUE } ?: Int.MAX_VALUE
@@ -60,7 +60,7 @@ internal data class DownloadsPresentation(
 
     fun ordered(items: List<DownloadItem>): List<DownloadItem> {
         val compared = when (sort) {
-            DownloadSort.Date -> items.sortedBy(DownloadItem::updatedAtEpochMs)
+            DownloadSort.Date -> items.sortedBy(DownloadItem::createdAtEpochMs)
             DownloadSort.Title -> items.sortedWith(compareBy<DownloadItem> { it.title.lowercase() }
                 .then(downloadSeriesEpisodeComparator))
             DownloadSort.Episode -> items.sortedForSeriesDownloads()

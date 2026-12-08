@@ -54,6 +54,7 @@ class VerticalSearchSettingsTest {
     @Test
     fun cardSlidersKeepZeroValuesAndResetToAThreeDpGap() {
         assertEquals(3, AlwanSearchSettings.settings.value.cardSpacingDp)
+        assertEquals(125, AlwanSearchSettings.settings.value.cardHeightDp)
         AlwanSearchSettings.update {
             it.copy(cardHeightDp = 86, cardSpacingDp = 0, cardRadiusDp = 0, titleFontPercent = 0, metadataFontPercent = 0)
         }
@@ -85,5 +86,22 @@ class VerticalSearchSettingsTest {
         assertEquals(listOf("naruto"), SearchHistoryRepository.uiState.value)
         SearchHistoryRepository.removeSearch("naruto")
         assertEquals(listOf(series), SearchHistoryRepository.openedTitles.value)
+    }
+
+    @Test
+    fun clearingOneHistoryLeavesTheOtherPersisted() {
+        val movie = MetaPreview("1", "movie", "A film")
+        SearchHistoryRepository.recordOpenedTitle(movie)
+        SearchHistoryRepository.recordSearch("one film")
+        SearchHistoryRepository.clearSearches()
+        SearchHistoryRepository.onProfileChanged()
+        assertTrue(SearchHistoryRepository.uiState.value.isEmpty())
+        assertEquals(listOf(movie), SearchHistoryRepository.openedTitles.value)
+
+        SearchHistoryRepository.recordSearch("another film")
+        SearchHistoryRepository.clearOpenedTitles()
+        SearchHistoryRepository.onProfileChanged()
+        assertTrue(SearchHistoryRepository.openedTitles.value.isEmpty())
+        assertEquals(listOf("another film"), SearchHistoryRepository.uiState.value)
     }
 }

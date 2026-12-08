@@ -263,8 +263,8 @@ fun LibraryScreen(
         }
     }
 
-    ScreenActivityEffect(scrollToTopRequests) { screenActive ->
-        if (!screenActive) return@ScreenActivityEffect
+    ScreenActivityEffect(scrollToTopRequests, sourceMode) { screenActive ->
+        if (!screenActive || sourceMode == LibraryViewMode.Downloads) return@ScreenActivityEffect
         scrollToTopRequests.collect {
             listState.animateScrollToItem(0)
         }
@@ -304,6 +304,7 @@ fun LibraryScreen(
             DownloadsLibraryPanel(
                 modifier = modifier.padding(LocalVerticalBarPadding.current),
                 onPlay = onDownloadPlay,
+                scrollToTopRequests = scrollToTopRequests,
                 onDetails = { item ->
                     onPreviewClick?.invoke(com.nuvio.app.features.home.MetaPreview(
                         id = item.parentMetaId,

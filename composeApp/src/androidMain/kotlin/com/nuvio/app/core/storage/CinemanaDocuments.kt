@@ -93,6 +93,9 @@ internal class CinemanaDocuments(
 
     fun pruneEmptyMediaFolders(parts: List<String>) {
         require(parts.size in 1..2 && !parts.first().equals("work", ignoreCase = true))
+        // File.delete removes a directory only if it is still empty. SAF providers may
+        // recursively remove contents added between listing and deletion.
+        if (!direct) return
         for (depth in parts.size downTo 1) {
             val directory = folder(parts.take(depth), create = false)
             if (children(directory).isNotEmpty() || !delete(directory)) return
