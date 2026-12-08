@@ -20,6 +20,7 @@ on:
       - 'composeApp/src/**/details/**'
       - 'composeApp/src/**/cinemana/CinemanaCategor*.kt'
       - 'composeApp/src/**/search/**'
+      - 'composeApp/src/**/catalog/CatalogScreen.kt'
       - 'composeApp/src/**/settings/*DetailsSettings.kt'
       - 'composeApp/src/androidHostTest/**'
       - androidApp/build.gradle.kts
