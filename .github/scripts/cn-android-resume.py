@@ -93,14 +93,21 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
         if match:
             kind, extra = match.groups()
             name = SEARCH_DISCOVER if not extra else SEARCH_MOVIE if kind == "movie" else SEARCH_SERIES
-            self.send_json({"metas": [{
+            metas = [{
                 "id": f"test.cn.search:{kind}", "type": kind, "name": name,
                 "releaseInfo": "2024", "imdbRating": "8.3",
-            }]})
+            }]
+            if extra and kind == "series":
+                metas.extend({"id": f"test.cn.search:series-{i}", "type": kind,
+                              "name": f"Scroll fixture {i:02d}", "releaseInfo": "2024"} for i in range(1, 13))
+            self.send_json({"metas": metas})
             return
         if path.startswith("/search-fixture/meta/series/"):
+            identity = unquote(path.rsplit("/", 1)[-1].removesuffix(".json"))
+            suffix = identity.rsplit("-", 1)[-1]
+            title = f"Scroll fixture {int(suffix):02d}" if suffix.isdecimal() else SEARCH_SERIES
             self.send_json({"meta": {
-                "id": "test.cn.search:series", "type": "series", "name": SEARCH_SERIES,
+                "id": identity, "type": "series", "name": title,
                 "description": "Fixture search detail", "releaseInfo": "2024",
             }})
             return
@@ -628,6 +635,7 @@ def verify_direct_profile_start(directory, port):
     print("Fresh launch created one Guest, relaunch reused it, and two profiles retained the existing active profile", flush=True)
     try:
         verify_always_visible_navigation(directory)
+        verify_library_downloads_tab()
         verify_search_history(directory, port)
         verify_categories_tab()
     except AssertionError as error:
@@ -761,9 +769,12 @@ def verify_search_history(directory, port):
         assert title_bounds(SEARCH_MOVIE) is None
         assert "Fixture provider" not in labels()
 
-        tap_node(SEARCH_SERIES)
+        shell("input swipe 350 935 350 520 410")
+        scrolled_title = "Scroll fixture 02"
+        before = wait_for("scrolled search result", lambda: title_bounds(scrolled_title), seconds=25)
+        tap_node(scrolled_title)
         wait_for("opened Search result details", lambda: (
-            SEARCH_SERIES in (visible := labels())
+            scrolled_title in (visible := labels())
             and visible & {"Back", "رجوع"}
             and not visible & {"Clear search", "مسح البحث"}
         ), seconds=35)
@@ -771,6 +782,11 @@ def verify_search_history(directory, port):
         wait_for("Back from detail kept the current Search query", lambda: (
             replay in (visible := labels()) and visible & {"Clear search", "مسح البحث"}
         ), seconds=25)
+        after = wait_for("Back preserved the visible scrolled result", lambda: title_bounds(scrolled_title), seconds=20)
+        assert abs(before[1] - after[1]) <= 8, (before, after)
+        tap_node("Recent Searches", "عمليات البحث الأخيرة")
+        tap_node(replay)
+        wait_for("replaying a query from below returned to the first result", lambda: title_bounds(SEARCH_SERIES), seconds=25)
         shell("input keyevent KEYCODE_BACK")
         wait_for("Back from results cleared the query and stayed on Search", search_idle, seconds=25)
         shell("input keyevent KEYCODE_BACK")
@@ -808,6 +824,20 @@ def verify_search_history(directory, port):
         assert first[3] == second[1], (first, second)
         assert not labels() & {"IMDb", "8.3", "2024"}
         print("Compact cards honored 64 dp height, zero gap and hidden metadata", flush=True)
+
+        tap_node("Recent Searches", "عمليات البحث الأخيرة")
+        tap_node("Clear all recent searches", "حذف سجل عمليات البحث الأخيرة")
+        tap_node("Yes", "نعم")
+        wait_for("typed history cleared without deleting opened titles", lambda: (
+            (visible := labels()) & {"No recent searches yet.", "لا توجد عمليات بحث حديثة."}
+        ), seconds=25)
+        tap_node("Clear all recently opened titles", "حذف سجل الأعمال المفتوحة مؤخرًا")
+        tap_node("Yes", "نعم")
+        shell("input keyevent KEYCODE_BACK")
+        wait_for("opened history empty", lambda: (
+            (visible := labels()) & {"Titles you open from search will appear here.", "تظهر هنا الأعمال التي تفتحها من نتائج البحث."}
+        ), seconds=25)
+        print("Reopening preserved the series list offset; history replay reset it; both histories cleared independently", flush=True)
 
         force_stop()
         seed_strings(path, {"cn_vertical_search_layout_2": json.dumps({"enabled": False})}, from_current=True)
@@ -892,6 +922,27 @@ def verify_always_visible_navigation(directory):
         force_stop()
         write_private_text(directory, path, original or "<map />")
         launch()
+
+
+def verify_library_downloads_tab():
+    tap_node("Library", "المكتبة")
+    tap_node("Groups", "المجموعات")
+    tap_node("Create group", "إنشاء مجموعة")
+    tap_node("Group name", "اسم المجموعة")
+    shell("input text Fixture%20personal%20group")
+    tap_node("Done", "تم")
+    wait_for("group created from the default Downloads tab", lambda: any(
+        node.get("text") == "Fixture personal group" for node in hierarchy().iter("node")
+    ), seconds=20)
+    tap_node("Download settings", "إعدادات التنزيلات")
+    tap_node("Group appearance", "شكل المجموعات")
+    wait_for("group appearance settings", lambda: any(
+        node.get("content-desc") in ("Groups per row", "المجموعات في كل صف")
+        for node in hierarchy().iter("node")
+    ), seconds=20)
+    shell("input keyevent KEYCODE_BACK")
+    tap_node("Home", "الرئيسية")
+    print("Library opened Downloads by default, created a group and exposed its appearance settings", flush=True)
 
 
 def verify_categories_tab():
@@ -1182,6 +1233,53 @@ def verify_shared_storage_restore(directory, output, apk, server):
     print("Failed HTTP transfer wrote its reason to the chosen folder", flush=True)
 
 
+def verify_library_file_deletion():
+    force_stop()
+    launch()
+    tap_node("Library", "المكتبة")
+    tap_node("Groups", "المجموعات")
+
+    def group_menu(title):
+        for node in hierarchy().iter("node"):
+            children = list(node.iter("node"))
+            if not any(child.get("text") == title for child in children):
+                continue
+            menus = [child for child in children if child.get("content-desc") in ("Group actions", "خيارات المجموعة")]
+            if len(menus) != 1:
+                continue
+            region = [int(value) for value in re.findall(r"\d+", menus[0].get("bounds", ""))]
+            if len(region) == 4 and region[0] < region[2] and region[1] < region[3]:
+                return region
+        return None
+
+    def open_group_menu(title):
+        left, top, right, bottom = wait_for(f"group actions for {title}", lambda: group_menu(title), seconds=30)
+        shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+
+    cp = f"{SHARED}/CP fixture/Season 1/Episode 1.mkv"
+    cn = f"{SHARED}/Cinemana CI fixture"
+    assert shell(f"test -s {shlex.quote(cp)} && test -d {shlex.quote(cn)} && echo ready") == "ready"
+    open_group_menu("CP fixture")
+    tap_node("Remove group only", "حذف المجموعة فقط")
+    tap_node("Yes", "نعم")
+    wait_for("group hidden without deleting the CP download", lambda: group_menu("CP fixture") is None, seconds=25)
+    assert shell(f"test -s {shlex.quote(cp)} && echo kept") == "kept"
+
+    tap_node("Select downloads to delete", "تحديد التنزيلات للحذف")
+    tap_node("Select all", "تحديد الكل")
+    delete_selected = wait_for("selected group delete count", lambda: next((
+        node.get("text") for node in hierarchy().iter("node")
+        if re.fullmatch(r"(Delete|حذف) \([1-9]\d*\)", node.get("text", ""))
+    ), None), seconds=25)
+    tap_node(delete_selected)
+    tap_node("Delete group and downloads", "حذف المجموعة مع تنزيلاتها")
+    tap_node("Yes", "نعم")
+    wait_for("last fixture file removed its season and work folders",
+             lambda: shell(f"test ! -e {shlex.quote(cn)} && echo deleted || true"), seconds=40)
+    assert shell(f"test -s {shlex.quote(cp)} && test -d {SHARED}/work/data && echo kept") == "kept"
+    print("Group-only removal kept the CP file; bulk file deletion removed the empty work and kept unrelated folders", flush=True)
+
+
 def test_live_cinemana_player():
     # The clean test device ships with the embedded provider only.
     assert not shell("pm path com.termux || true")
@@ -1258,6 +1356,7 @@ def main():
                 output = test_resume(server, directory)
                 verify_shared_storage_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)
                 verify_batch_checkpoint(directory)
+                verify_library_file_deletion()
                 if category_failure is not None:
                     raise category_failure
             finally:
