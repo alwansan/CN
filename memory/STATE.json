@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "قراءة نتائج التشغيل على Android 15 باستخدام العينة؛ APK ARM64 تم التحقق منه وحفظه.",
+  "next_step": "تأكيد نتيجة إعادة اختبار التنقل والبحث رقم 48190651545 على نفس APK؛ حذف الملفات من واجهة المكتبة مُثبت على العينة المعزولة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1116,7 +1116,9 @@
     "artifact_id": 16230591762,
     "apk_sha256": "73d84cee1cc780befe094672cb850c01080639287beb64720f84a861fd35adc9",
     "apk_size_bytes": 54503197,
-    "android_runtime_run": 48189582188,
-    "runtime_fixture_sha": "d1c056109fbabfd67edc8264bfdd912dca354496"
+    "android_runtime_run": 48190651545,
+    "runtime_fixture_sha": "b4c423d822d51f997591ebfca2b42b0414bc70fd",
+    "initial_android_runtime_run": 48189582188,
+    "device_file_deletion_passed": true
   }
 }
