@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-08",
   "timezone": "Asia/Baghdad",
-  "phase": "vertical_search_verified",
+  "phase": "vertical_search_phone_feedback_verification",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-08_vertical_search.md",
+  "latest_session": "memory/sessions/2026-12-08_vertical_search_phone_feedback.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "البحث العمودي موثق ومختبر على Android 15 باستخدام بيانات محلية؛ فحص سينمانا المباشر يبقى مرتبطًا بتوفر شبكة تصل إلى المصدر. لا تثبيت فوق نسخة موقّعة بشهادة مختلفة.",
+  "next_step": "فحص بناء ARM64 بتصغير R8 واختبارات المضيف ثم إجراء فحص التنقل والقياسات على Android 15 باستخدام نفس APK.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1087,5 +1087,11 @@
     "android_host_conclusion": "success",
     "r8_build_conclusion": "success",
     "runtime_fixture_sha": "f268a1d6e757598d1059e6f3bcad3d438fb85a0a"
+  },
+  "vertical_search_phone_feedback": {
+    "code_sha": "130e1a82a59e09edf5859990bee5c56922280988",
+    "android_build_run": 47992232063,
+    "android_host_run": 47992232315,
+    "node_tests": 52
   }
 }
