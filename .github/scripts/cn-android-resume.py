@@ -81,7 +81,7 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
         if path == "/search-fixture/manifest.json":
             self.send_json({
                 "id": "test.cn.search", "version": "1.0.0", "name": "Fixture provider",
-                "description": "Android search UI fixture", "resources": ["catalog"],
+                "description": "Android search UI fixture", "resources": ["catalog", "meta"],
                 "types": ["movie", "series"],
                 "catalogs": [
                     {"type": kind, "id": "fixture", "name": "Fixture catalog", "extra": [{"name": "search"}]}
@@ -97,6 +97,12 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
                 "id": f"test.cn.search:{kind}", "type": kind, "name": name,
                 "releaseInfo": "2024", "imdbRating": "8.3",
             }]})
+            return
+        if path.startswith("/search-fixture/meta/series/"):
+            self.send_json({"meta": {
+                "id": "test.cn.search:series", "type": "series", "name": SEARCH_SERIES,
+                "description": "Fixture search detail", "releaseInfo": "2024",
+            }})
             return
         if self.path in ("/subtitle.srt", "/subtitle.ass", "/ordered/held.srt"):
             if self.path == "/ordered/held.srt":
@@ -668,13 +674,38 @@ def verify_search_history(directory, port):
         return {value for node in nodes()
                 for value in (node.get("text"), node.get("content-desc")) if value}
 
+    def bounds(node):
+        area = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
+        return area if len(area) == 4 and area[0] < area[2] and area[1] < area[3] else None
+
     def title_bounds(name):
         for node in nodes():
             if name in (node.get("text") or ""):
-                bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
-                if len(bounds) == 4 and bounds[0] < bounds[2] and bounds[1] < bounds[3]:
-                    return bounds
+                area = bounds(node)
+                if area:
+                    return area
         return None
+
+    def search_idle():
+        visible = labels()
+        return visible & {"Recently opened titles", "الأعمال المفتوحة مؤخرًا"} and not (
+            visible & {"Clear search", "مسح البحث"}
+        )
+
+    def search_focused():
+        return any(node.get("focused") == "true" and node.get("class") == "android.widget.EditText" for node in nodes())
+
+    def tap_search_tab():
+        left, top, right, bottom = wait_for("Search navigation tab", lambda: next((
+            bounds(node) for node in nodes() if node.get("content-desc") in ("Search", "بحث", "البحث") and bounds(node)
+        ), None), seconds=20)
+        shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+
+    def card_bounds(name):
+        cards = [bounds(node) for node in nodes() if node.get("clickable") == "true" and any(
+            name in (child.get("text") or "") for child in node.iter("node")
+        ) and bounds(node)]
+        return max(cards, key=lambda area: area[2] - area[0], default=None)
 
     force_stop()
     adb("reverse", f"tcp:{port}", f"tcp:{port}")
@@ -729,6 +760,50 @@ def verify_search_history(directory, port):
         wait_for("Series selector shows its result", lambda: title_bounds(SEARCH_SERIES), seconds=20)
         assert title_bounds(SEARCH_MOVIE) is None
         assert "Fixture provider" not in labels()
+
+        tap_node(SEARCH_SERIES)
+        wait_for("opened Search result details", lambda: "Fixture search detail" in labels(), seconds=35)
+        shell("input keyevent KEYCODE_BACK")
+        wait_for("Back from detail kept the current Search query", lambda: (
+            replay in (visible := labels()) and visible & {"Clear search", "مسح البحث"}
+        ), seconds=25)
+        shell("input keyevent KEYCODE_BACK")
+        wait_for("Back from results cleared the query and stayed on Search", search_idle, seconds=25)
+        shell("input keyevent KEYCODE_BACK")
+        wait_for("Back from empty Search returned Home", lambda: any(
+            node.get("content-desc") in ("Home", "الرئيسية") and node.get("selected") == "true" for node in nodes()
+        ), seconds=25)
+
+        tap_search_tab()
+        tap_node("Recent Searches", "عمليات البحث الأخيرة")
+        tap_node(replay)
+        wait_for("query before reselecting Search", lambda: replay in labels(), seconds=25)
+        tap_search_tab()
+        wait_for("reselecting filled Search cleared the query and focus",
+                 lambda: search_idle() and not search_focused(), seconds=25)
+        tap_search_tab()
+        wait_for("reselecting empty Search focused the text field", search_focused, seconds=25)
+        print("Back preserved details navigation and cleared results before Home; reselect reset filled Search and focused empty Search", flush=True)
+
+        force_stop()
+        compact_titles = [
+            {"id": f"test.cn.search:{index}", "type": "movie", "name": f"Compact {index}",
+             "releaseInfo": "2024", "imdbRating": "8.3", "savedAtEpochMs": 0}
+            for index in (1, 2)
+        ]
+        seed_strings(path, {
+            "cn_vertical_search_layout_2": json.dumps({"cardHeightDp": 64, "cardSpacingDp": 0, "metadataFontPercent": 0}),
+            "cn_opened_search_titles_2": json.dumps(compact_titles),
+        }, from_current=True)
+        launch()
+        tap_search_tab()
+        first = wait_for("compact first card", lambda: card_bounds("Compact 1"), seconds=25)
+        second = wait_for("compact second card", lambda: card_bounds("Compact 2"), seconds=25)
+        density = int(re.findall(r"\d+", shell("wm density"))[-1])
+        assert abs(first[3] - first[1] - 64 * density / 160) <= 1, (first, density)
+        assert first[3] == second[1], (first, second)
+        assert not labels() & {"IMDb", "8.3", "2024"}
+        print("Compact cards honored 64 dp height, zero gap and hidden metadata", flush=True)
 
         force_stop()
         seed_strings(path, {"cn_vertical_search_layout_2": json.dumps({"enabled": False})}, from_current=True)
