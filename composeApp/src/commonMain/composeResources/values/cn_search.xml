@@ -17,6 +17,8 @@
     <string name="cn_search_show_release">Show release date</string>
     <string name="cn_search_show_genres">Show genres</string>
     <string name="cn_search_show_imdb">Show IMDb rating</string>
+    <string name="cn_search_show">Show</string>
+    <string name="cn_search_hide">Hide</string>
     <string name="cn_search_history_empty">No recent searches yet.</string>
     <string name="cn_search_opened_titles">Recently opened titles</string>
     <string name="cn_search_opened_titles_empty">Titles you open from search will appear here.</string>

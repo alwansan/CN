@@ -1,5 +1,6 @@
 package com.nuvio.app.features.search
 
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
@@ -16,10 +17,11 @@ internal data class VerticalSearchSettings(
     val metadataFontPercent: Int = 100,
     val showReleaseDate: Boolean = true,
     val showGenres: Boolean = true,
-    val showImdb: Boolean = true,
+    val showImdb: Boolean? = true,
 ) {
     val useDiscover: Boolean get() = !enabled || !hideDiscover
     val useHistoryButton: Boolean get() = enabled && showHistoryButton
+    val cardVerticalPadding get() = (cardSpacingDp.coerceIn(4, 18) / 2f).dp
 }
 
 internal object AlwanSearchSettings {

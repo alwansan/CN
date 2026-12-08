@@ -11,8 +11,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material3.*
@@ -57,10 +59,6 @@ import kotlin.math.roundToInt
 
 private val resultTypes = listOf("all", "movie", "series")
 
-/**
- * Vertical results use the existing Nuvio episode-list card geometry, poster-radius settings,
- * native dropdown chip/sheet components and the shared custom-poster fallback pipeline.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun VerticalSearchResults(
@@ -108,7 +106,7 @@ internal fun VerticalSearchResults(
             onDismissRequest = { filtersVisible = false },
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(tr("فلاتر البحث", "Search filters"), style = MaterialTheme.typography.titleLarge)
@@ -207,13 +205,13 @@ internal fun VerticalSearchResults(
                             )
                         }
                         items(if (page == 0) rows.take(5) else rows, key = { "${it.preview.type}:${it.preview.id}" }) { row ->
-                            NuvioSearchEpisodeStyleCard(
-                                row = row,
+                            VerticalSearchCard(
+                                item = row.preview,
                                 settings = settings,
                                 isWatched = WatchingState.isPosterWatched(watchedKeys, row.preview, fullyWatchedSeriesKeys),
                                 onClick = { onClick?.invoke(row.preview) },
                                 onLongClick = onLongClick?.let { callback -> { callback(row.preview) } },
-                                modifier = Modifier.fillMaxWidth().padding(vertical = (settings.cardSpacingDp.coerceIn(4, 18) / 2f).dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = settings.cardVerticalPadding),
                             )
                         }
                         if (page == 0 && rows.size > 5) item(key = "search_more_$group") {
@@ -340,35 +338,22 @@ private fun SearchFilterDropdown(
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun NuvioSearchEpisodeStyleCard(
-    row: AlwanSearchResult,
+internal fun VerticalSearchCard(
+    item: MetaPreview,
+    settings: VerticalSearchSettings,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    useSearchPosterSettings: Boolean = true,
-    settings: VerticalSearchSettings = VerticalSearchSettings(),
     isWatched: Boolean = false,
 ) {
-    val item = if (useSearchPosterSettings) {
-        CustomPosterUrlRepository.ensureLoaded()
-        val pattern by CustomPosterUrlRepository.pattern.collectAsStateWithLifecycle()
-        val enabledScreens by CustomPosterUrlRepository.enabledScreens.collectAsStateWithLifecycle()
-        val actualPattern = if (CustomPosterScreen.SEARCH in enabledScreens) pattern else ""
-        remember(row.preview, actualPattern) { row.preview.reapplyCustomPosterUrl(actualPattern) }
-    } else row.preview
+    CustomPosterUrlRepository.ensureLoaded()
+    val pattern by CustomPosterUrlRepository.pattern.collectAsStateWithLifecycle()
+    val enabledScreens by CustomPosterUrlRepository.enabledScreens.collectAsStateWithLifecycle()
+    val actualPattern = if (CustomPosterScreen.SEARCH in enabledScreens) pattern else ""
+    val displayItem = remember(item, actualPattern) { item.reapplyCustomPosterUrl(actualPattern) }
     val posterStyle = rememberPosterCardStyleUiState()
-    val artwork = item.posterArtwork(posterStyle)
-    val context = LocalPlatformContext.current
-    val imageModel = remember(artwork, context) {
-        if (!artwork.imageUrl.isNullOrBlank() && !artwork.fallbackUrl.isNullOrBlank() &&
-            artwork.imageUrl != artwork.fallbackUrl
-        ) {
-            ImageRequest.Builder(context)
-                .data(artwork.imageUrl)
-                .memoryCacheKeyExtras(mapOf(CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to artwork.fallbackUrl))
-                .build()
-        } else artwork.imageUrl
-    }
+    val artwork = displayItem.posterArtwork(posterStyle)
+    val imageModel = rememberResultPosterModel(artwork.imageUrl, artwork.fallbackUrl)
     val tokens = MaterialTheme.nuvio
     val cardShape = RoundedCornerShape((settings.cardRadiusDp ?: posterStyle.cornerRadiusDp).coerceIn(0, 40).dp)
     val posterRadius = posterStyle.cornerRadiusDp.coerceIn(0, 40).dp
@@ -422,7 +407,7 @@ internal fun NuvioSearchEpisodeStyleCard(
                 PosterMetadataRow(
                     detailLine = item.releaseInfo?.takeIf { settings.showReleaseDate && !posterStyle.hideLabelsEnabled }
                         ?.let { formatReleaseDateForDisplay(it) },
-                    imdbRating = item.imdbRating.takeIf { settings.showImdb },
+                    imdbRating = item.imdbRating.takeIf { settings.showImdb ?: posterStyle.showImdbRating },
                     style = metadataStyle,
                 )
                 if (settings.showGenres && !posterStyle.hideLabelsEnabled && item.genres.isNotEmpty()) Text(
@@ -431,6 +416,19 @@ internal fun NuvioSearchEpisodeStyleCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+internal fun rememberResultPosterModel(imageUrl: String?, fallbackUrl: String?): Any? {
+    val context = LocalPlatformContext.current
+    return remember(imageUrl, fallbackUrl, context) {
+        if (!imageUrl.isNullOrBlank() && !fallbackUrl.isNullOrBlank() && imageUrl != fallbackUrl) {
+            ImageRequest.Builder(context)
+                .data(imageUrl)
+                .memoryCacheKeyExtras(mapOf(CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to fallbackUrl))
+                .build()
+        } else imageUrl
     }
 }
 

@@ -45,6 +45,7 @@ object SearchHistoryRepository {
         ensureLoaded()
         if (!_enabled.value) return
         val entry = title.toLibraryItem(savedAtEpochMs = 0L).copy(
+            posterShape = title.posterShape,
             rawPosterUrl = title.rawPosterUrl,
             landscapePoster = title.landscapePoster,
         )

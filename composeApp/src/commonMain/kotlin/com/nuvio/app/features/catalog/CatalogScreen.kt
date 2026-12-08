@@ -1,27 +1,33 @@
 package com.nuvio.app.features.catalog
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.nuvio.app.features.search.AlwanSearchResult
-import com.nuvio.app.features.search.NuvioSearchEpisodeStyleCard
+import com.nuvio.app.features.search.rememberResultPosterModel
 import com.nuvio.app.core.ui.NuvioBackButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,6 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -44,12 +53,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
+import com.nuvio.app.core.ui.PosterCardStyleUiState
+import com.nuvio.app.core.ui.PosterMetadataRow
 import com.nuvio.app.core.ui.SkeletonPoster
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.features.home.MetaPreview
@@ -229,12 +242,12 @@ internal fun CatalogGrid(
                 ) { keyedItem ->
                     val item = keyedItem.value
                     if (isFilmography) {
-                        NuvioSearchEpisodeStyleCard(
-                            row = AlwanSearchResult(item, provider = ""),
+                        FilmographyCard(
+                            item = item,
+                            posterStyle = posterCardStyle,
                             onClick = { onPosterClick?.invoke(item) },
                             onLongClick = onPosterLongClick?.let { { it(item) } },
                             modifier = Modifier.fillMaxWidth(),
-                            useSearchPosterSettings = false,
                         )
                     } else {
                         PosterGridTile(
@@ -256,6 +269,64 @@ internal fun CatalogGrid(
                     CatalogLoadingFooter()
                 }
             }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun FilmographyCard(
+    item: MetaPreview,
+    posterStyle: PosterCardStyleUiState,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(posterStyle.cornerRadiusDp.coerceIn(0, 40).dp)
+    val width = posterStyle.widthDp.coerceIn(104, 140)
+    val imageModel = rememberResultPosterModel(item.poster, item.rawPosterUrl)
+    val row = AlwanSearchResult(item, provider = "")
+    val year = row.releaseYear()?.toString() ?: item.releaseInfo.orEmpty()
+    val genres = item.genres.take(2).joinToString(" • ")
+    Row(
+        modifier = modifier.height(maxOf(136, width * 4 / 3).dp)
+            .clip(shape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .border(1.dp, Color.White.copy(alpha = 0.1f), shape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.width(width.dp).fillMaxHeight().padding(horizontal = 8.dp, vertical = 9.dp).clip(shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (imageModel != null) {
+                AsyncImage(imageModel, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Text(
+                    item.name.take(36), modifier = Modifier.padding(10.dp), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.nuvio.colors.textPrimary, maxLines = 3,
+                )
+            }
+        }
+        Column(
+            Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                item.name, modifier = Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.nuvio.colors.textPrimary, fontWeight = FontWeight.Bold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            if (posterStyle.showImdbRating) PosterMetadataRow(year, item.imdbRating, style = MaterialTheme.typography.bodySmall)
+            val metadata = if (posterStyle.showImdbRating) genres else listOf(year, genres).filter(String::isNotBlank).joinToString(" • ")
+            if (metadata.isNotBlank()) Text(
+                metadata, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.nuvio.colors.textMuted,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (!posterStyle.showImdbRating && row.rating() != null) Text(
+                "IMDb ${item.imdbRating}", style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.nuvio.colors.textPrimary,
+            )
         }
     }
 }

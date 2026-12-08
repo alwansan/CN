@@ -24,6 +24,9 @@ SHARED = "/sdcard/Download/cn"
 RECOVERY = f"{SHARED}/work/data/cnm_recovery/cn"
 SOURCE_TAG = '"cn-arm64-fixture"'
 MOVIE_NAME = "cn-arm64-fixture.mp4"
+SEARCH_MOVIE = "Fixture movie result"
+SEARCH_SERIES = "Fixture series result"
+SEARCH_DISCOVER = "Fixture Discover title"
 
 
 def run(*arguments):
@@ -63,7 +66,36 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_args):
         pass
 
+    def send_json(self, payload):
+        body = json.dumps(payload).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
+        path = urlparse(self.path).path
+        if path == "/search-fixture/manifest.json":
+            self.send_json({
+                "id": "test.cn.search", "version": "1.0.0", "name": "Fixture provider",
+                "description": "Android search UI fixture", "resources": ["catalog"],
+                "types": ["movie", "series"],
+                "catalogs": [
+                    {"type": kind, "id": "fixture", "name": "Fixture catalog", "extra": [{"name": "search"}]}
+                    for kind in ("movie", "series")
+                ],
+            })
+            return
+        match = re.fullmatch(r"/search-fixture/catalog/(movie|series)/fixture(?:/(.+))?\.json", path)
+        if match:
+            kind, extra = match.groups()
+            name = SEARCH_DISCOVER if not extra else SEARCH_MOVIE if kind == "movie" else SEARCH_SERIES
+            self.send_json({"metas": [{
+                "id": f"test.cn.search:{kind}", "type": kind, "name": name,
+                "releaseInfo": "2024", "imdbRating": "8.3",
+            }]})
+            return
         if self.path in ("/subtitle.srt", "/subtitle.ass", "/ordered/held.srt"):
             if self.path == "/ordered/held.srt":
                 self.server.ordered_subtitle_release.wait(timeout=45)
@@ -526,7 +558,7 @@ def hierarchy():
     return ET.fromstring(xml) if xml else ET.Element("hierarchy")
 
 
-def verify_direct_profile_start(directory):
+def verify_direct_profile_start(directory, port):
     # The workflow installed this APK on a fresh Android container; no profile was seeded.
     prefs = f"{DATA}/shared_prefs/nuvio_profile_cache.xml"
     storage_prefs = f"{DATA}/shared_prefs/cn_storage_prompt.xml"
@@ -588,6 +620,7 @@ def verify_direct_profile_start(directory):
     print("Fresh launch created one Guest, relaunch reused it, and two profiles retained the existing active profile", flush=True)
     try:
         verify_always_visible_navigation(directory)
+        verify_search_history(directory, port)
         verify_categories_tab()
     except AssertionError as error:
         print(f"Navigation check failed: {error}; continuing with the independent storage fixture", flush=True)
@@ -595,6 +628,110 @@ def verify_direct_profile_start(directory):
     finally:
         force_stop()
         write_private_text(directory, storage_prefs, original_prompt or "<map />")
+
+
+def verify_search_history(directory, port):
+    path = f"{DATA}/shared_prefs/nuvio_search_history.xml"
+    addons_path = f"{DATA}/shared_prefs/nuvio_addons.xml"
+    theme_path = f"{DATA}/shared_prefs/nuvio_theme_settings.xml"
+    title = "Fixture opened title"
+    other_title = "Fixture history from another profile"
+    query = "fixture recent phrase"
+    replay = "fixture replay phrase"
+    original = {file: shell(f"cat {file} 2>/dev/null || true") or "<map />"
+                for file in (path, addons_path, theme_path)}
+
+    def seed_strings(file, values, from_current=False):
+        prefs = ET.fromstring(shell(f"cat {file}") if from_current else original[file])
+        for key, value in values.items():
+            existing = prefs.find(f"./*[@name='{key}']")
+            if existing is not None:
+                prefs.remove(existing)
+            ET.SubElement(prefs, "string", {"name": key}).text = value
+        write_private_text(directory, file, ET.tostring(prefs, encoding="unicode"))
+
+    def title_payload(name):
+        return json.dumps([{"id": "test.cn.search:history", "type": "movie", "name": name,
+                            "releaseInfo": "2024", "imdbRating": "8.3", "savedAtEpochMs": 0}])
+
+    def nodes():
+        return [node for node in hierarchy().iter("node") if node.get("package") == PACKAGE]
+
+    def labels():
+        return {value for node in nodes()
+                for value in (node.get("text"), node.get("content-desc")) if value}
+
+    def title_bounds(name, selected=False):
+        for node in nodes():
+            if name in (node.get("text") or "") and (not selected or node.get("selected") == "true"):
+                bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
+                if len(bounds) == 4 and bounds[0] < bounds[2] and bounds[1] < bounds[3]:
+                    return bounds
+        return None
+
+    force_stop()
+    adb("reverse", f"tcp:{port}", f"tcp:{port}")
+    try:
+        seed_strings(path, {
+            "search_history_payload_2": json.dumps([query, replay]),
+            "search_history_payload_1": json.dumps(["other profile query"]),
+            "cn_opened_search_titles_2": title_payload(title),
+            "cn_opened_search_titles_1": title_payload(other_title),
+        })
+        seed_strings(addons_path, {"installed_manifest_urls_2": f"http://127.0.0.1:{port}/search-fixture/manifest.json"})
+        seed_strings(theme_path, {"selected_app_language": "ar"})
+        launch()
+        tap_node("Search", "بحث", "البحث")
+        wait_for("opened title history replacing Discover",
+                 lambda: labels() & {"Recently opened titles", "الأعمال المفتوحة مؤخرًا"}, seconds=35)
+        assert not labels() & {"Discover", "استكشاف"}
+        assert title_bounds(other_title) is None
+        left, top, right, bottom = wait_for("saved search title", lambda: title_bounds(title), seconds=25)
+        x, y = (left + right) // 2, (top + bottom) // 2
+        shell(f"input swipe {x} {y} {x} {y} 850")
+        wait_for("library and watched actions on search history", lambda: (
+            (visible := labels()) & {"Add to library", "إضافة للمكتبة"} and
+            visible & {"Mark as watched", "تحديد كمشاهد"}
+        ), seconds=25)
+        tap_node("Remove", "إزالة")
+        wait_for("removed title no longer shown", lambda: title_bounds(title) is None, seconds=25)
+        tap_node("Recent Searches", "عمليات البحث الأخيرة")
+        assert "other profile query" not in labels()
+        tap_node("Remove recent search", "إزالة البحث الأخير")
+        wait_for("typed search removed independently",
+                 lambda: query not in (visible := labels()) and replay in visible, seconds=25)
+        tap_node(replay)
+        wait_for("recent query replayed in the search bar",
+                 lambda: replay in (visible := labels()) and visible & {"Clear search", "مسح البحث"}, seconds=25)
+        all_tab = wait_for("selected Arabic All tab", lambda: title_bounds("الكل", selected=True), seconds=35)
+        movies_tab = wait_for("Arabic Movies tab", lambda: title_bounds("أفلام"), seconds=15)
+        assert all_tab[0] > movies_tab[0], "The search selectors did not use right-to-left order"
+        _, top, _, bottom = wait_for("fixture result on the All page",
+                                     lambda: title_bounds(SEARCH_SERIES), seconds=20)
+        y = (top + bottom) // 2
+        shell(f"input swipe {movies_tab[0]} {y} {all_tab[2]} {y} 380")
+        wait_for("rightward swipe selected Movies", lambda: title_bounds("أفلام", selected=True), seconds=20)
+        wait_for("Movies page shows its result", lambda: title_bounds(SEARCH_MOVIE), seconds=20)
+        assert title_bounds(SEARCH_SERIES) is None
+        tap_node("مسلسلات")
+        wait_for("Series selector shows its result", lambda: title_bounds(SEARCH_SERIES), seconds=20)
+        assert title_bounds(SEARCH_MOVIE) is None
+        assert "Fixture provider" not in labels()
+
+        force_stop()
+        seed_strings(path, {"cn_vertical_search_layout_2": json.dumps({"enabled": False})}, from_current=True)
+        launch()
+        tap_node("Search", "بحث", "البحث")
+        wait_for("horizontal fallback restored the Discover catalog",
+                 lambda: title_bounds(SEARCH_DISCOVER), seconds=40)
+        assert not labels() & {"Recent Searches", "عمليات البحث الأخيرة", "Recently opened titles", "الأعمال المفتوحة مؤخرًا"}
+        print("Search verified profile-scoped histories, native actions, replay, right-to-left result paging and Discover fallback", flush=True)
+    finally:
+        force_stop()
+        for file, value in original.items():
+            write_private_text(directory, file, value)
+        adb("reverse", "--remove", f"tcp:{port}")
+        launch()
 
 
 def verify_always_visible_navigation(directory):
@@ -1019,7 +1156,7 @@ def main():
                 shell("svc power stayon true")
                 shell("input keyevent KEYCODE_WAKEUP")
                 shell("wm dismiss-keyguard")
-                category_failure = verify_direct_profile_start(directory)
+                category_failure = verify_direct_profile_start(directory, server.server_address[1])
                 prepare_shared_storage(directory)
                 output = test_resume(server, directory)
                 verify_shared_storage_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)

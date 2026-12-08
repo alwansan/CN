@@ -104,10 +104,17 @@ internal fun VerticalSearchSettingsSheet(isTablet: Boolean, onDismiss: () -> Uni
                         stringResource(Res.string.cn_search_show_genres), checked = settings.showGenres, isTablet = isTablet,
                         onCheckedChange = { enabled -> AlwanSearchSettings.update { it.copy(showGenres = enabled) } },
                     )
-                    SettingsSwitchRow(
-                        stringResource(Res.string.cn_search_show_imdb), checked = settings.showImdb, isTablet = isTablet,
-                        onCheckedChange = { enabled -> AlwanSearchSettings.update { it.copy(showImdb = enabled) } },
-                    )
+                    SettingsChipRow(stringResource(Res.string.cn_search_show_imdb), "", isTablet) {
+                        listOf(
+                            Res.string.cn_search_follow_posters to null,
+                            Res.string.cn_search_show to true,
+                            Res.string.cn_search_hide to false,
+                        ).forEach { (label, value) ->
+                            Chip(stringResource(label), settings.showImdb == value, {
+                                AlwanSearchSettings.update { it.copy(showImdb = value) }
+                            })
+                        }
+                    }
                 }
             }
             item(key = "done") {

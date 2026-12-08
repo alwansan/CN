@@ -17,6 +17,8 @@
     <string name="cn_search_show_release">إظهار تاريخ الإصدار</string>
     <string name="cn_search_show_genres">إظهار التصنيفات</string>
     <string name="cn_search_show_imdb">إظهار تقييم IMDb</string>
+    <string name="cn_search_show">إظهار</string>
+    <string name="cn_search_hide">إخفاء</string>
     <string name="cn_search_history_empty">لا توجد عمليات بحث حديثة.</string>
     <string name="cn_search_opened_titles">الأعمال المفتوحة مؤخرًا</string>
     <string name="cn_search_opened_titles_empty">تظهر هنا الأعمال التي تفتحها من نتائج البحث.</string>

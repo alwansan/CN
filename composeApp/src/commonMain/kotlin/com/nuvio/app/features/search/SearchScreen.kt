@@ -2,6 +2,8 @@ package com.nuvio.app.features.search
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -278,13 +281,16 @@ fun SearchScreen(
             SearchRecentSection(
                 recentSearches = recentSearches,
                 onSearchPress = {
+                    if (it.equals(normalizedQuery, ignoreCase = true)) {
+                        SearchRepository.search(it, addonsUiState.addons, forceRefresh = true)
+                    }
                     query = it
                     SearchHistoryRepository.recordSearch(it)
                     historyOpen = false
                 },
                 onRemoveSearch = SearchHistoryRepository::removeSearch,
                 showEmpty = true,
-                modifier = Modifier.padding(vertical = 10.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp),
             )
         }
     }
@@ -318,6 +324,7 @@ fun SearchScreen(
                     NuvioScreenHeader(
                         title = headerTitle,
                         modifier = Modifier.padding(horizontal = 16.dp),
+                        includeStatusBarPadding = !settings.enabled,
                     ) {
                         if (settings.useHistoryButton) IconButton(onClick = {
                             focusManager.clearFocus()
@@ -360,81 +367,71 @@ fun SearchScreen(
                 }
             }
         }
-        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
-            MaterialTheme.nuvio.spacing.screenTop + nuvioPlatformExtraTopPadding
-        Column(Modifier.fillMaxSize().padding(top = top)) {
-            header()
-            if (showVerticalResults) {
-                VerticalSearchResults(
-                    sections = uiState.sections,
-                    settings = settings,
-                    isLoading = uiState.isLoading,
-                    watchedKeys = watchedUiState.watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    scrollToTopRequests = scrollToTopRequests,
-                    onClick = openResult,
-                    onLongClick = onPosterLongClick,
-                    modifier = Modifier.weight(1f),
-                )
-                return@Column
-            }
-
-        NuvioScreen(topPadding = 0.dp, horizontalPadding = 0.dp, listState = listState, modifier = Modifier.weight(1f)) {
-        if (query.isBlank()) {
-            if (!settings.enabled && isSearchFocused && recentSearches.isNotEmpty()) {
-                item(key = "recent_searches") {
-                    SearchRecentSection(
-                        recentSearches = recentSearches,
-                        onSearchPress = { recentQuery -> query = recentQuery },
-                        onRemoveSearch = SearchHistoryRepository::removeSearch,
-                    )
-                }
-            }
-            if (!settings.useDiscover) {
-                item(key = "opened_search_titles_header") {
-                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(Res.string.cn_search_opened_titles), style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.nuvio.colors.textPrimary)
-                        if (openedTitles.isEmpty()) Text(stringResource(Res.string.cn_search_opened_titles_empty),
-                            color = MaterialTheme.nuvio.colors.textMuted)
+        val searchContent: LazyListScope.() -> Unit = {
+            if (query.isBlank()) {
+                if (!settings.enabled && isSearchFocused && recentSearches.isNotEmpty()) {
+                    item(key = "recent_searches") {
+                        SearchRecentSection(
+                            recentSearches = recentSearches,
+                            onSearchPress = { recentQuery -> query = recentQuery },
+                            onRemoveSearch = SearchHistoryRepository::removeSearch,
+                        )
                     }
                 }
-                items(openedTitles, key = { "search_history:${it.stableKey()}" }) { title ->
-                    NuvioSearchEpisodeStyleCard(
-                        row = AlwanSearchResult(title, provider = ""),
-                        settings = settings,
-                        isWatched = WatchingState.isPosterWatched(watchedUiState.watchedKeys, title, fullyWatchedSeriesKeys),
-                        onClick = { openResult?.invoke(title) },
-                        onLongClick = onOpenedTitleLongClick?.let { action -> { action(title) } },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    )
-                }
-            } else {
-                discoverContent(
-                    state = discoverUiState,
-                    isSourceLoading = addonManifestsLoading,
-                    columns = discoverColumns,
-                    networkCondition = networkStatusUiState.condition,
-                    onTypeSelected = SearchRepository::selectDiscoverType,
-                    onCatalogSelected = SearchRepository::selectDiscoverCatalog,
-                    onGenreSelected = SearchRepository::selectDiscoverGenre,
-                    onRetry = {
-                        NetworkStatusRepository.requestRefresh(force = true)
-                        if (addonsUiState.addons.firstEnabledManifestError() != null) {
-                            AddonRepository.refreshAll()
-                        } else {
-                            SearchRepository.refreshDiscover(
-                                addons = addonsUiState.addons,
-                                forceRefresh = true,
+                if (!settings.useDiscover) {
+                    item(key = "opened_search_titles_header") {
+                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                stringResource(Res.string.cn_search_opened_titles),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.nuvio.colors.textPrimary,
+                            )
+                            if (openedTitles.isEmpty()) Text(
+                                stringResource(Res.string.cn_search_opened_titles_empty),
+                                color = MaterialTheme.nuvio.colors.textMuted,
                             )
                         }
-                    },
-                    watchedKeys = watchedUiState.watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    onPosterClick = onPosterClick,
-                    onPosterLongClick = onPosterLongClick,
-                )
-            }
+                    }
+                    items(openedTitles, key = { "search_history:${it.stableKey()}" }) { title ->
+                        VerticalSearchCard(
+                            item = title,
+                            settings = settings,
+                            isWatched = WatchingState.isPosterWatched(
+                                watchedUiState.watchedKeys, title, fullyWatchedSeriesKeys,
+                            ),
+                            onClick = { openResult?.invoke(title) },
+                            onLongClick = onOpenedTitleLongClick?.let { action -> { action(title) } },
+                            modifier = Modifier.fillMaxWidth().padding(
+                                horizontal = 16.dp, vertical = settings.cardVerticalPadding,
+                            ),
+                        )
+                    }
+                } else {
+                    discoverContent(
+                        state = discoverUiState,
+                        isSourceLoading = addonManifestsLoading,
+                        columns = discoverColumns,
+                        networkCondition = networkStatusUiState.condition,
+                        onTypeSelected = SearchRepository::selectDiscoverType,
+                        onCatalogSelected = SearchRepository::selectDiscoverCatalog,
+                        onGenreSelected = SearchRepository::selectDiscoverGenre,
+                        onRetry = {
+                            NetworkStatusRepository.requestRefresh(force = true)
+                            if (addonsUiState.addons.firstEnabledManifestError() != null) {
+                                AddonRepository.refreshAll()
+                            } else {
+                                SearchRepository.refreshDiscover(
+                                    addons = addonsUiState.addons,
+                                    forceRefresh = true,
+                                )
+                            }
+                        },
+                        watchedKeys = watchedUiState.watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        onPosterClick = onPosterClick,
+                        onPosterLongClick = onPosterLongClick,
+                    )
+                }
             } else {
                 val isWaitingForSearch = normalizedQuery.isNotBlank() && !requestMatches
                 when {
@@ -499,6 +496,39 @@ fun SearchScreen(
                 }
             }
         }
+
+        if (settings.enabled) {
+            val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
+                MaterialTheme.nuvio.spacing.screenTop + nuvioPlatformExtraTopPadding
+            Column(Modifier.fillMaxSize().padding(top = top)) {
+                header()
+                if (showVerticalResults) {
+                    VerticalSearchResults(
+                        sections = uiState.sections,
+                        settings = settings,
+                        isLoading = uiState.isLoading,
+                        watchedKeys = watchedUiState.watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        scrollToTopRequests = scrollToTopRequests,
+                        onClick = openResult,
+                        onLongClick = onPosterLongClick,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    NuvioScreen(
+                        topPadding = 0.dp,
+                        horizontalPadding = 0.dp,
+                        listState = listState,
+                        modifier = Modifier.weight(1f),
+                        content = searchContent,
+                    )
+                }
+            }
+        } else {
+            NuvioScreen(horizontalPadding = 0.dp, listState = listState, modifier = Modifier.fillMaxSize()) {
+                stickyHeader { header() }
+                searchContent()
+            }
         }
     }
 }
