@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-08",
   "timezone": "Asia/Baghdad",
-  "phase": "vertical_search_verification",
+  "phase": "vertical_search_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "قراءة تشغيل Android 15 رقم 47986910461 على ملف البناء 47985732888 وتسجيل النتيجة؛ فحص البحث المباشر لم يصل إلى سينمانا من شبكة الاختبار.",
+  "next_step": "البحث العمودي موثق ومختبر على Android 15 باستخدام بيانات محلية؛ فحص سينمانا المباشر يبقى مرتبطًا بتوفر شبكة تصل إلى المصدر. لا تثبيت فوق نسخة موقّعة بشهادة مختلفة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1082,6 +1082,10 @@
     "artifact_id": 16133379912,
     "apk_sha256": "5cced0ef413ee7a45ad0d19d19feae97f215675d993a1a7ea09cef82595a515c",
     "apk_size_bytes": 54454154,
-    "fixture_diagnostic_run": 47985732870
+    "fixture_diagnostic_run": 47985732870,
+    "android_runtime_conclusion": "success",
+    "android_host_conclusion": "success",
+    "r8_build_conclusion": "success",
+    "runtime_fixture_sha": "f268a1d6e757598d1059e6f3bcad3d438fb85a0a"
   }
 }
