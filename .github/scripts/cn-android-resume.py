@@ -762,7 +762,11 @@ def verify_search_history(directory, port):
         assert "Fixture provider" not in labels()
 
         tap_node(SEARCH_SERIES)
-        wait_for("opened Search result details", lambda: "Fixture search detail" in labels(), seconds=35)
+        wait_for("opened Search result details", lambda: (
+            SEARCH_SERIES in (visible := labels())
+            and visible & {"Back", "رجوع"}
+            and not visible & {"Clear search", "مسح البحث"}
+        ), seconds=35)
         shell("input keyevent KEYCODE_BACK")
         wait_for("Back from detail kept the current Search query", lambda: (
             replay in (visible := labels()) and visible & {"Clear search", "مسح البحث"}
