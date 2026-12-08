@@ -27,6 +27,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.nuvio.app.features.search.AlwanSearchResult
+import com.nuvio.app.features.search.rating
+import com.nuvio.app.features.search.releaseYear
 import com.nuvio.app.features.search.rememberResultPosterModel
 import com.nuvio.app.core.ui.NuvioBackButton
 import androidx.compose.material3.MaterialTheme

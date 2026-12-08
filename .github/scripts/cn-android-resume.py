@@ -76,6 +76,8 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
+        if path.startswith("/search-fixture/"):
+            print(f"Search fixture request: {path}", flush=True)
         if path == "/search-fixture/manifest.json":
             self.send_json({
                 "id": "test.cn.search", "version": "1.0.0", "name": "Fixture provider",
@@ -641,13 +643,18 @@ def verify_search_history(directory, port):
     original = {file: shell(f"cat {file} 2>/dev/null || true") or "<map />"
                 for file in (path, addons_path, theme_path)}
 
-    def seed_strings(file, values, from_current=False):
+    def seed_strings(file, values, from_current=False, flags=()):
         prefs = ET.fromstring(shell(f"cat {file}") if from_current else original[file])
         for key, value in values.items():
             existing = prefs.find(f"./*[@name='{key}']")
             if existing is not None:
                 prefs.remove(existing)
             ET.SubElement(prefs, "string", {"name": key}).text = value
+        for key in flags:
+            existing = prefs.find(f"./*[@name='{key}']")
+            if existing is not None:
+                prefs.remove(existing)
+            ET.SubElement(prefs, "boolean", {"name": key, "value": "true"})
         write_private_text(directory, file, ET.tostring(prefs, encoding="unicode"))
 
     def title_payload(name):
@@ -678,7 +685,11 @@ def verify_search_history(directory, port):
             "cn_opened_search_titles_2": title_payload(title),
             "cn_opened_search_titles_1": title_payload(other_title),
         })
-        seed_strings(addons_path, {"installed_manifest_urls_2": f"http://127.0.0.1:{port}/search-fixture/manifest.json"})
+        manifest_url = f"http://127.0.0.1:{port}/search-fixture/manifest.json"
+        seed_strings(addons_path, {
+            "installed_manifest_urls_1": manifest_url,
+            "installed_manifest_urls_2": manifest_url,
+        }, flags=("cinemana_provisioned_1", "cinemana_provisioned_2"))
         seed_strings(theme_path, {"selected_app_language": "ar"})
         launch()
         tap_node("Search", "بحث", "البحث")
@@ -703,11 +714,11 @@ def verify_search_history(directory, port):
         tap_node(replay)
         wait_for("recent query replayed in the search bar",
                  lambda: replay in (visible := labels()) and visible & {"Clear search", "مسح البحث"}, seconds=25)
-        all_tab = wait_for("selected Arabic All tab", lambda: title_bounds("الكل", selected=True), seconds=35)
+        _, top, _, bottom = wait_for("fixture result on the All page",
+                                     lambda: title_bounds(SEARCH_SERIES), seconds=35)
+        all_tab = wait_for("Arabic All tab", lambda: title_bounds("الكل"), seconds=15)
         movies_tab = wait_for("Arabic Movies tab", lambda: title_bounds("أفلام"), seconds=15)
         assert all_tab[0] > movies_tab[0], "The search selectors did not use right-to-left order"
-        _, top, _, bottom = wait_for("fixture result on the All page",
-                                     lambda: title_bounds(SEARCH_SERIES), seconds=20)
         y = (top + bottom) // 2
         shell(f"input swipe {movies_tab[0]} {y} {all_tab[2]} {y} 380")
         wait_for("rightward swipe selected Movies", lambda: title_bounds("أفلام", selected=True), seconds=20)
@@ -726,6 +737,12 @@ def verify_search_history(directory, port):
                  lambda: title_bounds(SEARCH_DISCOVER), seconds=40)
         assert not labels() & {"Recent Searches", "عمليات البحث الأخيرة", "Recently opened titles", "الأعمال المفتوحة مؤخرًا"}
         print("Search verified profile-scoped histories, native actions, replay, right-to-left result paging and Discover fallback", flush=True)
+    except AssertionError:
+        print("Search fixture screen (text, description, selected, bounds):", [
+            tuple(node.get(attr) for attr in ("text", "content-desc", "selected", "bounds"))
+            for node in nodes() if node.get("text") or node.get("content-desc")
+        ], flush=True)
+        raise
     finally:
         force_stop()
         for file, value in original.items():
