@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "فحص بناء ARM64 بتصغير R8 حسب موافقة المالك، والتحقق من سجل الكلمات وسجل الأعمال والإعدادات على Android.",
+  "next_step": "التحقق من بناء R8 النهائي وتجربة نتائجه وسجلّيه في تشغيل Android 15 باستخدام إضافات وملفات شخصية تجريبية معزولة؛ ثم توثيق توقيع الملف وحفظه.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1069,10 +1069,15 @@
     "android_runtime_category_index": "source load error shown; live category poster layout not verified"
   },
   "vertical_search_update": {
-    "code_sha": "b74a72480824ce96f0676a87e3e972439a65e438",
+    "code_sha": "a359b435b87f5ed2417c12003ab3c9b1b344b5df",
     "node_tests": 52,
-    "android_host_run": 47981497365,
-    "android_build_run": 47981497345,
-    "r8_approved": true
+    "android_host_run": 47984735965,
+    "android_build_run": 47984735886,
+    "r8_approved": true,
+    "first_code_sha": "b74a72480824ce96f0676a87e3e972439a65e438",
+    "first_android_host_run": 47981497365,
+    "first_android_build_run": 47981497345,
+    "first_artifact_id": 16132607522,
+    "android_runtime_fixture_run": 47984735941
   }
 }
