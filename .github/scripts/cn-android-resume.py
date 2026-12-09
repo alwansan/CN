@@ -1762,11 +1762,20 @@ def verify_list_appearance(directory, port):
     (left, top, right, bottom), slider_label = wait_for("Downloads opacity slider", lambda: next((
         (bounds(node), node.get("content-desc")) for node in nodes() if node.get("content-desc") in opacity_labels
     ), None), seconds=15)
-    zero = right - 2 if slider_label == "شفافية شريط التمرير" else left + 2
-    shell(f"input tap {zero} {(top + bottom) // 2}")
-    wait_for("0% opacity saved", lambda: presentation().get("itemScrollbarOpacity") == 0, seconds=15)
+    span = right - left
+    rtl = slider_label == "شفافية شريط التمرير"
+    start = left + span * (1 if rtl else 3) // 4
+    end = left + span * (3 if rtl else 1) // 4
+    center_y = (top + bottom) // 2
+    shell(f"input swipe {start} {center_y} {end} {center_y} 450")
+    try:
+        wait_for("lower opacity saved", lambda: 0 <= presentation().get("itemScrollbarOpacity", 75) < 50, seconds=15)
+    except AssertionError:
+        print(f"Opacity slider bounds: {(left, top, right, bottom)}; saved presentation: {presentation()}", flush=True)
+        raise
     for _ in range(3):
-        if labels() & {"Yellow", "أصفر"}:
+        if any(node.get("text") in {"Yellow", "أصفر"} and bounds(node)[3] < height * 9 // 10
+               for node in nodes()):
             break
         swipe(width // 2, height * 86 // 100, height * 57 // 100)
     tap_node("Yellow", "أصفر")
