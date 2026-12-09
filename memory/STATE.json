@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-09",
   "timezone": "Asia/Baghdad",
-  "phase": "library_downloads_verification",
+  "phase": "library_downloads_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تأكيد نتيجة إعادة اختبار التنقل والبحث رقم 48190651545 على نفس APK؛ حذف الملفات من واجهة المكتبة مُثبت على العينة المعزولة.",
+  "next_step": "دفعة تنزيلات المكتبة والبحث مثبتة على Android 15 المعزول. اختبار سينمانا المباشر يتطلب شبكة تصل إلى المصدر. متابعة ملاحظات المالك عند توفرها.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1116,9 +1116,11 @@
     "artifact_id": 16230591762,
     "apk_sha256": "73d84cee1cc780befe094672cb850c01080639287beb64720f84a861fd35adc9",
     "apk_size_bytes": 54503197,
-    "android_runtime_run": 48190651545,
-    "runtime_fixture_sha": "b4c423d822d51f997591ebfca2b42b0414bc70fd",
+    "android_runtime_run": 48192293820,
+    "runtime_fixture_sha": "b8949037bb9e2ddec9b0651ef32974748b250940",
     "initial_android_runtime_run": 48189582188,
-    "device_file_deletion_passed": true
+    "device_file_deletion_passed": true,
+    "diagnostic_android_runtime_run": 48190651545,
+    "android_runtime_conclusion": "success"
   }
 }
