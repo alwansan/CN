@@ -1122,5 +1122,12 @@
     "device_file_deletion_passed": true,
     "diagnostic_android_runtime_run": 48190651545,
     "android_runtime_conclusion": "success"
+  },
+  "download_interaction_polish": {
+    "source_sha": "50f035ca74a7f3132d3325f4e06bf8455563a842",
+    "android_arm64_build_run": 48204515950,
+    "android_host_run": 48204516161,
+    "rust_run": 48204516023,
+    "node_tests": 52
   }
 }
