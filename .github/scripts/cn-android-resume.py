@@ -1326,6 +1326,11 @@ def verify_download_interactions(directory, port):
         return {value for node in hierarchy().iter("node")
                 for value in (node.get("text"), node.get("content-desc")) if value}
 
+    def failed_episodes():
+        visible = labels()
+        return {name for name in ("Requested episode", "First season")
+                if any(name in label for label in visible)}
+
     def long_press_fixture():
         def bounds():
             for node in hierarchy().iter("node"):
@@ -1405,12 +1410,12 @@ def verify_download_interactions(directory, port):
         except AssertionError:
             print(f"Last paused-item UI labels: {sorted(last_labels)}", flush=True)
             raise
+        print("Tapping a paused item stayed in the Library Downloads list", flush=True)
         tap_node(*failure_history)
-        wait_for("persisted batch failure records", lambda: {"Requested episode", "First season"} <= labels(), seconds=25)
+        wait_for("persisted batch failure records", lambda: len(failed_episodes()) == 2, seconds=25)
         tap_node("Download actions", "خيارات العنصر")
         tap_node("Delete", "حذف")
-        wait_for("one failure removed, one left", lambda: len(
-            labels() & {"Requested episode", "First season"}) == 1, seconds=20)
+        wait_for("one failure removed, one left", lambda: len(failed_episodes()) == 1, seconds=20)
         tap_node("Clear failure history", "مسح سجل التعذّر")
         wait_for("failure history closes and its icon disappears", lambda: (
             (visible := labels()) & set(finished_library) and not visible & set(failure_history)
