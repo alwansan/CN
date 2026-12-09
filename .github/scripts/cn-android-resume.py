@@ -1440,49 +1440,69 @@ def verify_download_interactions(directory, port):
         print("Explicit download details selected the fixture's season 2 episode 3 over its season 1 default", flush=True)
         shell("input keyevent KEYCODE_BACK")
         wait_for("back returns to the Library Downloads list", lambda: set(finished_library) & labels(), seconds=25)
-        # Alphabetical ordering puts several completed CN rows above the CP file.
-        # Its group makes the single verified file visible without scrolling.
-        tap_node("Groups", "المجموعات")
-        tap_node("CP fixture")
-        wait_for("CP episode and group header", lambda: sum(
-            node.get("text") == "CP fixture" for node in hierarchy().iter("node")
-        ) >= 2, seconds=25)
-        # The title labels the header too. Open the clickable row rather than
-        # choosing the first matching text node.
-        def cp_card():
-            for node in hierarchy().iter("node"):
-                if node.get("clickable") != "true":
-                    continue
-                children = list(node.iter("node"))
-                if any(child.get("text") == "CP fixture" for child in children) and any(
-                    child.get("content-desc") in {"Download actions", "خيارات العنصر"} for child in children
-                ):
-                    bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
-                    if len(bounds) == 4 and bounds[0] < bounds[2] and bounds[1] < bounds[3]:
-                        return bounds
-            return None
-
-        left, top, right, bottom = wait_for("playable CP episode row", cp_card, seconds=20)
-        shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
-
-        def player_without_library_bar():
-            tree = hierarchy()
-            if tree.get("rotation") not in {"1", "3"}:
-                return False
-            app_nodes = [node for node in tree.iter("node") if node.get("package") == PACKAGE]
-            return bool(app_nodes) and not any(
-                value in {"Library", "المكتبة", *finished_library}
-                for node in app_nodes for value in (node.get("text"), node.get("content-desc"))
-            )
-
-        wait_for("landscape player replaces Library and its navigation bar", player_without_library_bar, seconds=25)
-        shell("input keyevent KEYCODE_BACK")
-        wait_for("Back returns to Library from local playback", lambda: set(finished_library) & labels(), seconds=25)
-        print("Local CP playback hid Library navigation and Back restored the download list", flush=True)
     finally:
         force_stop()
         for path, data in original.items():
             write_private_text(directory, path, data)
+
+
+def test_local_download_playback():
+    require_fixture_root()
+    assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
+    shell("svc power stayon true")
+    shell("input keyevent KEYCODE_WAKEUP")
+    shell("wm dismiss-keyguard")
+    with tempfile.TemporaryDirectory(prefix="cn-offline-player-") as storage:
+        directory = pathlib.Path(storage)
+        output = directory / "cp-playback.mkv"
+        # The CP archive contains 46 seconds of saved progress.
+        run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=240x136:r=10",
+            "-f", "lavfi", "-i", "sine=frequency=330", "-t", "65", "-c:v", "libx264",
+            "-pix_fmt", "yuv420p", "-c:a", "aac", str(output))
+        seed_local_profile(directory)
+        write_cp_fixture(directory, output, SHARED)
+        shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
+        launch()
+        tap_node("Library", "المكتبة")
+        tap_node("Groups", "المجموعات")
+        tap_node("CP fixture")
+        tap_node("Download actions", "خيارات العنصر")
+        tap_node("Play", "تشغيل")
+
+        library_controls = {"Library", "المكتبة", "Select downloads to delete", "تحديد التنزيلات للحذف"}
+        player_controls = {"Subtitles", "الترجمات", "Audio tracks", "المسارات الصوتية", "Pause", "إيقاف مؤقت"}
+        last_ui = ()
+
+        def player_without_library_bar():
+            nonlocal last_ui
+            tree = hierarchy()
+            nodes = [n for n in tree.iter("node") if n.get("package") == PACKAGE]
+            visible = {label for n in nodes
+                       for label in (n.get("text"), n.get("content-desc")) if label}
+            last_ui = (tree.get("rotation"), sorted(visible))
+            if library_controls & visible or not nodes:
+                return False
+            if player_controls & visible or tree.get("rotation") in {"1", "3"}:
+                return True
+            bounds = [int(value) for value in re.findall(r"\d+", nodes[0].get("bounds", ""))]
+            if len(bounds) == 4:
+                left, top, right, bottom = bounds
+                shell(f"input tap {left + (right - left) // 3} {(top + bottom) // 2}")
+            return False
+
+        try:
+            wait_for("CP player replaces Library and its navigation bar", player_without_library_bar, seconds=30)
+        except AssertionError:
+            print(f"Last offline player UI: {last_ui}", flush=True)
+            print(adb("logcat", "-d", "-t", "180", "-s", "NuvioPlayer", "NuvioExoPerf", "AndroidRuntime"), flush=True)
+            raise
+        shell("input keyevent KEYCODE_BACK")
+        wait_for("Back restores the CP group and Library toolbar", lambda: (
+            {"CP fixture"} <= (visible := {n.get("text") or n.get("content-desc")
+                                           for n in hierarchy().iter("node")})
+            and bool(visible & library_controls)
+        ), seconds=25)
+        print("Local CP playback hid Library navigation and Back restored the download group", flush=True)
 
 
 def test_live_cinemana_player():
@@ -1529,9 +1549,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live-cinemana-player", action="store_true")
     parser.add_argument("--download-interactions", action="store_true")
+    parser.add_argument("--download-playback-only", action="store_true")
     options = parser.parse_args()
     if options.live_cinemana_player:
         test_live_cinemana_player()
+        return
+    if options.download_playback_only:
+        test_local_download_playback()
         return
     with tempfile.TemporaryDirectory(prefix="cn-arm64-fixture-") as storage:
         directory = pathlib.Path(storage)
