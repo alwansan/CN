@@ -511,18 +511,18 @@ internal fun DownloadItem.displayTitle(): String =
 internal fun downloadDisplaySubtitle(
     item: DownloadItem,
     displayTitle: String,
+    showDetails: Boolean = true,
 ): String {
     val seasonNumber = item.seasonNumber
     val episodeNumber = item.episodeNumber
-    if (seasonNumber == null || episodeNumber == null) {
-        return item.displaySubtitle
+    val episodeCode = when {
+        seasonNumber != null && episodeNumber != null -> stringResource(
+            Res.string.compose_player_episode_code_full, seasonNumber, episodeNumber,
+        )
+        episodeNumber != null -> stringResource(Res.string.compose_player_episode_code_episode_only, episodeNumber)
+        else -> return item.displaySubtitle.takeIf { showDetails }.orEmpty()
     }
-
-    val episodeCode = stringResource(
-        Res.string.compose_player_episode_code_full,
-        seasonNumber,
-        episodeNumber,
-    )
+    if (!showDetails) return episodeCode
     return listOf(
         episodeCode,
         item.episodeTitle?.trim().orEmpty().takeIf { it.isNotBlank() && it != displayTitle },

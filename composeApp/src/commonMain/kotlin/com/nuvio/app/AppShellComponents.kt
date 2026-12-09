@@ -79,7 +79,6 @@ internal data class AppTabState(
     val continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     val requestedSettingsPageName: String? = null,
     val settingsTabReset: Int = 0,
-    val requestedDownloadItemId: String? = null,
 )
 
 internal data class AppTabRequests(
@@ -103,7 +102,6 @@ internal data class AppTabActions(
     val onConnectCloudClick: (() -> Unit)? = null,
     val onDownloadPlay: ((com.nuvio.app.features.downloads.DownloadItem) -> Unit)? = null,
     val onDownloadDetails: ((com.nuvio.app.features.downloads.DownloadDetailsTarget) -> Unit)? = null,
-    val onDownloadRequestConsumed: () -> Unit = {},
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     val onSwitchProfile: (() -> Unit)? = null,
@@ -198,8 +196,6 @@ internal fun AppTabHost(
                     onPreviewLongClick = actions.onPosterLongClick,
                     onDownloadPlay = actions.onDownloadPlay,
                     onDownloadDetails = actions.onDownloadDetails,
-                    requestedDownloadItemId = state.requestedDownloadItemId,
-                    onDownloadRequestConsumed = actions.onDownloadRequestConsumed,
                     disintegrationRequest = state.libraryDisintegrationRequest,
                 )
                 }

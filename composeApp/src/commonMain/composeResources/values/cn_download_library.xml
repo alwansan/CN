@@ -36,7 +36,7 @@
     <string name="cn_download_group_summary">%1$d of %2$d complete · %3$s</string>
     <string name="cn_download_item_height">Item card height</string>
     <string name="cn_download_show_artwork">Show covers</string>
-    <string name="cn_download_show_episode">Show episode information</string>
+    <string name="cn_download_show_episode">Show additional episode details</string>
     <string name="cn_download_show_status">Show file size and status</string>
     <string name="cn_download_group_horizontal">Show groups in a horizontal row</string>
     <string name="cn_download_group_columns">Groups per row</string>

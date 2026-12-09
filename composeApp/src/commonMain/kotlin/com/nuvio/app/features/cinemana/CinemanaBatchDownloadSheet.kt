@@ -97,6 +97,8 @@ internal fun CinemanaBatchDownloadSheet(
     var selection by remember { mutableStateOf<Set<String>>(emptySet()) }
     var overrides by remember { mutableStateOf<Map<String, Int?>>(emptyMap()) }
     var showAdvanced by remember { mutableStateOf(false) }
+    var sizeRequest by remember(meta.id) { mutableStateOf<CinemanaBatchSizeRequest?>(null) }
+    val calculatingSize = sizeRequest != null
     var retryQualities by remember { mutableIntStateOf(0) }
     val episodeList = rememberLazyListState()
     val inSeason = season?.let { seasonGroups[it].orEmpty() } ?: episodes
@@ -141,8 +143,8 @@ internal fun CinemanaBatchDownloadSheet(
     }
 
     LaunchedEffect(season, episodeQuery) { episodeList.scrollToItem(0) }
-    LaunchedEffect(meta.id, inspected, retryQualities, busy) {
-        if (busy) return@LaunchedEffect
+    LaunchedEffect(meta.id, inspected, retryQualities, busy, calculatingSize) {
+        if (busy || calculatingSize) return@LaunchedEffect
         while (true) {
             val wave = snapshotFlow {
                 val visibleRows = episodeList.layoutInfo.visibleItemsInfo.asSequence()
@@ -172,8 +174,8 @@ internal fun CinemanaBatchDownloadSheet(
     }
 
     val sizeWork = remember(meta.id) { mutableStateMapOf<Pair<String, String>, Boolean>() }
-    LaunchedEffect(meta.id, visible, overrides, preferredQuality, busy) {
-        if (busy) return@LaunchedEffect
+    LaunchedEffect(meta.id, visible, overrides, preferredQuality, busy, calculatingSize) {
+        if (busy || calculatingSize) return@LaunchedEffect
         coroutineScope {
             repeat(2) {
                 launch {
@@ -232,6 +234,12 @@ internal fun CinemanaBatchDownloadSheet(
                             Modifier.weight(1f),
                             style = MaterialTheme.typography.titleLarge,
                         )
+                        TextButton(
+                            enabled = !busy && selectedEpisodes.size >= 2,
+                            onClick = {
+                                sizeRequest = CinemanaBatchSizeRequest(selectedEpisodes.map(::choice), streams.toMap(), sizes.toMap())
+                            },
+                        ) { Text(stringResource(Res.string.cn_download_calculate_size)) }
                         TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_close)) }
                     }
                     NuvioInputField(
@@ -361,6 +369,9 @@ internal fun CinemanaBatchDownloadSheet(
                 )
             }
         }
+    }
+    sizeRequest?.let { request ->
+        CinemanaBatchSizeDialog(meta, request, onSize = { key, bytes -> sizes[key] = bytes }) { sizeRequest = null }
     }
     if (showAdvanced && !busy) {
         CinemanaBatchSelectionDialog(

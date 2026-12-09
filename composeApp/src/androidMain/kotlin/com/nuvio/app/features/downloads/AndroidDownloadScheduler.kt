@@ -301,19 +301,26 @@ internal class AndroidDownloadScheduler(val context: Context) {
     suspend fun deleteFiles(item: DownloadItem, deleteMedia: suspend (DownloadItem) -> Boolean): Boolean {
         val name = item.fileName
         if (!CinemanaDocuments.validComponent(name)) return false
-        store.get(name)?.takeIf { it.item.id == item.id }?.let(::cancelScheduled)
+        store.get(name)?.takeIf { it.item.id == item.id }?.let {
+            if (it.item.status == DownloadStatus.Downloading) pause(name) else cancelScheduled(it)
+        }
         return lock(name).withLock {
             val transfer = store.get(name)
             if (transfer != null && transfer.item.id != item.id) return@withLock false
-            val finished = transfer?.item?.status == DownloadStatus.Completed || item.status == DownloadStatus.Completed
-            if (transfer != null && !finished && runCatching {
-                    AndroidRustTransfer.discardCinemana(context, transfer.item)
-                }.isFailure
-            ) return@withLock false
             val partial = File(directory, "$name.part")
             if (partial.exists() && !partial.delete()) return@withLock false
-            if (!deleteMedia(transfer?.item ?: item)) return@withLock false
-            if (transfer != null && finished) runCatching { AndroidRustTransfer.discardCinemana(context, transfer.item) }
+            val current = transfer?.item ?: item
+            try {
+                AndroidRustTransfer.discardCinemana(
+                    context, current,
+                    removeUnpublishedOutput = current.localFileUri == null && item.localFileUri == null,
+                )
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                Log.w("CNDownloads", "Could not discard the selected download's staging files", error)
+                return@withLock false
+            }
+            if (!deleteMedia(current)) return@withLock false
             DownloadSubtitleStorage(File(directory, name).toURI().toString()).remove()
             store.remove(name)
             DownloadsLiveStatusPlatform.removeNotification(item.id)

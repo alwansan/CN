@@ -192,19 +192,48 @@ impl Pipeline {
     /// Remove only this job's staging and recovery files. Published shared MKVs
     /// belong to the library and its receipt; discarding staging cannot remove them.
     pub fn discard(&self, identity: &Identity) -> Result<(), PipelineError> {
+        self.discard_job(identity, false)
+    }
+
+    /// Used by explicit deletion after the scheduler has stopped the transfer.
+    pub fn discard_with_unpublished_output(&self, identity: &Identity) -> Result<(), PipelineError> {
+        self.discard_job(identity, true)
+    }
+
+    fn discard_job(&self, identity: &Identity, remove_unpublished_output: bool) -> Result<(), PipelineError> {
         let token = identity.token();
         let _running = self.start(&token)?;
-        let spec = self.journal()?.job(&token).map(|job| job.spec.clone());
-        let Some(spec) = spec else { return Ok(()) };
-        let layout = Layout::new(&spec);
-        if identity != &spec.identity {
+        let job = self.journal()?.job(&token).cloned();
+        let Some(job) = job else { return Ok(()) };
+        let layout = Layout::new(&job.spec);
+        if identity != &job.spec.identity {
             return Err(PipelineError::InvalidPlan);
         }
         if !self.shared {
-            remove_if_exists(&self.root.join(layout.final_mkv()))?;
-            let previous = layout.previous_final_mkv();
-            if previous != layout.final_mkv() {
-                remove_if_exists(&self.root.join(previous))?;
+            for relative in [layout.final_mkv(), layout.previous_final_mkv()] {
+                let path = self.root.join(relative);
+                if path.exists() && path.canonicalize()? != path {
+                    return Err(PipelineError::InvalidPlan);
+                }
+                remove_if_exists(&path)?;
+            }
+        } else if remove_unpublished_output
+            && let Some(relative) = &job.output
+            && layout.valid_shared_mkv(relative)
+            && let Some(Stage::Prepared { receipt, .. } | Stage::Done { receipt }) = job.stage(Task::Mux)
+        {
+            let _publication = self.publication.lock().map_err(|_| PipelineError::State)?;
+            let path = self.root.join(relative);
+            // Do not unlink a different copy that happens to occupy the same name.
+            if path.exists() && path.canonicalize()? == path && proof(&path)? == *receipt {
+                fs::remove_file(&path)?;
+                let mut parent = path.parent();
+                while let Some(dir) = parent {
+                    if dir == self.root.as_path() || fs::remove_dir(dir).is_err() {
+                        break;
+                    }
+                    parent = dir.parent();
+                }
             }
         }
         let work = self.root.join(layout.partial(Task::Video));
@@ -766,6 +795,45 @@ fn remove_if_exists(path: &Path) -> io::Result<()> {
 mod tests {
     use super::*;
     use crate::{DownloadSpec, Identity};
+
+    #[test]
+    fn explicit_discard_removes_a_verified_mkv_written_before_its_library_receipt() {
+        let root = tempfile::tempdir().unwrap();
+        let private = tempfile::tempdir().unwrap();
+        let pipeline = Pipeline::open_shared(root.path().to_path_buf(), private.path().to_path_buf()).unwrap();
+        let spec = DownloadSpec {
+            identity: Identity {
+                provider: "cinemana".into(), work: "work".into(),
+                video: "episode".into(), variant: "720p".into(),
+            },
+            title: "Example".into(), season: Some(1), episode: Some(1),
+            subtitles: Vec::new(), export_mkv: true,
+        };
+        let layout = Layout::new(&spec);
+        let relative = layout.shared_mkv(false, 1);
+        let file = root.path().join(&relative);
+        let staging = root.path().join(layout.partial(Task::Video));
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::create_dir_all(staging.parent().unwrap()).unwrap();
+        fs::write(&file, b"verified output").unwrap();
+        fs::write(&staging, b"staged input").unwrap();
+        let unrelated = file.with_file_name("another episode.mkv");
+        fs::write(&unrelated, b"leave intact").unwrap();
+        let receipt = proof(&file).unwrap();
+        let token = pipeline.journal().unwrap().enqueue(spec.clone()).unwrap();
+        let video = pipeline.claim(&token, Task::Video).unwrap();
+        pipeline.journal().unwrap().prepare(&video, receipt.clone()).unwrap();
+        pipeline.journal().unwrap().acknowledge(&video, &receipt).unwrap();
+        let mux = pipeline.claim(&token, Task::Mux).unwrap();
+        pipeline.journal().unwrap().prepare_output(&mux, receipt, relative).unwrap();
+
+        pipeline.discard_with_unpublished_output(&spec.identity).unwrap();
+
+        assert!(!file.exists());
+        assert!(!staging.exists());
+        assert!(pipeline.journal().unwrap().job(&token).is_none());
+        assert_eq!(fs::read(unrelated).unwrap(), b"leave intact");
+    }
 
     #[tokio::test]
     async fn a_complete_partial_releases_the_video_lane_while_mux_is_busy() {

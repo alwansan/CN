@@ -23,6 +23,11 @@ internal fun MetaDetails.cinemanaDownloadEpisodes(): List<MetaVideo> =
     videos.filter(MetaVideo::supportsCinemanaDownload).distinctBy(MetaVideo::id)
         .sortedWith(compareBy({ it.season ?: 1 }, { it.episode ?: Int.MAX_VALUE }))
 
+internal fun MetaDetails.cinemanaDownloadArtwork(episode: MetaVideo): String? =
+    episode.thumbnail?.takeIf(String::isNotBlank) ?: episode.season?.let(cinemanaSeasonPreviews::get)?.let { season ->
+        season.poster?.takeIf(String::isNotBlank) ?: season.background?.takeIf(String::isNotBlank)
+    }
+
 internal suspend fun cinemanaDownloadStreams(
     meta: MetaDetails,
     episode: MetaVideo?,
@@ -107,7 +112,7 @@ internal fun enqueueCinemana(
     seasonNumber = episode?.season,
     episodeNumber = episode?.episode,
     episodeTitle = episode?.title,
-    episodeThumbnail = episode?.thumbnail,
+    episodeThumbnail = episode?.let(meta::cinemanaDownloadArtwork),
     stream = stream,
     cinemanaOrderedBatch = orderedBatch,
 )

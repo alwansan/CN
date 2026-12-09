@@ -36,7 +36,7 @@
     <string name="cn_download_group_summary">اكتمل %1$d من %2$d · %3$s</string>
     <string name="cn_download_item_height">ارتفاع بطاقة العنصر</string>
     <string name="cn_download_show_artwork">إظهار الأغلفة</string>
-    <string name="cn_download_show_episode">إظهار معلومات الحلقة</string>
+    <string name="cn_download_show_episode">إظهار تفاصيل العمل والحلقة</string>
     <string name="cn_download_show_status">إظهار حجم الملف والحالة</string>
     <string name="cn_download_group_horizontal">عرض المجموعات في صف أفقي</string>
     <string name="cn_download_group_columns">المجموعات في كل صف</string>

@@ -74,4 +74,16 @@ internal object DownloadsFailureHistory {
     fun dismiss(profile: Int, ids: Set<String>) = update(profile) { history ->
         history.copy(entries = history.entries.filterNot { it.id in ids })
     }
+
+    fun removeTransfers(profile: Int, ids: Set<String>) {
+        if (ids.isEmpty()) return
+        update(profile) { history ->
+            history.copy(
+                entries = history.entries.filterNot {
+                    it.reason == DownloadFailureReason.Transfer && it.id.removePrefix("transfer:").substringBeforeLast(':') in ids
+                },
+                seenTransfers = history.seenTransfers - ids,
+            )
+        }
+    }
 }

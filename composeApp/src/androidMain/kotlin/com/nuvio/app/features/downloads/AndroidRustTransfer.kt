@@ -132,17 +132,22 @@ internal object AndroidRustTransfer {
         }
     }
 
-    fun discardCinemana(context: Context, item: DownloadItem, sharedOnly: Boolean = false) {
+    fun discardCinemana(
+        context: Context,
+        item: DownloadItem,
+        sharedOnly: Boolean = false,
+        removeUnpublishedOutput: Boolean = false,
+    ) {
         if (!supportsPipeline(context, item)) return
         val key = pipelineJson.encodeToString(identity(item))
         if (CinemanaStorage.allowed(context) && CinemanaStorage.root.isDirectory) {
-            check(discardPipelineNative(CinemanaStorage.root.path, true, privateRoot(context).path, key) == 0) {
+            check(discardPipelineNative(CinemanaStorage.root.path, true, privateRoot(context).path, key, removeUnpublishedOutput) == 0) {
                 "Cinemana shared staging cleanup failed"
             }
         }
         val legacy = privateRoot(context)
         if (!sharedOnly && legacy.isDirectory) {
-            check(discardPipelineNative(legacy.path, false, legacy.path, key) == 0) {
+            check(discardPipelineNative(legacy.path, false, legacy.path, key, removeUnpublishedOutput) == 0) {
                 "Cinemana legacy staging cleanup failed"
             }
         }
@@ -311,7 +316,9 @@ internal object AndroidRustTransfer {
         operation: Long, directory: String, shared: Boolean, legacyDirectory: String,
         libraryDirectory: String, plan: String, callbacks: Events,
     ): String?
-    private external fun discardPipelineNative(directory: String, shared: Boolean, legacyDirectory: String, identity: String): Int
+    private external fun discardPipelineNative(
+        directory: String, shared: Boolean, legacyDirectory: String, identity: String, removeUnpublishedOutput: Boolean,
+    ): Int
     private external fun createNative(): Long
     private external fun cancelNative(operation: Long)
     private external fun releaseNative(operation: Long)

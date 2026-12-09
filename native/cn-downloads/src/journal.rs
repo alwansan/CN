@@ -178,7 +178,11 @@ impl Journal {
     pub(crate) fn forget(&mut self, token: &str) -> Result<()> {
         self.check_health()?;
         if self.jobs.contains_key(token) {
-            fs::remove_file(self.root.join(format!("{token}.json")))?;
+            match fs::remove_file(self.root.join(format!("{token}.json"))) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error.into()),
+            }
             if let Err(error) = crate::publish::sync_directory(&self.directory, self.shared) {
                 self.healthy = false;
                 return Err(error.into());

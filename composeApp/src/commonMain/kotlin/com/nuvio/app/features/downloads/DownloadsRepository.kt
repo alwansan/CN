@@ -159,6 +159,11 @@ object DownloadsRepository {
         return resolvedUri
     }
 
+    internal fun cinemanaEntries(workId: String): List<DownloadItem> {
+        ensureLoaded()
+        return uiState.value.items.filter { it.parentMetaId == workId }
+    }
+
     fun enqueueFromStream(
         contentType: String,
         videoId: String,
@@ -197,16 +202,17 @@ object DownloadsRepository {
         val currentItems = _uiState.value.items.toMutableList()
         val cinemanaVariant = stream.cinemanaVariantKey.takeIf { stream.addonId == CINEMANA_STREAM_ADDON_ID }
         val cinemanaProfile = ProfileRepository.activeProfileId.takeIf { cinemanaVariant != null }
-        val existing = if (cinemanaVariant == null) {
+        val existing = if (cinemanaProfile == null) {
             currentItems.firstOrNull { it.logicalContentKey == logicalKey }
         } else {
-            val same = currentItems.firstOrNull {
-                it.videoId == videoId && it.parentMetaId == parentMetaId &&
-                    it.cinemanaVariantKey == cinemanaVariant && it.cinemanaProfile == cinemanaProfile
+            val matching = currentItems.filter {
+                it.matchesCinemanaEntry(parentMetaId, videoId, seasonNumber, episodeNumber)
             }
-            if (same != null) {
-                if (same.status == DownloadStatus.Downloading || same.isPlayable ||
-                    (ProfileRepository.activeProfileId to same.id) in deleting
+            if (matching.isNotEmpty()) {
+                val same = matching.singleOrNull()
+                if (same == null || same.cinemanaVariantKey != cinemanaVariant ||
+                    same.status !in setOf(DownloadStatus.Paused, DownloadStatus.Failed) ||
+                    (cinemanaProfile to same.id) in deleting
                 ) {
                     return DownloadEnqueueResult.AlreadySaved
                 }
@@ -228,6 +234,7 @@ object DownloadsRepository {
             null
         }
         if (existing != null) {
+            if (existing.isCinemanaTransfer) return DownloadEnqueueResult.AlreadySaved
             if ((ProfileRepository.activeProfileId to existing.id) in deleting) return DownloadEnqueueResult.AlreadySaved
             replacedExisting = true
             activeHandles.remove(existing.id)?.cancel()
@@ -364,16 +371,16 @@ object DownloadsRepository {
     internal suspend fun deleteDownloads(ids: Collection<String>): Set<String> = withContext(NonCancellable) {
         ensureLoaded()
         val profile = ProfileRepository.activeProfileId
-        val items = _uiState.value.items.filter { it.id in ids }
+        val selectedIds = ids.toSet()
         val failures = mutableSetOf<String>()
-        items.forEach { item ->
-            val key = profile to item.id
-            if (!deleting.add(key)) {
-                failures += item.id
-                return@forEach
-            }
-            try {
-                if (ProfileRepository.activeProfileId == profile) pauseDownload(item.id)
+        val items = _uiState.value.items.filter { item ->
+            item.id in selectedIds && deleting.add(profile to item.id).also { if (!it) failures += item.id }
+        }
+        try {
+            // Stop every selected transfer up front, including queued episodes that
+            // might otherwise be admitted while an earlier file is being deleted.
+            items.forEach { pauseDownload(it.id) }
+            for (item in items) {
                 val removed = try {
                     DownloadsPlatformDownloader.deleteDownloadFiles(item)
                 } catch (error: Exception) {
@@ -381,7 +388,7 @@ object DownloadsRepository {
                     false
                 }
                 if (removed) {
-                    deleted += key
+                    deleted += profile to item.id
                     if (ProfileRepository.activeProfileId == profile) {
                         publish(_uiState.value.items.filterNot { it.id == item.id })
                         persist()
@@ -390,9 +397,10 @@ object DownloadsRepository {
                         DownloadsStorage.savePayload(DownloadsCodec.encodeItems(stored.filterNot { it.id == item.id }), profile)
                     }
                 } else failures += item.id
-            } finally {
-                deleting.remove(key)
             }
+            DownloadsFailureHistory.removeTransfers(profile, items.mapTo(hashSetOf(), DownloadItem::id) - failures)
+        } finally {
+            items.forEach { deleting.remove(profile to it.id) }
         }
         failures
     }

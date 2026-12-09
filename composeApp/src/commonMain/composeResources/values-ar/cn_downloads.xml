@@ -46,6 +46,9 @@
     <string name="cn_download_exclude_grid">استثناء الحلقات بالمربعات</string>
     <string name="cn_download_grid_hint">اضغط على رقم، أو اسحب بعد الضغط المطوّل لتحديد عدة حلقات.</string>
     <string name="cn_download_size_summary">حجم الفيديو: %1$s (%2$d من %3$d حلقات)</string>
+    <string name="cn_download_calculate_size">احتساب الحجم</string>
+    <string name="cn_download_calculating_size">جارٍ فحص الحجم: %1$d من %2$d حلقات</string>
+    <string name="cn_download_size_unknown">تعذّر معرفة حجم %1$d من الحلقات المحددة.</string>
     <string name="cn_storage_title">حفظ بياناتك وتنزيلاتك</string>
     <string name="cn_storage_message">فعّل الوصول إلى الملفات من إعدادات Android. ينشئ CN مجلد Download/cn تلقائيًا لحفظ التنزيلات والسجلات ونسخ الحساب المحلي. يمكنك التصفح دون الإذن.</string>
     <string name="cn_storage_allow">السماح بالوصول إلى التخزين</string>

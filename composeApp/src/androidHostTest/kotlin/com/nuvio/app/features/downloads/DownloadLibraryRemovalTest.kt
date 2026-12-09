@@ -2,6 +2,8 @@ package com.nuvio.app.features.downloads
 
 import com.nuvio.app.core.storage.CinemanaDocuments
 import com.nuvio.app.core.storage.CinemanaStorage
+import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaVideo
 import java.io.File
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -15,6 +17,24 @@ import kotlin.test.assertTrue
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DownloadLibraryRemovalTest {
+    @Test
+    fun episodeIdentityIsIndependentOfQualityAndRecognizesOlderEpisodeIds() {
+        val item = episode("saved-at-720p", 3).copy(cinemanaVariantKey = "720p")
+        assertTrue(item.matchesCinemanaEntry("fixture", "different-provider-id-for-480p", 1, 3))
+        assertFalse(item.matchesCinemanaEntry("fixture", "episode-in-another-season", 2, 3))
+        assertFalse(item.matchesCinemanaEntry("other-work", item.videoId, 1, 3))
+    }
+
+    @Test
+    fun savedAndRecoveredEpisodeImagesTakePriorityOverTheWorkPoster() {
+        val item = episode("episode-3", 3).copy(poster = "work", background = "background")
+        val meta = MetaDetails("fixture", "series", "Fixture", videos = listOf(
+            MetaVideo("new-episode-3", "Episode 3", season = 1, episode = 3, thumbnail = "episode"),
+        ))
+        assertEquals(listOf("episode", "work", "background"), item.downloadArtwork(meta))
+        assertEquals(listOf("saved", "work", "background"), item.copy(episodeThumbnail = "saved").downloadArtwork(null))
+    }
+
     @Test
     fun removeGroupLeavesTheItemsAndNewDownloadsCanFormAGroupAgain() {
         val existing = listOf(episode("a", 1), episode("b", 2))

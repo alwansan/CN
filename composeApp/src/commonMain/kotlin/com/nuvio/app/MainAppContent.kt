@@ -124,6 +124,7 @@ import com.nuvio.app.features.collection.CollectionSyncService
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.downloads.DownloadItem
+import com.nuvio.app.features.downloads.DownloadDetailsTarget
 import com.nuvio.app.features.downloads.DownloadSubtitles
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.home.HomeCatalogSection
@@ -356,7 +357,6 @@ internal fun MainAppContent(
         StreamAutoPlayPolicy::isEffectivelyEnabled,
     )
     var visiblePlayerEntries by remember { mutableIntStateOf(0) }
-    var requestedDownloadItemId by rememberSaveable(activeProfileIndex) { mutableStateOf<String?>(null) }
     var streamLandscapeLoadingVisible by remember(currentRoute) { mutableStateOf(false) }
     val playerOccupiesWindow = currentRoute is PlayerRoute || visiblePlayerEntries > 0 || streamLandscapeLoadingVisible
     if (playerOccupiesWindow) {
@@ -880,6 +880,13 @@ internal fun MainAppContent(
         }
 
         var openingDownloadedItem by remember { mutableStateOf(false) }
+        fun openDownloadDetails(target: DownloadDetailsTarget) {
+            navController.navigate(DetailRoute(
+                type = target.workType, id = target.workId, title = target.workTitle,
+                episodeId = target.episodeId, seasonNumber = target.season, episodeNumber = target.episode,
+            )) { launchSingleTop = true }
+        }
+
         fun openDownloadedItem(item: DownloadItem) {
             if (openingDownloadedItem || navController.currentRoute is PlayerRoute) return
             val returnRoute = navController.currentRoute
@@ -1398,7 +1405,12 @@ internal fun MainAppContent(
             val showFloatingNavigation = initialHomeReady && !useNativeBottomTabs && !playerOccupiesWindow &&
                 (showNestedNavigation || (tabsActive && (isTabletLayout || navBarStyle != NavBarStyle.CLASSIC)))
             val topNavigation = tabsActive && isTabletLayout
-            val onNavigationItemSelected: (AppScreenTab) -> Unit = { tab ->
+            val onNavigationItemSelected: (AppScreenTab) -> Unit = selectTab@{ tab ->
+                val downloadRoute = navController.currentRoute as? LibraryDownloadRoute
+                if (downloadRoute != null) {
+                    navController.popBackStack(downloadRoute)
+                    if (tab == selectedTab) return@selectTab
+                }
                 when {
                     rememberTabs && !useNativeNavigation && tab == selectedTab -> {
                         val returned = navController.returnToTabs()
@@ -1475,7 +1487,6 @@ internal fun MainAppContent(
                             continueWatchingDisintegrationRequests.current,
                             requestedSettingsPageName,
                             settingsTabReset,
-                            requestedDownloadItemId,
                         ) {
                             AppTabState(
                                 searchListState = searchListState,
@@ -1488,7 +1499,6 @@ internal fun MainAppContent(
                                 continueWatchingDisintegrationRequest = continueWatchingDisintegrationRequests.current,
                                 requestedSettingsPageName = requestedSettingsPageName,
                                 settingsTabReset = settingsTabReset,
-                                requestedDownloadItemId = requestedDownloadItemId,
                             )
                         },
                         actions = { isTabletLayout ->
@@ -1562,13 +1572,7 @@ internal fun MainAppContent(
                                     }
                                 },
                                 onDownloadPlay = ::openDownloadedItem,
-                                onDownloadDetails = { target ->
-                                    navController.navigate(DetailRoute(
-                                        type = target.workType, id = target.workId, title = target.workTitle,
-                                        episodeId = target.episodeId, seasonNumber = target.season, episodeNumber = target.episode,
-                                    ))
-                                },
-                                onDownloadRequestConsumed = { requestedDownloadItemId = null },
+                                onDownloadDetails = ::openDownloadDetails,
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
                                 onSwitchProfile = onSwitchProfile,
@@ -1656,10 +1660,7 @@ internal fun MainAppContent(
                         animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                         onPlayDownload = ::openDownloadedItem,
                         onShowDownload = { itemId ->
-                            requestedDownloadItemId = itemId
-                            navController.returnToTabs()
-                            activateTab(AppScreenTab.Library)
-                            navController.returnToTabs()
+                            navController.navigate(LibraryDownloadRoute(itemId, downloadsTitle)) { launchSingleTop = true }
                         },
                     )
                 }
@@ -1762,6 +1763,9 @@ internal fun MainAppContent(
                         useNativeNavigation = useNativeNavigation,
                         onOpenDownload = ::openDownloadedItem,
                     )
+                }
+                entry<LibraryDownloadRoute> { route ->
+                    LibraryDownloadDestination(route, navController, ::openDownloadedItem, ::openDownloadDetails)
                 }
                 entry<DownloadShowRoute> { route ->
                     DownloadShowDestination(

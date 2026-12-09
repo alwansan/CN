@@ -93,12 +93,10 @@ internal actual object DownloadsPlatformDownloader {
     internal fun managedTransfers(): List<AndroidDownloadTransfer> =
         downloadScheduler?.store?.transfers?.value?.values?.toList().orEmpty()
 
-    internal fun findManagedCinemana(profile: Int, metaId: String, videoId: String, variant: String?): DownloadItem? =
+    internal fun findManagedCinemana(profile: Int, metaId: String, videoId: String, season: Int?, episode: Int?): DownloadItem? =
         downloadScheduler?.store?.transfers?.value?.values?.firstOrNull { transfer ->
             val item = transfer.item
-            item.cinemanaProfile == profile && item.parentMetaId == metaId &&
-                item.videoId == videoId && item.cinemanaVariantKey == variant &&
-                (item.status == DownloadStatus.Downloading || item.isPlayable)
+            item.cinemanaProfile == profile && item.matchesCinemanaEntry(metaId, videoId, season, episode)
         }?.item
 
     actual fun restoreItem(item: DownloadItem): DownloadItem = downloadScheduler?.restore(item)
@@ -189,19 +187,21 @@ internal actual object DownloadsPlatformDownloader {
             } else {
                 val file = local ?: File(scheduler.directory, current.fileName)
                 if (file == File(scheduler.directory, current.fileName)) {
-                    file.canonicalFile == file.absoluteFile && (!file.exists() || file.delete())
+                    val expected = File(scheduler.directory.canonicalFile, current.fileName)
+                    file.canonicalFile == expected && (!file.exists() || file.delete())
                 } else {
                     val root = File(context.filesDir, "Cinemana")
                     val parts = current.cinemanaOutput?.relativePath?.split('/').orEmpty()
                     if (parts.size !in 2..3 || parts.first().equals("work", true) ||
                         parts.any { !CinemanaDocuments.validComponent(it) } ||
-                        file != File(root, parts.joinToString("/")) || file.canonicalFile != file
+                        file.canonicalFile != File(root.canonicalFile, parts.joinToString("/"))
                     ) {
                         return@deleteFiles false
                     }
                     if (file.exists() && !file.delete()) return@deleteFiles false
-                    var parent = file.parentFile
-                    while (parent != null && parent != root && parent.delete()) parent = parent.parentFile
+                    var parent = file.canonicalFile.parentFile
+                    val canonicalRoot = root.canonicalFile
+                    while (parent != null && parent != canonicalRoot && parent.delete()) parent = parent.parentFile
                     true
                 }
             }

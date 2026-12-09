@@ -25,6 +25,7 @@ import com.nuvio.app.features.downloads.CinemanaDownloadPower
 import com.nuvio.app.features.downloads.DownloadsLiveStatusPlatform
 import com.nuvio.app.features.downloads.DownloadsPlatformDownloader
 import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.downloads.matchesCinemanaEntry
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.streams.StreamItem
 import java.io.File
@@ -163,7 +164,8 @@ internal actual object CinemanaBatchDownloads {
                     }
                     val requests = choices.filter { it.episode.supportsCinemanaDownload() }
                         .distinctBy { it.episode.id }.map { (episode, height, exact) ->
-                            EpisodeRequest(episode.id, episode.title, episode.season, episode.episode, episode.thumbnail, height, exact)
+                            EpisodeRequest(episode.id, episode.title, episode.season, episode.episode,
+                                meta.cinemanaDownloadArtwork(episode), height, exact)
                         }
                     if (requests.isEmpty()) return@withLock null
                     val batch = SavedBatch(
@@ -229,8 +231,20 @@ internal actual object CinemanaBatchDownloads {
         }
         suspend fun scanPending(): Boolean {
             val pending = requests.values.filter { it.outcome == Outcome.Pending }
-            for (wave in pending.chunked(CINEMANA_METADATA_WAVE)) {
+            for (chunk in pending.chunked(CINEMANA_METADATA_WAVE)) {
                 if (!active(profile)) return false
+                val existing = withContext(Dispatchers.Main.immediate) {
+                    if (active(profile)) DownloadsRepository.cinemanaEntries(meta.id) else emptyList()
+                }
+                if (!active(profile)) return false
+                val wave = chunk.filterNot { request ->
+                    existing.any { it.matchesCinemanaEntry(meta.id, request.id, request.season, request.episode) }
+                        .also { if (it) record(request, Outcome.Existing, DownloadFailureReason.Admission) }
+                }
+                if (wave.isEmpty()) {
+                    checkpoint()
+                    continue
+                }
                 val responses = mutableMapOf<Int, Int>()
                 var rateLimited = false
                 resolveCinemanaDownloadWave(meta, wave.map { it.video }, includeSubtitles = true) { episode, streams, status ->
@@ -298,7 +312,7 @@ internal actual object CinemanaBatchDownloads {
         if (!active(profile)) return@withContext Outcome.Pending
         try {
             // The process can die after the transfer is saved and before the batch checkpoint.
-            val managed = DownloadsPlatformDownloader.findManagedCinemana(profile, meta.id, episode.id, stream.cinemanaVariantKey)
+            val managed = DownloadsPlatformDownloader.findManagedCinemana(profile, meta.id, episode.id, episode.season, episode.episode)
             if (managed != null) {
                 DownloadsRepository.mergePortableDownloads(listOf(managed))
                 Outcome.Existing

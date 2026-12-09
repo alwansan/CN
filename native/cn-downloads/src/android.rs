@@ -304,13 +304,19 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
     shared: jni::sys::jboolean,
     legacy_directory: JString<'_>,
     identity: JString<'_>,
+    remove_unpublished_output: jni::sys::jboolean,
 ) -> jint {
     match catch_unwind(AssertUnwindSafe(|| -> Result<(), PipelineError> {
         let root = PathBuf::from(read_string(&mut env, &directory)?);
         let legacy = PathBuf::from(read_string(&mut env, &legacy_directory)?);
         let key = serde_json::from_str(&read_string(&mut env, &identity)?)
             .map_err(|_| PipelineError::InvalidPlan)?;
-        pipeline(root, shared != 0, legacy)?.discard(&key)
+        let pipeline = pipeline(root, shared != 0, legacy)?;
+        if remove_unpublished_output != 0 {
+            pipeline.discard_with_unpublished_output(&key)
+        } else {
+            pipeline.discard(&key)
+        }
     })) {
         Ok(Ok(())) => 0,
         _ => -1,

@@ -26,6 +26,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
@@ -37,9 +38,14 @@ import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.*
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.cinemana.CinemanaBatchDownloads
+import com.nuvio.app.features.cinemana.builtinCinemanaAvailable
+import com.nuvio.app.features.cinemana.isCinemanaVideoId
+import com.nuvio.app.features.details.MetaDetails
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -58,7 +64,6 @@ internal fun DownloadsLibraryPanel(
     header: @Composable (String?, (() -> Unit)?, @Composable RowScope.() -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     requestedItemId: String? = null,
-    onItemRequestConsumed: () -> Unit = {},
 ) {
     val profile = ProfileRepository.activeProfileId
     var settings by remember(profile) { mutableStateOf(DownloadsPresentation.load(profile)) }
@@ -76,6 +81,8 @@ internal fun DownloadsLibraryPanel(
     val groupGridState = rememberLazyGridState()
     val groupRowState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val artworkByWork = remember(profile) { mutableStateMapOf<String, MetaDetails?>() }
+    val artworkRequests = remember(profile) { Semaphore(2) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var selecting by rememberSaveable { mutableStateOf(false) }
     var checked by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -103,15 +110,14 @@ internal fun DownloadsLibraryPanel(
     }
     val toggle: (String) -> Unit = { id -> checked = if (id in checked) checked - id else checked + id }
     val leaveGroup = { clearSelection(); groupId = null }
-    LaunchedEffect(requestedItemId, items, batch?.isRunning) {
-        val id = requestedItemId ?: return@LaunchedEffect
-        val index = items.indexOfFirst { it.id == id }
-        if (index >= 0) {
-            leaveGroup()
+    var positionedOnItem by rememberSaveable(requestedItemId) { mutableStateOf(false) }
+    val requestedIndex = if (requestedItemId == null) -1 else items.indexOfFirst { it.id == requestedItemId }
+    LaunchedEffect(requestedItemId, requestedIndex, batch?.isRunning) {
+        if (!positionedOnItem && requestedIndex >= 0) {
             pager.scrollToPage(0)
-            listState.requestScrollToItem(index + if (batch?.isRunning == true) 1 else 0)
+            listState.requestScrollToItem(requestedIndex + if (batch?.isRunning == true) 1 else 0)
+            positionedOnItem = true
         }
-        onItemRequestConsumed()
     }
     PlatformBackHandler(LocalScreenActive.current && (selecting || currentGroup != null)) {
         if (selecting) clearSelection() else leaveGroup()
@@ -184,10 +190,13 @@ internal fun DownloadsLibraryPanel(
         }
 
         val itemList: @Composable (List<DownloadItem>) -> Unit = { entries ->
+            val itemListState = if (currentGroup == null) listState else openGroupState
+            Box(Modifier.fillMaxSize()) {
             NuvioScreen(
+                modifier = Modifier.absolutePadding(right = 8.dp),
                 topPadding = 4.dp,
                 horizontalPadding = 16.dp,
-                listState = if (currentGroup == null) listState else openGroupState,
+                listState = itemListState,
                 itemSpacing = settings.itemSpacing.coerceIn(0, 40).dp,
             ) {
                 if (currentGroup == null) {
@@ -213,8 +222,23 @@ internal fun DownloadsLibraryPanel(
                 if (entries.isEmpty()) item { DownloadsEmpty(Res.string.downloads_empty_title) }
                 items(entries, key = { it.id }) { item ->
                     val status = statusText(item)
+                    val workId = item.parentMetaId
+                    if (settings.showArtwork && item.episodeNumber != null && item.episodeThumbnail.isNullOrBlank() &&
+                        builtinCinemanaAvailable && isCinemanaVideoId(workId)
+                    ) LaunchedEffect(profile, workId) {
+                        if (!artworkByWork.containsKey(workId)) {
+                            // Claim the work once; other visible rows use the same metadata.
+                            artworkByWork[workId] = null
+                            scope.launch {
+                                artworkRequests.withPermit {
+                                    artworkByWork[workId] = loadCinemanaEpisodeArtwork(workId)
+                                }
+                            }
+                        }
+                    }
                     DownloadLibraryItem(
                         item, status, settings, selecting, item.id in checked, settings.personalGroups,
+                        artwork = item.downloadArtwork(artworkByWork[workId]),
                         onOpen = {
                             when {
                                 selecting -> toggle(item.id)
@@ -229,6 +253,9 @@ internal fun DownloadsLibraryPanel(
                         onMembership = { id, included -> update { it.setMembership(id, item.id, included) } },
                     )
                 }
+            }
+            NuvioFastScrollbar(itemListState, Modifier.align(AbsoluteAlignment.CenterRight)
+                .padding(top = 4.dp, bottom = nuvioSafeBottomPadding(12.dp)))
             }
         }
         if (currentGroup != null) {
@@ -340,6 +367,7 @@ private fun DownloadLibraryItem(
     selecting: Boolean,
     checked: Boolean,
     personalGroups: List<PersonalDownloadGroup>,
+    artwork: List<String>,
     onOpen: () -> Unit,
     onDetails: () -> Unit,
     onPause: () -> Unit,
@@ -362,12 +390,16 @@ private fun DownloadLibraryItem(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (style.showArtwork) {
-                val art = item.poster ?: item.episodeThumbnail ?: item.background
+                var artworkIndex by remember(artwork) { mutableIntStateOf(0) }
+                val art = artwork.getOrNull(artworkIndex)
                 Box(
                     Modifier.width((height - 16.dp) * 0.68f).height(height - 16.dp).clip(RoundedCornerShape(6.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (art != null) AsyncImage(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    if (art != null) AsyncImage(
+                        art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                        onError = { if (artwork.getOrNull(artworkIndex) == art) artworkIndex++ },
+                    )
                     else Icon(Icons.Rounded.Folder, null, tint = tokens.colors.textMuted)
                 }
             }
@@ -375,11 +407,9 @@ private fun DownloadLibraryItem(
                 val title = item.displayTitle()
                 Text(title, style = MaterialTheme.typography.titleSmall, color = tokens.colors.textPrimary,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (style.showEpisode) {
-                    val subtitle = downloadDisplaySubtitle(item, title)
-                    if (subtitle.isNotBlank()) Text(subtitle, color = tokens.colors.textMuted,
-                        style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+                val subtitle = downloadDisplaySubtitle(item, title, showDetails = style.showEpisode)
+                if (subtitle.isNotBlank()) Text(subtitle, color = tokens.colors.textMuted,
+                    style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (style.showStatus || !item.isPlayable) Text(status, color = tokens.colors.textMuted,
                     style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (item.status == DownloadStatus.Downloading && !item.cinemanaQueued && !item.cinemanaMuxQueued) {

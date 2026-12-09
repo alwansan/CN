@@ -90,6 +90,15 @@ data class DownloadItem(
 internal val DownloadItem.isCinemanaTransfer: Boolean
     get() = providerAddonId == com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
 
+internal fun DownloadItem.matchesCinemanaEntry(
+    workId: String,
+    episodeId: String,
+    season: Int?,
+    episode: Int?,
+): Boolean = parentMetaId == workId &&
+    (videoId == episodeId || (seasonNumber == season && episodeNumber == episode &&
+        (episode != null || parentMetaType == "movie")))
+
 @Serializable
 data class CinemanaSavedOutput(val relativePath: String, val bytes: Long, val sha256: String)
 
