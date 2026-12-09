@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "ثبت سجل التعذّر وعرض تفاصيل الحلقة وتخطيط المجموعات. فحص تشغيل ملف CP والرجوع منه على نفس APK رقم 48211288111.",
+  "next_step": "سجّل اكتمال فحوص تنزيلات المكتبة وفحص تشغيل CP المعزول على نفس الحزمة؛ فحص السلاسة على الهاتف الفعلي منفصل.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1133,7 +1133,7 @@
     "rust_tests": 31,
     "diagnostic_apk_sha": "c8e86bcf880a0b9577a16a10da70c8f5325238f5",
     "diagnostic_android_runtime_run": 48205980926,
-    "runtime_fixture_sha": "280ccab2494b20aedc1935bdb2a615c633822664",
+    "runtime_fixture_sha": "6c54fa80dc93f1653a08b95f3b7b0e5c91b27531",
     "android_arm64_build_conclusion": "success",
     "artifact_id": 16239082969,
     "apk_sha256": "7cb6848eba23a4b7baca3a781dfd744969200ce9c81e2b75effd02d3ffc4b775",
@@ -1141,10 +1141,12 @@
     "apk_local_path": "Download/ADM/c/cn/CN_ARM64_Cinemana_Download_Controls_1.0.1_50f035c.apk",
     "apk_certificate_sha256": "d359c274d69ff514c842dae5b8da27f920b3b2a182931ed6fb9d39aedd12f3d5",
     "diagnostic_android_runtime_conclusion": "failure",
-    "android_runtime_run": 48211288111,
+    "android_runtime_run": 48213149483,
     "first_final_android_runtime_run": 48208286105,
     "first_final_android_runtime_conclusion": "failure",
     "download_ui_android_runtime_run": 48209697542,
-    "download_ui_verified": true
+    "download_ui_verified": true,
+    "failed_playback_fixture_run": 48211288111,
+    "android_playback_run": 48213113476
   }
 }
