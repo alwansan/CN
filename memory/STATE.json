@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقق من بناء ARM64 وحذف النقل النشط والتنقل وحساب أحجام الحلقات على عينة معزولة.",
+  "next_step": "الحزمة موقّعة وحُذفت ملفات النقل النشط في الفحص التمهيدي. انتظر نتيجة فحص Android 15 رقم 48220428029 على APK النهائي.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1156,12 +1156,21 @@
     "rust_run": 48216972932,
     "rust_conclusion": "success",
     "node_tests": 52,
-    "runtime_fixture_sha": "ee27f2cd47a9887f1901fbf40c6d86c17c0087b0",
+    "runtime_fixture_sha": "4aca6fd474b15e47a7ae197e1c8f8241b547a97b",
     "diagnostic_source_sha": "6398041e81cb4c842f3abcd308759adb3b6aeeab",
     "diagnostic_android_arm64_run": 48216972885,
     "diagnostic_android_host_run": 48216972954,
     "android_host_tests": 123,
     "rust_tests": 32,
-    "diagnostic_android_runtime_run": 48218736128
+    "diagnostic_android_runtime_run": 48218736128,
+    "android_arm64_build_conclusion": "success",
+    "artifact_id": 16245142835,
+    "apk_local_path": "Download/ADM/c/cn/CN_ARM64_Cinemana_Download_Reliability_1.0.1_678466f.apk",
+    "apk_size_bytes": 54547557,
+    "apk_sha256": "76065e75610d156b09a15bda16e715c85ba3a91f9104c0ba8165699319917086",
+    "apk_certificate_sha256": "1ade66af7a9fb4ce241e40d5d5d5ef4d8e87ae91db97bfbf5e9e03f3fbb9c0d7",
+    "diagnostic_android_runtime_conclusion": "failure",
+    "active_deletion_verified": true,
+    "android_runtime_run": 48220428029
   }
 }
