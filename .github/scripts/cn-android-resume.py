@@ -412,6 +412,7 @@ def test_resume(server, directory):
     print("CN committed the final shared MKV and cleaned its temporary MP4 and subtitles", flush=True)
     journal["output"] = str(pathlib.PurePosixPath(file).relative_to(root))
     recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal)
+    verify_recover_old_subtitle_failure(server, directory, port)
     verify_automatic_retry(server, directory, port)
     verify_ordered_batch(server, directory, port)
     verify_bandwidth_mode(server, directory, port)
@@ -449,6 +450,52 @@ def verify_automatic_retry(server, directory, port):
     assert completed(record)
     assert tuple(server.flaky_offsets) == attempts
     print("A dropped response was retried from the saved overlap on the same URL and completed only once", flush=True)
+
+
+def verify_recover_old_subtitle_failure(server, directory, port):
+    record = seed_task(directory, port, file_name="legacy-ass-fixture.mp4", job_id=8345)
+    transfer = json.loads(shell(f"cat {record}"))
+    item = transfer["item"]
+    item.update(
+        id="legacy-ass-fixture", videoId="alwan.cinemana:800045", episodeNumber=45,
+        cinemanaVariantKey="legacy-ass-fixture", status="Failed",
+        errorMessage="Cinemana returned an incomplete download response",
+        downloadedBytes=len(server.media), totalBytes=len(server.media),
+    )
+    transfer["retryCount"] = 8
+    transfer["retryOnRecovery"] = False
+    write_private_json(directory, record, transfer)
+
+    identity = dict(provider="cinemana", work=item["parentMetaId"], video=item["videoId"],
+                    variant="profile:1:legacy-ass-fixture")
+    digest = hashlib.sha256(b"cn-download-identity-v1")
+    for part in identity.values():
+        encoded = part.encode()
+        digest.update(struct.pack(">Q", len(encoded)))
+        digest.update(encoded)
+    token = digest.hexdigest()
+    tracks = [
+        dict(provider="cinemana", track=track["providerTrackId"], language=track["containerLanguage"])
+        for track in sorted(item["sourceSubtitles"], key=lambda entry: entry["providerTrackId"])
+    ]
+    journal = dict(
+        version=1, order=999999, next_attempt=4, intent="Run",
+        spec=dict(identity=identity, title=item["title"], season=2, episode=45, subtitles=tracks, export_mkv=True),
+        video={"Done": {"receipt": {"bytes": len(server.media), "sha256": hashlib.sha256(server.media).hexdigest()}}},
+        subtitles=["Pending", "Failed"], mux="Pending",
+    )
+    local = directory / "legacy-ass-journal.json"
+    local.write_text(json.dumps(journal))
+    shell(f"mkdir -p {SHARED}/work/{token} {RECOVERY}")
+    adb("push", str(directory / "fixture.mp4"), f"{SHARED}/work/{token}/video.mp4")
+    adb("push", str(local), f"{RECOVERY}/{token}.json")
+    requests_before = tuple(server.offsets)
+    launch()
+    migrated = wait_for("legacy subtitle failure finishes after app startup",
+                        lambda: (state if (state := json.loads(shell(f"cat {record}"))["item"])["status"] == "Completed" else None))
+    assert migrated.get("cinemanaOmittedSubtitles", 0) == 0
+    assert tuple(server.offsets) == requests_before, "Recovery re-downloaded an already verified video"
+    print("A legacy failed record reopened on startup, used its staged MP4 and merged the large ASS without fetching the video", flush=True)
 
 
 def verify_no_sub(directory, port):
