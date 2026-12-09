@@ -1876,6 +1876,7 @@ def main():
                 if options.list_ui:
                     force_stop()
                     assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
+                    shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
                     verify_list_appearance(directory, server.server_address[1])
                     return
                 category_failure = verify_direct_profile_start(directory, server.server_address[1])
