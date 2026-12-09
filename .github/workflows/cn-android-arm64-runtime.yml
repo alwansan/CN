@@ -36,6 +36,10 @@ on:
         description: Verify large subtitles, recovery of a saved video and ordered queue fairness
         type: boolean
         default: false
+      download_notifications:
+        description: Verify that battery, active and completed notification bodies open Library Downloads
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -173,6 +177,7 @@ jobs:
           CHECK_DOWNLOAD_PLAYBACK_ONLY: ${{ inputs.download_playback_only }}
           CHECK_LIST_UI: ${{ inputs.list_ui }}
           CHECK_SUBTITLE_RECOVERY: ${{ inputs.subtitle_recovery }}
+          CHECK_DOWNLOAD_NOTIFICATIONS: ${{ inputs.download_notifications }}
         run: |
           args=()
           if [[ "$CHECK_DOWNLOAD_PLAYBACK_ONLY" == true ]]; then
@@ -189,6 +194,9 @@ jobs:
           fi
           if [[ "$CHECK_SUBTITLE_RECOVERY" == true ]]; then
             args+=(--subtitle-recovery)
+          fi
+          if [[ "$CHECK_DOWNLOAD_NOTIFICATIONS" == true ]]; then
+            args+=(--download-notifications)
           fi
           python3 .github/scripts/cn-android-resume.py "${args[@]}"
 

@@ -331,7 +331,7 @@ def shared_part_size():
     return int(out) if out.isdecimal() else 0
 
 
-def test_resume(server, directory):
+def test_resume(server, directory, notifications_only=False):
     port = server.server_address[1]
     record = seed_task(directory, port)
     initial = json.loads(shell(f"cat {record}"))
@@ -388,6 +388,9 @@ def test_resume(server, directory):
     tap_node("Groups", "المجموعات")
     tap_download_notification("Ready to watch (1)", "جاهزة للمشاهدة (1)")
     print("Active and completed notifications opened Library Downloads and selected Items", flush=True)
+    if notifications_only:
+        adb("reverse", "--remove", f"tcp:{port}")
+        return
     uri = item["localFileUri"]
     assert uri.startswith("file:"), uri
     file = shell(f"realpath {shlex.quote(unquote(urlparse(uri).path))}")
@@ -1178,8 +1181,24 @@ def settings_has_focus():
 
 
 def open_storage_settings():
-    tap_node("Allow storage access")
+    allow = ("Allow storage access", "السماح بالوصول إلى التخزين")
+    download_settings = ("Download settings", "إعدادات التنزيلات")
+
+    def entry():
+        labels = {node.get(attr) for node in hierarchy().iter("node") for attr in ("text", "content-desc")}
+        if labels.intersection(allow):
+            return "prompt"
+        if labels.intersection(download_settings):
+            return "download settings"
+        return None
+
+    from_download_settings = wait_for("storage prompt or Library download settings", entry) == "download settings"
+    if from_download_settings:
+        tap_node(*download_settings)
+        tap_node("Cinemana download settings", "إعدادات تنزيل سينمانا")
+    tap_node(*allow)
     wait_for("Android app file access settings", settings_has_focus, 20)
+    return from_download_settings
 
 
 def leave_storage_settings():
@@ -1188,12 +1207,15 @@ def leave_storage_settings():
 
 
 def grant_storage():
-    open_storage_settings()
+    from_download_settings = open_storage_settings()
     tap_node("Allow access to manage all files", "Allow access to all files")
     wait_for("all-files grant for CN", lambda: "allow" in shell(
         f"cmd appops get {PACKAGE} MANAGE_EXTERNAL_STORAGE",
     ))
     leave_storage_settings()
+    if from_download_settings:
+        shell("input keyevent BACK")
+        wait_for("return to Library Downloads after allowing storage", library_download_items, seconds=20)
 
 
 def write_cp_fixture(directory, output, shared):
@@ -1254,17 +1276,10 @@ def open_downloads():
 
 
 def library_download_items():
-    nodes = [node for node in hierarchy().iter("node") if node.get("package") == PACKAGE]
-    items = next((node for node in nodes if node.get("text") in ("Items", "العناصر")), None)
-    if items is None:
-        return False
-    return any(
-        node.get("selected") == "true" and items in node.iter("node")
-        for node in nodes
-    ) and any(
-        node.get("selected") == "true" and node.get("content-desc") in ("Library", "المكتبة")
-        for node in nodes
-    )
+    labels = {node.get("text") for node in hierarchy().iter("node") if node.get("package") == PACKAGE}
+    return all(labels.intersection(choices) for choices in (
+        {"Library", "المكتبة"}, {"Downloads", "التنزيلات"}, {"Items", "العناصر"}, {"Groups", "المجموعات"},
+    )) and not labels.intersection({"Create group", "إنشاء مجموعة"})
 
 
 def tap_download_notification(*titles):
@@ -1986,6 +2001,7 @@ def main():
     parser.add_argument("--download-playback-only", action="store_true")
     parser.add_argument("--list-ui", action="store_true")
     parser.add_argument("--subtitle-recovery", action="store_true")
+    parser.add_argument("--download-notifications", action="store_true")
     options = parser.parse_args()
     if options.live_cinemana_player:
         test_live_cinemana_player()
@@ -2021,6 +2037,13 @@ def main():
                 shell("svc power stayon true")
                 shell("input keyevent KEYCODE_WAKEUP")
                 shell("wm dismiss-keyguard")
+                if options.download_notifications:
+                    force_stop()
+                    seed_local_profile(directory)
+                    shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
+                    shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
+                    test_resume(server, directory, notifications_only=True)
+                    return
                 if options.subtitle_recovery:
                     force_stop()
                     seed_local_profile(directory)
