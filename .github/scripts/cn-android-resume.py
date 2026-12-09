@@ -1730,7 +1730,7 @@ def test_local_download_playback():
 
         def playback_position():
             session = re.search(rf"package={re.escape(PACKAGE)}\n(?:[^\n]*\n){{0,12}}?"
-                                r"\s*state=PlaybackState \{state=3, position=(\d+)",
+                                r"\s*state=PlaybackState \{state=(?:PLAYING\(3\)|3), position=(\d+)",
                                 shell("dumpsys media_session"))
             return int(session.group(1)) if session else None
 
@@ -1753,7 +1753,7 @@ def test_local_download_playback():
         except AssertionError:
             print(f"Last offline player UI: {last_ui}", flush=True)
             print(shell("dumpsys media_session"), flush=True)
-            print(adb("logcat", "-d", "-t", "180", "-s", "NuvioPlayer", "NuvioExoPerf", "AndroidRuntime"), flush=True)
+            print(adb("logcat", "-d", "-s", "NuvioPlayer", "NuvioExoPerf", "ExoPlayerImplInternal", "MediaCodec", "CCodec", "AudioTrack"), flush=True)
             raise
         shell("input keyevent KEYCODE_BACK")
         wait_for("Back restores the CP group and Library toolbar", lambda: (
