@@ -484,8 +484,8 @@ private fun DownloadGroupTile(
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(6.dp)) {
             val compact = if (settings.horizontalGroups) maxWidth < 130.dp else settings.groupColumns >= 3 || maxWidth < 120.dp
+            val size = minOf(maxWidth, settings.groupArtSize.coerceIn(80, 240).dp)
             Column {
-                val size = minOf(maxWidth, settings.groupArtSize.coerceIn(80, 240).dp)
                 Box(Modifier.align(Alignment.CenterHorizontally).size(size).clip(RoundedCornerShape(6.dp)),
                     contentAlignment = Alignment.Center) {
                     if (settings.showGroupArtwork && group.artwork.isNotBlank()) {
