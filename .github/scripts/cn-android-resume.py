@@ -1496,11 +1496,15 @@ def verify_download_interactions(directory, port, reliability=False):
                 "Checking size:" in label or "جارٍ فحص الحجم" in label or "could not be determined" in label
                 or "تعذّر معرفة" in label or "Video size:" in label or "حجم الفيديو:" in label for label in labels()
             ), seconds=15)
-            shell("input keyevent KEYCODE_BACK")
+            tap_node("Close", "إغلاق")
             wait_for("closing the calculator preserves the episode selection", lambda: (
                 labels() & {"Deselect shown", "إلغاء تحديد المعروضة"}
             ), seconds=15)
-            shell("input keyevent KEYCODE_BACK")
+            tap_node("Close", "إغلاق")
+            wait_for("episode sheet has closed before leaving the title", lambda: (
+                (visible := labels()) & {"Offline download details", "Download episodes", "تنزيل الحلقات"}
+                and not visible & {"Close", "إغلاق", "Deselect shown", "إلغاء تحديد المعروضة", "Calculate size", "احتساب الحجم"}
+            ), seconds=20)
             print("The standalone size calculator could be closed without clearing the selected episodes", flush=True)
         shell("input keyevent KEYCODE_BACK")
         wait_for("back returns to the Library Downloads list", lambda: set(finished_library) & labels(), seconds=25)
