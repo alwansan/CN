@@ -1756,16 +1756,24 @@ def verify_list_appearance(directory, port):
     wait_for("defaults for scrollbar opacity", lambda: (
         "75%" in (visible := labels()) and visible & opacity_labels
     ), seconds=15)
+    def presentation():
+        return load_setting("nuvio_downloads", "cn_download_presentation_1")
+
+    slider = wait_for("Downloads opacity slider", lambda: next((
+        node for node in nodes() if node.get("content-desc") in opacity_labels
+    ), None), seconds=15)
+    left, top, right, bottom = bounds(slider)
+    zero = right - 2 if slider.get("content-desc") == "شفافية شريط التمرير" else left + 2
+    shell(f"input tap {zero} {(top + bottom) // 2}")
+    wait_for("0% opacity saved", lambda: presentation().get("itemScrollbarOpacity") == 0, seconds=15)
+    for _ in range(3):
+        if labels() & {"Yellow", "أصفر"}:
+            break
+        swipe(width // 2, height * 86 // 100, height * 57 // 100)
     tap_node("Yellow", "أصفر")
-    presentation = lambda: load_setting("nuvio_downloads", "cn_download_presentation_1")
     wait_for("yellow choice saved", lambda: presentation().get("episodeRating") == "Yellow", seconds=15)
     tap_node("Disabled", "معطّل")
     wait_for("disabled choice saved", lambda: presentation().get("episodeRating") == "Disabled", seconds=15)
-    left, top, _, bottom = wait_for("Downloads opacity slider", lambda: next((
-        bounds(node) for node in nodes() if node.get("content-desc") in opacity_labels
-    ), None), seconds=15)
-    shell(f"input tap {left + 2} {(top + bottom) // 2}")
-    wait_for("0% opacity saved", lambda: presentation().get("itemScrollbarOpacity") == 0, seconds=15)
     dismiss_sheet("Episode IMDb rating")
     force_stop()
     launch()
