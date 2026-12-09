@@ -1342,6 +1342,31 @@ def verify_download_interactions(directory, port, reliability=False):
         x, y = (left + right) // 2, (top + bottom) // 2
         shell(f"input swipe {x} {y} {x} {y} 800")
 
+    def tap_detail_control(*names, toward_episodes):
+        width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+        for _ in range(7):
+            found = []
+            for node in hierarchy().iter("node"):
+                if node.get("text") not in names and node.get("content-desc") not in names:
+                    continue
+                bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
+                if len(bounds) == 4:
+                    left, top, right, bottom = bounds
+                    if left < right and top < bottom:
+                        found.append(((left + right) // 2, (top + bottom) // 2))
+            for x, y in found:
+                # The floating navigation bar can cover nodes that UIAutomator
+                # still reports as visible. Bring the control above that bar.
+                if height * 0.16 < y < height * 0.76:
+                    shell(f"input tap {x} {y}")
+                    return
+            move_up = found[0][1] >= height * 0.76 if found else toward_episodes
+            a, b = height * 3 // 4, height * 42 // 100
+            if not move_up:
+                a, b = b, a
+            shell(f"input swipe {width // 2} {a} {width // 2} {b} 420")
+        raise AssertionError(f"Couldn't bring the detail control into view: {names}; {sorted(labels())}")
+
     force_stop()
     prefs_base = f"{DATA}/shared_prefs"
     downloads_path = f"{prefs_base}/nuvio_downloads.xml"
@@ -1454,13 +1479,7 @@ def verify_download_interactions(directory, port, reliability=False):
         ), seconds=40)
         print("Explicit download details selected the fixture's season 2 episode 3 over its season 1 default", flush=True)
         if reliability:
-            width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
-            episode_options = {"Download actions", "خيارات العنصر"}
-            for _ in range(4):
-                if episode_options & labels():
-                    break
-                shell(f"input swipe {width // 2} {height * 4 // 5} {width // 2} {height // 3} 450")
-            tap_node(*episode_options, seconds=15)
+            tap_detail_control("Download actions", "خيارات العنصر", toward_episodes=True)
             tap_node("Show in Downloads", "عرض في التنزيلات")
             wait_for("show the existing episode inside Downloads", lambda: (
                 "Completed navigation fixture" in (visible := labels()) and bool(set(finished_library) & visible)
@@ -1470,7 +1489,7 @@ def verify_download_interactions(directory, port, reliability=False):
                 bool(labels() & {"Offline download details", "Download episodes", "تنزيل الحلقات"})
             ), seconds=25)
             print("Show in Downloads located the completed episode and returned to the same details screen", flush=True)
-            tap_node("Download episodes", "تنزيل الحلقات")
+            tap_detail_control("Download episodes", "تنزيل الحلقات", toward_episodes=False)
             tap_node("Select shown", "تحديد المعروضة")
             tap_node("Calculate size", "احتساب الحجم")
             wait_for("separate size calculation dialog", lambda: any(
