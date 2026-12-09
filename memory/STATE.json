@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-09",
   "timezone": "Asia/Baghdad",
-  "phase": "subtitle_stall_recovery_validation",
+  "phase": "subtitle_recovery_and_download_notification_navigation_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
