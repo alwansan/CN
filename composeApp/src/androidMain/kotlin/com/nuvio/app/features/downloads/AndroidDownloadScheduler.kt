@@ -562,7 +562,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
             } catch (error: Exception) {
                 if (error is CinemanaPipelineException && error.reason == "subtitle_source" && !allowMissingSubtitles) {
                     val replacement = refreshCinemanaDownloadSource(
-                        current.item, listOf(subtitleFingerprint(current.item)), subtitleOnly = true,
+                        current.item, emptyList(), subtitleOnly = true,
                     )
                     if (!isActive(original)) break
                     current = updateActive(original) { transfer ->

@@ -11,25 +11,36 @@ use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
 async fn stages_network_inputs_publishes_mkv_and_reuses_the_receipt_after_restart() {
-    run_case(false, false, false).await;
+    run_case(None, false, false).await;
 }
 
 #[tokio::test]
 async fn failed_subtitle_does_not_interrupt_video_and_restart_only_retries_that_track() {
-    run_case(true, false, false).await;
+    run_case(Some(SubtitleFailure::Unavailable), false, false).await;
+}
+
+#[tokio::test]
+async fn unreadable_subtitle_is_fetched_again_instead_of_reusing_the_bad_response() {
+    run_case(Some(SubtitleFailure::Unreadable), false, false).await;
 }
 
 #[tokio::test]
 async fn invalid_downloaded_video_is_retained_without_switching_sources() {
-    run_case(false, true, false).await;
+    run_case(None, true, false).await;
 }
 
 #[tokio::test]
 async fn interrupted_mux_is_rebuilt_from_verified_video_and_subtitles() {
-    run_case(false, false, true).await;
+    run_case(None, false, true).await;
 }
 
-async fn run_case(fail_subtitle_once: bool, broken_video: bool, interrupted_mux: bool) {
+#[derive(Clone, Copy)]
+enum SubtitleFailure {
+    Unavailable,
+    Unreadable,
+}
+
+async fn run_case(subtitle_failure: Option<SubtitleFailure>, broken_video: bool, interrupted_mux: bool) {
     let sandbox = tempdir().unwrap();
     let movie = sandbox.path().join("fixture.mp4");
     let library = sandbox.path().join("Cinemana");
@@ -46,7 +57,7 @@ async fn run_case(fail_subtitle_once: bool, broken_video: bool, interrupted_mux:
     let done = Arc::new(AtomicBool::new(false));
     let stopping = Arc::clone(&done);
     let server = thread::spawn(move || {
-        let mut failure = fail_subtitle_once;
+        let mut failure = subtitle_failure;
         while !stopping.load(Ordering::Relaxed) {
             let Ok((mut socket, _)) = listener.accept() else {
                 thread::sleep(Duration::from_millis(5));
@@ -61,17 +72,18 @@ async fn run_case(fail_subtitle_once: bool, broken_video: bool, interrupted_mux:
                 if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" { break; }
             }
             let target = request.split_whitespace().nth(1).unwrap().to_owned();
-            let body = match target.as_str() {
-                "/clip" => &bytes[..],
-                "/broken" => b"Not a playable MP4",
+            let body = match (target.as_str(), failure.take_if(|_| target == "/sub")) {
+                ("/clip", _) => &bytes[..],
+                ("/broken", _) => b"Not a playable MP4",
+                ("/sub", Some(SubtitleFailure::Unavailable)) => {
+                    collected.lock().unwrap().push(target);
+                    socket.write_all(b"HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+                    continue;
+                }
+                ("/sub", Some(SubtitleFailure::Unreadable)) => b"<html>Expired subtitle link</html>",
                 _ => b"1\n00:00:00,000 --> 00:00:00,700\nOffline subtitle\n",
             };
-            collected.lock().unwrap().push(target.clone());
-            if target == "/sub" && failure {
-                failure = false;
-                socket.write_all(b"HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
-                continue;
-            }
+            collected.lock().unwrap().push(target);
             write!(socket, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).unwrap();
             socket.write_all(body).unwrap();
         }
@@ -88,9 +100,14 @@ async fn run_case(fail_subtitle_once: bool, broken_video: bool, interrupted_mux:
         })).unwrap()
     };
     let tools = Ffmpeg::new("ffmpeg", "ffprobe");
-    if fail_subtitle_once {
+    if let Some(failure) = subtitle_failure {
+        use cn_downloads::pipeline::PipelineError;
         let pipeline = Pipeline::open(library.clone()).unwrap();
-        assert!(pipeline.run(input(), &tools, &CancellationToken::new(), |_| Ok(()), || panic!("mux too early")).await.is_err());
+        let error = pipeline.run(input(), &tools, &CancellationToken::new(), |_| Ok(()), || Ok(())).await.unwrap_err();
+        match failure {
+            SubtitleFailure::Unavailable => assert!(matches!(error, PipelineError::SubtitleSource(_))),
+            SubtitleFailure::Unreadable => assert!(matches!(error, PipelineError::InvalidSubtitle)),
+        }
         drop(pipeline);
     }
     if broken_video {
@@ -147,5 +164,5 @@ async fn run_case(fail_subtitle_once: bool, broken_video: bool, interrupted_mux:
     assert!(!retry_work.exists());
     let mut got = requests.lock().unwrap().clone();
     got.sort();
-    assert_eq!(got, if fail_subtitle_once { vec!["/clip", "/sub", "/sub"] } else { vec!["/clip", "/sub"] });
+    assert_eq!(got, if subtitle_failure.is_some() { vec!["/clip", "/sub", "/sub"] } else { vec!["/clip", "/sub"] });
 }

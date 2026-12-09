@@ -31,7 +31,7 @@ internal suspend fun refreshCinemanaDownloadSource(
                         item.videoId, item.sourceSubtitles, source.externalSubtitles, allowPartial = true,
                     )
                         ?: return@mapNotNull null
-                    item.copy(sourceSubtitles = tracks).takeIf { tracks != item.sourceSubtitles && subtitleFingerprint(it) !in rejected }
+                    item.copy(sourceSubtitles = tracks).takeIf { tracks != item.sourceSubtitles }
                 }.firstOrNull()
             } else chooseCinemanaReplacement(item, streams, rejected)
         }
@@ -73,9 +73,6 @@ internal fun chooseCinemanaReplacement(item: DownloadItem, streams: List<StreamI
 
 internal fun sourceFingerprint(url: String): String =
     MessageDigest.getInstance("SHA-256").digest(url.encodeToByteArray()).joinToString("") { "%02x".format(it) }
-
-internal fun subtitleFingerprint(item: DownloadItem): String =
-    "subtitle:${sourceFingerprint(item.sourceSubtitles.joinToString("\n") { it.url })}"
 
 internal fun refreshCinemanaSubtitleSources(
     videoId: String,

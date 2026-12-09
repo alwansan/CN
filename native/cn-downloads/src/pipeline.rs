@@ -404,15 +404,27 @@ impl Pipeline {
         on_mux()?;
         let omitted = self.journal()?.job(&token).ok_or(PipelineError::State)?.omitted_subtitles.clone();
         let mut parts = Vec::new();
+        let mut invalid_subtitle = false;
         for (index, ((file, track), input)) in subtitle_paths.iter().zip(&spec.subtitles).zip(&subtitles).enumerate() {
             if omitted.contains(&index) { continue }
             if !ffmpeg.subtitle_has_cues(file, input.format.extension(), cancel).await? {
-                if !allow_missing_subtitles {
-                    return Err(PipelineError::InvalidSubtitle);
-                }
                 check_cancelled(cancel)?;
-                self.journal()?.omit_subtitle(&token, index)?;
-                self.trace.write(&token, Task::Subtitle(index), "subtitle_invalid");
+                let task = Task::Subtitle(index);
+                let observed = proof(file)?;
+                let mut journal = self.journal()?;
+                if journal.job(&token).and_then(|job| job.stage(task)) != Some(&Stage::Done { receipt: observed }) {
+                    return Err(PublishError::Conflict.into());
+                }
+                self.trace.write(&token, task, "subtitle_invalid");
+                if allow_missing_subtitles {
+                    journal.omit_subtitle(&token, index)?;
+                } else {
+                    // An intact but unparseable response must not be reused as
+                    // a completed track when Android retries with a fresh URL.
+                    remove_if_exists(file)?;
+                    journal.forget_missing_output(&token, task)?;
+                    invalid_subtitle = true;
+                }
                 continue;
             }
             parts.push(Sidecar {
@@ -420,6 +432,9 @@ impl Pipeline {
                 language: &track.language,
                 label: input.label.as_deref(),
             });
+        }
+        if invalid_subtitle {
+            return Err(PipelineError::InvalidSubtitle);
         }
         let lease = self.claim(&token, Task::Mux)?;
         let result = async {
