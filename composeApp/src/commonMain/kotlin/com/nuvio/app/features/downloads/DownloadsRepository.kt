@@ -47,6 +47,7 @@ object DownloadsRepository {
         mutateItem(item.id, durable = false) { current ->
             current.copy(
                 cinemanaConverting = item.cinemanaConverting,
+                cinemanaMuxQueued = item.cinemanaMuxQueued,
                 cinemanaRetrying = item.cinemanaRetrying,
                 cinemanaQueued = item.cinemanaQueued,
                 cinemanaOutput = item.cinemanaOutput,
@@ -334,6 +335,9 @@ object DownloadsRepository {
 
         val reset = item.copy(
             status = DownloadStatus.Downloading,
+            cinemanaQueued = item.cinemanaOrderedBatch != null,
+            cinemanaConverting = false,
+            cinemanaMuxQueued = false,
             errorMessage = null,
             localFileUri = null,
             updatedAtEpochMs = DownloadsClock.nowEpochMs(),

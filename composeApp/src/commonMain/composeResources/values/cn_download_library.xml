@@ -19,6 +19,7 @@
     <string name="cn_download_show_in_library">Show in Downloads</string>
     <string name="cn_download_resume_transfer">Resume download</string>
     <string name="cn_download_pause_transfer">Pause download</string>
+    <string name="cn_download_waiting_for_mkv">Waiting for MKV conversion</string>
     <string name="cn_download_group_create">Create group</string>
     <string name="cn_download_group_edit">Edit group</string>
     <string name="cn_download_group_name">Group name</string>

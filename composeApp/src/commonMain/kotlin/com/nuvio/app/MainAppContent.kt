@@ -209,12 +209,14 @@ import com.nuvio.app.navigation.*
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.nuvio.app.features.servers.ServerRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -877,45 +879,60 @@ internal fun MainAppContent(
             }
         }
 
+        var openingDownloadedItem by remember { mutableStateOf(false) }
         fun openDownloadedItem(item: DownloadItem) {
+            if (openingDownloadedItem || navController.currentRoute is PlayerRoute) return
+            val returnRoute = navController.currentRoute
+            val returnTab = selectedTab
+            val profile = ProfileRepository.activeProfileId
             val sourceUrl = DownloadsRepository.playableLocalFileUri(item) ?: return
-            val resumeEntry = item.videoId
-                .takeIf { it.isNotBlank() }
-                ?.let(WatchProgressRepository::progressForVideo)
-                ?.takeIf { it.isResumable }
+            openingDownloadedItem = true
+            coroutineScope.launch {
+                try {
+                    val subtitles = withContext(Dispatchers.IO) { DownloadSubtitles.localSubtitles(sourceUrl) }
+                    if (ProfileRepository.activeProfileId != profile || navController.currentRoute != returnRoute ||
+                        selectedTab != returnTab || DownloadsRepository.uiState.value.items.none { it.id == item.id && it.isPlayable }
+                    ) return@launch
+                    val resumeEntry = item.videoId
+                        .takeIf { it.isNotBlank() }
+                        ?.let(WatchProgressRepository::progressForVideo)
+                        ?.takeIf { it.isResumable }
 
-            val playerLaunch = PlayerLaunch(
-                profileId = activePlaybackProfileId,
-                title = item.title,
-                sourceUrl = sourceUrl,
-                sourceHeaders = emptyMap(),
-                sourceResponseHeaders = emptyMap(),
-                externalSubtitles = DownloadSubtitles.localSubtitles(sourceUrl),
-                streamType = null,
-                logo = item.logo,
-                poster = item.poster,
-                background = item.background,
-                seasonNumber = item.seasonNumber,
-                episodeNumber = item.episodeNumber,
-                episodeTitle = item.episodeTitle,
-                episodeThumbnail = item.episodeThumbnail,
-                streamTitle = item.streamTitle,
-                streamSubtitle = item.streamSubtitle,
-                providerName = item.providerName,
-                providerAddonId = item.providerAddonId,
-                contentType = item.contentType,
-                videoId = item.videoId,
-                parentMetaId = item.parentMetaId,
-                parentMetaType = item.parentMetaType,
-                initialPositionMs = resumeEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L,
-                initialProgressFraction = resumeEntry?.progressFraction?.takeIf { it > 0f },
-            )
-            if (playerSettingsUiState.externalPlayerEnabled) {
-                coroutineScope.launch { openExternalPlayback(playerLaunch) }
-                return
+                    val playerLaunch = PlayerLaunch(
+                        profileId = activePlaybackProfileId,
+                        title = item.title,
+                        sourceUrl = sourceUrl,
+                        sourceHeaders = emptyMap(),
+                        sourceResponseHeaders = emptyMap(),
+                        externalSubtitles = subtitles,
+                        streamType = null,
+                        logo = item.logo,
+                        poster = item.poster,
+                        background = item.background,
+                        seasonNumber = item.seasonNumber,
+                        episodeNumber = item.episodeNumber,
+                        episodeTitle = item.episodeTitle,
+                        episodeThumbnail = item.episodeThumbnail,
+                        streamTitle = item.streamTitle,
+                        streamSubtitle = item.streamSubtitle,
+                        providerName = item.providerName,
+                        providerAddonId = item.providerAddonId,
+                        contentType = item.contentType,
+                        videoId = item.videoId,
+                        parentMetaId = item.parentMetaId,
+                        parentMetaType = item.parentMetaType,
+                        initialPositionMs = resumeEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L,
+                        initialProgressFraction = resumeEntry?.progressFraction?.takeIf { it > 0f },
+                    )
+                    if (playerSettingsUiState.externalPlayerEnabled) openExternalPlayback(playerLaunch)
+                    else {
+                        val launchId = PlayerLaunchStore.put(playerLaunch)
+                        navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
+                    }
+                } finally {
+                    openingDownloadedItem = false
+                }
             }
-            val launchId = PlayerLaunchStore.put(playerLaunch)
-            navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
         }
 
         fun openExternalStreamUrl(url: String): Boolean {

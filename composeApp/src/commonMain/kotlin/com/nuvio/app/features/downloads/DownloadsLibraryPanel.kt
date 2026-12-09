@@ -382,7 +382,7 @@ private fun DownloadLibraryItem(
                 }
                 if (style.showStatus || !item.isPlayable) Text(status, color = tokens.colors.textMuted,
                     style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (item.status == DownloadStatus.Downloading && !item.cinemanaQueued) {
+                if (item.status == DownloadStatus.Downloading && !item.cinemanaQueued && !item.cinemanaMuxQueued) {
                     LinearProgressIndicator(progress = { item.progressFraction }, modifier = Modifier.fillMaxWidth())
                 }
             }

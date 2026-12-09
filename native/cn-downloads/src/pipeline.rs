@@ -354,8 +354,8 @@ impl Pipeline {
                 language: &track.language,
                 label: input.label.as_deref(),
             }).collect::<Vec<_>>();
-        on_mux()?;
         let _permit = self.permit(Task::Mux, cancel).await?;
+        on_mux()?;
         let lease = self.claim(&token, Task::Mux)?;
         let result = async {
             remove_if_exists(&stage)?;

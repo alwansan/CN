@@ -38,7 +38,7 @@ internal object DownloadsFailureHistory {
     @Serializable
     private data class History(
         val entries: List<DownloadFailure> = emptyList(),
-        val seenTransfers: Map<String, Long> = emptyMap(),
+        val seenTransfers: Set<String> = emptySet(),
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -56,12 +56,12 @@ internal object DownloadsFailureHistory {
 
     fun syncTransfers(profile: Int, items: List<DownloadItem>) = update(profile) { history ->
         val failed = items.filter { it.status == DownloadStatus.Failed }
-        val newEntries = failed.filter { history.seenTransfers[it.id] != it.updatedAtEpochMs }.map {
+        val newEntries = failed.filterNot { it.id in history.seenTransfers }.map {
             DownloadFailure("transfer:${it.id}:${it.updatedAtEpochMs}", it.detailsTarget, DownloadFailureReason.Transfer, it.errorMessage)
         }
         history.copy(
             entries = newEntries + history.entries,
-            seenTransfers = failed.associate { it.id to it.updatedAtEpochMs },
+            seenTransfers = failed.mapTo(hashSetOf(), DownloadItem::id),
         )
     }
 

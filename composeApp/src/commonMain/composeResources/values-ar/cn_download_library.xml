@@ -19,6 +19,7 @@
     <string name="cn_download_show_in_library">عرض في التنزيلات</string>
     <string name="cn_download_resume_transfer">استئناف التحميل</string>
     <string name="cn_download_pause_transfer">إيقاف التحميل مؤقتًا</string>
+    <string name="cn_download_waiting_for_mkv">بانتظار التحويل إلى MKV</string>
     <string name="cn_download_group_create">إنشاء مجموعة</string>
     <string name="cn_download_group_edit">تعديل المجموعة</string>
     <string name="cn_download_group_name">اسم المجموعة</string>

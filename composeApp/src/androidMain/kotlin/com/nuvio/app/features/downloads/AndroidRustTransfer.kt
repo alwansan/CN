@@ -88,6 +88,7 @@ internal object AndroidRustTransfer {
         onVideoHeaders: () -> Unit,
         onVideoCommitted: () -> Unit,
         prepareOnly: Boolean,
+        onMuxStarted: () -> Unit = {},
     ): PipelineOutput? = withOperation { operation ->
         val input = pipelineInput(item).copy(prepareOnly = prepareOnly)
         val shared = CinemanaStorage.allowed(context)
@@ -103,7 +104,7 @@ internal object AndroidRustTransfer {
                 privateRoot(context).path,
                 context.applicationInfo.nativeLibraryDir,
                 pipelineJson.encodeToString(input),
-                Events({ _, _ -> onVideoHeaders() }, progress, onVideoCommitted = onVideoCommitted),
+                Events({ _, _ -> onVideoHeaders() }, progress, onVideoCommitted, onMuxStarted),
             ) ?: throw IOException("Cinemana download engine returned no result"),
         )
         when (reply.code) {
@@ -293,10 +294,11 @@ internal object AndroidRustTransfer {
         private val onHeaders: (Long?, String?) -> Unit,
         private val onProgress: (Long, Long?) -> Unit,
         private val onVideoCommitted: () -> Unit = {},
+        private val onMuxStarted: () -> Unit = {},
     ) {
         fun headers(total: Long, validator: String?) = onHeaders(total.takeIf { it >= 0L }, validator)
         fun progress(bytes: Long, total: Long) = onProgress(bytes, total.takeIf { it >= 0L })
-        fun muxStarted() = Unit
+        fun muxStarted() = onMuxStarted()
         fun videoCommitted() = onVideoCommitted()
     }
 

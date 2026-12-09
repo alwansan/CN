@@ -1494,7 +1494,7 @@ private fun EpisodeDownloadButton(
             ),
             contentAlignment = Alignment.Center,
         ) {
-            if (active != null && !active.cinemanaQueued && !active.cinemanaRetrying) {
+            if (active != null && !active.cinemanaQueued && !active.cinemanaRetrying && !active.cinemanaMuxQueued) {
                 if (active.cinemanaConverting || active.totalBytes == null) {
                     CircularProgressIndicator(Modifier.size(31.dp), color = tint, strokeWidth = 2.dp)
                 } else {

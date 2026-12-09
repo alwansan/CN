@@ -111,7 +111,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
 
     fun recoverInterruptedCinemana() {
         cleanupScope.launch {
-            for (initial in store.transfers.value.values.sortedByDescending { it.item.cinemanaConverting }) {
+            for (initial in store.transfers.value.values.sortedByDescending { it.item.cinemanaConverting || it.item.cinemanaMuxQueued }) {
                 if (!initial.item.isCinemanaTransfer) continue
                 val restored = store.update(initial.item.fileName, initial.generation) { transfer ->
                     if (transfer.item.status == DownloadStatus.Failed &&
@@ -350,7 +350,10 @@ internal class AndroidDownloadScheduler(val context: Context) {
         try {
             if (network == null && AndroidRustTransfer.supportsPipeline(context, transfer.item)) {
                 updateActive(transfer, durable = false) {
-                    it.copy(item = it.item.copy(cinemanaQueued = false, cinemanaRetrying = false))
+                    it.copy(item = it.item.copy(
+                        cinemanaQueued = false, cinemanaRetrying = false,
+                        cinemanaConverting = false, cinemanaMuxQueued = false,
+                    ))
                 }
                 val previous = CinemanaMediaLibrary.previous(context, transfer.item)
                 if (previous != null) {
@@ -373,8 +376,10 @@ internal class AndroidDownloadScheduler(val context: Context) {
                         }?.let(onProgress)
                     }
                 }
-                val onMux: () -> Unit = {
-                    updateActive(transfer) { it.copy(item = it.item.copy(cinemanaConverting = true)) }?.let(onProgress)
+                val onMux: (Boolean) -> Unit = { started ->
+                    updateActive(transfer) {
+                        it.copy(item = it.item.copy(cinemanaConverting = started, cinemanaMuxQueued = !started))
+                    }?.let(onProgress)
                 }
                 val output = runCinemanaWithRecovery(transfer, report, onMux)
                 currentCoroutineContext().ensureActive()
@@ -395,6 +400,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                         totalBytes = output.receipt.bytes,
                         errorMessage = null,
                         cinemanaConverting = false,
+                        cinemanaMuxQueued = false,
                         cinemanaRetrying = false,
                         cinemanaQueued = false,
                         cinemanaOutput = if (shared == null) CinemanaSavedOutput(
@@ -521,7 +527,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
     private suspend fun runCinemanaWithRecovery(
         original: AndroidDownloadTransfer,
         report: (Long, Long?) -> Unit,
-        onMux: () -> Unit,
+        onMux: (Boolean) -> Unit,
     ): AndroidRustTransfer.PipelineOutput {
         var current = original
         while (isActive(original)) {
@@ -531,10 +537,11 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 pipelineWorkers.withPermit {
                     AndroidRustTransfer.runCinemana(context, current.item, report, onHeaders, onCommitted, prepareOnly = true)
                 }?.let { return it }
-                onMux()
+                onMux(false)
                 return muxWorkers.withPermit {
                     checkNotNull(AndroidRustTransfer.runCinemana(
-                        context, current.item, report, onHeaders, onCommitted, prepareOnly = false,
+                        context, current.item, report, onHeaders, onCommitted,
+                        prepareOnly = false, onMuxStarted = { onMux(true) },
                     ))
                 }
             } catch (error: Exception) {
@@ -552,7 +559,10 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 }
                 current = updateActive(original) {
                     it.copy(
-                        item = replacement.copy(downloadedBytes = it.item.downloadedBytes, totalBytes = it.item.totalBytes, cinemanaConverting = false),
+                        item = replacement.copy(
+                            downloadedBytes = it.item.downloadedBytes, totalBytes = it.item.totalBytes,
+                            cinemanaConverting = false, cinemanaMuxQueued = false,
+                        ),
                         rejectedSources = rejected,
                     )
                 } ?: break

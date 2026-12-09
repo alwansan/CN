@@ -552,6 +552,9 @@ internal fun statusText(item: DownloadItem): String {
     if (item.status == DownloadStatus.Downloading && item.cinemanaConverting) {
         return stringResource(Res.string.cn_download_converting)
     }
+    if (item.status == DownloadStatus.Downloading && item.cinemanaMuxQueued) {
+        return stringResource(Res.string.cn_download_waiting_for_mkv)
+    }
     val size = if (item.totalBytes != null && item.totalBytes > 0L) {
         "${formatBytes(item.downloadedBytes)} / ${formatBytes(item.totalBytes)}"
     } else {
