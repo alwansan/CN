@@ -2,7 +2,7 @@ use serde::Deserialize;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use thiserror::Error;
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
@@ -151,19 +151,28 @@ impl Ffmpeg {
             return Err(MuxError::InvalidInput);
         }
         let mut child = command.spawn()?;
-        let status = tokio::select! {
-            biased;
-            _ = cancel.cancelled() => {
-                child.kill().await?;
-                return Err(MuxError::Cancelled);
-            }
-            status = tokio::time::timeout(Duration::from_secs(180), child.wait()) => match status {
-                Ok(status) => status?,
-                Err(_) => {
+        let mut watchdog = tokio::time::interval(Duration::from_secs(5));
+        let mut last_write = Instant::now();
+        let mut bytes_written = 0;
+        let status = loop {
+            tokio::select! {
+                biased;
+                _ = cancel.cancelled() => {
                     child.kill().await?;
-                    return Err(MuxError::ConversionFailed);
+                    return Err(MuxError::Cancelled);
                 }
-            },
+                status = child.wait() => break status?,
+                _ = watchdog.tick() => {
+                    let bytes = tokio::fs::metadata(stage).await.map_or(0, |file| file.len());
+                    if bytes > bytes_written {
+                        bytes_written = bytes;
+                        last_write = Instant::now();
+                    } else if last_write.elapsed() >= Duration::from_secs(180) {
+                        child.kill().await?;
+                        return Err(MuxError::ConversionFailed);
+                    }
+                }
+            }
         };
         if !status.success() {
             return Err(MuxError::ConversionFailed);
