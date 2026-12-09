@@ -16,6 +16,10 @@ on:
         description: Verify bilingual subtitles in the embedded player against live Cinemana
         type: boolean
         default: false
+      download_interactions:
+        description: Verify the current Downloads interactions with isolated fixtures
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -147,7 +151,14 @@ jobs:
           git checkout --detach FETCH_HEAD
 
       - name: Verify force-stop resume, shared storage permission and library recovery after reinstall
-        run: python3 .github/scripts/cn-android-resume.py
+        env:
+          CHECK_DOWNLOAD_INTERACTIONS: ${{ inputs.download_interactions }}
+        run: |
+          args=()
+          if [[ "$CHECK_DOWNLOAD_INTERACTIONS" == true ]]; then
+            args+=(--download-interactions)
+          fi
+          python3 .github/scripts/cn-android-resume.py "${args[@]}"
 
       - name: Verify the live Cinemana subtitle menu without Termux
         if: ${{ !cancelled() && steps.scripts.outcome == 'success' && inputs.live_cinemana_player }}

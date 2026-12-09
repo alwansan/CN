@@ -27,6 +27,9 @@ MOVIE_NAME = "cn-arm64-fixture.mp4"
 SEARCH_MOVIE = "Fixture movie result"
 SEARCH_SERIES = "Fixture series result"
 SEARCH_DISCOVER = "Fixture Discover title"
+DOWNLOAD_WORK_ID = "alwan.cinemana:898998"
+DOWNLOAD_EPISODE_ID = "alwan.cinemana:898996"
+DOWNLOAD_WORK = "000 Paused UI fixture"
 
 
 def run(*arguments):
@@ -76,6 +79,24 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
+        if path == "/download-fixture/manifest.json":
+            self.send_json({
+                "id": "test.cn.download", "version": "1.0.0", "name": "Download UI fixture",
+                "description": "Known seasons for a downloaded title", "resources": ["meta"],
+                "types": ["series"], "catalogs": [], "idPrefixes": ["alwan.cinemana:89899"],
+            })
+            return
+        if unquote(path) == f"/download-fixture/meta/series/{DOWNLOAD_WORK_ID}.json":
+            self.send_json({"meta": {
+                "id": DOWNLOAD_WORK_ID, "type": "series", "name": "Offline download details",
+                "description": "Title details selected from a download fixture.",
+                "behaviorHints": {"defaultVideoId": "alwan.cinemana:898997"},
+                "videos": [
+                    {"id": "alwan.cinemana:898997", "title": "First season", "season": 1, "episode": 1},
+                    {"id": DOWNLOAD_EPISODE_ID, "title": "Requested episode", "season": 2, "episode": 3},
+                ],
+            }})
+            return
         if path.startswith("/search-fixture/"):
             print(f"Search fixture request: {path}", flush=True)
         if path == "/search-fixture/manifest.json":
@@ -1300,6 +1321,104 @@ def verify_library_file_deletion():
     print("Group-only removal kept the CP file; bulk file deletion removed the empty work and kept unrelated folders", flush=True)
 
 
+def verify_download_interactions(directory, port):
+    def labels():
+        return {value for node in hierarchy().iter("node")
+                for value in (node.get("text"), node.get("content-desc")) if value}
+
+    force_stop()
+    prefs_base = f"{DATA}/shared_prefs"
+    downloads_path = f"{prefs_base}/nuvio_downloads.xml"
+    addons_path = f"{prefs_base}/nuvio_addons.xml"
+    original = {path: shell(f"cat {path} 2>/dev/null || true") or "<map />"
+                for path in (downloads_path, addons_path)}
+    downloads = ET.fromstring(original[downloads_path])
+    stored = downloads.find("./string[@name='downloads_payload_1']")
+    assert stored is not None, "Fixture profile did not restore its download payload"
+    payload = json.loads(stored.text)
+    payload["items"].append({
+        "id": "paused-ui-fixture", "contentType": "series", "parentMetaType": "series",
+        "parentMetaId": DOWNLOAD_WORK_ID, "videoId": DOWNLOAD_EPISODE_ID,
+        "title": DOWNLOAD_WORK, "seasonNumber": 2, "episodeNumber": 3,
+        "streamTitle": "240p", "providerName": "Cinemana",
+        "providerAddonId": "addon:org.alwan.cinemana:https://cinemana.internal/manifest.json",
+        "sourceUrl": f"http://127.0.0.1:{port}/media.mp4", "fileName": "paused-ui-fixture.mp4",
+        "status": "Paused", "createdAtEpochMs": 1, "updatedAtEpochMs": 1,
+        "cinemanaVariantKey": "fixture-240p", "cinemanaProfile": 1,
+    })
+    stored.text = json.dumps(payload)
+    write_private_text(directory, downloads_path, ET.tostring(downloads, encoding="unicode"))
+    addons = ET.fromstring(original[addons_path])
+    installed = addons.find("./string[@name='installed_manifest_urls_1']")
+    if installed is None:
+        installed = ET.SubElement(addons, "string", {"name": "installed_manifest_urls_1"})
+    installed.text = f"http://127.0.0.1:{port}/download-fixture/manifest.json"
+    provisioned = addons.find("./boolean[@name='cinemana_provisioned_1']")
+    if provisioned is None:
+        provisioned = ET.SubElement(addons, "boolean", {"name": "cinemana_provisioned_1"})
+    provisioned.set("value", "true")
+    write_private_text(directory, addons_path, ET.tostring(addons, encoding="unicode"))
+    batch_path = f"{DATA}/files/cn-batches/1.json"
+    write_private_json(directory, batch_path, {
+        "id": "legacy-ui-failure-fixture", "profile": 1, "metaId": DOWNLOAD_WORK_ID,
+        "type": "series", "title": "Failure history UI fixture",
+        "poster": None, "background": None, "logo": None,
+        "requests": [
+            {"id": DOWNLOAD_EPISODE_ID, "season": 2, "episode": 3, "title": "Requested episode",
+             "thumbnail": None, "height": 240, "exact": True, "outcome": "Unavailable"},
+            {"id": "alwan.cinemana:898997", "season": 1, "episode": 1, "title": "First season",
+             "thumbnail": None, "height": 240, "exact": True, "outcome": "Unavailable"},
+        ],
+    })
+    failure_history = ("Download failures", "سجل التنزيلات المتعذّرة")
+    finished_library = ("Select downloads to delete", "تحديد التنزيلات للحذف")
+    try:
+        launch()
+        tap_node("Library", "المكتبة")
+        tap_node(DOWNLOAD_WORK)
+        assert set(finished_library) & labels(), "Tapping a paused item left Library"
+        tap_node(*failure_history)
+        wait_for("persisted batch failure records", lambda: {"Requested episode", "First season"} <= labels(), seconds=25)
+        tap_node("Download actions", "خيارات العنصر")
+        tap_node("Delete", "حذف")
+        wait_for("one failure removed, one left", lambda: len(
+            labels() & {"Requested episode", "First season"}) == 1, seconds=20)
+        tap_node("Clear failure history", "مسح سجل التعذّر")
+        wait_for("failure history closes and its icon disappears", lambda: (
+            (visible := labels()) & set(finished_library) and not visible & set(failure_history)
+        ), seconds=20)
+        print("Paused card stayed in Downloads; legacy failures showed reasons and supported individual and bulk clearing", flush=True)
+
+        def paused_card_bounds():
+            for node in hierarchy().iter("node"):
+                if node.get("text") == DOWNLOAD_WORK:
+                    return [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
+            return None
+
+        left, top, right, bottom = wait_for("paused download for title details", paused_card_bounds)
+        x, y = (left + right) // 2, (top + bottom) // 2
+        shell(f"input swipe {x} {y} {x} {y} 800")
+        tap_node("View title details", "عرض تفاصيل العمل")
+        wait_for("opened title with season 2 episode 3 selected", lambda: any(
+            re.search(r"(?:Play|تشغيل).*S0?2\s*E0?3", label) for label in labels()
+        ), seconds=40)
+        print("Explicit download details selected the fixture's season 2 episode 3 over its season 1 default", flush=True)
+        shell("input keyevent KEYCODE_BACK")
+        wait_for("back returns to the Library Downloads list", lambda: set(finished_library) & labels(), seconds=25)
+        tap_node("CP fixture")
+        wait_for("player replaces Library and its navigation bar", lambda: (
+            (visible := labels()) & {"Subtitles", "الترجمات", "CP fixture"}
+            and not visible & {"Library", "المكتبة", *finished_library}
+        ), seconds=25)
+        shell("input keyevent KEYCODE_BACK")
+        wait_for("Back returns to Library from local playback", lambda: set(finished_library) & labels(), seconds=25)
+        print("Local CP playback hid Library navigation and Back restored the download list", flush=True)
+    finally:
+        force_stop()
+        for path, data in original.items():
+            write_private_text(directory, path, data)
+
+
 def test_live_cinemana_player():
     # The clean test device ships with the embedded provider only.
     assert not shell("pm path com.termux || true")
@@ -1343,7 +1462,9 @@ def test_live_cinemana_player():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live-cinemana-player", action="store_true")
-    if parser.parse_args().live_cinemana_player:
+    parser.add_argument("--download-interactions", action="store_true")
+    options = parser.parse_args()
+    if options.live_cinemana_player:
         test_live_cinemana_player()
         return
     with tempfile.TemporaryDirectory(prefix="cn-arm64-fixture-") as storage:
@@ -1375,8 +1496,17 @@ def main():
                 prepare_shared_storage(directory)
                 output = test_resume(server, directory)
                 verify_shared_storage_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)
+                interaction_failure = None
+                if options.download_interactions:
+                    try:
+                        verify_download_interactions(directory, server.server_address[1])
+                    except AssertionError as error:
+                        interaction_failure = error
+                        print(f"Download interaction check failed: {error}", flush=True)
                 verify_batch_checkpoint(directory)
                 verify_library_file_deletion()
+                if interaction_failure is not None:
+                    raise interaction_failure
                 if category_failure is not None:
                     raise category_failure
             finally:
