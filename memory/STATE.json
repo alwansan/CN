@@ -1155,6 +1155,8 @@
     "android_build_status": "success",
     "android_host_run": 48237294452,
     "android_host_status": "success",
+    "android_regression_run": 48238911428,
+    "android_regression_status": "success",
     "apk_artifact_id": 16253726187,
     "apk_local_path": "Download/ADM/c/cn/CN_ARM64_Cinemana_List_Appearance_1.0.1_84458d0.apk",
     "apk_bytes": 54550434,
