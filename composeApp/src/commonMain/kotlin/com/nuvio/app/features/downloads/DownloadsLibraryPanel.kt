@@ -192,70 +192,72 @@ internal fun DownloadsLibraryPanel(
         val itemList: @Composable (List<DownloadItem>) -> Unit = { entries ->
             val itemListState = if (currentGroup == null) listState else openGroupState
             Box(Modifier.fillMaxSize()) {
-            NuvioScreen(
-                modifier = Modifier.absolutePadding(right = 8.dp),
-                topPadding = 4.dp,
-                horizontalPadding = 16.dp,
-                listState = itemListState,
-                itemSpacing = settings.itemSpacing.coerceIn(0, 40).dp,
-            ) {
-                if (currentGroup == null) {
-                    batch?.takeIf { it.isRunning }?.let { progress ->
-                        item(key = "batch-progress") {
-                            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val colors = MaterialTheme.nuvio.colors
-                                Text(progress.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                Text(
-                                    if (progress.waitingToRetry) stringResource(Res.string.cn_download_batch_waiting, progress.checked, progress.total)
-                                    else stringResource(Res.string.cn_download_preparing, progress.checked, progress.total),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textMuted,
-                                )
-                                LinearProgressIndicator(
-                                    progress = { progress.checked.toFloat() / progress.total },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
-                    }
-                }
-                if (entries.isEmpty()) item { DownloadsEmpty(Res.string.downloads_empty_title) }
-                items(entries, key = { it.id }) { item ->
-                    val status = statusText(item)
-                    val workId = item.parentMetaId
-                    if (settings.showArtwork && item.episodeNumber != null && item.episodeThumbnail.isNullOrBlank() &&
-                        builtinCinemanaAvailable && isCinemanaVideoId(workId)
-                    ) LaunchedEffect(profile, workId) {
-                        if (!artworkByWork.containsKey(workId)) {
-                            // Claim the work once; other visible rows use the same metadata.
-                            artworkByWork[workId] = null
-                            scope.launch {
-                                artworkRequests.withPermit {
-                                    artworkByWork[workId] = loadCinemanaEpisodeArtwork(workId)
+                NuvioScreen(
+                    modifier = Modifier.absolutePadding(right = 8.dp),
+                    topPadding = 4.dp,
+                    horizontalPadding = 16.dp,
+                    listState = itemListState,
+                    itemSpacing = settings.itemSpacing.coerceIn(0, 40).dp,
+                ) {
+                    if (currentGroup == null) {
+                        batch?.takeIf { it.isRunning }?.let { progress ->
+                            item(key = "batch-progress") {
+                                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    val colors = MaterialTheme.nuvio.colors
+                                    Text(progress.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                    Text(
+                                        if (progress.waitingToRetry) stringResource(Res.string.cn_download_batch_waiting, progress.checked, progress.total)
+                                        else stringResource(Res.string.cn_download_preparing, progress.checked, progress.total),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textMuted,
+                                    )
+                                    LinearProgressIndicator(
+                                        progress = { progress.checked.toFloat() / progress.total },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
                                 }
                             }
                         }
                     }
-                    DownloadLibraryItem(
-                        item, status, settings, selecting, item.id in checked, settings.personalGroups,
-                        artwork = item.downloadArtwork(artworkByWork[workId]),
-                        onOpen = {
-                            when {
-                                selecting -> toggle(item.id)
-                                item.isPlayable -> onPlay(item)
-                                else -> NuvioToastController.show(status)
+                    if (entries.isEmpty()) item { DownloadsEmpty(Res.string.downloads_empty_title) }
+                    items(entries, key = { it.id }) { item ->
+                        val status = statusText(item)
+                        val workId = item.parentMetaId
+                        if (settings.showArtwork && item.episodeNumber != null && item.episodeThumbnail.isNullOrBlank() &&
+                            builtinCinemanaAvailable && isCinemanaVideoId(workId)
+                        ) LaunchedEffect(profile, workId) {
+                            if (!artworkByWork.containsKey(workId)) {
+                                // Claim the work once; other visible rows use the same metadata.
+                                artworkByWork[workId] = null
+                                scope.launch {
+                                    artworkRequests.withPermit {
+                                        artworkByWork[workId] = loadCinemanaEpisodeArtwork(workId)
+                                    }
+                                }
                             }
-                        },
-                        onDetails = { onDetails(item.detailsTarget) },
-                        onPause = { DownloadsRepository.pauseDownload(item.id) },
-                        onResume = { onResume(item) },
-                        onDelete = { if (!deleting) deletion = DownloadRemoval(ids = setOf(item.id)) },
-                        onMembership = { id, included -> update { it.setMembership(id, item.id, included) } },
-                    )
+                        }
+                        DownloadLibraryItem(
+                            item, status, settings, selecting, item.id in checked, settings.personalGroups,
+                            artwork = item.downloadArtwork(artworkByWork[workId]),
+                            onOpen = {
+                                when {
+                                    selecting -> toggle(item.id)
+                                    item.isPlayable -> onPlay(item)
+                                    else -> NuvioToastController.show(status)
+                                }
+                            },
+                            onDetails = { onDetails(item.detailsTarget) },
+                            onPause = { DownloadsRepository.pauseDownload(item.id) },
+                            onResume = { onResume(item) },
+                            onDelete = { if (!deleting) deletion = DownloadRemoval(ids = setOf(item.id)) },
+                            onMembership = { id, included -> update { it.setMembership(id, item.id, included) } },
+                        )
+                    }
                 }
-            }
-            NuvioFastScrollbar(itemListState, Modifier.align(AbsoluteAlignment.CenterRight)
-                .padding(top = 4.dp, bottom = nuvioSafeBottomPadding(12.dp)))
+                NuvioFastScrollbar(
+                    itemListState,
+                    Modifier.align(AbsoluteAlignment.CenterRight).padding(top = 4.dp, bottom = nuvioSafeBottomPadding(12.dp)),
+                )
             }
         }
         if (currentGroup != null) {
