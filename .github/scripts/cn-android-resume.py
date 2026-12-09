@@ -1728,6 +1728,12 @@ def test_local_download_playback():
         player_controls = {"Subtitles", "الترجمات", "Audio tracks", "المسارات الصوتية", "Pause", "إيقاف مؤقت"}
         last_ui = ()
 
+        def playback_position():
+            session = re.search(rf"package={re.escape(PACKAGE)}\n(?:[^\n]*\n){{0,12}}?"
+                                r"\s*state=PlaybackState \{state=3, position=(\d+)",
+                                shell("dumpsys media_session"))
+            return int(session.group(1)) if session else None
+
         def player_without_library_bar():
             nonlocal last_ui
             tree = hierarchy()
@@ -1735,20 +1741,18 @@ def test_local_download_playback():
             visible = {label for n in nodes
                        for label in (n.get("text"), n.get("content-desc")) if label}
             last_ui = (tree.get("rotation"), sorted(visible))
-            if library_controls & visible or not nodes:
+            if library_controls & visible:
                 return False
             if player_controls & visible or tree.get("rotation") in {"1", "3"}:
-                return True
-            bounds = [int(value) for value in re.findall(r"\d+", nodes[0].get("bounds", ""))]
-            if len(bounds) == 4:
-                left, top, right, bottom = bounds
-                shell(f"input tap {left + (right - left) // 3} {(top + bottom) // 2}")
-            return False
+                return playback_position()
+            return None
 
         try:
-            wait_for("CP player replaces Library and its navigation bar", player_without_library_bar, seconds=30)
+            position = wait_for("CP player replaces Library and its navigation bar", player_without_library_bar, seconds=30)
+            wait_for("the local CP playback position advances", lambda: (playback_position() or 0) > position, seconds=12)
         except AssertionError:
             print(f"Last offline player UI: {last_ui}", flush=True)
+            print(shell("dumpsys media_session"), flush=True)
             print(adb("logcat", "-d", "-t", "180", "-s", "NuvioPlayer", "NuvioExoPerf", "AndroidRuntime"), flush=True)
             raise
         shell("input keyevent KEYCODE_BACK")
