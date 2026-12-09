@@ -223,8 +223,10 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
             input: crate::pipeline::Input,
             #[serde(default, rename = "prepareOnly")]
             prepare_only: bool,
+            #[serde(default, rename = "allowMissingSubtitles")]
+            allow_missing_subtitles: bool,
         }
-        let StagePlan { input, prepare_only } = serde_json::from_str(&read_string(&mut env, &plan)?)
+        let StagePlan { input, prepare_only, allow_missing_subtitles } = serde_json::from_str(&read_string(&mut env, &plan)?)
             .map_err(|_| PipelineError::InvalidPlan)?;
         let ffmpeg = Ffmpeg::new(library_dir.join("libcn_ffmpeg.so"), library_dir.join("libcn_ffprobe.so"));
         let pipeline = pipeline(root, shared != 0, legacy)?;
@@ -233,7 +235,7 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
         // exception is propagated unchanged when the native method returns.
         let env = std::cell::RefCell::new(&mut env);
         runtime.block_on(pipeline.run_stage(
-            input, &ffmpeg, &cancel, prepare_only,
+            input, &ffmpeg, &cancel, prepare_only, allow_missing_subtitles,
             |event| report(&mut env.borrow_mut(), &events, event),
             || {
                 env.borrow_mut().call_method(&events, "muxStarted", "()V", &[])
@@ -248,7 +250,7 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
         Ok(Err(error)) => {
             let code = match &error {
                 PipelineError::Transfer(TransferError::Http(status)) => i32::from(status.as_u16()),
-                PipelineError::SubtitleHttp(_) => -17,
+                PipelineError::SubtitleSource(_) | PipelineError::InvalidSubtitle => -17,
                 PipelineError::EstablishedVideoHttp(_) | PipelineError::Transfer(TransferError::ResumeUnconfirmed) => -18,
                 PipelineError::Transfer(TransferError::NonVideoResponse) => -19,
                 PipelineError::Cancelled

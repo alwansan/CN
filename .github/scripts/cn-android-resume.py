@@ -154,12 +154,18 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
                 "description": "Fixture search detail", "releaseInfo": "2024",
             }})
             return
-        if self.path in ("/subtitle.srt", "/subtitle.ass", "/ordered/held.srt"):
+        if path == "/ordered/missing.ass":
+            self.server.failed_sidecar_attempts += 1
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if self.path in ("/subtitle.srt", "/subtitle.ass", "/subtitle-large.ass", "/ordered/held.srt"):
             if self.path == "/ordered/held.srt":
                 self.server.ordered_subtitle_release.wait(timeout=45)
             body = "1\n00:00:00,000 --> 00:00:00,900\nأهلاً\n".encode()
             if self.path.endswith(".ass"):
-                body = self.server.ass
+                body = self.server.large_ass if path == "/subtitle-large.ass" else self.server.ass
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -285,7 +291,7 @@ def seed_task(directory, port, file_name=MOVIE_NAME, job_id=8137):
                 "language": "und",
                 "name": "special",
                 "subtitleFormat": "ass",
-                "url": f"http://127.0.0.1:{port}/subtitle.ass",
+                "url": f"http://127.0.0.1:{port}/subtitle-large.ass",
             }],
             "fileName": file_name,
             "status": "Downloading",
@@ -353,6 +359,8 @@ def test_resume(server, directory):
     ))
     assert len(staged_subtitles) == 2, staged_subtitles
     assert any(path.endswith(".ass") for path in staged_subtitles)
+    large_ass = next(path for path in staged_subtitles if path.endswith(".ass"))
+    assert int(shell(f"stat -c %s {shlex.quote(large_ass)}")) > 4 * 1024 * 1024
     work_dir = shlex.quote(str(pathlib.PurePosixPath(staged_subtitles[0]).parent))
     assert not shell(f"find {DATA}/files/Cinemana/work -name 'video.input.part' 2>/dev/null || true")
     print("Video partial and both subtitle files are in Download/cn/work", flush=True)
@@ -516,6 +524,14 @@ def verify_ordered_batch(server, directory, port):
                 "providerTrackId": "ordered-held", "language": "ara", "containerLanguage": "ara",
                 "name": "Arabic", "subtitleFormat": "srt", "url": f"http://127.0.0.1:{port}/ordered/held.srt",
             }]
+        if key == "s1e50":
+            transfer["item"]["sourceSubtitles"] = [{
+                "providerTrackId": "ordered-good-ar", "language": "ara", "containerLanguage": "ara",
+                "name": "Arabic", "subtitleFormat": "srt", "url": f"http://127.0.0.1:{port}/subtitle.srt",
+            }, {
+                "providerTrackId": "ordered-missing-ass", "language": "und", "containerLanguage": "und",
+                "name": "special", "subtitleFormat": "ass", "url": f"http://127.0.0.1:{port}/ordered/missing.ass",
+            }]
         write_private_json(directory, record, transfer)
         records[key] = record
         requests.append(dict(id=video_id, title=key, season=season, episode=episode,
@@ -556,6 +572,15 @@ def verify_ordered_batch(server, directory, port):
         server.ordered_subtitle_release.set()
     wait_for("ordered transfers finishing", lambda: all(completed(record) for record in records.values()))
     assert server.ordered_requests == [(f"/ordered/{key}.mp4", 0) for key in ("s1e1", "s1e50", "s2e1")], server.ordered_requests
+    repaired = completed(records["s1e50"])
+    assert repaired.get("cinemanaOmittedSubtitles") == 1, repaired.get("cinemanaOmittedSubtitles")
+    assert server.failed_sidecar_attempts == 2, server.failed_sidecar_attempts
+    published = directory / "repaired-order.mkv"
+    adb("pull", unquote(urlparse(repaired["localFileUri"]).path), str(published))
+    tracks = run("ffprobe", "-v", "error", "-select_streams", "s", "-show_entries",
+                 "stream_tags=language", "-of", "csv=p=0", str(published))
+    assert tracks == "ara", tracks
+    print("An empty ASS response retried once, retained the Arabic track and did not hold up later videos", flush=True)
     print("Ordered batch waited for admission and started S1E1, S1E50, S2E1 in order without restarting either video", flush=True)
 
 
@@ -1903,6 +1928,9 @@ def main():
             ass = directory / "fixture.ass"
             run("ffmpeg", "-v", "error", "-i", str(srt), str(ass))
             server.ass = ass.read_bytes()
+            server.large_ass = server.ass.replace(b"[Events]", (b"; fixture padding for large ASS\n" * 200_000) + b"[Events]", 1)
+            assert len(server.large_ass) > 4 * 1024 * 1024
+            server.failed_sidecar_attempts = 0
             server.offsets = []
             server.flaky_offsets = []
             server.ordered_requests = []

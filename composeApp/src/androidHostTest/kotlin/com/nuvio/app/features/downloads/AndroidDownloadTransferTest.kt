@@ -151,6 +151,9 @@ class AndroidDownloadTransferTest {
         val full = receiving + (episode50.generation to CinemanaVideoPhase.Receiving)
         assertNull(orderedCinemanaNext(eligible, full, 2))
         assertEquals(laterSeason, orderedCinemanaNext(eligible, full + (episode1.generation to CinemanaVideoPhase.Committed), 2))
+        val delayed = episode1.copy(item = episode1.item.copy(cinemanaRetrying = true))
+        assertEquals(episode50, orderedCinemanaNext(listOf(delayed, episode50), emptyMap(), 1))
+        assertEquals(delayed, orderedCinemanaNext(listOf(delayed), emptyMap(), 1))
         assertNull(orderedCinemanaNext(emptyList(), emptyMap(), 2))
     }
 }

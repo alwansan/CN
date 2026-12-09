@@ -61,6 +61,7 @@ data class DownloadItem(
     val cinemanaOrderedBatch: String? = null,
     val cinemanaQueued: Boolean = false,
     val cinemanaMuxQueued: Boolean = false,
+    val cinemanaOmittedSubtitles: Int = 0,
 ) {
     val isEpisode: Boolean
         get() = seasonNumber != null && episodeNumber != null

@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Identity {
@@ -133,6 +134,8 @@ pub struct Job {
     pub intent: Intent,
     pub video: Stage,
     pub subtitles: Vec<Stage>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub(crate) omitted_subtitles: BTreeSet<usize>,
     pub mux: Option<Stage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) output: Option<std::path::PathBuf>,
@@ -147,6 +150,7 @@ impl Job {
             intent: Intent::Run,
             video: Stage::Pending,
             subtitles: vec![Stage::Pending; spec.subtitles.len()],
+            omitted_subtitles: BTreeSet::new(),
             mux: spec.export_mkv.then_some(Stage::Pending),
             output: None,
             spec,
@@ -181,7 +185,9 @@ impl Job {
             && self.stage(task) == Some(&Stage::Pending)
             && (task != Task::Mux
                 || (matches!(self.video, Stage::Done { .. })
-                    && self.subtitles.iter().all(|s| matches!(s, Stage::Done { .. }))))
+                    && self.subtitles.iter().enumerate().all(|(index, stage)| {
+                        matches!(stage, Stage::Done { .. }) || self.omitted_subtitles.contains(&index)
+                    })))
     }
 }
 

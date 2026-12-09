@@ -27,7 +27,9 @@ internal suspend fun refreshCinemanaDownloadSource(
             val streams = StreamParser.parse(fetchBuiltinCinemana(route), item.providerName, CINEMANA_STREAM_ADDON_ID)
             if (subtitleOnly) {
                 streams.asSequence().mapNotNull { source ->
-                    val tracks = refreshCinemanaSubtitleSources(item.videoId, item.sourceSubtitles, source.externalSubtitles)
+                    val tracks = refreshCinemanaSubtitleSources(
+                        item.videoId, item.sourceSubtitles, source.externalSubtitles, allowPartial = true,
+                    )
                         ?: return@mapNotNull null
                     item.copy(sourceSubtitles = tracks).takeIf { tracks != item.sourceSubtitles && subtitleFingerprint(it) !in rejected }
                 }.firstOrNull()
@@ -79,6 +81,7 @@ internal fun refreshCinemanaSubtitleSources(
     videoId: String,
     saved: List<StreamSubtitle>,
     fresh: List<StreamSubtitle>,
+    allowPartial: Boolean = false,
 ): List<StreamSubtitle>? {
     val tracks = fresh.associateBy(StreamSubtitle::providerTrackId)
     val legacyTrackId by lazy {
@@ -90,14 +93,17 @@ internal fun refreshCinemanaSubtitleSources(
     }
     return saved.map { old ->
         val id = old.providerTrackId ?: return@map old
-        val replacement = tracks[id] ?: run {
-            if (id != legacyTrackId) return null
-            val path = old.url.toHttpUrlOrNull()?.newBuilder()?.query(null)?.fragment(null)?.build() ?: return null
-            fresh.singleOrNull { candidate ->
+        val replacement = tracks[id] ?: if (id == legacyTrackId) {
+            val path = old.url.toHttpUrlOrNull()?.newBuilder()?.query(null)?.fragment(null)?.build()
+            if (path == null) null else fresh.singleOrNull { candidate ->
                 candidate.containerLanguage == old.containerLanguage &&
                     candidate.subtitleFormat == old.subtitleFormat &&
                     candidate.url.toHttpUrlOrNull()?.newBuilder()?.query(null)?.fragment(null)?.build() == path
-            } ?: return null
+            }
+        } else null
+        if (replacement == null) {
+            if (allowPartial) return@map old
+            return null
         }
         // A restarted Rust job must retain its original subtitle IDs and mux metadata.
         old.copy(url = replacement.url, headers = replacement.headers)

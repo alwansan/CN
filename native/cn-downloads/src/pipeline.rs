@@ -18,8 +18,6 @@ use tempfile::NamedTempFile;
 use thiserror::Error;
 use tokio_util::sync::CancellationToken;
 
-const SUBTITLE_BYTES: u64 = 4 * 1024 * 1024;
-
 #[derive(Debug, Error)]
 pub enum PipelineError {
     #[error("download cancelled")]
@@ -30,8 +28,10 @@ pub enum PipelineError {
     InvalidPlan,
     #[error("download state could not be read")]
     State,
-    #[error("subtitle source returned HTTP {0}")]
-    SubtitleHttp(reqwest::StatusCode),
+    #[error("subtitle source failed: {0}")]
+    SubtitleSource(TransferError),
+    #[error("the downloaded subtitle has no readable cues")]
+    InvalidSubtitle,
     #[error("the video source stopped answering after data was saved: HTTP {0}")]
     EstablishedVideoHttp(reqwest::StatusCode),
     #[error(transparent)]
@@ -122,6 +122,7 @@ pub struct Finished {
     pub path: PathBuf,
     pub relative_path: PathBuf,
     pub receipt: Receipt,
+    pub omitted_subtitles: usize,
 }
 
 pub struct Pipeline {
@@ -258,7 +259,7 @@ impl Pipeline {
         on_video: impl FnMut(TransferEvent) -> io::Result<()>,
         on_mux: impl FnOnce() -> io::Result<()>,
     ) -> Result<Finished, PipelineError> {
-        self.run_stage(input, ffmpeg, cancel, false, on_video, on_mux)
+        self.run_stage(input, ffmpeg, cancel, false, false, on_video, on_mux)
             .await?.ok_or(PipelineError::State)
     }
 
@@ -268,6 +269,7 @@ impl Pipeline {
         ffmpeg: &Ffmpeg,
         cancel: &CancellationToken,
         prepare_only: bool,
+        allow_missing_subtitles: bool,
         mut on_video: impl FnMut(TransferEvent) -> io::Result<()>,
         on_mux: impl FnOnce() -> io::Result<()>,
     ) -> Result<Option<Finished>, PipelineError> {
@@ -319,7 +321,7 @@ impl Pipeline {
                 if !self.shared {
                     let _ = fs::remove_dir_all(&work);
                 }
-                return Ok(Some(Finished { path, relative_path, receipt }));
+                return Ok(Some(Finished { path, relative_path, receipt, omitted_subtitles: self.omitted_count(&token)? }));
             }
         }
 
@@ -340,11 +342,17 @@ impl Pipeline {
             };
             work.join(format!("{name} subtitle for {} ({index}).{extension}", layout.display_stem()))
         }).collect::<Vec<_>>();
+        let omitted = self.journal()?.job(&token).ok_or(PipelineError::State)?.omitted_subtitles.clone();
         let network = async {
-            let subtitle_jobs = subtitles.iter().zip(&subtitle_paths).enumerate().map(|(i, (sub, path))| {
-                self.transfer_phase(
-                    &token, Task::Subtitle(i), &sub.request, path, &transport, cancel, |_| Ok(()),
-                )
+            let subtitle_jobs = subtitles.iter().zip(&subtitle_paths).enumerate().filter_map(|(i, (sub, path))| {
+                if omitted.contains(&i) { return None }
+                let task = Task::Subtitle(i);
+                Some(async {
+                    let result = self.transfer_phase(
+                        &token, task, &sub.request, path, &transport, cancel, |_| Ok(()),
+                    ).await;
+                    (task, result)
+                })
             });
             let (subtitle_results, video_result) = tokio::join!(
                 join_all(subtitle_jobs),
@@ -356,35 +364,53 @@ impl Pipeline {
                     Ok::<_, PipelineError>(receipt)
                 },
             );
-            let mut cancelled = false;
-            for result in std::iter::once(video_result).chain(subtitle_results.into_iter().map(|result| {
-                result.map_err(|error| match error {
-                    PipelineError::Transfer(TransferError::Http(status)) if matches!(status.as_u16(), 401 | 403 | 404 | 410) =>
-                        PipelineError::SubtitleHttp(status),
-                    error => error,
-                })
-            })) {
+            video_result?;
+            check_cancelled(cancel)?;
+            for (task, result) in subtitle_results {
                 match result {
                     Ok(_) => {}
-                    Err(PipelineError::Cancelled | PipelineError::Transfer(TransferError::Cancelled)) => cancelled = true,
+                    Err(PipelineError::Transfer(error @ (
+                        TransferError::Http(_) | TransferError::Incomplete |
+                        TransferError::InvalidRange | TransferError::Network(_) |
+                        TransferError::InvalidUrl | TransferError::Redirect
+                    ))) => {
+                        if !allow_missing_subtitles {
+                            return Err(PipelineError::SubtitleSource(error));
+                        }
+                        let Task::Subtitle(index) = task else { return Err(PipelineError::InvalidPlan) };
+                        self.journal()?.omit_subtitle(&token, index)?;
+                        self.trace.write(&token, task, "subtitle_unavailable");
+                    }
                     Err(error) => return Err(error),
                 }
             }
-            if cancelled { Err(PipelineError::Cancelled) } else { Ok(()) }
+            Ok(())
         };
         network.await?;
         if prepare_only {
             return Ok(None);
         }
 
-        let parts = subtitle_paths.iter().zip(&spec.subtitles).zip(&subtitles)
-            .map(|((file, track), input)| Sidecar {
+        let _permit = self.permit(Task::Mux, cancel).await?;
+        on_mux()?;
+        let omitted = self.journal()?.job(&token).ok_or(PipelineError::State)?.omitted_subtitles.clone();
+        let mut parts = Vec::new();
+        for (index, ((file, track), input)) in subtitle_paths.iter().zip(&spec.subtitles).zip(&subtitles).enumerate() {
+            if omitted.contains(&index) { continue }
+            if !ffmpeg.subtitle_has_cues(file, input.format.extension(), cancel).await? {
+                if !allow_missing_subtitles {
+                    return Err(PipelineError::InvalidSubtitle);
+                }
+                self.journal()?.omit_subtitle(&token, index)?;
+                self.trace.write(&token, Task::Subtitle(index), "subtitle_invalid");
+                continue;
+            }
+            parts.push(Sidecar {
                 file,
                 language: &track.language,
                 label: input.label.as_deref(),
-            }).collect::<Vec<_>>();
-        let _permit = self.permit(Task::Mux, cancel).await?;
-        on_mux()?;
+            });
+        }
         let lease = self.claim(&token, Task::Mux)?;
         let result = async {
             remove_if_exists(&stage)?;
@@ -430,7 +456,11 @@ impl Pipeline {
             self.journal()?.prepare(lease, receipt.clone())?;
         }
         self.commit_prepared(lease, stage, &path, &receipt)?;
-        Ok(Finished { path, relative_path, receipt })
+        Ok(Finished { path, relative_path, receipt, omitted_subtitles: self.omitted_count(&lease.token)? })
+    }
+
+    fn omitted_count(&self, token: &str) -> Result<usize, PipelineError> {
+        Ok(self.journal()?.job(token).ok_or(PipelineError::State)?.omitted_subtitles.len())
     }
 
     fn directory(root: &Path, relative: &Path) -> Result<PathBuf, PipelineError> {
@@ -508,18 +538,17 @@ impl Pipeline {
                 }
                 report(event)
             };
-            let limit = matches!(task, Task::Subtitle(_)).then_some(SUBTITLE_BYTES);
             let mut request = TransferRequest {
                 url: source.url.clone(), headers: &source.headers, partial: &stage,
                 validator: saved.validator.as_ref(),
             };
-            let result = transport.fetch_bounded(
+            let result = transport.fetch_with_resume(
                 TransferRequest { url: request.url.clone(), ..request },
-                cancel, limit, video, &mut record,
+                cancel, video, &mut record,
             ).await;
             if matches!(result, Err(TransferError::InvalidRange)) && request.validator.is_some() && video.is_none() {
                 request.validator = None;
-                transport.fetch_bounded(request, cancel, limit, None, &mut record).await?;
+                transport.fetch_with_resume(request, cancel, None, &mut record).await?;
             } else {
                 let established = video.is_some() && fs::metadata(&stage).is_ok_and(|file| file.len() > 0);
                 result.map_err(|error| match error {
@@ -797,6 +826,42 @@ mod tests {
     use crate::{DownloadSpec, Identity};
 
     #[test]
+    fn omitted_subtitle_allows_mux_after_restart_without_discarding_good_inputs() {
+        let directory = tempfile::tempdir().unwrap();
+        let pipeline = Pipeline::open(directory.path().to_owned()).unwrap();
+        let spec = DownloadSpec {
+            identity: Identity {
+                provider: "cinemana".into(), work: "work".into(),
+                video: "episode".into(), variant: "720p".into(),
+            },
+            title: "Example".into(), season: Some(1), episode: Some(1), export_mkv: true,
+            subtitles: vec![
+                crate::Subtitle { provider: "cinemana".into(), track: "ar".into(), language: "ara".into() },
+                crate::Subtitle { provider: "cinemana".into(), track: "special".into(), language: "und".into() },
+            ],
+        };
+        let token = pipeline.journal().unwrap().enqueue(spec).unwrap();
+        let receipt = Receipt { bytes: 42, sha256: "0".repeat(64) };
+        for task in [Task::Video, Task::Subtitle(0)] {
+            let lease = pipeline.claim(&token, task).unwrap();
+            pipeline.journal().unwrap().prepare(&lease, receipt.clone()).unwrap();
+            pipeline.journal().unwrap().acknowledge(&lease, &receipt).unwrap();
+        }
+        let unavailable = pipeline.claim(&token, Task::Subtitle(1)).unwrap();
+        pipeline.journal().unwrap().fail(&unavailable).unwrap();
+        assert!(pipeline.claim(&token, Task::Mux).is_err());
+        pipeline.journal().unwrap().omit_subtitle(&token, 1).unwrap();
+        drop(pipeline);
+
+        let pipeline = Pipeline::open(directory.path().to_owned()).unwrap();
+        assert_eq!(pipeline.omitted_count(&token).unwrap(), 1);
+        let job = pipeline.journal().unwrap().job(&token).unwrap().clone();
+        assert_eq!(job.video, Stage::Done { receipt: receipt.clone() });
+        assert_eq!(job.subtitles[0], Stage::Done { receipt });
+        assert!(pipeline.claim(&token, Task::Mux).is_ok());
+    }
+
+    #[test]
     fn explicit_discard_removes_a_verified_mkv_written_before_its_library_receipt() {
         let root = tempfile::tempdir().unwrap();
         let private = tempfile::tempdir().unwrap();
@@ -865,7 +930,7 @@ mod tests {
         let ffmpeg = Ffmpeg::new("unused-ffmpeg", "unused-ffprobe");
         let mut committed = false;
         let stage = pipeline.run_stage(
-            Input { spec, video: source, subtitles: Vec::new() }, &ffmpeg, &cancel, true,
+            Input { spec, video: source, subtitles: Vec::new() }, &ffmpeg, &cancel, true, false,
             |event| {
                 if matches!(event, TransferEvent::VideoCommitted) {
                     let journal = pipeline.journal().unwrap();

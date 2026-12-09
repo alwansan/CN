@@ -84,6 +84,9 @@ impl Journal {
                 || !job.spec.is_valid()
                 || job.next_attempt == 0
                 || job.subtitles.len() != job.spec.subtitles.len()
+                || job.omitted_subtitles.iter().any(|index| {
+                    !matches!(job.subtitles.get(*index), Some(Stage::Failed | Stage::Done { .. }))
+                })
                 || job.mux.is_some() != job.spec.export_mkv
                 || job.output.as_ref().is_some_and(|path| {
                     !crate::layout::Layout::new(&job.spec).valid_shared_mkv(path)
@@ -273,7 +276,21 @@ impl Journal {
             return Err(JournalError::StaleLease);
         }
         *job.stage_mut(task).ok_or(JournalError::UnknownTask)? = Stage::Pending;
+        if let Task::Subtitle(index) = task {
+            job.omitted_subtitles.remove(&index);
+        }
         self.save(token, job)
+    }
+
+    pub(crate) fn omit_subtitle(&mut self, token: &str, index: usize) -> Result<()> {
+        let mut job = self.jobs.get(token).cloned().ok_or(JournalError::UnknownTask)?;
+        if job.intent != Intent::Run || !matches!(job.subtitles.get(index), Some(Stage::Failed | Stage::Done { .. })) {
+            return Err(JournalError::StaleLease);
+        }
+        if job.omitted_subtitles.insert(index) {
+            self.save(token, job)?;
+        }
+        Ok(())
     }
 
     /// Cancel is a durable tombstone. Pause retains prepared evidence for later reconciliation.

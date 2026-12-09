@@ -88,9 +88,10 @@ internal object AndroidRustTransfer {
         onVideoHeaders: () -> Unit,
         onVideoCommitted: () -> Unit,
         prepareOnly: Boolean,
+        allowMissingSubtitles: Boolean = false,
         onMuxStarted: () -> Unit = {},
     ): PipelineOutput? = withOperation { operation ->
-        val input = pipelineInput(item).copy(prepareOnly = prepareOnly)
+        val input = pipelineInput(item).copy(prepareOnly = prepareOnly, allowMissingSubtitles = allowMissingSubtitles)
         val shared = CinemanaStorage.allowed(context)
         if (!shared && CinemanaStorage.supportsDirectAccess(context)) {
             throw CinemanaPipelineException("storage_permission", "Allow access to all files to download into Download/cn/work")
@@ -213,6 +214,7 @@ internal object AndroidRustTransfer {
         val video: Source,
         val subtitles: List<SubtitleInput>,
         val prepareOnly: Boolean = false,
+        val allowMissingSubtitles: Boolean = false,
     )
 
     @Serializable
@@ -245,6 +247,7 @@ internal object AndroidRustTransfer {
         val path: String,
         @SerialName("relative_path") val relativePath: String,
         val receipt: PipelineReceipt,
+        @SerialName("omitted_subtitles") val omittedSubtitles: Int = 0,
     )
 
     @Serializable

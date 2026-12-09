@@ -392,7 +392,9 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 currentCoroutineContext().ensureActive()
                 if (!isActive(transfer)) return@withLock false
                 val shared = try {
-                    CinemanaMediaLibrary.publish(context, transfer.item, output)
+                    CinemanaMediaLibrary.publish(
+                        context, transfer.item.copy(cinemanaOmittedSubtitles = output.omittedSubtitles), output,
+                    )
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     Log.w("CNDownloads", "Cinemana receipt not committed; keeping the verified MKV and its recovery state")
@@ -410,6 +412,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                         cinemanaMuxQueued = false,
                         cinemanaRetrying = false,
                         cinemanaQueued = false,
+                        cinemanaOmittedSubtitles = output.omittedSubtitles,
                         cinemanaOutput = if (shared == null) CinemanaSavedOutput(
                             output.relativePath, output.receipt.bytes, output.receipt.sha256,
                         ) else null,
@@ -537,31 +540,50 @@ internal class AndroidDownloadScheduler(val context: Context) {
         onMux: (Boolean) -> Unit,
     ): AndroidRustTransfer.PipelineOutput {
         var current = original
+        var allowMissingSubtitles = false
         while (isActive(original)) {
             try {
                 val onHeaders = { changeVideoPhase(original, CinemanaVideoPhase.Receiving) }
                 val onCommitted = { changeVideoPhase(original, CinemanaVideoPhase.Committed) }
                 pipelineWorkers.withPermit {
-                    AndroidRustTransfer.runCinemana(context, current.item, report, onHeaders, onCommitted, prepareOnly = true)
+                    AndroidRustTransfer.runCinemana(
+                        context, current.item, report, onHeaders, onCommitted, prepareOnly = true,
+                        allowMissingSubtitles = allowMissingSubtitles,
+                    )
                 }?.let { return it }
                 onMux(false)
                 return muxWorkers.withPermit {
                     checkNotNull(AndroidRustTransfer.runCinemana(
                         context, current.item, report, onHeaders, onCommitted,
                         prepareOnly = false, onMuxStarted = { onMux(true) },
+                        allowMissingSubtitles = allowMissingSubtitles,
                     ))
                 }
             } catch (error: Exception) {
-                val subtitleOnly = error is CinemanaPipelineException && error.reason == "subtitle_source"
+                if (error is CinemanaPipelineException && error.reason == "subtitle_source" && !allowMissingSubtitles) {
+                    val replacement = refreshCinemanaDownloadSource(
+                        current.item, listOf(subtitleFingerprint(current.item)), subtitleOnly = true,
+                    )
+                    if (!isActive(original)) break
+                    current = updateActive(original) { transfer ->
+                        transfer.copy(item = transfer.item.copy(
+                            sourceSubtitles = replacement?.sourceSubtitles ?: transfer.item.sourceSubtitles,
+                            cinemanaConverting = false, cinemanaMuxQueued = false,
+                        ))
+                    } ?: break
+                    allowMissingSubtitles = true
+                    CinemanaDownloadDiagnostics.record(context, "subtitle_repair_attempt")
+                    continue
+                }
                 val savedBytes = store.get(original.item.fileName)?.item?.downloadedBytes ?: current.item.downloadedBytes
                 if (!canReplaceCinemanaSource(error, savedBytes)) throw error
-                val source = if (subtitleOnly) subtitleFingerprint(current.item) else sourceFingerprint(current.item.sourceUrl)
+                val source = sourceFingerprint(current.item.sourceUrl)
                 val rejected = (current.rejectedSources + source).distinct()
-                if (rejected.size > 3) throw if (subtitleOnly) error else unavailableSource()
-                val replacement = refreshCinemanaDownloadSource(current.item, rejected, subtitleOnly)
+                if (rejected.size > 3) throw unavailableSource()
+                val replacement = refreshCinemanaDownloadSource(current.item, rejected, subtitleOnly = false)
                 if (!isActive(original)) break
                 if (replacement == null) {
-                    if (subtitleOnly || (error is CinemanaPipelineException && error.reason == "response")) throw error
+                    if (error is CinemanaPipelineException && error.reason == "response") throw error
                     throw unavailableSource()
                 }
                 current = updateActive(original) {
@@ -600,7 +622,10 @@ internal fun orderedCinemanaNext(
     // Admit one in order, then fill the next slot after its response begins.
     if (CinemanaVideoPhase.Starting in active || active.count { it == CinemanaVideoPhase.Receiving } >= limit) return null
     return eligible.asSequence().filterNot { it.generation in running }.minWithOrNull(
-        compareBy<AndroidDownloadTransfer> { it.item.seasonNumber ?: Int.MAX_VALUE }
+        // A ticket backed off by WorkManager may not launch yet. Do not make
+        // it the gate for episodes which can start now.
+        compareBy<AndroidDownloadTransfer> { it.item.cinemanaRetrying }
+            .thenBy { it.item.seasonNumber ?: Int.MAX_VALUE }
             .thenBy { it.item.episodeNumber ?: Int.MAX_VALUE }
             .thenBy { it.jobId },
     )
@@ -616,8 +641,7 @@ internal fun shouldRetryAndroidDownload(error: Exception, retries: Int): Boolean
 
 internal fun canReplaceCinemanaSource(error: Exception, savedBytes: Long): Boolean = when (error) {
     is DownloadHttpException -> savedBytes == 0L && error.statusCode in setOf(401, 403, 404, 410)
-    is CinemanaPipelineException -> error.reason == "subtitle_source" ||
-        (savedBytes == 0L && error.reason in setOf("non_video_response", "redirect", "source_url"))
+    is CinemanaPipelineException -> savedBytes == 0L && error.reason in setOf("non_video_response", "redirect", "source_url")
     else -> false
 }
 

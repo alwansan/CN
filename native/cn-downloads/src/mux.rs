@@ -2,6 +2,7 @@ use serde::Deserialize;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::time::Duration;
 use thiserror::Error;
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
@@ -62,6 +63,26 @@ impl Ffmpeg {
         Self { ffmpeg: ffmpeg.into(), ffprobe: ffprobe.into() }
     }
 
+    pub(crate) async fn subtitle_has_cues(
+        &self, file: &Path, extension: &str, cancel: &CancellationToken,
+    ) -> Result<bool, MuxError> {
+        let format = subtitle_format(extension).ok_or(MuxError::InvalidInput)?;
+        // Missing or unreadable local data is a storage error, not an unavailable track.
+        tokio::fs::File::open(file).await?;
+        let mut command = Command::new(&self.ffprobe);
+        terminate_with_parent(&mut command);
+        command.args(["-v", "error", "-protocol_whitelist", "file", "-f", format, "-select_streams", "s:0",
+            "-read_intervals", "%+#1", "-show_entries", "packet=stream_index", "-of", "csv=p=0"])
+            .arg(file).stderr(Stdio::null()).kill_on_drop(true);
+        let output = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => return Err(MuxError::Cancelled),
+            result = tokio::time::timeout(Duration::from_secs(60), command.output()) =>
+                result.map_err(|_| MuxError::ConversionFailed)??,
+        };
+        Ok(output.status.success() && !output.stdout.is_empty())
+    }
+
     /// Creates and verifies a caller-owned stage. No final path or input is ever replaced.
     /// The coordinator must journal its proof before promoting it, then recheck the lease.
     pub async fn prepare(
@@ -97,16 +118,10 @@ impl Ffmpeg {
             {
                 return Err(MuxError::InvalidInput);
             }
-            let format = match subtitle.file.extension()
+            let extension = subtitle.file.extension()
                 .and_then(|ext| ext.to_str())
-                .map(str::to_ascii_lowercase)
-                .as_deref()
-            {
-                Some("srt") => "srt",
-                Some("ass" | "ssa") => "ass",
-                Some("vtt") => "webvtt",
-                _ => return Err(MuxError::InvalidInput),
-            };
+                .map(str::to_ascii_lowercase).ok_or(MuxError::InvalidInput)?;
+            let format = subtitle_format(&extension).ok_or(MuxError::InvalidInput)?;
             command.args(["-protocol_whitelist", "file", "-f", format, "-i"]).arg(subtitle.file);
         }
         command.args(["-map", "0:v", "-map", "0:a?"]);
@@ -142,7 +157,13 @@ impl Ffmpeg {
                 child.kill().await?;
                 return Err(MuxError::Cancelled);
             }
-            status = child.wait() => status?,
+            status = tokio::time::timeout(Duration::from_secs(180), child.wait()) => match status {
+                Ok(status) => status?,
+                Err(_) => {
+                    child.kill().await?;
+                    return Err(MuxError::ConversionFailed);
+                }
+            },
         };
         if !status.success() {
             return Err(MuxError::ConversionFailed);
@@ -171,19 +192,28 @@ impl Ffmpeg {
         let output = tokio::select! {
             biased;
             _ = cancel.cancelled() => return Err(MuxError::Cancelled),
-            output = command
+            output = tokio::time::timeout(Duration::from_secs(30), command
                 .args(["-v", "error", "-protocol_whitelist", "file", "-format_whitelist", "mov,matroska",
                     "-show_entries", "stream=codec_type,codec_name:stream_tags=language:format=format_name",
                     "-of", "json"])
                 .arg(media)
                 .stderr(Stdio::null())
                 .kill_on_drop(true)
-                .output() => output?,
+                .output()) => output.map_err(|_| MuxError::ConversionFailed)??,
         };
         if !output.status.success() {
             return Err(MuxError::VerificationFailed);
         }
         serde_json::from_slice(&output.stdout).map_err(|_| MuxError::VerificationFailed)
+    }
+}
+
+fn subtitle_format(extension: &str) -> Option<&'static str> {
+    match extension {
+        "srt" => Some("srt"),
+        "ass" | "ssa" => Some("ass"),
+        "vtt" => Some("webvtt"),
+        _ => None,
     }
 }
 

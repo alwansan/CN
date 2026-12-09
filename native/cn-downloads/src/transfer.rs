@@ -98,14 +98,13 @@ impl Transport {
         cancel: &CancellationToken,
         on_event: impl FnMut(TransferEvent) -> io::Result<()>,
     ) -> Result<u64, TransferError> {
-        self.fetch_bounded(request, cancel, None, None, on_event).await
+        self.fetch_with_resume(request, cancel, None, on_event).await
     }
 
-    pub(crate) async fn fetch_bounded(
+    pub(crate) async fn fetch_with_resume(
         &self,
         request: TransferRequest<'_>,
         cancel: &CancellationToken,
-        max_bytes: Option<u64>,
         video: Option<VideoResume>,
         mut on_event: impl FnMut(TransferEvent) -> io::Result<()>,
     ) -> Result<u64, TransferError> {
@@ -147,9 +146,6 @@ impl Transport {
                 "text/html" | "application/json" | "application/xhtml+xml"))
         {
             return Err(TransferError::NonVideoResponse);
-        }
-        if max_bytes.is_some_and(|max| start > max || total.is_some_and(|value| value > max)) {
-            return Err(TransferError::Incomplete);
         }
         let mut output = OpenOptions::new()
             .create(true)
@@ -201,7 +197,7 @@ impl Transport {
                 let next = received
                     .checked_add(bytes.len() as u64)
                     .ok_or(TransferError::Incomplete)?;
-                if total.is_some_and(|total| next > total) || max_bytes.is_some_and(|max| next > max) {
+                if total.is_some_and(|total| next > total) {
                     return Err(TransferError::Incomplete);
                 }
                 if video.is_some() && !crate::bandwidth::pace_video(bytes.len(), cancel).await {
@@ -411,9 +407,9 @@ mod video_resume_tests {
         std::fs::write(&partial, b"abc").unwrap();
         let mut headers = HeaderMap::new();
         headers.insert(reqwest::header::AUTHORIZATION, HeaderValue::from_static("Bearer test"));
-        let length = Transport::new().unwrap().fetch_bounded(
+        let length = Transport::new().unwrap().fetch_with_resume(
             TransferRequest { url: origin_url, headers: &headers, partial: &partial, validator: None },
-            &CancellationToken::new(), None, Some(VideoResume { total: Some(6) }), |_| Ok(()),
+            &CancellationToken::new(), Some(VideoResume { total: Some(6) }), |_| Ok(()),
         ).await.unwrap();
         assert_eq!(length, 6);
         assert_eq!(std::fs::read(&partial).unwrap(), b"abcdef");
@@ -441,9 +437,9 @@ mod video_resume_tests {
         std::fs::write(&partial, b"abc").unwrap();
         let transport = Transport::new().unwrap();
         for attempt in 0..3 {
-            let result = transport.fetch_bounded(
+            let result = transport.fetch_with_resume(
                 TransferRequest { url: url.clone(), headers: &HeaderMap::new(), partial: &partial, validator: None },
-                &CancellationToken::new(), None, Some(VideoResume { total: Some(6) }),
+                &CancellationToken::new(), Some(VideoResume { total: Some(6) }),
                 |_| panic!("Unverified data cannot update the saved checkpoint"),
             ).await;
             if attempt == 2 {
@@ -454,6 +450,29 @@ mod video_resume_tests {
             assert_eq!(std::fs::read(&partial).unwrap(), b"abc");
         }
         responder.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn streams_a_sidecar_beyond_both_former_size_thresholds() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = Url::parse(&format!("http://{}/large.ass", listener.local_addr().unwrap())).unwrap();
+        let block = vec![b';'; 1024 * 1024];
+        let bytes = (block.len() * 65) as u64;
+        let sender = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            read_request(&mut socket).await;
+            socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {bytes}\r\nConnection: close\r\n\r\n").as_bytes()).await.unwrap();
+            for _ in 0..65 { socket.write_all(&block).await.unwrap(); }
+        });
+        let directory = tempfile::tempdir().unwrap();
+        let partial = directory.path().join("large.ass.part");
+        let length = Transport::new().unwrap().fetch(
+            TransferRequest { url, headers: &HeaderMap::new(), partial: &partial, validator: None },
+            &CancellationToken::new(), |_| Ok(()),
+        ).await.unwrap();
+        assert_eq!(length, bytes);
+        assert_eq!(std::fs::metadata(&partial).unwrap().len(), bytes);
+        sender.await.unwrap();
     }
 
     async fn read_request(socket: &mut tokio::net::TcpStream) -> String {
