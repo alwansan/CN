@@ -11,6 +11,14 @@
     <string name="cn_download_select_delete">Select downloads to delete</string>
     <string name="cn_download_select_all">Select all</string>
     <string name="cn_download_view_details">View title details</string>
+    <string name="cn_download_failure_history">Download failures</string>
+    <string name="cn_download_clear_failures">Clear failure history</string>
+    <string name="cn_download_failure_missing_episode">The source no longer has this episode.</string>
+    <string name="cn_download_failure_provider">The source did not respond after several attempts.</string>
+    <string name="cn_download_failure_admission">Could not add this download.</string>
+    <string name="cn_download_show_in_library">Show in Downloads</string>
+    <string name="cn_download_resume_transfer">Resume download</string>
+    <string name="cn_download_pause_transfer">Pause download</string>
     <string name="cn_download_group_create">Create group</string>
     <string name="cn_download_group_edit">Edit group</string>
     <string name="cn_download_group_name">Group name</string>

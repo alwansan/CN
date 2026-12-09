@@ -2,6 +2,7 @@ package com.nuvio.app.features.downloads
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 @Serializable
 internal enum class DownloadSort { Date, Title, Episode, Size }
@@ -32,8 +33,8 @@ internal data class DownloadsPresentation(
     val groupArtSize: Int = 180,
     val showGroupArtwork: Boolean = true,
     val showGroupStats: Boolean = true,
-    val sort: DownloadSort = DownloadSort.Date,
-    val ascending: Boolean = false,
+    val sort: DownloadSort = DownloadSort.Title,
+    val ascending: Boolean = true,
     val nextGroup: Int = 1,
     val personalGroups: List<PersonalDownloadGroup> = emptyList(),
     val groupInfo: Map<String, DownloadGroupInfo> = emptyMap(),
@@ -96,11 +97,20 @@ internal data class DownloadsPresentation(
     )
 
     companion object {
-        private val json = Json { ignoreUnknownKeys = true }
+        private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
         fun load(profile: Int): DownloadsPresentation =
             DownloadsStorage.loadPresentation(profile)?.let { payload ->
-                runCatching { json.decodeFromString(serializer(), payload) }.getOrNull()
+                runCatching {
+                    val stored = json.parseToJsonElement(payload).jsonObject
+                    val decoded = json.decodeFromString(serializer(), payload)
+                    if ("sort" in stored || "ascending" in stored) {
+                        decoded.copy(
+                            sort = if ("sort" in stored) decoded.sort else DownloadSort.Date,
+                            ascending = if ("ascending" in stored) decoded.ascending else false,
+                        )
+                    } else decoded
+                }.getOrNull()
             } ?: DownloadsPresentation()
 
         fun save(profile: Int, value: DownloadsPresentation) =

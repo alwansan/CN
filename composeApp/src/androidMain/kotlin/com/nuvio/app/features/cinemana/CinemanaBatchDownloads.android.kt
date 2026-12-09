@@ -16,6 +16,10 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.downloads.DownloadEnqueueResult
+import com.nuvio.app.features.downloads.DownloadDetailsTarget
+import com.nuvio.app.features.downloads.DownloadFailure
+import com.nuvio.app.features.downloads.DownloadFailureReason
+import com.nuvio.app.features.downloads.DownloadsFailureHistory
 import com.nuvio.app.features.downloads.CinemanaDownloadLimits
 import com.nuvio.app.features.downloads.CinemanaDownloadPower
 import com.nuvio.app.features.downloads.DownloadsLiveStatusPlatform
@@ -48,6 +52,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cn_download_batch_save_failed
+import nuvio.composeapp.generated.resources.cn_download_batch_result
 import org.jetbrains.compose.resources.getString
 
 private const val TAG = "CinemanaBatch"
@@ -66,6 +71,7 @@ private data class EpisodeRequest(
     val exact: Boolean,
     val attempts: Int = 0,
     val outcome: Outcome = Outcome.Pending,
+    val reason: DownloadFailureReason? = null,
 ) {
     val video get() = MetaVideo(id, title, season = season, episode = episode, thumbnail = thumbnail)
     val choice get() = CinemanaBatchChoice(video, height, exact)
@@ -98,6 +104,13 @@ private data class SavedBatch(
         existing = requests.count { it.outcome == Outcome.Existing },
         failed = requests.filter { it.outcome == Outcome.Unavailable }.map { it.choice },
         waitingToRetry = waitingToRetry,
+        id = id,
+    )
+
+    fun failure(request: EpisodeRequest) = DownloadFailure(
+        "batch:$id:${request.id}",
+        DownloadDetailsTarget(metaId, type, title, request.id, request.season, request.episode, request.title),
+        request.reason ?: DownloadFailureReason.Admission,
     )
 }
 
@@ -120,6 +133,14 @@ internal actual object CinemanaBatchDownloads {
                 guarded {
                     files.withLock {
                         val batch = profile?.let { load(app, it) }
+                        if (batch != null) {
+                            val legacy = batch.requests.filter { it.outcome == Outcome.Unavailable && it.reason == null }
+                            if (legacy.isNotEmpty()) {
+                                save(app, batch.copy(requests = batch.requests.map {
+                                    if (it in legacy) it.copy(reason = DownloadFailureReason.Admission) else it
+                                }), legacy.map(batch::failure))
+                            }
+                        }
                         state.value = batch?.progress
                         if (batch?.progress?.isRunning == true) schedule(app, batch, wake = true)
                     }
@@ -128,23 +149,23 @@ internal actual object CinemanaBatchDownloads {
         }
     }
 
-    actual fun start(meta: MetaDetails, profile: Int, choices: List<CinemanaBatchChoice>) {
-        val app = context ?: return
-        if (choices.isEmpty() || !meta.supportsCinemanaDownload() || !active(profile)) return
-        scope.launch {
-            guarded {
+    actual suspend fun start(meta: MetaDetails, profile: Int, choices: List<CinemanaBatchChoice>): String? {
+        val app = context ?: return null
+        if (choices.isEmpty() || !meta.supportsCinemanaDownload() || !active(profile)) return null
+        return withContext(Dispatchers.IO + NonCancellable) {
+            try {
                 files.withLock {
-                    if (!active(profile)) return@withLock
+                    if (!active(profile)) return@withLock null
                     val previous = load(app, profile)
                     if (previous?.progress?.isRunning == true) {
                         schedule(app, previous)
-                        return@withLock
+                        return@withLock null
                     }
                     val requests = choices.filter { it.episode.supportsCinemanaDownload() }
                         .distinctBy { it.episode.id }.map { (episode, height, exact) ->
                             EpisodeRequest(episode.id, episode.title, episode.season, episode.episode, episode.thumbnail, height, exact)
                         }
-                    if (requests.isEmpty()) return@withLock
+                    if (requests.isEmpty()) return@withLock null
                     val batch = SavedBatch(
                         UUID.randomUUID().toString(), profile, meta.id, meta.type, meta.name,
                         meta.poster, meta.background, meta.logo, requests,
@@ -152,7 +173,12 @@ internal actual object CinemanaBatchDownloads {
                     )
                     save(app, batch)
                     schedule(app, batch)
+                    batch.id
                 }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                Log.e(TAG, "Could not start the batch", error)
+                null
             }
         }
     }
@@ -180,17 +206,25 @@ internal actual object CinemanaBatchDownloads {
         var waitingToRetry = false
         if (saved.waitingToRetry && active(profile)) state.value = saved.progress.copy(waitingToRetry = false)
         var dirty = 0
+        val newFailures = mutableListOf<DownloadFailure>()
         suspend fun checkpoint(force: Boolean = false) {
             if (dirty == 0 && !force) return
-            files.withLock { save(app, saved.copy(requests = requests.values.toList(), waitingToRetry = waitingToRetry)) }
+            files.withLock {
+                save(app, saved.copy(requests = requests.values.toList(), waitingToRetry = waitingToRetry), newFailures)
+            }
             dirty = 0
+            newFailures.clear()
         }
-        fun record(request: EpisodeRequest, outcome: Outcome) {
+        fun record(request: EpisodeRequest, outcome: Outcome, reason: DownloadFailureReason) {
             val attempts = request.attempts + 1
-            requests[request.id] = request.copy(
+            val finalOutcome = if (outcome == Outcome.Pending && attempts >= MAX_ATTEMPTS) Outcome.Unavailable else outcome
+            val next = request.copy(
                 attempts = attempts,
-                outcome = if (outcome == Outcome.Pending && attempts >= MAX_ATTEMPTS) Outcome.Unavailable else outcome,
+                outcome = finalOutcome,
+                reason = reason.takeIf { finalOutcome == Outcome.Unavailable },
             )
+            requests[request.id] = next
+            if (finalOutcome == Outcome.Unavailable) newFailures += saved.failure(next)
             dirty++
         }
         suspend fun scanPending(): Boolean {
@@ -208,6 +242,12 @@ internal actual object CinemanaBatchDownloads {
                         return@resolveCinemanaDownloadWave
                     }
                     val stream = request.choice.selectStream(streams)
+                    val reason = when {
+                        status == 404 || status == 410 -> DownloadFailureReason.MissingEpisode
+                        status != 200 -> DownloadFailureReason.Provider
+                        stream == null -> DownloadFailureReason.MissingQuality
+                        else -> DownloadFailureReason.Admission
+                    }
                     val outcome = when {
                         status == 404 || status == 410 -> Outcome.Unavailable
                         status != 200 -> Outcome.Pending
@@ -215,7 +255,7 @@ internal actual object CinemanaBatchDownloads {
                         else -> admit(profile, meta, episode, stream, saved.id.takeIf { saved.orderEpisodes })
                     }
                     if (!active(profile) && outcome == Outcome.Pending) return@resolveCinemanaDownloadWave
-                    record(request, outcome)
+                    record(request, outcome, reason)
                     if (dirty >= 8) checkpoint()
                 }
                 checkpoint()
@@ -294,7 +334,12 @@ internal actual object CinemanaBatchDownloads {
         null
     }
 
-    private fun save(app: Context, batch: SavedBatch) {
+    private suspend fun save(app: Context, batch: SavedBatch, failures: List<DownloadFailure> = emptyList()) {
+        if (failures.isNotEmpty()) withContext(Dispatchers.Main.immediate) {
+            DownloadsFailureHistory.record(batch.profile, failures)
+        }
+        val previous = state.value
+        val progress = batch.progress
         val file = file(app, batch.profile)
         val output = file.startWrite()
         try {
@@ -304,7 +349,16 @@ internal actual object CinemanaBatchDownloads {
             file.failWrite(output)
             throw error
         }
-        if (active(batch.profile)) state.value = batch.progress
+        if (active(batch.profile)) {
+            state.value = progress
+            if (!progress.isRunning && previous?.isRunning == true && previous.id == progress.id) {
+                withContext(Dispatchers.Main.immediate) {
+                    if (active(batch.profile)) NuvioToastController.show(getString(
+                        Res.string.cn_download_batch_result, progress.queued, progress.existing, progress.failed.size,
+                    ))
+                }
+            }
+        }
     }
 
     private suspend fun guarded(action: suspend () -> Unit) {

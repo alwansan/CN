@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.MutableTransitionState
@@ -352,8 +354,10 @@ internal fun MainAppContent(
         StreamAutoPlayPolicy::isEffectivelyEnabled,
     )
     var visiblePlayerEntries by remember { mutableIntStateOf(0) }
+    var requestedDownloadItemId by rememberSaveable(activeProfileIndex) { mutableStateOf<String?>(null) }
     var streamLandscapeLoadingVisible by remember(currentRoute) { mutableStateOf(false) }
-    if (currentRoute is PlayerRoute || visiblePlayerEntries > 0 || streamLandscapeLoadingVisible) {
+    val playerOccupiesWindow = currentRoute is PlayerRoute || visiblePlayerEntries > 0 || streamLandscapeLoadingVisible
+    if (playerOccupiesWindow) {
         LockPlayerToLandscape()
         HidePlayerSystemBars()
     }
@@ -1373,9 +1377,8 @@ internal fun MainAppContent(
             LaunchedEffect(compactScrollState) { compactScrollState.collapse() }
             val tabsActive = currentRoute is TabsRoute
             val showNestedNavigation = !useNativeNavigation && !useNativeBottomTabs && navBarAlwaysVisible &&
-                currentRoute != null && !tabsActive && !currentRoute.hidesNavigationBar &&
-                visiblePlayerEntries == 0 && !streamLandscapeLoadingVisible
-            val showFloatingNavigation = initialHomeReady && !useNativeBottomTabs &&
+                currentRoute != null && !tabsActive && !currentRoute.hidesNavigationBar && !playerOccupiesWindow
+            val showFloatingNavigation = initialHomeReady && !useNativeBottomTabs && !playerOccupiesWindow &&
                 (showNestedNavigation || (tabsActive && (isTabletLayout || navBarStyle != NavBarStyle.CLASSIC)))
             val topNavigation = tabsActive && isTabletLayout
             val onNavigationItemSelected: (AppScreenTab) -> Unit = { tab ->
@@ -1429,7 +1432,7 @@ internal fun MainAppContent(
                         navBarStyle = navBarStyle,
                         navBarScrollState = tabScrollState,
                         classicNavigationItems = navigationItems,
-                        showClassicNavigation = !showNestedNavigation,
+                        showClassicNavigation = !showNestedNavigation && !playerOccupiesWindow,
                         requests = remember(
                             homeScrollToTopRequests,
                             categoriesScrollToTopRequests,
@@ -1455,6 +1458,7 @@ internal fun MainAppContent(
                             continueWatchingDisintegrationRequests.current,
                             requestedSettingsPageName,
                             settingsTabReset,
+                            requestedDownloadItemId,
                         ) {
                             AppTabState(
                                 searchListState = searchListState,
@@ -1467,6 +1471,7 @@ internal fun MainAppContent(
                                 continueWatchingDisintegrationRequest = continueWatchingDisintegrationRequests.current,
                                 requestedSettingsPageName = requestedSettingsPageName,
                                 settingsTabReset = settingsTabReset,
+                                requestedDownloadItemId = requestedDownloadItemId,
                             )
                         },
                         actions = { isTabletLayout ->
@@ -1540,6 +1545,13 @@ internal fun MainAppContent(
                                     }
                                 },
                                 onDownloadPlay = ::openDownloadedItem,
+                                onDownloadDetails = { target ->
+                                    navController.navigate(DetailRoute(
+                                        type = target.workType, id = target.workId, title = target.workTitle,
+                                        episodeId = target.episodeId, seasonNumber = target.season, episodeNumber = target.episode,
+                                    ))
+                                },
+                                onDownloadRequestConsumed = { requestedDownloadItemId = null },
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
                                 onSwitchProfile = onSwitchProfile,
@@ -1625,6 +1637,13 @@ internal fun MainAppContent(
                         onPlayManually = onPlayManually,
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                        onPlayDownload = ::openDownloadedItem,
+                        onShowDownload = { itemId ->
+                            requestedDownloadItemId = itemId
+                            navController.returnToTabs()
+                            activateTab(AppScreenTab.Library)
+                            navController.returnToTabs()
+                        },
                     )
                 }
                 entry<PersonDetailRoute> { route ->
@@ -1660,7 +1679,9 @@ internal fun MainAppContent(
                                 fadeOut(animationSpec = tween(220))
                         }
                     } else {
-                        emptyMap()
+                        // Android changes the player surface and orientation together.
+                        NavDisplay.transitionSpec { EnterTransition.None togetherWith ExitTransition.None } +
+                            NavDisplay.popTransitionSpec { EnterTransition.None togetherWith ExitTransition.None }
                     },
                 ) { route ->
                     if (!isIos) {

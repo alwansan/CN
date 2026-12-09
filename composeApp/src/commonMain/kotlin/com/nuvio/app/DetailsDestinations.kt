@@ -77,6 +77,8 @@ internal fun DetailsDestination(
     onPlayManually: ContentPlayAction,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
+    onPlayDownload: (com.nuvio.app.features.downloads.DownloadItem) -> Unit,
+    onShowDownload: (String) -> Unit,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
     val onOpenMeta = rememberOpenMeta(navController)
@@ -88,6 +90,11 @@ internal fun DetailsDestination(
         MetaDetailsScreen(
         type = route.type,
         id = route.id,
+        initialEpisodeId = route.episodeId,
+        initialSeasonNumber = route.seasonNumber,
+        initialEpisodeNumber = route.episodeNumber,
+        onPlayDownload = onPlayDownload,
+        onShowDownload = onShowDownload,
         onBack = onBack,
         onPlay = onPlay,
         onPlayManually = onPlayManually,

@@ -399,6 +399,7 @@ object DownloadsRepository {
         val payload = DownloadsStorage.loadPayload().orEmpty().trim()
         if (payload.isEmpty()) {
             _uiState.value = DownloadsUiState()
+            DownloadsFailureHistory.syncTransfers(ProfileRepository.activeProfileId, emptyList())
             notifyLiveStatusPlatform()
             return
         }
@@ -416,6 +417,7 @@ object DownloadsRepository {
             }
 
         _uiState.value = DownloadsUiState(normalized)
+        DownloadsFailureHistory.syncTransfers(ProfileRepository.activeProfileId, normalized)
         notifyLiveStatusPlatform()
         if (shouldPersistNormalized) {
             persist()
@@ -511,13 +513,17 @@ object DownloadsRepository {
     }
 
     private fun publish(items: List<DownloadItem>) {
-        val previousStatuses = _uiState.value.items.associate { it.id to it.status }
+        val previous = _uiState.value.items
+        val previousStatuses = previous.associate { it.id to it.status }
         if (items.any { it.status == DownloadStatus.Completed && previousStatuses[it.id].let { status -> status != null && status != DownloadStatus.Completed } }) {
             _hasUnseenCompleted.value = true
         }
         _uiState.value = DownloadsUiState(
             items = items,
         )
+        if (previous.filter { it.status == DownloadStatus.Failed } != items.filter { it.status == DownloadStatus.Failed }) {
+            DownloadsFailureHistory.syncTransfers(ProfileRepository.activeProfileId, items)
+        }
         notifyLiveStatusPlatform()
     }
 

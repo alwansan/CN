@@ -1,8 +1,6 @@
 package com.nuvio.app.features.downloads
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -19,7 +17,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Settings
@@ -29,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,15 +53,19 @@ private data class DownloadRemoval(
 @Composable
 internal fun DownloadsLibraryPanel(
     onPlay: (DownloadItem) -> Unit,
-    onDetails: (DownloadItem) -> Unit,
+    onDetails: (DownloadDetailsTarget) -> Unit,
     scrollToTopRequests: Flow<Unit>,
     header: @Composable (String?, (() -> Unit)?, @Composable RowScope.() -> Unit) -> Unit,
     modifier: Modifier = Modifier,
+    requestedItemId: String? = null,
+    onItemRequestConsumed: () -> Unit = {},
 ) {
     val profile = ProfileRepository.activeProfileId
     var settings by remember(profile) { mutableStateOf(DownloadsPresentation.load(profile)) }
     val state by remember { DownloadsRepository.ensureLoaded(); DownloadsRepository.uiState }.collectAsStateWithLifecycle()
     val batch by CinemanaBatchDownloads.progress.collectAsStateWithLifecycle()
+    val failures by DownloadsFailureHistory.entries.collectAsStateWithLifecycle()
+    val failed = failures[profile].orEmpty()
     val items = remember(state.items, settings) { settings.ordered(state.items) }
     val groups = remember(state.items, settings) { settings.groups(state.items) }
     var groupId by rememberSaveable(profile) { mutableStateOf<String?>(null) }
@@ -78,6 +82,7 @@ internal fun DownloadsLibraryPanel(
     var deletion by remember { mutableStateOf<DownloadRemoval?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var groupChoice by remember { mutableStateOf(false) }
+    var failuresOpen by remember(profile) { mutableStateOf(false) }
     var editGroup by remember { mutableStateOf<DownloadGroup?>(null) }
     var createGroup by remember { mutableStateOf(false) }
     val power = rememberCinemanaPowerAccess()
@@ -98,6 +103,16 @@ internal fun DownloadsLibraryPanel(
     }
     val toggle: (String) -> Unit = { id -> checked = if (id in checked) checked - id else checked + id }
     val leaveGroup = { clearSelection(); groupId = null }
+    LaunchedEffect(requestedItemId, items, batch?.isRunning) {
+        val id = requestedItemId ?: return@LaunchedEffect
+        val index = items.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            leaveGroup()
+            pager.scrollToPage(0)
+            listState.requestScrollToItem(index + if (batch?.isRunning == true) 1 else 0)
+        }
+        onItemRequestConsumed()
+    }
     PlatformBackHandler(LocalScreenActive.current && (selecting || currentGroup != null)) {
         if (selecting) clearSelection() else leaveGroup()
     }
@@ -109,13 +124,20 @@ internal fun DownloadsLibraryPanel(
 
     Column(modifier.fillMaxSize()) {
         header(currentGroup?.title, if (currentGroup != null) leaveGroup else null) {
+            IconButton(
+                onClick = { if (selecting) clearSelection() else selecting = true },
+                enabled = !deleting && !pager.isScrollInProgress,
+            ) {
+                Icon(Icons.Rounded.DeleteOutline, stringResource(Res.string.cn_download_select_delete),
+                    tint = MaterialTheme.nuvio.colors.textPrimary)
+            }
             IconButton(onClick = { settingsOpen = true }) {
                 Icon(Icons.Rounded.Settings, stringResource(Res.string.cn_download_settings),
                     tint = MaterialTheme.nuvio.colors.textPrimary)
             }
-            IconButton(onClick = { if (selecting) clearSelection() else selecting = true }, enabled = !deleting) {
-                Icon(Icons.Rounded.Delete, stringResource(Res.string.cn_download_select_delete),
-                    tint = MaterialTheme.nuvio.colors.textPrimary)
+            if (failed.isNotEmpty()) IconButton(onClick = { failuresOpen = true }) {
+                Icon(Icons.Rounded.ErrorOutline, stringResource(Res.string.cn_download_failure_history),
+                    tint = MaterialTheme.nuvio.colors.danger)
             }
         }
         if (currentGroup == null) {
@@ -126,15 +148,16 @@ internal fun DownloadsLibraryPanel(
                 listOf(Res.string.cn_download_items, Res.string.cn_download_groups).forEachIndexed { index, label ->
                     val selected = pager.currentPage == index
                     val colors = MaterialTheme.nuvio.colors
-                    val color by animateColorAsState(if (selected) colors.overlaySelected else colors.surface)
+                    val position = pager.currentPage + pager.currentPageOffsetFraction
+                    val emphasis = (1f - kotlin.math.abs(position - index)).coerceIn(0f, 1f)
                     Surface(
                         selected = selected,
                         onClick = { scope.launch { pager.animateScrollToPage(index) } },
                         enabled = !selecting,
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(8.dp),
-                        color = color,
-                        contentColor = if (selected) colors.textPrimary else colors.textMuted,
+                        color = lerp(colors.surface, colors.overlaySelected, emphasis),
+                        contentColor = lerp(colors.textMuted, colors.textPrimary, emphasis),
                     ) {
                         Box(Modifier.height(44.dp), contentAlignment = Alignment.Center) {
                             Text(stringResource(label), style = MaterialTheme.typography.titleSmall)
@@ -168,19 +191,18 @@ internal fun DownloadsLibraryPanel(
                 itemSpacing = settings.itemSpacing.coerceIn(0, 40).dp,
             ) {
                 if (currentGroup == null) {
-                    batch?.let { progress ->
+                    batch?.takeIf { it.isRunning }?.let { progress ->
                         item(key = "batch-progress") {
                             Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(progress.title, style = MaterialTheme.typography.titleSmall)
+                                val colors = MaterialTheme.nuvio.colors
+                                Text(progress.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                                 Text(
-                                    when {
-                                        progress.waitingToRetry -> stringResource(Res.string.cn_download_batch_waiting, progress.checked, progress.total)
-                                        progress.isRunning -> stringResource(Res.string.cn_download_preparing, progress.checked, progress.total)
-                                        else -> stringResource(Res.string.cn_download_batch_result, progress.queued, progress.existing, progress.failed.size)
-                                    },
+                                    if (progress.waitingToRetry) stringResource(Res.string.cn_download_batch_waiting, progress.checked, progress.total)
+                                    else stringResource(Res.string.cn_download_preparing, progress.checked, progress.total),
                                     style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textMuted,
                                 )
-                                if (progress.isRunning && progress.total > 0) LinearProgressIndicator(
+                                LinearProgressIndicator(
                                     progress = { progress.checked.toFloat() / progress.total },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -190,10 +212,17 @@ internal fun DownloadsLibraryPanel(
                 }
                 if (entries.isEmpty()) item { DownloadsEmpty(Res.string.downloads_empty_title) }
                 items(entries, key = { it.id }) { item ->
+                    val status = statusText(item)
                     DownloadLibraryItem(
-                        item, settings, selecting, item.id in checked, settings.personalGroups,
-                        onOpen = { if (selecting) toggle(item.id) else if (item.isPlayable) onPlay(item) else onDetails(item) },
-                        onDetails = { onDetails(item) },
+                        item, status, settings, selecting, item.id in checked, settings.personalGroups,
+                        onOpen = {
+                            when {
+                                selecting -> toggle(item.id)
+                                item.isPlayable -> onPlay(item)
+                                else -> NuvioToastController.show(status)
+                            }
+                        },
+                        onDetails = { onDetails(item.detailsTarget) },
                         onPause = { DownloadsRepository.pauseDownload(item.id) },
                         onResume = { onResume(item) },
                         onDelete = { if (!deleting) deletion = DownloadRemoval(ids = setOf(item.id)) },
@@ -225,6 +254,17 @@ internal fun DownloadsLibraryPanel(
     }
 
     if (settingsOpen) DownloadPresentationSheet(settings, update, onDismiss = { settingsOpen = false })
+    if (failuresOpen && failed.isNotEmpty()) {
+        DownloadFailureHistorySheet(
+            entries = failed,
+            onDismiss = { failuresOpen = false },
+            onRemove = {
+                DownloadsFailureHistory.dismiss(profile, it)
+                if (DownloadsFailureHistory.entries.value[profile].isNullOrEmpty()) failuresOpen = false
+            },
+            onDetails = { failuresOpen = false; onDetails(it) },
+        )
+    }
     if (createGroup || editGroup != null) {
         DownloadGroupEditor(editGroup, onDismiss = { editGroup = null; createGroup = false }) { info ->
             val group = editGroup
@@ -239,15 +279,19 @@ internal fun DownloadsLibraryPanel(
             onDismissRequest = { groupChoice = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
-            listOf(false, true).forEach { files ->
-                TextButton(onClick = {
-                    groupChoice = false
-                    deletion = DownloadRemoval(
-                        ids = if (files) chosen.flatMap(DownloadGroup::items).map(DownloadItem::id).toSet() else emptySet(),
-                        groups = chosen,
+            Column(Modifier.fillMaxWidth().padding(bottom = nuvioSafeBottomPadding(12.dp))) {
+                listOf(false, true).forEach { files ->
+                    NuvioBottomSheetActionRow(
+                        title = stringResource(if (files) Res.string.cn_download_group_delete_files else Res.string.cn_download_group_remove),
+                        icon = if (files) Icons.Rounded.DeleteOutline else Icons.Rounded.Folder,
+                        onClick = {
+                            groupChoice = false
+                            deletion = DownloadRemoval(
+                                ids = if (files) chosen.flatMap(DownloadGroup::items).map(DownloadItem::id).toSet() else emptySet(),
+                                groups = chosen,
+                            )
+                        },
                     )
-                }) {
-                    Text(stringResource(if (files) Res.string.cn_download_group_delete_files else Res.string.cn_download_group_remove))
                 }
             }
         }
@@ -291,6 +335,7 @@ internal fun DownloadsLibraryPanel(
 @Composable
 private fun DownloadLibraryItem(
     item: DownloadItem,
+    status: String,
     style: DownloadsPresentation,
     selecting: Boolean,
     checked: Boolean,
@@ -335,7 +380,7 @@ private fun DownloadLibraryItem(
                     if (subtitle.isNotBlank()) Text(subtitle, color = tokens.colors.textMuted,
                         style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                if (style.showStatus || !item.isPlayable) Text(statusText(item), color = tokens.colors.textMuted,
+                if (style.showStatus || !item.isPlayable) Text(status, color = tokens.colors.textMuted,
                     style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (item.status == DownloadStatus.Downloading && !item.cinemanaQueued) {
                     LinearProgressIndicator(progress = { item.progressFraction }, modifier = Modifier.fillMaxWidth())
@@ -418,6 +463,7 @@ private fun DownloadGroupsPage(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DownloadGroupTile(
     group: DownloadGroup,
@@ -431,41 +477,52 @@ private fun DownloadGroupTile(
     var menu by remember { mutableStateOf(false) }
     val tokens = MaterialTheme.nuvio
     Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
+        modifier = Modifier.fillMaxWidth()
+            .combinedClickable(onClick = onOpen, onLongClick = if (selecting) null else ({ menu = true })),
         shape = RoundedCornerShape(8.dp),
         color = if (checked) tokens.colors.overlaySelected else tokens.colors.surfaceCard,
     ) {
-        Column(Modifier.padding(6.dp)) {
-            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(6.dp)) {
+            val compact = if (settings.horizontalGroups) maxWidth < 130.dp else settings.groupColumns >= 3 || maxWidth < 120.dp
+            Column {
                 val size = minOf(maxWidth, settings.groupArtSize.coerceIn(80, 240).dp)
-                Box(Modifier.size(size).clip(RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                Box(Modifier.align(Alignment.CenterHorizontally).size(size).clip(RoundedCornerShape(6.dp)),
+                    contentAlignment = Alignment.Center) {
                     if (settings.showGroupArtwork && group.artwork.isNotBlank()) {
                         AsyncImage(group.artwork, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     } else Icon(Icons.Rounded.Folder, null, Modifier.size(36.dp), tint = tokens.colors.textMuted)
+                    if (selecting && compact) {
+                        Checkbox(checked, onCheckedChange = { onOpen() },
+                            modifier = Modifier.align(Alignment.TopEnd))
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(horizontal = if (compact) 2.dp else 4.dp)) {
+                        Text(group.title, style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall,
+                            color = tokens.colors.textPrimary, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
+                        if (settings.showGroupStats) {
+                            val summary = if (compact) "${group.completedCount}/${group.items.size} · ${formatBytes(group.bytes)}"
+                            else stringResource(Res.string.cn_download_group_summary, group.completedCount, group.items.size, formatBytes(group.bytes))
+                            Text(summary, style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
+                                color = tokens.colors.textMuted, maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (group.info.note.isNotBlank()) Text(group.info.note, style = MaterialTheme.typography.bodySmall,
+                            color = tokens.colors.textMuted, maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (!compact) {
+                        if (selecting) Checkbox(checked, onCheckedChange = { onOpen() })
+                        else IconButton(onClick = { menu = true }) {
+                            Icon(Icons.Rounded.MoreVert, stringResource(Res.string.cn_download_group_actions),
+                                tint = tokens.colors.textPrimary)
+                        }
+                    }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                    Text(group.title, style = MaterialTheme.typography.titleSmall, color = tokens.colors.textPrimary,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (settings.showGroupStats) Text(
-                        stringResource(Res.string.cn_download_group_summary, group.completedCount, group.items.size, formatBytes(group.bytes)),
-                        style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted,
-                    )
-                    if (group.info.note.isNotBlank()) Text(group.info.note, style = MaterialTheme.typography.bodySmall,
-                        color = tokens.colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                if (selecting) Checkbox(checked, onCheckedChange = { onOpen() })
-                else Box {
-                    IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Rounded.MoreVert, stringResource(Res.string.cn_download_group_actions),
-                            tint = tokens.colors.textPrimary)
-                    }
-                    DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem({ Text(stringResource(Res.string.action_edit)) }, { menu = false; onEdit() })
-                        DropdownMenuItem({ Text(stringResource(Res.string.cn_download_group_remove)) }, { menu = false; onRemove(false) })
-                        DropdownMenuItem({ Text(stringResource(Res.string.cn_download_group_delete_files)) }, { menu = false; onRemove(true) })
-                    }
+            Box(Modifier.align(Alignment.BottomEnd)) {
+                DropdownMenu(menu && !selecting, { menu = false }) {
+                    DropdownMenuItem({ Text(stringResource(Res.string.action_edit)) }, { menu = false; onEdit() })
+                    DropdownMenuItem({ Text(stringResource(Res.string.cn_download_group_remove)) }, { menu = false; onRemove(false) })
+                    DropdownMenuItem({ Text(stringResource(Res.string.cn_download_group_delete_files)) }, { menu = false; onRemove(true) })
                 }
             }
         }

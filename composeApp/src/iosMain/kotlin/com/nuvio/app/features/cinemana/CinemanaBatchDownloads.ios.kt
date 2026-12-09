@@ -7,5 +7,5 @@ import kotlinx.coroutines.flow.asStateFlow
 internal actual object CinemanaBatchDownloads {
     actual val progress = MutableStateFlow<CinemanaBatchProgress?>(null).asStateFlow()
 
-    actual fun start(meta: MetaDetails, profile: Int, choices: List<CinemanaBatchChoice>) = Unit
+    actual suspend fun start(meta: MetaDetails, profile: Int, choices: List<CinemanaBatchChoice>): String? = null
 }

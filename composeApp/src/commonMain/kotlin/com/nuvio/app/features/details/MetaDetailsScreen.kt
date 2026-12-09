@@ -140,6 +140,12 @@ import com.nuvio.app.features.details.components.CinemanaPosterPreview
 import com.nuvio.app.features.details.components.CinemanaSimilarTitles
 import com.nuvio.app.features.details.components.DetailSectionTitle
 import com.nuvio.app.features.downloads.rememberCinemanaDownloadAccess
+import com.nuvio.app.features.downloads.DownloadItem
+import com.nuvio.app.features.downloads.DownloadStatus
+import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.downloads.DownloadedEpisodeActions
+import com.nuvio.app.features.downloads.LocalEpisodeDownloads
+import com.nuvio.app.features.downloads.episodeDownloads
 import nuvio.composeapp.generated.resources.cn_download_movie
 import nuvio.composeapp.generated.resources.cn_download_batch
 import nuvio.composeapp.generated.resources.cn_details_episode_summary
@@ -227,6 +233,11 @@ fun MetaDetailsScreen(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     modifier: Modifier = Modifier,
+    initialEpisodeId: String? = null,
+    initialSeasonNumber: Int? = null,
+    initialEpisodeNumber: Int? = null,
+    onPlayDownload: ((DownloadItem) -> Unit)? = null,
+    onShowDownload: ((String) -> Unit)? = null,
 ) {
     val playbackAvailability = rememberPlaybackAvailability()
     val shuffleProfile by remember {
@@ -255,6 +266,21 @@ fun MetaDetailsScreen(
     val cinemanaOptions = metaScreenSettingsUiState.cinemana
     var selectedCinemanaSeason by rememberSaveable(type, id) { mutableStateOf<Int?>(null) }
     var selectedCinemanaEpisodeId by rememberSaveable(type, id) { mutableStateOf<String?>(null) }
+    var openingDownloadedEpisode by rememberSaveable(type, id, initialEpisodeId, initialSeasonNumber, initialEpisodeNumber) {
+        mutableStateOf(isCinemanaDetails && (initialEpisodeId != null || initialEpisodeNumber != null))
+    }
+    LaunchedEffect(baseMeta, openingDownloadedEpisode) {
+        val videos = baseMeta?.videos?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
+        if (openingDownloadedEpisode) {
+            val target = videos.firstOrNull { it.id == initialEpisodeId }
+                ?: videos.firstOrNull {
+                    initialEpisodeNumber != null && it.episode == initialEpisodeNumber && it.season == initialSeasonNumber
+                }
+            selectedCinemanaEpisodeId = target?.id
+            selectedCinemanaSeason = target?.season ?: initialSeasonNumber
+            openingDownloadedEpisode = false
+        }
+    }
     val episodeDetails = remember(type, id) { mutableStateMapOf<String, MetaDetails>() }
     val selectedCinemanaEpisode = remember(baseMeta?.videos, selectedCinemanaEpisodeId, isCinemanaDetails) {
         if (isCinemanaDetails) {
@@ -801,8 +827,18 @@ fun MetaDetailsScreen(
                 val downloadableEpisodes = remember(meta.videos, downloadAccess != null) {
                     if (downloadAccess != null && meta.type == "series") meta.cinemanaDownloadEpisodes() else emptyList()
                 }
+                val episodeTransfers = if (downloadableEpisodes.isNotEmpty()) {
+                    val downloads by remember {
+                        DownloadsRepository.ensureLoaded()
+                        DownloadsRepository.uiState
+                    }.collectAsStateWithLifecycle()
+                    remember(downloads.items, downloadableEpisodes, meta.id) {
+                        episodeDownloads(meta.id, downloadableEpisodes, downloads.items)
+                    }
+                } else emptyMap()
                 var showDownloadSheet by rememberSaveable(meta.id) { mutableStateOf(false) }
                 var selectedDownloadEpisodeId by rememberSaveable(meta.id) { mutableStateOf<String?>(null) }
+                var completedDownloadId by rememberSaveable(meta.id) { mutableStateOf<String?>(null) }
                 val onCinemanaDownload: (() -> Unit)? = if (downloadAccess != null && (meta.type == "movie" || downloadableEpisodes.isNotEmpty())) {
                     {
                         downloadAccess {
@@ -814,9 +850,14 @@ fun MetaDetailsScreen(
                 val downloadEpisode: ((MetaVideo) -> Unit)? = if (downloadableEpisodes.isNotEmpty()) {
                     { episode ->
                         if (episode.supportsCinemanaDownload()) {
-                            downloadAccess?.invoke {
-                                selectedDownloadEpisodeId = episode.id
-                                showDownloadSheet = true
+                            val transfer = episodeTransfers[episode.id]
+                            when {
+                                transfer?.status == DownloadStatus.Downloading -> DownloadsRepository.pauseDownload(transfer.id)
+                                transfer != null && transfer.isPlayable -> completedDownloadId = transfer.id
+                                else -> downloadAccess?.invoke {
+                                    selectedDownloadEpisodeId = episode.id
+                                    showDownloadSheet = true
+                                }
                             }
                         }
                     }
@@ -825,10 +866,23 @@ fun MetaDetailsScreen(
                     val episode = downloadableEpisodes.firstOrNull { it.id == selectedDownloadEpisodeId }
                     val dismiss = { showDownloadSheet = false }
                     if (episode != null || meta.type == "movie") {
-                        CinemanaSingleDownloadSheet(meta, episode, downloadAccess, dismiss)
+                        CinemanaSingleDownloadSheet(
+                            meta, episode, downloadAccess, dismiss,
+                            resumable = episode?.id?.let(episodeTransfers::get)?.takeIf {
+                                it.status == DownloadStatus.Paused || it.status == DownloadStatus.Failed
+                            },
+                        )
                     } else if (downloadableEpisodes.isNotEmpty()) {
                         CinemanaBatchDownloadSheet(meta, downloadableEpisodes, downloadAccess, dismiss)
                     }
+                }
+                episodeTransfers.values.firstOrNull { it.id == completedDownloadId && it.isPlayable }?.let { item ->
+                    DownloadedEpisodeActions(
+                        item = item,
+                        onDismiss = { completedDownloadId = null },
+                        onPlay = onPlayDownload,
+                        onShow = onShowDownload,
+                    )
                 }
                 val episodeListGroupedEpisodes = remember(
                     meta.videos,
@@ -1325,7 +1379,10 @@ fun MetaDetailsScreen(
                                     )
                                 }
                             }
-                            CompositionLocalProvider(LocalOnBackdrop provides backgroundMode.usesBackdropBackground) {
+                            CompositionLocalProvider(
+                                LocalOnBackdrop provides backgroundMode.usesBackdropBackground,
+                                LocalEpisodeDownloads provides episodeTransfers,
+                            ) {
                                 LazyColumn(
                                     state = listState,
                                     modifier = Modifier
@@ -1484,8 +1541,8 @@ fun MetaDetailsScreen(
                                         onSaveLongClick = openLibraryListPicker,
                                         onWatchedClick = toggleWatched,
                                         showManualPlayOption = showManualPlayOption,
-                                        preferredEpisodeSeasonNumber = defaultSeriesAction?.seasonNumber,
-                                        preferredEpisodeNumber = defaultSeriesAction?.episodeNumber,
+                                        preferredEpisodeSeasonNumber = initialSeasonNumber ?: defaultSeriesAction?.seasonNumber,
+                                        preferredEpisodeNumber = initialEpisodeNumber ?: defaultSeriesAction?.episodeNumber,
                                         hasProductionSection = hasProductionSection,
                                         hasTrailersSection = hasTrailersSection,
                                         hasEpisodes = hasEpisodes,

@@ -19,4 +19,11 @@ internal actual object DownloadsStorage {
     actual fun savePresentation(profile: Int, payload: String) {
         NSUserDefaults.standardUserDefaults.setObject(payload, forKey = ProfileScopedKey.of("cn_download_presentation", profile))
     }
+
+    actual fun loadFailures(profile: Int): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of("cn_download_failures", profile))
+
+    actual fun saveFailures(profile: Int, payload: String) {
+        NSUserDefaults.standardUserDefaults.setObject(payload, forKey = ProfileScopedKey.of("cn_download_failures", profile))
+    }
 }

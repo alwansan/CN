@@ -30,4 +30,11 @@ internal actual object DownloadsStorage {
     actual fun savePresentation(profile: Int, payload: String) {
         preferences?.edit()?.putString(ProfileScopedKey.of("cn_download_presentation", profile), payload)?.apply()
     }
+
+    actual fun loadFailures(profile: Int): String? =
+        preferences?.getString(ProfileScopedKey.of("cn_download_failures", profile), null)
+
+    actual fun saveFailures(profile: Int, payload: String) {
+        preferences?.edit()?.putString(ProfileScopedKey.of("cn_download_failures", profile), payload)?.apply()
+    }
 }

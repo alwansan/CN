@@ -36,7 +36,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -50,6 +52,7 @@ import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioFastScrollbar
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioPrimaryButton
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.details.MetaDetails
@@ -79,7 +82,14 @@ internal fun CinemanaBatchDownloadSheet(
     val profile = ProfileRepository.activeProfileId
     val batch by CinemanaBatchDownloads.progress.collectAsStateWithLifecycle()
     val current = batch?.takeIf { it.metaId == meta.id && it.profile == profile }
-    val busy = batch?.isRunning == true
+    var submitting by remember { mutableStateOf(false) }
+    var submittedBatchId by rememberSaveable(profile, meta.id) { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val busy = submitting || batch?.isRunning == true
+    val submissionFailed = stringResource(Res.string.cn_download_batch_save_failed)
+    LaunchedEffect(current, submittedBatchId) {
+        if (current != null && current.id == submittedBatchId && !current.isRunning) onDismiss()
+    }
     val seasonGroups = remember(episodes) { episodes.groupBy { it.season ?: 1 } }
     var season by remember { mutableStateOf<Int?>(null) }
     var episodeQuery by remember { mutableStateOf("") }
@@ -115,7 +125,19 @@ internal fun CinemanaBatchDownloadSheet(
     }
 
     fun submit(choices: List<CinemanaBatchChoice>) {
-        requestAccess { CinemanaBatchDownloads.start(meta, profile, choices) }
+        requestAccess {
+            if (!submitting) {
+                submitting = true
+                scope.launch {
+                    try {
+                        submittedBatchId = CinemanaBatchDownloads.start(meta, profile, choices)
+                        if (submittedBatchId == null) NuvioToastController.show(submissionFailed)
+                    } finally {
+                        submitting = false
+                    }
+                }
+            }
+        }
     }
 
     LaunchedEffect(season, episodeQuery) { episodeList.scrollToItem(0) }

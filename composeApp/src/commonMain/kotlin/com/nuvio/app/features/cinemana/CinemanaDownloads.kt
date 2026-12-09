@@ -131,6 +131,7 @@ internal data class CinemanaBatchProgress(
     val existing: Int = 0,
     val failed: List<CinemanaBatchChoice> = emptyList(),
     val waitingToRetry: Boolean = false,
+    val id: String = "",
 ) {
     val checked: Int get() = queued + existing + failed.size
     val isRunning: Boolean get() = checked < total
@@ -140,5 +141,5 @@ internal const val CINEMANA_METADATA_WAVE = 100
 
 internal expect object CinemanaBatchDownloads {
     val progress: StateFlow<CinemanaBatchProgress?>
-    fun start(meta: MetaDetails, profile: Int, choices: List<CinemanaBatchChoice>)
+    suspend fun start(meta: MetaDetails, profile: Int, choices: List<CinemanaBatchChoice>): String?
 }

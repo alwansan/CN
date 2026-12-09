@@ -7,4 +7,6 @@ internal expect object DownloadsStorage {
     fun savePayload(payload: String, profile: Int = ProfileRepository.activeProfileId)
     fun loadPresentation(profile: Int): String?
     fun savePresentation(profile: Int, payload: String)
+    fun loadFailures(profile: Int): String?
+    fun saveFailures(profile: Int, payload: String)
 }

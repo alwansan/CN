@@ -41,6 +41,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -89,6 +92,8 @@ import com.nuvio.app.features.details.EpisodePreviewWindow
 import com.nuvio.app.features.details.EpisodeRatingsVisibility
 import com.nuvio.app.features.details.MetaEpisodeCardStyle
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.downloads.DownloadStatus
+import com.nuvio.app.features.downloads.LocalEpisodeDownloads
 import com.nuvio.app.features.details.SeasonViewMode
 import com.nuvio.app.features.details.SeasonViewModeStorage
 import com.nuvio.app.features.details.formatRuntimeFromMinutes
@@ -950,7 +955,7 @@ private fun EpisodeHorizontalCard(
         )
 
         onDownload?.let {
-            EpisodeDownloadButton(it, Modifier.align(Alignment.TopStart), overArtwork = true)
+            EpisodeDownloadButton(video.id, it, Modifier.align(Alignment.TopStart), overArtwork = true)
         }
 
         Column(
@@ -1400,7 +1405,7 @@ private fun EpisodeListCard(
                         maxLines = sizing.titleMaxLines,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    onDownload?.let { EpisodeDownloadButton(it) }
+                    onDownload?.let { EpisodeDownloadButton(video.id, it) }
                 }
 
                 if (formattedDate != null || ratingLabel != null) {
@@ -1473,21 +1478,44 @@ private fun episodeSelectionProgress(selected: Boolean, durationMillis: Int): Fl
 
 @Composable
 private fun EpisodeDownloadButton(
+    videoId: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     overArtwork: Boolean = false,
 ) {
+    val transfer = LocalEpisodeDownloads.current[videoId]
+    val active = transfer?.takeIf { it.status == DownloadStatus.Downloading }
+    val completed = transfer?.isPlayable == true
+    val tint = if (overArtwork) Color.White else MaterialTheme.colorScheme.onSurface
     IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
         Box(
-            modifier = if (overArtwork) {
-                Modifier.size(34.dp).background(Color.Black.copy(alpha = 0.62f), CircleShape)
-            } else Modifier,
+            modifier = Modifier.size(34.dp).then(
+                if (overArtwork) Modifier.background(Color.Black.copy(alpha = 0.62f), CircleShape) else Modifier,
+            ),
             contentAlignment = Alignment.Center,
         ) {
+            if (active != null && !active.cinemanaQueued && !active.cinemanaRetrying) {
+                if (active.cinemanaConverting || active.totalBytes == null) {
+                    CircularProgressIndicator(Modifier.size(31.dp), color = tint, strokeWidth = 2.dp)
+                } else {
+                    CircularProgressIndicator(
+                        progress = { active.progressFraction }, modifier = Modifier.size(31.dp), color = tint, strokeWidth = 2.dp,
+                    )
+                }
+            }
             Icon(
-                imageVector = Icons.Rounded.Download,
-                contentDescription = stringResource(Res.string.cn_download_episode),
-                tint = if (overArtwork) Color.White else MaterialTheme.colorScheme.onSurface,
+                imageVector = when {
+                    active != null -> Icons.Rounded.Pause
+                    completed -> Icons.Rounded.Check
+                    else -> Icons.Rounded.Download
+                },
+                contentDescription = stringResource(when {
+                    active != null -> Res.string.cn_download_pause_transfer
+                    completed -> Res.string.cn_download_item_actions
+                    else -> Res.string.cn_download_episode
+                }),
+                tint = tint,
+                modifier = Modifier.size(20.dp),
             )
         }
     }

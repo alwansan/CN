@@ -11,6 +11,14 @@
     <string name="cn_download_select_delete">تحديد التنزيلات للحذف</string>
     <string name="cn_download_select_all">تحديد الكل</string>
     <string name="cn_download_view_details">عرض تفاصيل العمل</string>
+    <string name="cn_download_failure_history">سجل التنزيلات المتعذّرة</string>
+    <string name="cn_download_clear_failures">مسح سجل التعذّر</string>
+    <string name="cn_download_failure_missing_episode">هذه الحلقة لم تعد متاحة لدى المصدر.</string>
+    <string name="cn_download_failure_provider">تعذّر الاتصال بالمصدر بعد عدّة محاولات.</string>
+    <string name="cn_download_failure_admission">تعذّرت إضافة هذا التنزيل.</string>
+    <string name="cn_download_show_in_library">عرض في التنزيلات</string>
+    <string name="cn_download_resume_transfer">استئناف التحميل</string>
+    <string name="cn_download_pause_transfer">إيقاف التحميل مؤقتًا</string>
     <string name="cn_download_group_create">إنشاء مجموعة</string>
     <string name="cn_download_group_edit">تعديل المجموعة</string>
     <string name="cn_download_group_name">اسم المجموعة</string>

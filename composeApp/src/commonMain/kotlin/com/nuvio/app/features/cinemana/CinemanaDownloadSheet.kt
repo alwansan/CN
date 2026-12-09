@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,8 +34,14 @@ import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.downloads.DownloadEnqueueResult
+import com.nuvio.app.features.downloads.DownloadItem
+import com.nuvio.app.features.downloads.DownloadStatus
+import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.streams.StreamItem
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -45,27 +52,48 @@ internal fun CinemanaSingleDownloadSheet(
     episode: MetaVideo?,
     requestAccess: (() -> Unit) -> Unit,
     onDismiss: () -> Unit,
+    resumable: DownloadItem? = null,
 ) {
     val profile = ProfileRepository.activeProfileId
     var attempt by remember(meta.id, episode?.id) { mutableIntStateOf(0) }
     var streams by remember(meta.id, episode?.id) { mutableStateOf<List<StreamItem>?>(null) }
     var submitting by remember(meta.id, episode?.id, profile) { mutableStateOf(false) }
     val failed = stringResource(Res.string.download_failed)
+    val deleteFailed = stringResource(Res.string.cn_download_delete_failed)
     val originalQuality = stringResource(Res.string.cn_download_original_quality)
     val shape = RoundedCornerShape(12.dp)
+    val scope = rememberCoroutineScope()
     fun download(option: StreamItem) {
         if (submitting) return
         requestAccess onGranted@{
             if (submitting || profile != ProfileRepository.activeProfileId) return@onGranted
             submitting = true
-            val result = runCatching { enqueueCinemana(meta, episode, option) }.getOrNull()
-            NuvioToastController.show(result?.toastMessage() ?: failed)
-            when (result) {
-                DownloadEnqueueResult.Started,
-                DownloadEnqueueResult.AlreadySaved,
-                DownloadEnqueueResult.Replaced,
-                -> onDismiss()
-                else -> submitting = false
+            scope.launch {
+                // A quality replacement must finish admission even if the sheet is dismissed
+                // while the scheduler is waiting for the old staging files to close.
+                val replaced = resumable?.takeIf { it.cinemanaVariantKey != option.cinemanaVariantKey }
+                val result = withContext(NonCancellable) {
+                    if (replaced != null) {
+                        val current = DownloadsRepository.uiState.value.items.firstOrNull { it.id == replaced.id }
+                        if (current == null || current.status !in setOf(DownloadStatus.Paused, DownloadStatus.Failed) ||
+                            DownloadsRepository.deleteDownloads(setOf(replaced.id)).isNotEmpty()
+                        ) {
+                            NuvioToastController.show(deleteFailed)
+                            return@withContext null
+                        }
+                    }
+                    if (profile != ProfileRepository.activeProfileId) return@withContext null
+                    runCatching { enqueueCinemana(meta, episode, option) }.getOrNull().also {
+                        NuvioToastController.show(it?.toastMessage() ?: failed)
+                    }
+                }
+                when (result) {
+                    DownloadEnqueueResult.Started,
+                    DownloadEnqueueResult.AlreadySaved,
+                    DownloadEnqueueResult.Replaced,
+                    -> onDismiss()
+                    else -> submitting = false
+                }
             }
         }
     }
@@ -90,6 +118,20 @@ internal fun CinemanaSingleDownloadSheet(
                 episode.cinemanaDownloadCode() ?: stringResource(Res.string.cn_download_episode)
             }
             Text(label, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            if (resumable != null) {
+                NuvioBottomSheetActionRow(
+                    title = stringResource(Res.string.cn_download_resume_transfer),
+                    onClick = {
+                        if (!submitting) requestAccess {
+                            if (!submitting && profile == ProfileRepository.activeProfileId) {
+                                submitting = true
+                                DownloadsRepository.resumeDownload(resumable.id)
+                                onDismiss()
+                            }
+                        }
+                    },
+                )
+            }
             val options = streams
             when {
                 options == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))

@@ -305,10 +305,15 @@ internal class AndroidDownloadScheduler(val context: Context) {
         return lock(name).withLock {
             val transfer = store.get(name)
             if (transfer != null && transfer.item.id != item.id) return@withLock false
+            val finished = transfer?.item?.status == DownloadStatus.Completed || item.status == DownloadStatus.Completed
+            if (transfer != null && !finished && runCatching {
+                    AndroidRustTransfer.discardCinemana(context, transfer.item)
+                }.isFailure
+            ) return@withLock false
             val partial = File(directory, "$name.part")
             if (partial.exists() && !partial.delete()) return@withLock false
             if (!deleteMedia(transfer?.item ?: item)) return@withLock false
-            if (transfer != null) runCatching { AndroidRustTransfer.discardCinemana(context, transfer.item) }
+            if (transfer != null && finished) runCatching { AndroidRustTransfer.discardCinemana(context, transfer.item) }
             DownloadSubtitleStorage(File(directory, name).toURI().toString()).remove()
             store.remove(name)
             DownloadsLiveStatusPlatform.removeNotification(item.id)
