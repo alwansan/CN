@@ -235,7 +235,7 @@ pub extern "system" fn Java_com_nuvio_app_features_downloads_AndroidRustTransfer
         // exception is propagated unchanged when the native method returns.
         let env = std::cell::RefCell::new(&mut env);
         runtime.block_on(pipeline.run_stage(
-            input, &ffmpeg, &cancel, prepare_only, allow_missing_subtitles,
+            input, &ffmpeg, &cancel, crate::pipeline::StageOptions { prepare_only, allow_missing_subtitles },
             |event| report(&mut env.borrow_mut(), &events, event),
             || {
                 env.borrow_mut().call_method(&events, "muxStarted", "()V", &[])

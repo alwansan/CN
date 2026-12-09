@@ -125,6 +125,12 @@ pub struct Finished {
     pub omitted_subtitles: usize,
 }
 
+#[derive(Default)]
+pub(crate) struct StageOptions {
+    pub prepare_only: bool,
+    pub allow_missing_subtitles: bool,
+}
+
 pub struct Pipeline {
     root: PathBuf,
     shared: bool,
@@ -259,7 +265,7 @@ impl Pipeline {
         on_video: impl FnMut(TransferEvent) -> io::Result<()>,
         on_mux: impl FnOnce() -> io::Result<()>,
     ) -> Result<Finished, PipelineError> {
-        self.run_stage(input, ffmpeg, cancel, false, false, on_video, on_mux)
+        self.run_stage(input, ffmpeg, cancel, StageOptions::default(), on_video, on_mux)
             .await?.ok_or(PipelineError::State)
     }
 
@@ -268,11 +274,11 @@ impl Pipeline {
         input: Input,
         ffmpeg: &Ffmpeg,
         cancel: &CancellationToken,
-        prepare_only: bool,
-        allow_missing_subtitles: bool,
+        options: StageOptions,
         mut on_video: impl FnMut(TransferEvent) -> io::Result<()>,
         on_mux: impl FnOnce() -> io::Result<()>,
     ) -> Result<Option<Finished>, PipelineError> {
+        let StageOptions { prepare_only, allow_missing_subtitles } = options;
         if input.spec.subtitles.len() != input.subtitles.len() || !input.spec.export_mkv
             || input.spec.subtitles.iter().any(|track| {
                 track.language.len() != 3 || !track.language.bytes().all(|byte| byte.is_ascii_lowercase())
@@ -347,9 +353,11 @@ impl Pipeline {
             let subtitle_jobs = subtitles.iter().zip(&subtitle_paths).enumerate().filter_map(|(i, (sub, path))| {
                 if omitted.contains(&i) { return None }
                 let task = Task::Subtitle(i);
-                Some(async {
+                let token = token.as_str();
+                let transport = &transport;
+                Some(async move {
                     let result = self.transfer_phase(
-                        &token, task, &sub.request, path, &transport, cancel, |_| Ok(()),
+                        token, task, &sub.request, path, transport, cancel, |_| Ok(()),
                     ).await;
                     (task, result)
                 })
@@ -378,6 +386,7 @@ impl Pipeline {
                             return Err(PipelineError::SubtitleSource(error));
                         }
                         let Task::Subtitle(index) = task else { return Err(PipelineError::InvalidPlan) };
+                        check_cancelled(cancel)?;
                         self.journal()?.omit_subtitle(&token, index)?;
                         self.trace.write(&token, task, "subtitle_unavailable");
                     }
@@ -401,6 +410,7 @@ impl Pipeline {
                 if !allow_missing_subtitles {
                     return Err(PipelineError::InvalidSubtitle);
                 }
+                check_cancelled(cancel)?;
                 self.journal()?.omit_subtitle(&token, index)?;
                 self.trace.write(&token, Task::Subtitle(index), "subtitle_invalid");
                 continue;
@@ -930,7 +940,8 @@ mod tests {
         let ffmpeg = Ffmpeg::new("unused-ffmpeg", "unused-ffprobe");
         let mut committed = false;
         let stage = pipeline.run_stage(
-            Input { spec, video: source, subtitles: Vec::new() }, &ffmpeg, &cancel, true, false,
+            Input { spec, video: source, subtitles: Vec::new() }, &ffmpeg, &cancel,
+            StageOptions { prepare_only: true, ..StageOptions::default() },
             |event| {
                 if matches!(event, TransferEvent::VideoCommitted) {
                     let journal = pipeline.journal().unwrap();
