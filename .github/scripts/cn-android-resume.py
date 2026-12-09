@@ -30,6 +30,9 @@ SEARCH_DISCOVER = "Fixture Discover title"
 DOWNLOAD_WORK_ID = "alwan.cinemana:898998"
 DOWNLOAD_EPISODE_ID = "alwan.cinemana:898996"
 DOWNLOAD_WORK = "000 Paused UI fixture"
+LIST_WORK_ID = "test.cn.list:series"
+LIST_WORK = "List appearance fixture"
+LIST_EPISODE_COUNT = 20
 
 
 def run(*arguments):
@@ -79,6 +82,25 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
+        if path == "/list-fixture/manifest.json":
+            self.send_json({
+                "id": "test.cn.list", "version": "1.0.0", "name": "List fixture provider",
+                "description": "Episode metadata for the list appearance fixtures",
+                "resources": ["meta"], "types": ["series", "movie"], "catalogs": [],
+                "idPrefixes": ["test.cn.list:"],
+            })
+            return
+        if unquote(path) == f"/list-fixture/meta/series/{LIST_WORK_ID}.json":
+            self.send_json({"meta": {
+                "id": LIST_WORK_ID, "type": "series", "name": LIST_WORK,
+                "imdbRating": "9.1", "behaviorHints": {"defaultVideoId": f"{LIST_WORK_ID}:1"},
+                "videos": [
+                    {"id": f"{LIST_WORK_ID}:{i}", "title": f"List episode {i:02d}", "season": 1,
+                     "episode": i, "rating": 7.6 if i == 1 else None}
+                    for i in range(1, LIST_EPISODE_COUNT + 1)
+                ],
+            }})
+            return
         if path == "/download-fixture/manifest.json":
             self.send_json({
                 "id": "test.cn.download", "version": "1.0.0", "name": "Download UI fixture",
@@ -1624,6 +1646,154 @@ def test_local_download_playback():
         print("Local CP playback hid Library navigation and Back restored the download group", flush=True)
 
 
+def verify_list_appearance(directory, port):
+    seed_local_profile(directory)
+    prefs = f"{DATA}/shared_prefs"
+
+    def seed_strings(file, values, booleans=()):
+        root = ET.Element("map")
+        for key, value in values.items():
+            ET.SubElement(root, "string", {"name": key}).text = value
+        for key in booleans:
+            ET.SubElement(root, "boolean", {"name": key, "value": "true"})
+        write_private_text(directory, f"{prefs}/{file}.xml", ET.tostring(root, encoding="unicode"))
+
+    def load_setting(file, key):
+        stored = shell(f"cat {prefs}/{file}.xml 2>/dev/null || true")
+        if not stored:
+            return {}
+        entry = ET.fromstring(stored).find(f"./string[@name='{key}']")
+        return json.loads(entry.text) if entry is not None else {}
+
+    def nodes():
+        return [node for node in hierarchy().iter("node") if node.get("package") == PACKAGE]
+
+    def labels():
+        return {value for node in nodes() for value in (node.get("text"), node.get("content-desc")) if value}
+
+    def bounds(node):
+        return tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+
+    def swipe(x, start, end):
+        shell(f"input swipe {x} {start} {x} {end} 450")
+
+    def drag_scrollbar():
+        def find_bar():
+            return next((bounds(node) for node in nodes()
+                         if node.get("class") in {"android.widget.SeekBar", "android.widget.ProgressBar"}
+                         and len(bounds(node)) == 4 and bounds(node)[2] - bounds(node)[0] < width // 8
+                         and bounds(node)[3] - bounds(node)[1] > height // 4), None)
+
+        left, top, right, bottom = wait_for("the side scrollbar", find_bar, seconds=15)
+        swipe((left + right) // 2, top + (bottom - top) // 12, bottom - 2)
+
+    def dismiss_sheet(marker):
+        shell("input keyevent KEYCODE_BACK")
+        wait_for(f"{marker} closed", lambda: marker not in labels(), seconds=15)
+
+    seed_strings("cn_storage_prompt", {}, booleans=("direct_access_intro_done", "shown"))
+    seed_strings("nuvio_addons", {
+        "installed_manifest_urls_1": f"http://127.0.0.1:{port}/list-fixture/manifest.json",
+    }, booleans=("cinemana_provisioned_1",))
+    seed_strings("nuvio_meta_screen_settings", {
+        "meta_screen_settings_payload_1": json.dumps({"episodeCardStyle": "list"}),
+    })
+    downloads = [
+        {"id": f"list-download-{i}", "contentType": "series", "parentMetaId": LIST_WORK_ID,
+         "parentMetaType": "series", "videoId": f"{LIST_WORK_ID}:{i}", "title": LIST_WORK,
+         "episodeTitle": f"List episode {i:02d}", "seasonNumber": 1, "episodeNumber": i,
+         "providerName": "List fixture provider", "streamTitle": "Fixture",
+         "sourceUrl": f"http://127.0.0.1:{port}/media.mp4",
+         "fileName": f"list-fixture-{i}.mp4", "status": "Paused", "createdAtEpochMs": i, "updatedAtEpochMs": i}
+        for i in range(1, LIST_EPISODE_COUNT + 1)
+    ]
+    seed_strings("nuvio_downloads", {"downloads_payload_1": json.dumps({"items": downloads})})
+    watch_names = ["Resume Gamma", "Resume Alpha", "Resume Beta"]
+    now_ms = int(time.time() * 1000)
+    watched = []
+    for i, name in enumerate(watch_names):
+        media_id = f"test.cn.list:movie-{i}"
+        watched.append({
+            "contentType": "movie", "parentMetaType": "movie", "parentMetaId": media_id, "videoId": media_id,
+            "title": name, "lastPositionMs": 25000, "durationMs": 180000, "lastUpdatedEpochMs": now_ms - i * 1000,
+        })
+    seed_strings("nuvio_watch_progress", {"watch_progress_payload_1": json.dumps({"entries": watched})})
+    adb("reverse", f"tcp:{port}", f"tcp:{port}")
+    launch()
+    width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+
+    # Use a nonalphabetical progress order and remove the first and last cards.
+    tap_node("More", "المزيد")
+    wait_for("the vertical Continue Watching page", lambda: (
+        labels() & {"Select items to remove", "تحديد أعمال لإزالتها"}
+    ), seconds=25)
+    visible = wait_for("all three wide cards", lambda: (
+        cards if len(cards := [(node.get("text"), bounds(node)[1]) for node in nodes()
+                               if node.get("text") in watch_names]) == 3 else None
+    ), seconds=18)
+    assert [name for name, _ in sorted(visible, key=lambda pair: pair[1])] == watch_names, visible
+    tap_node("Select items to remove", "تحديد أعمال لإزالتها")
+    tap_node(watch_names[0])
+    tap_node(watch_names[2])
+    tap_node("Remove (2)", "إزالة (2)")
+    wait_for("both selected entries removed", lambda: (
+        watch_names[1] in (visible := labels()) and watch_names[0] not in visible and watch_names[2] not in visible
+    ), seconds=20)
+    wait_for("only the unselected entry persisted", lambda: [
+        entry["title"] for entry in load_setting("nuvio_watch_progress", "watch_progress_payload_1").get("entries", [])
+    ] == [watch_names[1]], seconds=15)
+    shell("input keyevent KEYCODE_BACK")
+    print("Continue Watching used the shelf order and removed two selected works while retaining unselected progress", flush=True)
+
+    tap_node("Library", "المكتبة")
+    wait_for("episode-level rating of 7.6", lambda: {"List episode 01", "S1 E1", "IMDb", "7.6"} <= labels())
+    assert "9.1" not in labels() and LIST_WORK not in labels(), "The card used work metadata with additional details off"
+    drag_scrollbar()
+    wait_for("dragging the downloads scrollbar jumps to the final episode", lambda: "List episode 20" in labels(), seconds=15)
+    tap_node("Download settings", "إعدادات التنزيلات")
+    tap_node("Item appearance", "شكل العناصر")
+    opacity_labels = {"Scrollbar opacity", "شفافية شريط التمرير"}
+    wait_for("defaults for scrollbar opacity", lambda: (
+        "75%" in (visible := labels()) and visible & opacity_labels
+    ), seconds=15)
+    tap_node("Yellow", "أصفر")
+    presentation = lambda: load_setting("nuvio_downloads", "cn_download_presentation_1")
+    wait_for("yellow choice saved", lambda: presentation().get("episodeRating") == "Yellow", seconds=15)
+    tap_node("Disabled", "معطّل")
+    wait_for("disabled choice saved", lambda: presentation().get("episodeRating") == "Disabled", seconds=15)
+    left, top, _, bottom = wait_for("Downloads opacity slider", lambda: next((
+        bounds(node) for node in nodes() if node.get("content-desc") in opacity_labels
+    ), None), seconds=15)
+    shell(f"input tap {left + 2} {(top + bottom) // 2}")
+    wait_for("0% opacity saved", lambda: presentation().get("itemScrollbarOpacity") == 0, seconds=15)
+    dismiss_sheet("Episode IMDb rating")
+    force_stop()
+    launch()
+    tap_node("Library", "المكتبة")
+    wait_for("IMDb remains hidden after relaunch", lambda: (
+        "List episode 01" in (visible := labels()) and not visible & {"IMDb", "7.6"}
+    ), seconds=20)
+    print("Downloads used the episode's rating, hid details by default, supported dragging and saved both rating choices", flush=True)
+
+    tap_node("Download actions", "خيارات العنصر")
+    tap_node("View title details", "عرض تفاصيل العمل")
+    wait_for("fixture Details loaded", lambda: LIST_WORK in labels(), seconds=30)
+    for _ in range(8):
+        lookup = next((node for node in nodes() if node.get("text") in {"Show all", "عرض الكل"}
+                       and height // 6 < (bounds(node)[1] + bounds(node)[3]) // 2 < height * 3 // 4), None)
+        if lookup is not None:
+            left, top, right, bottom = bounds(lookup)
+            shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+            break
+        swipe(width // 2, height * 7 // 10, height * 4 // 10)
+    else:
+        raise AssertionError(f"Episode lookup did not appear: {sorted(labels())}")
+    wait_for("the episode lookup sheet", lambda: labels() & {"Search episode number", "البحث برقم الحلقة"}, seconds=20)
+    drag_scrollbar()
+    wait_for("dragging the episode scrollbar jumps to the final episode", lambda: "List episode 20" in labels(), seconds=15)
+    print("The tall episode lookup sheet opened and its scrollbar reached the final episode", flush=True)
+
+
 def test_live_cinemana_player():
     # The clean test device ships with the embedded provider only.
     assert not shell("pm path com.termux || true")
@@ -1670,6 +1840,7 @@ def main():
     parser.add_argument("--download-interactions", action="store_true")
     parser.add_argument("--download-reliability", action="store_true")
     parser.add_argument("--download-playback-only", action="store_true")
+    parser.add_argument("--list-ui", action="store_true")
     options = parser.parse_args()
     if options.live_cinemana_player:
         test_live_cinemana_player()
@@ -1702,6 +1873,11 @@ def main():
                 shell("svc power stayon true")
                 shell("input keyevent KEYCODE_WAKEUP")
                 shell("wm dismiss-keyguard")
+                if options.list_ui:
+                    force_stop()
+                    assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
+                    verify_list_appearance(directory, server.server_address[1])
+                    return
                 category_failure = verify_direct_profile_start(directory, server.server_address[1])
                 prepare_shared_storage(directory)
                 output = test_resume(server, directory)

@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-09",
   "timezone": "Asia/Baghdad",
-  "phase": "download_reliability_verified",
+  "phase": "list_appearance_and_continue_watching_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-09_download_reliability.md",
+  "latest_session": "memory/sessions/2026-12-09_list_appearance_continue_watching.md",
   "validation": {
     "cn_android_build": {
       "status": "success",

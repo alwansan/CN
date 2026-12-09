@@ -28,6 +28,10 @@ on:
         description: Run only the local CP playback and navigation check
         type: boolean
         default: false
+      list_ui:
+        description: Run only the episode, Downloads appearance and Continue Watching fixtures
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -163,6 +167,7 @@ jobs:
           CHECK_DOWNLOAD_INTERACTIONS: ${{ inputs.download_interactions }}
           CHECK_DOWNLOAD_RELIABILITY: ${{ inputs.download_reliability }}
           CHECK_DOWNLOAD_PLAYBACK_ONLY: ${{ inputs.download_playback_only }}
+          CHECK_LIST_UI: ${{ inputs.list_ui }}
         run: |
           args=()
           if [[ "$CHECK_DOWNLOAD_PLAYBACK_ONLY" == true ]]; then
@@ -173,6 +178,9 @@ jobs:
           fi
           if [[ "$CHECK_DOWNLOAD_RELIABILITY" == true ]]; then
             args+=(--download-reliability)
+          fi
+          if [[ "$CHECK_LIST_UI" == true ]]; then
+            args+=(--list-ui)
           fi
           python3 .github/scripts/cn-android-resume.py "${args[@]}"
 
