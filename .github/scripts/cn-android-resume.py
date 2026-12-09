@@ -1326,6 +1326,17 @@ def verify_download_interactions(directory, port):
         return {value for node in hierarchy().iter("node")
                 for value in (node.get("text"), node.get("content-desc")) if value}
 
+    def long_press_fixture():
+        def bounds():
+            for node in hierarchy().iter("node"):
+                if node.get("text") == DOWNLOAD_WORK:
+                    return [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
+            return None
+
+        left, top, right, bottom = wait_for("fixture card for long press", bounds, seconds=25)
+        x, y = (left + right) // 2, (top + bottom) // 2
+        shell(f"input swipe {x} {y} {x} {y} 800")
+
     force_stop()
     prefs_base = f"{DATA}/shared_prefs"
     downloads_path = f"{prefs_base}/nuvio_downloads.xml"
@@ -1347,6 +1358,10 @@ def verify_download_interactions(directory, port):
         "cinemanaVariantKey": "fixture-240p", "cinemanaProfile": 1,
     })
     stored.text = json.dumps(payload)
+    display = downloads.find("./string[@name='cn_download_presentation_1']")
+    if display is None:
+        display = ET.SubElement(downloads, "string", {"name": "cn_download_presentation_1"})
+    display.text = json.dumps({"groupColumns": 3})
     write_private_text(directory, downloads_path, ET.tostring(downloads, encoding="unicode"))
     addons = ET.fromstring(original[addons_path])
     installed = addons.find("./string[@name='installed_manifest_urls_1']")
@@ -1389,15 +1404,17 @@ def verify_download_interactions(directory, port):
         ), seconds=20)
         print("Paused card stayed in Downloads; legacy failures showed reasons and supported individual and bulk clearing", flush=True)
 
-        def paused_card_bounds():
-            for node in hierarchy().iter("node"):
-                if node.get("text") == DOWNLOAD_WORK:
-                    return [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
-            return None
+        tap_node("Groups", "المجموعات")
+        wait_for("three-column groups page", lambda: DOWNLOAD_WORK in (visible := labels())
+                 and visible & {"Create group", "إنشاء مجموعة"}, seconds=25)
+        assert not labels() & {"Group actions", "خيارات المجموعة"}, "Compact groups kept the inline menu button"
+        long_press_fixture()
+        wait_for("long press opens compact group actions", lambda: labels() & {"Remove group only", "حذف المجموعة فقط"}, seconds=20)
+        shell("input keyevent KEYCODE_BACK")
+        tap_node("Items", "العناصر")
+        print("Three-column groups hid inline actions and retained the long-press menu", flush=True)
 
-        left, top, right, bottom = wait_for("paused download for title details", paused_card_bounds)
-        x, y = (left + right) // 2, (top + bottom) // 2
-        shell(f"input swipe {x} {y} {x} {y} 800")
+        long_press_fixture()
         tap_node("View title details", "عرض تفاصيل العمل")
         wait_for("opened title with season 2 episode 3 selected", lambda: any(
             re.search(r"(?:Play|تشغيل).*S0?2\s*E0?3", label) for label in labels()
