@@ -339,13 +339,16 @@ def test_resume(server, directory):
         status="Failed", errorMessage="startForegroundService() not allowed due to mAllowStartForeground false",
     )
     write_private_json(directory, record, initial)
+    _, release_video = server.ordered_video_gates["/media.mp4"] = (threading.Event(), threading.Event())
     adb("reverse", f"tcp:{port}", f"tcp:{port}")
     launch()
 
     wait_for("notification requesting unrestricted battery access", lambda: f"0|{PACKAGE}|841103|" in shell("cmd notification list"))
     assert not server.offsets, server.offsets
     assert shared_part_size() == 0
-    print("Battery optimization blocked the transfer and posted a Settings reminder", flush=True)
+    tap_download_notification("Background downloads need access", "يلزم السماح بالتنزيل في الخلفية")
+    tap_node("Saved", "محفوظ")
+    print("Battery optimization blocked the transfer; tapping its reminder opened Library Downloads", flush=True)
     shell(f"cmd deviceidle whitelist +{PACKAGE}")
 
     before = wait_for("written video bytes before force stop", lambda: (
@@ -354,6 +357,7 @@ def test_resume(server, directory):
     assert before < len(server.media)
     print("Recovered an existing foreground-service denial without manually resuming the episode", flush=True)
     wait_for("one aggregate active transfer notification", lambda: f"0|{PACKAGE}|841101|" in shell("cmd notification list"))
+    tap_download_notification("S02 E03 Cinemana CI fixture")
     staged_subtitles = wait_for("both named subtitle files in shared work", lambda: (
         paths if len(paths := shell(f"find {SHARED}/work -name '*subtitle for*' -type f").splitlines()) == 2 else None
     ))
@@ -363,6 +367,7 @@ def test_resume(server, directory):
     assert not shell(f"find {DATA}/files/Cinemana/work -name 'video.input.part' 2>/dev/null || true")
     print("Video partial and both subtitle files are in Download/cn/work", flush=True)
     force_stop()
+    release_video.set()
     capsule, = shell(f"find {RECOVERY} -maxdepth 1 -name '*.json' -type f").splitlines()
     journal = json.loads(shell(f"cat {shlex.quote(capsule)}"))
     retained = shared_part_size()
@@ -379,6 +384,10 @@ def test_resume(server, directory):
     wait_for("the separate completion notification after MKV publication", lambda: (
         f"0|{PACKAGE}|841102|" in shell("cmd notification list")
     ))
+    tap_node("Library", "المكتبة")
+    tap_node("Groups", "المجموعات")
+    tap_download_notification("Ready to watch (1)", "جاهزة للمشاهدة (1)")
+    print("Active and completed notifications opened Library Downloads and selected Items", flush=True)
     uri = item["localFileUri"]
     assert uri.startswith("file:"), uri
     file = shell(f"realpath {shlex.quote(unquote(urlparse(uri).path))}")
@@ -762,7 +771,7 @@ def verify_direct_profile_start(directory, port):
     failures = []
     try:
         for check in (
-            lambda: verify_always_visible_navigation(directory),
+            lambda: verify_download_deep_link_navigation(directory),
             verify_library_downloads_tab,
             lambda: verify_search_history(directory, port),
             verify_categories_tab,
@@ -1000,7 +1009,7 @@ def verify_search_history(directory, port):
         launch()
 
 
-def verify_always_visible_navigation(directory):
+def verify_download_deep_link_navigation(directory):
     path = f"{DATA}/shared_prefs/nuvio_theme_settings.xml"
     original = shell(f"cat {path} 2>/dev/null || true")
     prefs = ET.fromstring(original or "<map />")
@@ -1019,18 +1028,10 @@ def verify_always_visible_navigation(directory):
         else:
             item.text = value
 
-    def home_tab(on_downloads=False, selected=None):
+    def home_tab():
         nodes = [node for node in hierarchy().iter("node") if node.get("package") == PACKAGE]
-        titles = {node.get("text") for node in nodes}
-        has_downloads_title = bool(titles & {"Downloads", "التنزيلات"}) and not (
-            titles & {"Items", "العناصر", "Groups", "المجموعات"}
-        )
-        if has_downloads_title != on_downloads:
-            return None
         account = any(node.get("content-desc") in ("Account", "الحساب") for node in nodes)
         if not account:
-            return None
-        if selected and not any(node.get("content-desc") in selected and node.get("selected") == "true" for node in nodes):
             return None
         for node in nodes:
             if node.get("content-desc") in ("Home", "الرئيسية"):
@@ -1045,21 +1046,15 @@ def verify_always_visible_navigation(directory):
         launch()
         expanded = wait_for("expanded bar and Account tab on Home", home_tab, seconds=45)
         open_downloads()
-        def compact_home_tab():
-            bounds = home_tab(on_downloads=True)
-            return bounds if bounds and (bounds[3] - bounds[1]) < 0.85 * (expanded[3] - expanded[1]) else None
-
-        compact = wait_for("compact bar on Downloads", compact_home_tab, seconds=40)
-        left, top, right, bottom = compact
-        shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
-        wait_for("expanded bar restored after tapping Home from Downloads", lambda: home_tab() == expanded, seconds=35)
-        print("Always show kept the bar compact inside Downloads; tapping Home restored the expanded bar", flush=True)
+        wait_for("deep link opened Library Downloads", library_download_items)
+        wait_for("expanded root bar in Library Downloads", lambda: home_tab() == expanded, seconds=35)
+        tap_node("Home", "الرئيسية")
         tap_node("Library", "المكتبة")
-        wait_for("Downloads remembered after returning to Library", compact_home_tab, seconds=35)
-        tap_node("Library", "المكتبة")
-        wait_for("retapping Library returned to its start",
-                 lambda: home_tab(selected=("Library", "المكتبة")) == expanded, seconds=35)
-        print("Always remember restored Downloads after a tab switch and reset Library on a second tap", flush=True)
+        wait_for("Downloads remembered after returning to Library", library_download_items)
+        tap_node("Saved", "محفوظ")
+        open_downloads()
+        wait_for("reopening the link from Saved selected Library Downloads", library_download_items)
+        print("The Downloads link opened the Library root and switched from Saved to Downloads", flush=True)
     finally:
         force_stop()
         write_private_text(directory, path, original or "<map />")
@@ -1256,6 +1251,26 @@ def write_cp_fixture(directory, output, shared):
 
 def open_downloads():
     shell(f"am start -W -a android.intent.action.VIEW -d nuvio://downloads -p {PACKAGE}")
+
+
+def library_download_items():
+    nodes = [node for node in hierarchy().iter("node") if node.get("package") == PACKAGE]
+    items = next((node for node in nodes if node.get("text") in ("Items", "العناصر")), None)
+    if items is None:
+        return False
+    return any(
+        node.get("selected") == "true" and items in node.iter("node")
+        for node in nodes
+    ) and any(
+        node.get("selected") == "true" and node.get("content-desc") in ("Library", "المكتبة")
+        for node in nodes
+    )
+
+
+def tap_download_notification(*titles):
+    shell("cmd statusbar expand-notifications")
+    tap_node(*titles, seconds=25)
+    wait_for("notification opened Library Downloads Items", library_download_items, seconds=35)
 
 
 def verify_batch_checkpoint(directory):

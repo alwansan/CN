@@ -72,6 +72,8 @@ internal fun DownloadsLibraryPanel(
     header: @Composable (String?, (() -> Unit)?, @Composable RowScope.() -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     requestedItemId: String? = null,
+    openRequested: Boolean = false,
+    onOpened: () -> Unit = {},
 ) {
     val profile = ProfileRepository.activeProfileId
     var settings by remember(profile) { mutableStateOf(DownloadsPresentation.load(profile)) }
@@ -121,6 +123,18 @@ internal fun DownloadsLibraryPanel(
     }
     val toggle: (String) -> Unit = { id -> checked = if (id in checked) checked - id else checked + id }
     val leaveGroup = { clearSelection(); groupId = null }
+    LaunchedEffect(openRequested) {
+        if (openRequested) {
+            leaveGroup()
+            settingsOpen = false
+            failuresOpen = false
+            createGroup = false
+            editGroup = null
+            groupChoice = false
+            pager.scrollToPage(0)
+            onOpened()
+        }
+    }
     var positionedOnItem by rememberSaveable(requestedItemId) { mutableStateOf(false) }
     val requestedIndex = if (requestedItemId == null) -1 else items.indexOfFirst { it.id == requestedItemId }
     LaunchedEffect(requestedItemId, requestedIndex, batch?.isRunning) {

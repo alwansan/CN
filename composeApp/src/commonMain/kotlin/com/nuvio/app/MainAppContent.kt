@@ -322,6 +322,7 @@ internal fun MainAppContent(
         val libraryDisintegrationRequests = remember { DisintegrationRequestController<String>() }
         val continueWatchingDisintegrationRequests = remember { DisintegrationRequestController<String>() }
         var requestedSettingsPageName by rememberSaveable { mutableStateOf<String?>(null) }
+        var libraryDownloadsRequested by rememberSaveable { mutableStateOf(false) }
         var showLibraryListPicker by remember { mutableStateOf(false) }
         var pickerItem by remember { mutableStateOf<LibraryItem?>(null) }
         var pickerTitle by remember { mutableStateOf("") }
@@ -453,6 +454,12 @@ internal fun MainAppContent(
                 selectedTab = tab
             }
         }
+    }
+
+    fun openLibraryDownloads() {
+        activateTab(AppScreenTab.Library)
+        navController.returnToTabs()
+        libraryDownloadsRequested = true
     }
 
     fun handleRootTabClick(tab: AppScreenTab) {
@@ -684,10 +691,7 @@ internal fun MainAppContent(
                     DownloadsRepository.playableLocalFileUri(it) != null
                 }
                 if (hasPlayableDownload) {
-                    activateTab(AppScreenTab.Library)
-                    navController.navigate(DownloadsRoute(downloadsTitle)) {
-                        launchSingleTop = true
-                    }
+                    openLibraryDownloads()
                 }
             }
         }
@@ -807,10 +811,7 @@ internal fun MainAppContent(
                     }
 
                     AppDeepLink.Downloads -> {
-                        activateTab(AppScreenTab.Library)
-                        navController.navigate(DownloadsRoute(downloadsTitle)) {
-                            launchSingleTop = true
-                        }
+                        openLibraryDownloads()
                         AppDeepLinkRepository.markConsumed(deepLink)
                     }
 
@@ -1493,6 +1494,7 @@ internal fun MainAppContent(
                             libraryDisintegrationRequests.current,
                             continueWatchingDisintegrationRequests.current,
                             requestedSettingsPageName,
+                            libraryDownloadsRequested,
                             settingsTabReset,
                         ) {
                             AppTabState(
@@ -1505,6 +1507,7 @@ internal fun MainAppContent(
                                 libraryDisintegrationRequest = libraryDisintegrationRequests.current,
                                 continueWatchingDisintegrationRequest = continueWatchingDisintegrationRequests.current,
                                 requestedSettingsPageName = requestedSettingsPageName,
+                                libraryDownloadsRequested = libraryDownloadsRequested,
                                 settingsTabReset = settingsTabReset,
                             )
                         },
@@ -1646,6 +1649,7 @@ internal fun MainAppContent(
                                 onRequestedSettingsPageConsumed = {
                                     requestedSettingsPageName = null
                                 },
+                                onLibraryDownloadsOpened = { libraryDownloadsRequested = false },
                                 onInitialHomeContentRendered = { initialHomeReady = true },
                             )
                         },

@@ -1,6 +1,7 @@
 <resources>
     <string name="cn_notice_battery_title">Background downloads need access</string>
     <string name="cn_notice_battery_message">Open battery settings and choose Unrestricted for Nuvio.</string>
+    <string name="cn_notice_battery_settings">Battery settings</string>
     <string name="cn_notice_channel">Cinemana downloads</string>
     <string name="cn_notice_active">Active downloads (%1$d)</string>
     <string name="cn_notice_finished">Ready to watch (%1$d)</string>

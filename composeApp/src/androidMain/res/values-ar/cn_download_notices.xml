@@ -1,6 +1,7 @@
 <resources>
     <string name="cn_notice_battery_title">يلزم السماح بالتنزيل في الخلفية</string>
     <string name="cn_notice_battery_message">افتح إعدادات البطارية واختر «لا توجد قيود» لتطبيق Nuvio.</string>
+    <string name="cn_notice_battery_settings">إعدادات البطارية</string>
     <string name="cn_notice_channel">تنزيلات سينمانا</string>
     <string name="cn_notice_active">التنزيلات الجارية (%1$d)</string>
     <string name="cn_notice_finished">جاهزة للمشاهدة (%1$d)</string>

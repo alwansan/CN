@@ -112,7 +112,7 @@ internal actual object DownloadsLiveStatusPlatform {
         val open = PendingIntent.getActivity(context, BATTERY, target, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val text = context.getString(R.string.cn_notice_battery_message)
         val alert = base(context, context.getString(R.string.cn_notice_battery_title), text)
-            .setContentIntent(open)
+            .addAction(0, context.getString(R.string.cn_notice_battery_settings), open)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
             .build()

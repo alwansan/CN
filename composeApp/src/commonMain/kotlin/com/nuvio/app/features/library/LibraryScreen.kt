@@ -119,6 +119,8 @@ fun LibraryScreen(
     onDownloadPlay: ((DownloadItem) -> Unit)? = null,
     onDownloadDetails: ((com.nuvio.app.features.downloads.DownloadDetailsTarget) -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
+    downloadsOpenRequested: Boolean = false,
+    onDownloadsOpened: () -> Unit = {},
 ) {
     val uiState by remember {
         LibraryRepository.ensureLoaded()
@@ -156,6 +158,11 @@ fun LibraryScreen(
     val startMode = if (onDownloadPlay == null) LibraryViewMode.Saved else LibraryViewMode.Downloads
     val downloadsState = rememberSaveableStateHolder()
     var sourceModeName by rememberSaveable { mutableStateOf(startMode.name) }
+    LaunchedEffect(downloadsOpenRequested, onDownloadPlay != null) {
+        if (downloadsOpenRequested && onDownloadPlay != null) {
+            sourceModeName = LibraryViewMode.Downloads.name
+        }
+    }
     val sourceMode = remember(sourceModeName, hasServers) {
         runCatching { LibraryViewMode.valueOf(sourceModeName) }.getOrDefault(LibraryViewMode.Saved)
             .takeUnless { it == LibraryViewMode.Servers && !hasServers }
@@ -307,6 +314,8 @@ fun LibraryScreen(
                 onPlay = onDownloadPlay,
                 scrollToTopRequests = scrollToTopRequests,
                 onDetails = { onDownloadDetails?.invoke(it) },
+                openRequested = downloadsOpenRequested,
+                onOpened = onDownloadsOpened,
                 header = { groupTitle, onBack, actions ->
                     NuvioScreenHeader(
                         title = groupTitle ?: stringResource(Res.string.library_title),
