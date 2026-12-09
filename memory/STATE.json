@@ -1128,6 +1128,11 @@
     "android_arm64_build_run": 48204515950,
     "android_host_run": 48204516161,
     "rust_run": 48204516023,
-    "node_tests": 52
+    "node_tests": 52,
+    "android_host_tests": 121,
+    "rust_tests": 31,
+    "diagnostic_apk_sha": "c8e86bcf880a0b9577a16a10da70c8f5325238f5",
+    "diagnostic_android_runtime_run": 48205980926,
+    "runtime_fixture_sha": "5d2b4b0c5adf80d350974f85675acc1d93a9c669"
   }
 }
