@@ -43,6 +43,7 @@ data class MetaDetails(
     val cinemanaOriginalArtwork: String? = null,
     val cinemanaSeasonPreviews: Map<Int, CinemanaSeasonPreview> = emptyMap(),
     val cinemanaSeriesId: String? = null,
+    val cinemanaOriginalTitles: List<String> = emptyList(),
 )
 
 data class CinemanaSeasonPreview(

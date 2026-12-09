@@ -43,7 +43,7 @@ import com.nuvio.app.features.cinemana.builtinCinemanaAvailable
 import com.nuvio.app.features.cinemana.isCinemanaVideoId
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
-import com.nuvio.app.features.details.ImdbEpisodeRatingsRepository
+import com.nuvio.app.features.details.ImdbEpisodeApi
 import com.nuvio.app.features.details.components.ImdbEpisodeRatingBadge
 import com.nuvio.app.features.details.components.formatEpisodeRating
 import kotlinx.coroutines.CancellationException
@@ -91,8 +91,9 @@ internal fun DownloadsLibraryPanel(
     val scope = rememberCoroutineScope()
     val metadataByWork = remember(profile) { mutableStateMapOf<Pair<String, String>, MetaDetails?>() }
     val loadingMetadata = remember(profile) { mutableSetOf<Pair<String, String>>() }
-    val ratingsByWork = remember(profile) { mutableStateMapOf<Pair<String, String>, Map<Pair<Int, Int>, Double>>() }
+    val ratingsBySeason = remember(profile) { mutableStateMapOf<Pair<String, Int>, Map<Int, Double>>() }
     val metadataRequests = remember(profile) { Semaphore(2) }
+    val ratingRequests = remember(profile) { Semaphore(2) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var selecting by rememberSaveable { mutableStateOf(false) }
     var checked by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -263,31 +264,37 @@ internal fun DownloadsLibraryPanel(
                         }
                         val metadata = metadataByWork[work]
                         val episode = remember(item, metadata) { item.downloadEpisode(metadata) }
-                        val seasonEpisode = (item.seasonNumber ?: episode?.season)?.let { season ->
-                            episodeNumber?.let { season to it }
-                        }
-                        if (showRating && seasonEpisode != null && work in metadataByWork) {
-                            LaunchedEffect(profile, work) {
-                                if (work !in ratingsByWork) {
-                                    ratingsByWork[work] = emptyMap()
+                        val metadataRating = episode?.rating?.takeIf { it > 0.0 && it <= 10.0 }
+                        val ratingNumber = episode?.episode ?: episodeNumber
+                        val seasonKey = (episode?.season ?: item.seasonNumber)?.let { work.second to it }
+                        if (showRating && seasonKey != null && work in metadataByWork && metadataRating == null) {
+                            LaunchedEffect(profile, seasonKey) {
+                                if (seasonKey !in ratingsBySeason) {
+                                    ratingsBySeason[seasonKey] = emptyMap()
                                     scope.launch {
-                                        metadataRequests.withPermit {
-                                            ratingsByWork[work] = try {
-                                                withTimeoutOrNull(12_000) {
-                                                    ImdbEpisodeRatingsRepository.getEpisodeRatings(metadata, work.first, work.second)
-                                                }.orEmpty()
-                                            } catch (error: Exception) {
-                                                if (error is CancellationException) throw error
-                                                emptyMap()
+                                        ratingRequests.withPermit {
+                                            try {
+                                                withTimeoutOrNull(45_000) {
+                                                    val seriesId = ImdbEpisodeApi.resolveSeriesId(work.first, work.second, metadata)
+                                                        ?: return@withTimeoutOrNull
+                                                    ImdbEpisodeApi.loadSeasonRatings(seriesId, seasonKey.second) { page ->
+                                                        if (page.isNotEmpty()) {
+                                                            ratingsBySeason[seasonKey] = ratingsBySeason[seasonKey].orEmpty() + page
+                                                        }
+                                                    }
+                                                }
+                                            } catch (error: CancellationException) {
+                                                throw error
+                                            } catch (_: Exception) {
+                                                // Keep any published pages and leave unresolved episodes unrated.
                                             }
                                         }
                                     }
                                 }
                             }
                         }
-                        val rating = if (showRating) {
-                            (seasonEpisode?.let { ratingsByWork[work]?.get(it) } ?: episode?.rating)
-                                ?.takeIf { it > 0.0 && it <= 10.0 }
+                        val rating = if (showRating && ratingNumber != null) {
+                            metadataRating ?: seasonKey?.let { ratingsBySeason[it]?.get(ratingNumber) }
                         } else null
                         DownloadLibraryItem(
                             item, status, settings, selecting, item.id in checked, settings.personalGroups,

@@ -174,6 +174,7 @@ fun PersonDetailScreen(
                     animatedVisibilityScope = animatedVisibilityScope,
                 )
                 is PersonDetailUiState.Error -> PersonDetailError(
+                    personName = personName,
                     message = state.message,
                     onRetry = { retry++ },
                 )
@@ -467,6 +468,17 @@ private fun profilePhotoClick(onClick: (() -> Unit)?): Modifier =
     )
 
 @Composable
+private fun Modifier.copyPersonName(name: String): Modifier {
+    val clipboard = LocalClipboardManager.current
+    val copyName = stringResource(Res.string.cn_person_copy_name)
+    val nameCopied = stringResource(Res.string.cn_person_name_copied)
+    return clickable(onClickLabel = copyName) {
+        clipboard.setText(AnnotatedString(name))
+        NuvioToastController.show(nameCopied)
+    }
+}
+
+@Composable
 @OptIn(ExperimentalSharedTransitionApi::class)
 private fun WidePersonDetailContent(
     person: PersonDetail,
@@ -565,9 +577,6 @@ private fun PersonIdentitySidebar(
     onProfilePhotoClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val clipboard = LocalClipboardManager.current
-    val copyName = stringResource(Res.string.cn_person_copy_name)
-    val nameCopied = stringResource(Res.string.cn_person_name_copied)
     val accentColor = MaterialTheme.colorScheme.primary
     val avatarUrl = person.profilePhoto?.takeIf { it.isNotBlank() } ?: fallbackProfilePhoto
     val platformContext = LocalPlatformContext.current
@@ -646,10 +655,7 @@ private fun PersonIdentitySidebar(
         Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Text(
                 text = person.name,
-                modifier = Modifier.clickable(onClickLabel = copyName) {
-                    clipboard.setText(AnnotatedString(person.name))
-                    NuvioToastController.show(nameCopied)
-                },
+                modifier = Modifier.copyPersonName(person.name),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.5).sp,
@@ -812,6 +818,7 @@ private fun HeroSection(
         // Name
         Text(
             text = person.name,
+            modifier = Modifier.copyPersonName(person.name),
             style = MaterialTheme.typography.headlineSmall.copy(
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.5).sp,
@@ -1000,6 +1007,7 @@ private fun PersonDetailSkeleton(
 
                         Text(
                             text = personName,
+                            modifier = Modifier.copyPersonName(personName),
                             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -1131,6 +1139,7 @@ private fun WidePersonDetailSkeleton(
 
             Text(
                 text = personName,
+                modifier = Modifier.copyPersonName(personName),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.5).sp,
@@ -1233,6 +1242,7 @@ private fun SkeletonLine(
 
 @Composable
 private fun PersonDetailError(
+    personName: String,
     message: String,
     onRetry: () -> Unit,
 ) {
@@ -1244,7 +1254,8 @@ private fun PersonDetailError(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = stringResource(Res.string.person_something_wrong),
+                text = personName,
+                modifier = Modifier.copyPersonName(personName),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )

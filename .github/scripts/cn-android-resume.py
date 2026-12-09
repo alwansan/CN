@@ -1686,6 +1686,7 @@ def verify_list_appearance(directory, port):
 
         left, top, right, bottom = wait_for("the side scrollbar", find_bar, seconds=15)
         swipe((left + right) // 2, top + (bottom - top) // 12, bottom - 2)
+        return left, top, right, bottom
 
     def dismiss_sheet(marker):
         shell("input keyevent KEYCODE_BACK")
@@ -1754,7 +1755,7 @@ def verify_list_appearance(directory, port):
     tap_node("Item appearance", "شكل العناصر")
     opacity_labels = {"Scrollbar opacity", "شفافية شريط التمرير"}
     wait_for("defaults for scrollbar opacity", lambda: (
-        "75%" in (visible := labels()) and visible & opacity_labels
+        "20%" in (visible := labels()) and visible & opacity_labels
     ), seconds=15)
     def presentation():
         return load_setting("nuvio_downloads", "cn_download_presentation_1")
@@ -1764,12 +1765,12 @@ def verify_list_appearance(directory, port):
     ), None), seconds=15)
     span = right - left
     rtl = slider_label == "شفافية شريط التمرير"
-    start = left + span * (1 if rtl else 3) // 4
-    end = left + span * (3 if rtl else 1) // 4
+    start = left + span * (3 if rtl else 1) // 4
+    end = left + span * (1 if rtl else 3) // 4
     center_y = (top + bottom) // 2
     shell(f"input swipe {start} {center_y} {end} {center_y} 450")
     try:
-        wait_for("lower opacity saved", lambda: 0 <= presentation().get("itemScrollbarOpacity", 75) < 50, seconds=15)
+        wait_for("higher opacity saved", lambda: 50 < presentation().get("itemScrollbarOpacity", 20) <= 100, seconds=15)
     except AssertionError:
         print(f"Opacity slider bounds: {(left, top, right, bottom)}; saved presentation: {presentation()}", flush=True)
         raise
@@ -1804,10 +1805,15 @@ def verify_list_appearance(directory, port):
         swipe(width // 2, height * 7 // 10, height * 4 // 10)
     else:
         raise AssertionError(f"Episode lookup did not appear: {sorted(labels())}")
-    wait_for("the episode lookup sheet", lambda: labels() & {"Search episode number", "البحث برقم الحلقة"}, seconds=20)
-    drag_scrollbar()
+    def episode_search_bounds():
+        return next((bounds(node) for node in nodes() if node.get("class") == "android.widget.EditText"), None)
+
+    search_bounds = wait_for("the episode lookup search field", episode_search_bounds, seconds=20)
+    bar_left, bar_top, _, _ = drag_scrollbar()
+    assert bar_left > width * 3 // 4 and bar_top >= search_bounds[3], (bar_left, bar_top, search_bounds)
     wait_for("dragging the episode scrollbar jumps to the final episode", lambda: "List episode 20" in labels(), seconds=15)
-    print("The tall episode lookup sheet opened and its scrollbar reached the final episode", flush=True)
+    assert episode_search_bounds() == search_bounds, "Episode search moved while scrolling"
+    print("Episode search stayed pinned and the scrollbar on the right began under it and reached the final episode", flush=True)
 
 
 def test_live_cinemana_player():

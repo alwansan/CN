@@ -26,8 +26,8 @@ class DownloadLibraryRemovalTest {
         val fresh = DownloadsPresentation.load(7)
         assertTrue(saved.showEpisode)
         assertFalse(fresh.showEpisode)
-        assertEquals(75, saved.itemScrollbarOpacity)
-        assertEquals(75, fresh.itemScrollbarOpacity)
+        assertEquals(20, saved.itemScrollbarOpacity)
+        assertEquals(20, fresh.itemScrollbarOpacity)
         assertEquals(DownloadEpisodeRating.White, saved.episodeRating)
         assertEquals(DownloadEpisodeRating.White, fresh.episodeRating)
 

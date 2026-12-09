@@ -2,7 +2,10 @@ package com.nuvio.app.features.details.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -19,7 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.FontArea
@@ -78,55 +81,60 @@ internal fun EpisodeLookup(
         onDismissRequest = { opened = false },
     ) {
         FontScaleRegion(FontArea.EPISODES) {
-            Box(Modifier.fillMaxWidth()) {
-                LazyColumn(
-                    state = episodeList,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 24.dp, top = 6.dp, bottom = 24.dp),
+            Column(Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    item(key = "title") { Text(title, style = MaterialTheme.typography.titleLarge) }
-                    item(key = "search") {
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = {
-                                query = it.filter(Char::isDigit).take(9)
-                                episodeList.requestScrollToItem(0)
-                            },
-                            label = { Text(stringResource(Res.string.episode_search_number)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (results.isEmpty()) {
-                        item(key = "empty") {
-                            Text(
-                                stringResource(Res.string.episode_no_search_results),
-                                style = MaterialTheme.typography.bodyMedium,
+                    Text(title, style = MaterialTheme.typography.titleLarge)
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = {
+                            query = it.filter(Char::isDigit).take(9)
+                            episodeList.requestScrollToItem(0)
+                        },
+                        label = { Text(stringResource(Res.string.episode_search_number)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                    LazyColumn(
+                        state = episodeList,
+                        modifier = Modifier.fillMaxWidth().absolutePadding(left = 16.dp, right = 24.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (results.isEmpty()) {
+                            item(key = "empty") {
+                                Text(
+                                    stringResource(Res.string.episode_no_search_results),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
+                        itemsIndexed(results, key = { index, episode -> "${episode.id}:$index" }) { _, episode ->
+                            DetailSeriesListEpisode(
+                                meta = meta,
+                                episode = episode,
+                                progressByVideoId = progressByVideoId,
+                                watchedKeys = watchedKeys,
+                                episodeRatings = episodeRatings,
+                                episodeRatingsVisibility = episodeRatingsVisibility,
+                                blurUnwatchedEpisodes = blurUnwatchedEpisodes,
+                                onEpisodeClick = onEpisodeClick?.let { click -> { opened = false; click(it) } },
+                                onEpisodeArtworkClick = onEpisodeArtworkClick?.let { click -> { opened = false; click(it) } },
+                                selected = selectedEpisodeId == episode.id,
+                                selectionMotionMillis = selectionMotionMillis,
+                                onEpisodeLongPress = onEpisodeLongPress?.let { longPress -> { opened = false; longPress(it) } },
+                                onEpisodeDownload = onEpisodeDownload?.let { download -> { opened = false; download(it) } },
                             )
                         }
                     }
-                    itemsIndexed(results, key = { index, episode -> "${episode.id}:$index" }) { _, episode ->
-                        DetailSeriesListEpisode(
-                            meta = meta,
-                            episode = episode,
-                            progressByVideoId = progressByVideoId,
-                            watchedKeys = watchedKeys,
-                            episodeRatings = episodeRatings,
-                            episodeRatingsVisibility = episodeRatingsVisibility,
-                            blurUnwatchedEpisodes = blurUnwatchedEpisodes,
-                            onEpisodeClick = onEpisodeClick?.let { click -> { opened = false; click(it) } },
-                            onEpisodeArtworkClick = onEpisodeArtworkClick?.let { click -> { opened = false; click(it) } },
-                            selected = selectedEpisodeId == episode.id,
-                            selectionMotionMillis = selectionMotionMillis,
-                            onEpisodeLongPress = onEpisodeLongPress?.let { longPress -> { opened = false; longPress(it) } },
-                            onEpisodeDownload = onEpisodeDownload?.let { download -> { opened = false; download(it) } },
-                        )
+                    Box(Modifier.matchParentSize()) {
+                        NuvioFastScrollbar(episodeList, Modifier.align(AbsoluteAlignment.CenterRight), scrollbarOpacity)
                     }
-                }
-                Box(Modifier.matchParentSize()) {
-                    NuvioFastScrollbar(episodeList, Modifier.align(Alignment.CenterEnd), scrollbarOpacity)
                 }
             }
         }

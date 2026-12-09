@@ -24,7 +24,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-internal const val DefaultFastScrollbarOpacity = 75
+internal const val DefaultFastScrollbarOpacity = 20
 
 @Composable
 internal fun NuvioFastScrollbar(

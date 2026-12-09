@@ -60,7 +60,11 @@ internal fun ContinueWatchingListScreen(
                 enabled = items.isNotEmpty(),
                 onClick = { if (selecting) clearSelection() else selecting = true },
             ) {
-                Icon(Icons.Rounded.DeleteOutline, stringResource(Res.string.cn_continue_watching_select_remove))
+                Icon(
+                    Icons.Rounded.DeleteOutline,
+                    stringResource(Res.string.cn_continue_watching_select_remove),
+                    tint = MaterialTheme.nuvio.colors.textPrimary.copy(alpha = if (items.isEmpty()) 0.38f else 1f),
+                )
             }
         }
         if (selecting) {
@@ -80,7 +84,7 @@ internal fun ContinueWatchingListScreen(
         }
         BoxWithConstraints(Modifier.weight(1f)) {
             val layout = rememberContinueWatchingLayout(maxWidth.value, rememberPosterCardStyleUiState())
-            NuvioScreen(topPadding = 8.dp, itemSpacing = layout.itemGap) {
+            NuvioScreen(topPadding = 8.dp, horizontalPadding = 12.dp, itemSpacing = layout.itemGap) {
                 if (items.isEmpty()) {
                     item {
                         Text(
@@ -106,7 +110,7 @@ internal fun ContinueWatchingListScreen(
                             blurNextUp = preferences.blurNextUp,
                             onClick = if (selecting) toggle else ({ onItemClick(item) }),
                             onLongClick = if (selecting) null else ({ onItemLongPress(item) }),
-                            modifier = Modifier.weight(1f, fill = false),
+                            modifier = Modifier.weight(1f),
                         )
                         if (selecting) Checkbox(checked = selected, onCheckedChange = { toggle() })
                     }

@@ -41,6 +41,10 @@ internal object MetaDetailsParser {
             cinemanaOriginalArtwork = meta.string("originalArtwork")?.takeIf(String::isNotBlank),
             cinemanaSeasonPreviews = meta.cinemanaSeasonPreviews(videos),
             cinemanaSeriesId = meta.string("cinemanaSeriesId")?.takeIf(::isCinemanaVideoId),
+            cinemanaOriginalTitles = meta["cinemana"].asJsonObjectOrNull()?.let { source ->
+                listOfNotNull(source.string("en_title"), source.string("other_title"))
+                    .map(String::trim).filter(String::isNotEmpty).distinct()
+            }.orEmpty(),
             logo = meta.string("logo"),
             description = meta.string("description"),
             releaseInfo = meta.string("releaseInfo"),
