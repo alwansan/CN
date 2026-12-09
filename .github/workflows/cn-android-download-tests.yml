@@ -64,6 +64,7 @@ jobs:
             --tests com.nuvio.app.features.home.CinemanaHomeScrollTest \
             --tests com.nuvio.app.core.network.NetworkStatusRepositoryTest \
             --tests com.nuvio.app.features.details.CinemanaDetailsOptionsTest \
+            --tests com.nuvio.app.features.details.PersonNameClipboardTest \
             --tests com.nuvio.app.RootTabHostTest \
             --tests com.nuvio.app.navigation.TabBackStackHistoryTest \
             --tests com.nuvio.app.features.search.VerticalSearchSettingsTest \
