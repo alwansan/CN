@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-09",
   "timezone": "Asia/Baghdad",
-  "phase": "list_appearance_phone_feedback_validation",
+  "phase": "list_appearance_phone_feedback_trial_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -1152,6 +1152,8 @@
   "list_appearance_phone_feedback": {
     "source_sha": "725f7fc9b7e3b83c1c1a8f031292f1b3f8c66b64",
     "android_build_run": 48258312571,
+    "android_build_attempt": 2,
+    "android_build_first_attempt": "runner_lost_communication",
     "android_host_run": 48258312504,
     "android_host_clipboard_run": 48259027222,
     "android_host_status": "success",
@@ -1159,6 +1161,9 @@
     "android_trial_artifact_id": 16263439229,
     "android_trial_runtime_run": 48262905639,
     "android_trial_runtime_status": "success",
+    "android_trial_regression_run": 48263600324,
+    "android_trial_regression_attempt": 2,
+    "android_trial_regression_status": "success",
     "android_trial_apk_path": "Download/ADM/c/cn/CN_ARM64_Cinemana_UI_Fixes_Trial_1.0.1_725f7fc.apk",
     "android_trial_apk_sha256": "ebcc4cd359d961715243aec0e836bf12fe83fa6a36a8cbb27d2c606166a96187",
     "live_example_series_id": "tt0988824",
