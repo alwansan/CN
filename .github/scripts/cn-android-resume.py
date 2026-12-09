@@ -459,6 +459,7 @@ def verify_recover_old_subtitle_failure(server, directory, port):
         errorMessage="Cinemana returned an incomplete download response",
         downloadedBytes=len(server.media), totalBytes=len(server.media),
     )
+    item["sourceSubtitles"][0]["url"] = f"http://127.0.0.1:{port}/verified-subtitle-must-not-be-fetched.srt"
     item["sourceSubtitles"][1]["url"] = f"http://127.0.0.1:{port}/subtitle-large.ass"
     transfer["retryCount"] = 8
     transfer["retryOnRecovery"] = False
@@ -476,16 +477,22 @@ def verify_recover_old_subtitle_failure(server, directory, port):
         dict(provider="cinemana", track=track["providerTrackId"], language=track["containerLanguage"])
         for track in sorted(item["sourceSubtitles"], key=lambda entry: entry["providerTrackId"])
     ]
+    arabic = directory / "verified-arabic.srt"
+    arabic.write_text("1\n00:00:00,000 --> 00:00:00,900\nأهلاً\n", encoding="utf-8")
+    arabic_bytes = arabic.read_bytes()
     journal = dict(
         version=1, order=999999, next_attempt=4, intent="Run",
         spec=dict(identity=identity, title=item["title"], season=2, episode=45, subtitles=tracks, export_mkv=True),
         video={"Done": {"receipt": {"bytes": len(server.media), "sha256": hashlib.sha256(server.media).hexdigest()}}},
-        subtitles=["Pending", "Failed"], mux="Pending",
+        subtitles=[{"Done": {"receipt": {"bytes": len(arabic_bytes), "sha256": hashlib.sha256(arabic_bytes).hexdigest()}}},
+                   "Failed"],
+        mux="Pending",
     )
     local = directory / "legacy-ass-journal.json"
     local.write_text(json.dumps(journal))
     shell(f"mkdir -p {SHARED}/work/{token} {RECOVERY}")
     adb("push", str(directory / "fixture.mp4"), f"{SHARED}/work/{token}/video.mp4")
+    adb("push", str(arabic), f"{SHARED}/work/{token}/subtitle-0.srt")
     adb("push", str(local), f"{RECOVERY}/{token}.json")
     requests_before = tuple(server.offsets)
     launch()
