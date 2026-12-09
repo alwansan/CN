@@ -1390,8 +1390,21 @@ def verify_download_interactions(directory, port):
     try:
         launch()
         tap_node("Library", "المكتبة")
+        wait_for("paused item and Library toolbar loaded",
+                 lambda: DOWNLOAD_WORK in (visible := labels()) and visible & set(finished_library), seconds=25)
         tap_node(DOWNLOAD_WORK)
-        assert set(finished_library) & labels(), "Tapping a paused item left Library"
+        last_labels = set()
+
+        def stays_on_downloads():
+            nonlocal last_labels
+            last_labels = labels()
+            return DOWNLOAD_WORK in last_labels and bool(last_labels & set(finished_library))
+
+        try:
+            wait_for("paused item stays in Library after the status toast", stays_on_downloads, seconds=20)
+        except AssertionError:
+            print(f"Last paused-item UI labels: {sorted(last_labels)}", flush=True)
+            raise
         tap_node(*failure_history)
         wait_for("persisted batch failure records", lambda: {"Requested episode", "First season"} <= labels(), seconds=25)
         tap_node("Download actions", "خيارات العنصر")
