@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "الحزمة موقّعة وحُذفت ملفات النقل النشط في الفحص التمهيدي. انتظر نتيجة فحص Android 15 رقم 48220428029 على APK النهائي.",
+  "next_step": "نجحت مسارات التنزيل المطلوبة على الحزمة النهائية. إعادة الاختبار تنتظر إغلاق نافذة الحلقات صراحة قبل الرجوع الإضافي إلى قائمة المكتبة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1171,6 +1171,16 @@
     "apk_certificate_sha256": "1ade66af7a9fb4ce241e40d5d5d5ef4d8e87ae91db97bfbf5e9e03f3fbb9c0d7",
     "diagnostic_android_runtime_conclusion": "failure",
     "active_deletion_verified": true,
-    "android_runtime_run": 48220428029
+    "android_runtime_run": 48220428029,
+    "android_runtime_conclusion": "failure",
+    "android_runtime_verified": [
+      "active_download_deletion",
+      "untouched_unrelated_media",
+      "bulk_group_deletion",
+      "episode_number_when_details_hidden",
+      "return_to_same_title_from_downloads",
+      "cancel_size_calculation_preserves_selection"
+    ],
+    "rerun_runtime_fixture_sha": "fe9956823c55de888e86d7cca5f619c079a66e39"
   }
 }
