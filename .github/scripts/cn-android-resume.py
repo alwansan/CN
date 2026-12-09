@@ -1321,7 +1321,7 @@ def verify_library_file_deletion():
     print("Group-only removal kept the CP file; bulk file deletion removed the empty work and kept unrelated folders", flush=True)
 
 
-def verify_download_interactions(directory, port):
+def verify_download_interactions(directory, port, reliability=False):
     def labels():
         return {value for node in hierarchy().iter("node")
                 for value in (node.get("text"), node.get("content-desc")) if value}
@@ -1362,11 +1362,24 @@ def verify_download_interactions(directory, port):
         "status": "Paused", "createdAtEpochMs": 1, "updatedAtEpochMs": 1,
         "cinemanaVariantKey": "fixture-240p", "cinemanaProfile": 1,
     })
+    if reliability:
+        # Two legacy entries for one episode must survive upgrading. The
+        # completed entry provides the existing episode's Downloads action.
+        local_media = f"{DATA}/files/downloads/navigation-ui-fixture.mkv"
+        cp_media = f"{SHARED}/CP fixture/Season 1/Episode 1.mkv"
+        owner = shell(f"stat -c %u {DATA}")
+        shell(f"mkdir -p {DATA}/files/downloads && cp {shlex.quote(cp_media)} {local_media} && "
+              f"chown {owner}:{owner} {local_media} && chmod 600 {local_media} && restorecon {local_media}")
+        payload["items"].append({
+            **payload["items"][-1], "id": "completed-navigation-fixture", "status": "Completed",
+            "fileName": "navigation-ui-fixture.mkv", "localFileUri": f"file://{local_media}",
+            "episodeTitle": "Completed navigation fixture", "cinemanaVariantKey": "fixture-480p",
+        })
     stored.text = json.dumps(payload)
     display = downloads.find("./string[@name='cn_download_presentation_1']")
     if display is None:
         display = ET.SubElement(downloads, "string", {"name": "cn_download_presentation_1"})
-    display.text = json.dumps({"groupColumns": 3})
+    display.text = json.dumps({"groupColumns": 3, "showEpisode": not reliability})
     write_private_text(directory, downloads_path, ET.tostring(downloads, encoding="unicode"))
     addons = ET.fromstring(original[addons_path])
     installed = addons.find("./string[@name='installed_manifest_urls_1']")
@@ -1397,6 +1410,8 @@ def verify_download_interactions(directory, port):
         tap_node("Library", "المكتبة")
         wait_for("paused item and Library toolbar loaded",
                  lambda: DOWNLOAD_WORK in (visible := labels()) and visible & set(finished_library), seconds=25)
+        if reliability:
+            assert "S2 E3" in labels(), "Hiding additional details also hid the season and episode number"
         tap_node(DOWNLOAD_WORK)
         last_labels = set()
 
@@ -1438,12 +1453,93 @@ def verify_download_interactions(directory, port):
             re.search(r"(?:Play|تشغيل).*S0?2\s*E0?3", label) for label in labels()
         ), seconds=40)
         print("Explicit download details selected the fixture's season 2 episode 3 over its season 1 default", flush=True)
+        if reliability:
+            width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+            episode_options = {"Download actions", "خيارات العنصر"}
+            for _ in range(4):
+                if episode_options & labels():
+                    break
+                shell(f"input swipe {width // 2} {height * 4 // 5} {width // 2} {height // 3} 450")
+            tap_node(*episode_options, seconds=15)
+            tap_node("Show in Downloads", "عرض في التنزيلات")
+            wait_for("show the existing episode inside Downloads", lambda: (
+                "Completed navigation fixture" in (visible := labels()) and bool(set(finished_library) & visible)
+            ), seconds=25)
+            shell("input keyevent KEYCODE_BACK")
+            wait_for("return to the original work's details", lambda: (
+                bool(labels() & {"Offline download details", "Download episodes", "تنزيل الحلقات"})
+            ), seconds=25)
+            print("Show in Downloads located the completed episode and returned to the same details screen", flush=True)
+            tap_node("Download episodes", "تنزيل الحلقات")
+            tap_node("Select shown", "تحديد المعروضة")
+            tap_node("Calculate size", "احتساب الحجم")
+            wait_for("separate size calculation dialog", lambda: any(
+                "Checking size:" in label or "جارٍ فحص الحجم" in label or "could not be determined" in label
+                or "تعذّر معرفة" in label or "Video size:" in label or "حجم الفيديو:" in label for label in labels()
+            ), seconds=15)
+            shell("input keyevent KEYCODE_BACK")
+            wait_for("closing the calculator preserves the episode selection", lambda: (
+                labels() & {"Deselect shown", "إلغاء تحديد المعروضة"}
+            ), seconds=15)
+            shell("input keyevent KEYCODE_BACK")
+            print("The standalone size calculator could be closed without clearing the selected episodes", flush=True)
         shell("input keyevent KEYCODE_BACK")
         wait_for("back returns to the Library Downloads list", lambda: set(finished_library) & labels(), seconds=25)
     finally:
         force_stop()
         for path, data in original.items():
             write_private_text(directory, path, data)
+
+
+def verify_active_download_removal(directory, server):
+    port = server.server_address[1]
+    gate = "/ordered/delete-active-fixture.mp4"
+    stalled, release = threading.Event(), threading.Event()
+    server.ordered_video_gates[gate] = (stalled, release)
+    record = seed_task(directory, port, file_name="delete-active-fixture.mp4", job_id=8341)
+    transfer = json.loads(shell(f"cat {record}"))
+    item = transfer["item"]
+    item.update(
+        id="delete-active-fixture", title="000 Active deletion fixture",
+        parentMetaId="alwan.cinemana:899010", videoId="alwan.cinemana:899011",
+        cinemanaVariantKey="delete-fixture-240p", sourceSubtitles=[],
+        sourceUrl=f"http://127.0.0.1:{port}{gate}",
+    )
+    write_private_json(directory, record, transfer)
+    prefs = f"{DATA}/shared_prefs/nuvio_downloads.xml"
+    original = shell(f"cat {prefs}")
+    tree = ET.fromstring(original)
+    stored = tree.find("./string[@name='downloads_payload_1']")
+    assert stored is not None
+    payload = json.loads(stored.text)
+    payload["items"].append(item)
+    stored.text = json.dumps(payload)
+    write_private_text(directory, prefs, ET.tostring(tree, encoding="unicode"))
+    token = hashlib.sha256(b"cn-download-identity-v1")
+    for part in (b"cinemana", item["parentMetaId"].encode(), item["videoId"].encode(), b"profile:1:delete-fixture-240p"):
+        token.update(struct.pack(">Q", len(part)))
+        token.update(part)
+    work = f"{SHARED}/work/{token.hexdigest()}"
+    journal = f"{RECOVERY}/{token.hexdigest()}.json"
+    try:
+        launch()
+        assert stalled.wait(timeout=40), "The active transfer did not reach the local fixture"
+        wait_for("the active staging file exists", lambda: shell(
+            f"find {work} -name '*.part' -size +0c 2>/dev/null | head -n 1 || true"
+        ), seconds=15)
+        tap_node("Library", "المكتبة")
+        tap_node("Select downloads to delete", "تحديد التنزيلات للحذف")
+        tap_node(item["title"])
+        tap_node("Delete (1)", "حذف (1)")
+        tap_node("Yes", "نعم")
+        wait_for("selected active transfer and recovery files removed",
+                 lambda: shell(f"test ! -e {record} && test ! -e {work} && test ! -e {journal} && echo deleted || true"),
+                 seconds=35)
+        assert "delete-active-fixture" not in shell(f"cat {prefs}")
+        assert shell(f"test -s {shlex.quote(SHARED + '/CP fixture/Season 1/Episode 1.mkv')} && echo kept") == "kept"
+        print("Deleted an active video, its partial files and recovery record while preserving the unrelated CP episode", flush=True)
+    finally:
+        release.set()
 
 
 def test_local_download_playback():
@@ -1549,6 +1645,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live-cinemana-player", action="store_true")
     parser.add_argument("--download-interactions", action="store_true")
+    parser.add_argument("--download-reliability", action="store_true")
     parser.add_argument("--download-playback-only", action="store_true")
     options = parser.parse_args()
     if options.live_cinemana_player:
@@ -1587,12 +1684,18 @@ def main():
                 output = test_resume(server, directory)
                 verify_shared_storage_restore(directory, output, pathlib.Path("apk/CN_Cinemana_arm64.apk"), server)
                 interaction_failure = None
-                if options.download_interactions:
+                if options.download_interactions or options.download_reliability:
                     try:
-                        verify_download_interactions(directory, server.server_address[1])
+                        verify_download_interactions(directory, server.server_address[1], options.download_reliability)
                     except AssertionError as error:
                         interaction_failure = error
                         print(f"Download interaction check failed: {error}", flush=True)
+                if options.download_reliability:
+                    try:
+                        verify_active_download_removal(directory, server)
+                    except AssertionError as error:
+                        interaction_failure = interaction_failure or error
+                        print(f"Active library removal check failed: {error}", flush=True)
                 verify_batch_checkpoint(directory)
                 verify_library_file_deletion()
                 if interaction_failure is not None:

@@ -20,6 +20,10 @@ on:
         description: Verify the current Downloads interactions with isolated fixtures
         type: boolean
         default: false
+      download_reliability:
+        description: Verify active deletion, the episode's return route and size dialog
+        type: boolean
+        default: false
       download_playback_only:
         description: Run only the local CP playback and navigation check
         type: boolean
@@ -157,6 +161,7 @@ jobs:
       - name: Verify force-stop resume, shared storage permission and library recovery after reinstall
         env:
           CHECK_DOWNLOAD_INTERACTIONS: ${{ inputs.download_interactions }}
+          CHECK_DOWNLOAD_RELIABILITY: ${{ inputs.download_reliability }}
           CHECK_DOWNLOAD_PLAYBACK_ONLY: ${{ inputs.download_playback_only }}
         run: |
           args=()
@@ -165,6 +170,9 @@ jobs:
           fi
           if [[ "$CHECK_DOWNLOAD_INTERACTIONS" == true ]]; then
             args+=(--download-interactions)
+          fi
+          if [[ "$CHECK_DOWNLOAD_RELIABILITY" == true ]]; then
+            args+=(--download-reliability)
           fi
           python3 .github/scripts/cn-android-resume.py "${args[@]}"
 
