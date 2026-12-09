@@ -1150,12 +1150,15 @@
     "android_playback_run": 48213113476
   },
   "download_reliability": {
-    "source_sha": "6398041e81cb4c842f3abcd308759adb3b6aeeab",
-    "android_arm64_build_run": 48216972885,
-    "android_host_run": 48216972954,
+    "source_sha": "678466fc88ea9e5cdac515ff326b117d4480862a",
+    "android_arm64_build_run": 48217966346,
+    "android_host_run": 48217966289,
     "rust_run": 48216972932,
     "rust_conclusion": "success",
     "node_tests": 52,
-    "runtime_fixture_sha": "ee27f2cd47a9887f1901fbf40c6d86c17c0087b0"
+    "runtime_fixture_sha": "ee27f2cd47a9887f1901fbf40c6d86c17c0087b0",
+    "diagnostic_source_sha": "6398041e81cb4c842f3abcd308759adb3b6aeeab",
+    "diagnostic_android_arm64_run": 48216972885,
+    "diagnostic_android_host_run": 48216972954
   }
 }
