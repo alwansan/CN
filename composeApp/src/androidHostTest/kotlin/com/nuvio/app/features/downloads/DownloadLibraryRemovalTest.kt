@@ -18,6 +18,26 @@ import kotlin.test.assertTrue
 @Config(sdk = [34])
 class DownloadLibraryRemovalTest {
     @Test
+    fun newItemAppearanceDefaultsDoNotOverrideTheSavedDetailsChoice() {
+        DownloadsStorage.initialize(RuntimeEnvironment.getApplication())
+        DownloadsStorage.savePresentation(6, """{"showEpisode":true}""")
+
+        val saved = DownloadsPresentation.load(6)
+        val fresh = DownloadsPresentation.load(7)
+        assertTrue(saved.showEpisode)
+        assertFalse(fresh.showEpisode)
+        assertEquals(75, saved.itemScrollbarOpacity)
+        assertEquals(75, fresh.itemScrollbarOpacity)
+        assertEquals(DownloadEpisodeRating.White, saved.episodeRating)
+        assertEquals(DownloadEpisodeRating.White, fresh.episodeRating)
+
+        DownloadsPresentation.save(7, fresh.copy(itemScrollbarOpacity = 0, episodeRating = DownloadEpisodeRating.Yellow))
+        assertEquals(saved, DownloadsPresentation.load(6))
+        assertEquals(0, DownloadsPresentation.load(7).itemScrollbarOpacity)
+        assertEquals(DownloadEpisodeRating.Yellow, DownloadsPresentation.load(7).episodeRating)
+    }
+
+    @Test
     fun episodeIdentityIsIndependentOfQualityAndRecognizesOlderEpisodeIds() {
         val item = episode("saved-at-720p", 3).copy(cinemanaVariantKey = "720p")
         assertTrue(item.matchesCinemanaEntry("fixture", "different-provider-id-for-480p", 1, 3))
