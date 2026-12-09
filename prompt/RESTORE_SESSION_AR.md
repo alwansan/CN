@@ -2,7 +2,7 @@
 
 > اقرأ هذه الرسالة من فرع `integration/nuvio-stable-1.0.1` في `alwansan/CN` وتابع معي من آخر حالة مثبتة. CN مشروع Android مبني على NuvioMobile ومخصّص لسينمانا. اقرأ [AGENTS.md](../AGENTS.md) ثم [متطلبات المالك](../docs/OWNER_REQUIREMENTS_AR.md) و[الحالة](../memory/STATE.json) و[الذاكرة](../memory/MEMORY.md) و[الخطة](../memory/PLAN_AR.md) و[القضايا المفتوحة](../memory/ISSUES_AR.md). افتح أحدث سجل جلسة تشير إليه الحالة وتحقّق من رأس الفرع الحي وتوجيه المالك الأخير.
 
-**الدفعة الحالية:** [صور الحلقات وحذف النقل النشط والجودة الواحدة وحساب الحجم](../memory/sessions/2026-12-09_download_reliability.md) · [APK ARM64](https://github.com/alwansan/CN/actions/runs/48217966346/artifacts/16245142835) · [Android 15](https://github.com/alwansan/CN/actions/runs/48220428029).
+**الدفعة الحالية:** [صور الحلقات وحذف النقل النشط والجودة الواحدة وحساب الحجم](../memory/sessions/2026-12-09_download_reliability.md) · [APK ARM64](https://github.com/alwansan/CN/actions/runs/48217966346/artifacts/16245142835) · [Android 15](https://github.com/alwansan/CN/actions/runs/48222035225).
 
 **الدفعة السابقة:** [تحسين تفاعل التنزيلات والمشغّل بعد تجربة الهاتف](../memory/sessions/2026-12-09_download_interaction_polish.md) · [APK ARM64](https://github.com/alwansan/CN/actions/runs/48204515950/artifacts/16239082969) · [تنزيلات Android 15](https://github.com/alwansan/CN/actions/runs/48213149483).
 

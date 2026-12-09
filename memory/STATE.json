@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-09",
   "timezone": "Asia/Baghdad",
-  "phase": "download_reliability",
+  "phase": "download_reliability_verified",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -118,7 +118,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجحت مسارات التنزيل المطلوبة على الحزمة النهائية. إعادة الاختبار تنتظر إغلاق نافذة الحلقات صراحة قبل الرجوع الإضافي إلى قائمة المكتبة.",
+  "next_step": "نجحت اختبارات Android 15 على الحزمة النهائية. بقي اختبار حساب حجم تنزيلات سينمانا من شبكة حية إذا توفر اتصال بالمزوّد.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
@@ -1156,7 +1156,7 @@
     "rust_run": 48216972932,
     "rust_conclusion": "success",
     "node_tests": 52,
-    "runtime_fixture_sha": "4aca6fd474b15e47a7ae197e1c8f8241b547a97b",
+    "runtime_fixture_sha": "fe9956823c55de888e86d7cca5f619c079a66e39",
     "diagnostic_source_sha": "6398041e81cb4c842f3abcd308759adb3b6aeeab",
     "diagnostic_android_arm64_run": 48216972885,
     "diagnostic_android_host_run": 48216972954,
@@ -1171,8 +1171,8 @@
     "apk_certificate_sha256": "1ade66af7a9fb4ce241e40d5d5d5ef4d8e87ae91db97bfbf5e9e03f3fbb9c0d7",
     "diagnostic_android_runtime_conclusion": "failure",
     "active_deletion_verified": true,
-    "android_runtime_run": 48220428029,
-    "android_runtime_conclusion": "failure",
+    "android_runtime_run": 48222035225,
+    "android_runtime_conclusion": "success",
     "android_runtime_verified": [
       "active_download_deletion",
       "untouched_unrelated_media",
@@ -1181,6 +1181,9 @@
       "return_to_same_title_from_downloads",
       "cancel_size_calculation_preserves_selection"
     ],
-    "rerun_runtime_fixture_sha": "fe9956823c55de888e86d7cca5f619c079a66e39"
+    "rerun_runtime_fixture_sha": "fe9956823c55de888e86d7cca5f619c079a66e39",
+    "previous_final_android_run": 48220428029,
+    "previous_final_android_conclusion": "failure",
+    "live_provider_size_verified": false
   }
 }
