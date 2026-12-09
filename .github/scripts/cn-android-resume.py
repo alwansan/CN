@@ -1440,11 +1440,42 @@ def verify_download_interactions(directory, port):
         print("Explicit download details selected the fixture's season 2 episode 3 over its season 1 default", flush=True)
         shell("input keyevent KEYCODE_BACK")
         wait_for("back returns to the Library Downloads list", lambda: set(finished_library) & labels(), seconds=25)
+        # Alphabetical ordering puts several completed CN rows above the CP file.
+        # Its group makes the single verified file visible without scrolling.
+        tap_node("Groups", "المجموعات")
         tap_node("CP fixture")
-        wait_for("player replaces Library and its navigation bar", lambda: (
-            (visible := labels()) & {"Subtitles", "الترجمات", "CP fixture"}
-            and not visible & {"Library", "المكتبة", *finished_library}
-        ), seconds=25)
+        wait_for("CP episode and group header", lambda: sum(
+            node.get("text") == "CP fixture" for node in hierarchy().iter("node")
+        ) >= 2, seconds=25)
+        # The title labels the header too. Open the clickable row rather than
+        # choosing the first matching text node.
+        def cp_card():
+            for node in hierarchy().iter("node"):
+                if node.get("clickable") != "true":
+                    continue
+                children = list(node.iter("node"))
+                if any(child.get("text") == "CP fixture" for child in children) and any(
+                    child.get("content-desc") in {"Download actions", "خيارات العنصر"} for child in children
+                ):
+                    bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
+                    if len(bounds) == 4 and bounds[0] < bounds[2] and bounds[1] < bounds[3]:
+                        return bounds
+            return None
+
+        left, top, right, bottom = wait_for("playable CP episode row", cp_card, seconds=20)
+        shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+
+        def player_without_library_bar():
+            tree = hierarchy()
+            if tree.get("rotation") not in {"1", "3"}:
+                return False
+            app_nodes = [node for node in tree.iter("node") if node.get("package") == PACKAGE]
+            return bool(app_nodes) and not any(
+                value in {"Library", "المكتبة", *finished_library}
+                for node in app_nodes for value in (node.get("text"), node.get("content-desc"))
+            )
+
+        wait_for("landscape player replaces Library and its navigation bar", player_without_library_bar, seconds=25)
         shell("input keyevent KEYCODE_BACK")
         wait_for("Back returns to Library from local playback", lambda: set(finished_library) & labels(), seconds=25)
         print("Local CP playback hid Library navigation and Back restored the download list", flush=True)
