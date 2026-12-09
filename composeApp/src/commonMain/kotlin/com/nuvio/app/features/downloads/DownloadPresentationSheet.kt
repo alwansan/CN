@@ -69,6 +69,11 @@ internal fun DownloadPresentationSheet(
                                 stringResource(Res.string.cn_search_card_spacing), settings.itemSpacing, { "$it dp" },
                                 0..40, 1, tablet, onValueChange = { gap -> update { it.copy(itemSpacing = gap) } },
                             )
+                            SettingsSliderRow(
+                                stringResource(Res.string.cn_scrollbar_opacity), settings.itemScrollbarOpacity.coerceIn(0, 100),
+                                { "$it%" }, 0..100, 1, tablet,
+                                onValueChange = { opacity -> update { it.copy(itemScrollbarOpacity = opacity) } },
+                            )
                             SettingsSwitchRow(
                                 stringResource(Res.string.cn_download_show_artwork), checked = settings.showArtwork,
                                 isTablet = tablet, onCheckedChange = { show -> update { it.copy(showArtwork = show) } },
@@ -77,6 +82,16 @@ internal fun DownloadPresentationSheet(
                                 stringResource(Res.string.cn_download_show_episode), checked = settings.showEpisode,
                                 isTablet = tablet, onCheckedChange = { show -> update { it.copy(showEpisode = show) } },
                             )
+                            SettingsChipRow(stringResource(Res.string.cn_download_episode_rating), "", tablet) {
+                                listOf(
+                                    DownloadEpisodeRating.White to Res.string.cn_rating_white,
+                                    DownloadEpisodeRating.Yellow to Res.string.cn_rating_yellow,
+                                    DownloadEpisodeRating.Disabled to Res.string.cn_rating_disabled,
+                                ).forEach { (appearance, label) ->
+                                    Chip(stringResource(label), settings.episodeRating == appearance,
+                                        { update { it.copy(episodeRating = appearance) } })
+                                }
+                            }
                             SettingsSwitchRow(
                                 stringResource(Res.string.cn_download_show_status), checked = settings.showStatus,
                                 isTablet = tablet, onCheckedChange = { show -> update { it.copy(showStatus = show) } },

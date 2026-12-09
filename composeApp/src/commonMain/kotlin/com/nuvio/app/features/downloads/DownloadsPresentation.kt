@@ -1,11 +1,15 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.ui.DefaultFastScrollbarOpacity
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 
 @Serializable
 internal enum class DownloadSort { Date, Title, Episode, Size }
+
+@Serializable
+internal enum class DownloadEpisodeRating { White, Yellow, Disabled }
 
 @Serializable
 internal data class DownloadGroupInfo(
@@ -26,8 +30,10 @@ internal data class DownloadsPresentation(
     val itemHeight: Int = 125,
     val itemSpacing: Int = 3,
     val showArtwork: Boolean = true,
-    val showEpisode: Boolean = true,
+    val showEpisode: Boolean = false,
     val showStatus: Boolean = true,
+    val itemScrollbarOpacity: Int = DefaultFastScrollbarOpacity,
+    val episodeRating: DownloadEpisodeRating = DownloadEpisodeRating.White,
     val groupColumns: Int = 2,
     val horizontalGroups: Boolean = false,
     val groupArtSize: Int = 180,

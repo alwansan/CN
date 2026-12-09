@@ -143,12 +143,16 @@ object ContinueWatchingPreferencesRepository {
     }
 
     fun addDismissedNextUpKey(key: String) {
+        addDismissedNextUpKeys(listOf(key))
+    }
+
+    internal fun addDismissedNextUpKeys(keys: Collection<String>) {
         ensureLoaded()
-        val normalizedKey = key.trim().substringBefore("|")
-        if (normalizedKey.isBlank()) return
+        val normalizedKeys = keys.map { it.trim().substringBefore("|") }.filter(String::isNotBlank)
         val current = _uiState.value.dismissedNextUpKeys
-        if (normalizedKey in current) return
-        _uiState.value = _uiState.value.copy(dismissedNextUpKeys = current + normalizedKey)
+        val updated = current + normalizedKeys
+        if (updated == current) return
+        _uiState.value = _uiState.value.copy(dismissedNextUpKeys = updated)
         persist()
     }
 

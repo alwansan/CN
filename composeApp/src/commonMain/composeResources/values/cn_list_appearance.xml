@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cn_scrollbar_opacity">Scrollbar opacity</string>
+    <string name="cn_episode_scrollbar_opacity">Episode scrollbar opacity</string>
+    <string name="cn_download_episode_rating">Episode IMDb rating</string>
+    <string name="cn_rating_white">White</string>
+    <string name="cn_rating_yellow">Yellow</string>
+    <string name="cn_rating_disabled">Disabled</string>
+    <string name="cn_person_copy_name">Copy name</string>
+    <string name="cn_person_name_copied">Name copied</string>
+    <string name="cn_continue_watching_more">More</string>
+    <string name="cn_continue_watching_empty">Nothing to continue watching</string>
+    <string name="cn_continue_watching_select_remove">Select items to remove</string>
+    <string name="cn_continue_watching_remove_selected">Remove (%1$d)</string>
+</resources>

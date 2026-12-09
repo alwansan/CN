@@ -1231,12 +1231,20 @@ object WatchProgressRepository {
         seasonNumber: Int? = null,
         episodeNumber: Int? = null,
     ) {
+        removeProgress(listOf(contentId), seasonNumber, episodeNumber)
+    }
+
+    internal fun removeProgress(
+        contentIds: Collection<String>,
+        seasonNumber: Int? = null,
+        episodeNumber: Int? = null,
+    ) {
         ensureLoaded()
-        val normalizedContentId = contentId.trim()
-        if (normalizedContentId.isBlank()) return
+        val normalizedContentIds = contentIds.mapNotNull { it.trim().takeIf(String::isNotEmpty) }.toSet()
+        if (normalizedContentIds.isEmpty()) return
 
         val entriesToRemove = currentEntries().filter { entry ->
-            if (entry.parentMetaId != normalizedContentId) {
+            if (entry.parentMetaId !in normalizedContentIds) {
                 false
             } else if (seasonNumber != null && episodeNumber != null) {
                 entry.seasonNumber == seasonNumber && entry.episodeNumber == episodeNumber

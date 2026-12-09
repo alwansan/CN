@@ -55,6 +55,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -68,6 +70,7 @@ import coil3.request.ImageRequest
 import com.nuvio.app.core.i18n.localizedShortMonthName
 import com.nuvio.app.core.ui.SkeletonPosterRow
 import com.nuvio.app.core.ui.NuvioPrimaryButton
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.ArtworkBackdrop
 import com.nuvio.app.core.ui.landscapePosterHeightForWidth
 import com.nuvio.app.core.ui.landscapePosterWidth
@@ -562,6 +565,9 @@ private fun PersonIdentitySidebar(
     onProfilePhotoClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val clipboard = LocalClipboardManager.current
+    val copyName = stringResource(Res.string.cn_person_copy_name)
+    val nameCopied = stringResource(Res.string.cn_person_name_copied)
     val accentColor = MaterialTheme.colorScheme.primary
     val avatarUrl = person.profilePhoto?.takeIf { it.isNotBlank() } ?: fallbackProfilePhoto
     val platformContext = LocalPlatformContext.current
@@ -640,6 +646,10 @@ private fun PersonIdentitySidebar(
         Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Text(
                 text = person.name,
+                modifier = Modifier.clickable(onClickLabel = copyName) {
+                    clipboard.setText(AnnotatedString(person.name))
+                    NuvioToastController.show(nameCopied)
+                },
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.5).sp,

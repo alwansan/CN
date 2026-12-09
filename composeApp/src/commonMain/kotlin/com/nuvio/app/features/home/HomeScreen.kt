@@ -136,6 +136,8 @@ fun HomeScreen(
     continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
     onFirstCatalogRendered: (() -> Unit)? = null,
+    onContinueWatchingMore: (() -> Unit)? = null,
+    continueWatchingContent: (@Composable (List<ContinueWatchingItem>, ContinueWatchingPreferencesUiState) -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) {
         AddonRepository.initialize()
@@ -891,6 +893,11 @@ fun HomeScreen(
         }
     }
 
+    if (continueWatchingContent != null) {
+        continueWatchingContent(continueWatchingItems, continueWatchingPreferences)
+        return
+    }
+
     val hasActiveAddons = addonSignals.hasActiveAddons
     val serversUiState by remember {
         ServerRepository.ensureLoaded()
@@ -1082,6 +1089,7 @@ fun HomeScreen(
                         upcomingListState = upcomingListState,
                         onItemClick = onContinueWatchingClick,
                         onItemLongPress = onContinueWatchingLongPress,
+                        onContinueWatchingMore = onContinueWatchingMore,
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                     )
                     items(
@@ -1107,6 +1115,7 @@ fun HomeScreen(
                         upcomingListState = upcomingListState,
                         onItemClick = onContinueWatchingClick,
                         onItemLongPress = onContinueWatchingLongPress,
+                        onContinueWatchingMore = onContinueWatchingMore,
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                     )
                     item(key = "home_empty", contentType = "empty") {
@@ -1198,6 +1207,7 @@ fun HomeScreen(
                         upcomingListState = upcomingListState,
                         onItemClick = onContinueWatchingClick,
                         onItemLongPress = onContinueWatchingLongPress,
+                        onContinueWatchingMore = onContinueWatchingMore,
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                     )
 
@@ -1293,6 +1303,7 @@ private fun LazyListScope.homeContinueWatchingSections(
     onItemClick: ((ContinueWatchingItem) -> Unit)?,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
     disintegrationRequest: DisintegrationRequest<String>?,
+    onContinueWatchingMore: (() -> Unit)?,
 ) {
     if (!preferences.isVisible) return
 
@@ -1311,6 +1322,7 @@ private fun LazyListScope.homeContinueWatchingSections(
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
                 disintegrationRequest = disintegrationRequest,
+                onViewAllClick = onContinueWatchingMore,
             )
         }
     }

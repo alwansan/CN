@@ -7,6 +7,7 @@ import com.nuvio.app.features.cinemana.fetchBuiltinCinemana
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsParser
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.details.MetaVideo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,10 +28,11 @@ internal suspend fun loadCinemanaEpisodeArtwork(workId: String): MetaDetails? =
     }
 
 internal fun DownloadItem.downloadArtwork(meta: MetaDetails?): List<String> {
-    val recovered = meta?.takeIf { it.id == parentMetaId }?.let { work ->
-        val episode = work.videos.firstOrNull { it.id == videoId }
-            ?: work.videos.firstOrNull { matchesCinemanaEntry(work.id, it.id, it.season, it.episode) }
-        episode?.let(work::cinemanaDownloadArtwork)
-    }
+    val recovered = meta?.takeIf { it.id == parentMetaId }
+        ?.let { work -> downloadEpisode(work)?.let(work::cinemanaDownloadArtwork) }
     return listOfNotNull(episodeThumbnail, recovered, poster, background).filter(String::isNotBlank).distinct()
 }
+
+internal fun DownloadItem.downloadEpisode(meta: MetaDetails?): MetaVideo? =
+    meta?.videos?.firstOrNull { it.id == videoId }
+        ?: meta?.videos?.firstOrNull { episodeNumber != null && it.season == seasonNumber && it.episode == episodeNumber }

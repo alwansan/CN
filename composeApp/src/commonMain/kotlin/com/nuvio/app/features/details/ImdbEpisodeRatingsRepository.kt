@@ -2,6 +2,7 @@ package com.nuvio.app.features.details
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.library.LibraryClock
+import com.nuvio.app.features.tmdb.TmdbService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,19 @@ object ImdbEpisodeRatingsRepository {
     private val mutex = Mutex()
     private val cache = mutableMapOf<String, CacheEntry>()
     private val inFlight = mutableMapOf<String, Deferred<Map<Pair<Int, Int>, Double>>>()
+
+    internal suspend fun getEpisodeRatings(
+        meta: MetaDetails?,
+        type: String,
+        id: String,
+    ): Map<Pair<Int, Int>, Double> {
+        val imdbId = extractImdbId(meta?.id) ?: extractImdbId(id) ?: meta?.imdbId
+        val tmdbId = extractTmdbId(meta?.id)
+            ?: extractTmdbId(id)
+            ?: meta?.let { TmdbService.ensureTmdbId(it.id, it.type, fallbackImdbId = imdbId)?.toIntOrNull() }
+            ?: TmdbService.ensureTmdbId(id, type, fallbackImdbId = imdbId)?.toIntOrNull()
+        return getEpisodeRatings(imdbId, tmdbId)
+    }
 
     suspend fun getEpisodeRatings(
         imdbId: String?,
@@ -105,6 +119,14 @@ object ImdbEpisodeRatingsRepository {
             ?.trim()
             ?.substringBefore(':')
             ?.takeIf { it.startsWith("tt", ignoreCase = true) }
+
+    private fun extractImdbId(value: String?): String? =
+        value?.trim()?.split(':', '/', '?', '&')
+            ?.firstOrNull { it.length > 2 && it.startsWith("tt", ignoreCase = true) }
+
+    private fun extractTmdbId(value: String?): Int? =
+        value?.trim()?.takeIf { it.startsWith("tmdb:", ignoreCase = true) }
+            ?.substringAfter(':')?.substringBefore(':')?.substringBefore('/')?.toIntOrNull()
 
     private fun currentTimeMs(): Long = LibraryClock.nowEpochMs()
 

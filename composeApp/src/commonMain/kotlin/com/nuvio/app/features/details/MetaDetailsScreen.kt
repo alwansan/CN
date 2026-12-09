@@ -180,7 +180,6 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.streams.rememberPlaybackAvailability
 import com.nuvio.app.features.streams.StreamAutoPlayPolicy
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
-import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.trakt.TraktCommentReview
 import com.nuvio.app.features.trakt.TraktCommentsRepository
@@ -516,21 +515,7 @@ fun MetaDetailsScreen(
             return@LaunchedEffect
         }
 
-        val imdbId = extractImdbId(metaForRatings.id) ?: extractImdbId(id) ?: metaForRatings.imdbId
-        val tmdbId = extractTmdbId(metaForRatings.id)
-            ?: extractTmdbId(id)
-            ?: TmdbService.ensureTmdbId(metaForRatings.id, metaForRatings.type, fallbackImdbId = metaForRatings.imdbId)?.toIntOrNull()
-            ?: TmdbService.ensureTmdbId(id, type, fallbackImdbId = metaForRatings.imdbId)?.toIntOrNull()
-
-        if (imdbId == null && tmdbId == null) {
-            episodeImdbRatings = emptyMap()
-            return@LaunchedEffect
-        }
-
-        episodeImdbRatings = ImdbEpisodeRatingsRepository.getEpisodeRatings(
-            imdbId = imdbId,
-            tmdbId = tmdbId,
-        )
+        episodeImdbRatings = ImdbEpisodeRatingsRepository.getEpisodeRatings(metaForRatings, type, id)
     }
 
     val hasBaseMeta = baseMeta != null
@@ -2248,24 +2233,6 @@ private fun areEpisodesWatchedForActions(
     )
 }
 
-private fun extractImdbId(value: String?): String? =
-    value
-        ?.trim()
-        ?.split(':', '/', '?', '&')
-        ?.firstOrNull { part -> part.startsWith("tt", ignoreCase = true) }
-        ?.takeIf { it.length > 2 }
-
-private fun extractTmdbId(value: String?): Int? {
-    val trimmed = value?.trim().orEmpty()
-    if (trimmed.isBlank()) return null
-    return trimmed
-        .takeIf { it.startsWith("tmdb:", ignoreCase = true) }
-        ?.substringAfter(':')
-        ?.substringBefore(':')
-        ?.substringBefore('/')
-        ?.toIntOrNull()
-}
-
 private fun MetaDetails.toMetaPreview(): MetaPreview =
     MetaPreview(
         id = id,
@@ -2562,6 +2529,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                             selectionMotionMillis = settings.cinemana.episodeMotion.selectionMillis,
                             onEpisodeLongPress = onEpisodeLongPress,
                             onEpisodeDownload = onEpisodeDownload,
+                            scrollbarOpacity = settings.episodeScrollbarOpacity,
                         )
                     }
                 }
@@ -2856,6 +2824,7 @@ private fun ConfiguredMetaSections(
                             preferredEpisodeNumber = preferredEpisodeNumber,
                             episodeCardStyle = settings.episodeCardStyle,
                             episodeShowAllEnabled = settings.episodeShowAllEnabled,
+                            episodeScrollbarOpacity = settings.episodeScrollbarOpacity,
                             centerEpisodePreview = settings.cinemana.centerEpisodePreview,
                             episodeMotion = settings.cinemana.episodeMotion,
                             progressByVideoId = progressByVideoId,

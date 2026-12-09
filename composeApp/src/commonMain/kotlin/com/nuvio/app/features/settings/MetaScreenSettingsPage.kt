@@ -210,6 +210,11 @@ internal fun LazyListScope.metaScreenSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = MetaScreenSettingsRepository::setEpisodeShowAllEnabled,
                 )
+                SettingsSliderRow(
+                    stringResource(Res.string.cn_episode_scrollbar_opacity), uiState.episodeScrollbarOpacity,
+                    { "$it%" }, 0..100, 1, isTablet,
+                    onValueChange = MetaScreenSettingsRepository::setEpisodeScrollbarOpacity,
+                )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_meta_blur_unwatched_episodes),

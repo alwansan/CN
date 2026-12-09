@@ -61,6 +61,8 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -83,6 +85,7 @@ import com.nuvio.app.core.ui.NuvioAnimatedWatchedBadge
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
 import com.nuvio.app.core.ui.NuvioProgressBar
 import com.nuvio.app.core.ui.backdropControlColor
+import com.nuvio.app.core.ui.DefaultFastScrollbarOpacity
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.posterCardClickable
@@ -143,6 +146,7 @@ fun DetailSeriesContent(
     onEpisodeArtworkClick: ((MetaVideo) -> Unit)? = null,
     centerEpisodePreview: Boolean = true,
     episodeMotion: CinemanaEpisodeMotion = CinemanaEpisodeMotion(),
+    episodeScrollbarOpacity: Int = DefaultFastScrollbarOpacity,
 ) {
     val hasVideos = meta.videos.isNotEmpty()
     if (meta.type != "series" && !hasVideos) return
@@ -322,6 +326,7 @@ fun DetailSeriesContent(
                             selectionMotionMillis = episodeMotion.selectionMillis,
                             onEpisodeLongPress = onEpisodeLongPress,
                             onEpisodeDownload = onEpisodeDownload,
+                            scrollbarOpacity = episodeScrollbarOpacity,
                         )
                     }
                 }
@@ -1221,11 +1226,12 @@ private fun EpisodeCodeBadge(
 }
 
 @Composable
-private fun ImdbEpisodeRatingBadge(
+internal fun ImdbEpisodeRatingBadge(
     rating: String,
     logoWidth: Dp,
     logoHeight: Dp,
     textSize: androidx.compose.ui.unit.TextUnit,
+    white: Boolean = false,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1239,6 +1245,7 @@ private fun ImdbEpisodeRatingBadge(
                     .width(logoWidth)
                     .height(logoHeight),
                 contentScale = ContentScale.Fit,
+                colorFilter = if (white) WhiteImdbLogoFilter else null,
             )
         } else {
             Text(
@@ -1248,7 +1255,7 @@ private fun ImdbEpisodeRatingBadge(
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.sp,
                 ),
-                color = Color.White.copy(alpha = 0.78f),
+                color = if (white) Color.White else Color.White.copy(alpha = 0.78f),
                 maxLines = 1,
             )
         }
@@ -1258,11 +1265,21 @@ private fun ImdbEpisodeRatingBadge(
                 fontSize = textSize,
                 fontWeight = FontWeight.SemiBold,
             ),
-            color = Color(0xFFF5C518),
+            color = if (white) Color.White else Color(0xFFF5C518),
             maxLines = 1,
         )
     }
 }
+
+// Convert the yellow background to white while keeping the black wordmark and its alpha.
+private val WhiteImdbLogoFilter = ColorFilter.colorMatrix(
+    ColorMatrix(floatArrayOf(
+        1.05f, 0f, 0f, 0f, 0f,
+        1.05f, 0f, 0f, 0f, 0f,
+        1.05f, 0f, 0f, 0f, 0f,
+        0f, 0f, 0f, 1f, 0f,
+    )),
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -1691,7 +1708,7 @@ private fun MetaVideo.seasonEpisodeKey(): Pair<Int, Int>? {
     return seasonNumber to episodeNumber
 }
 
-private fun formatEpisodeRating(rating: Double): String {
+internal fun formatEpisodeRating(rating: Double): String {
     val roundedTenths = (rating * 10.0).roundToInt()
     val whole = roundedTenths / 10
     val tenth = (roundedTenths % 10).absoluteValue

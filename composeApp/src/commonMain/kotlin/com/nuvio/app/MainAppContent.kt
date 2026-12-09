@@ -133,6 +133,8 @@ import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.home.buildAddonCatalogRefreshSignature
 import com.nuvio.app.features.home.opensDetails
 import com.nuvio.app.features.home.components.shouldBlurContinueWatchingArtwork
+import com.nuvio.app.features.home.ContinueWatchingListScreen
+import com.nuvio.app.features.home.HomeScreen
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.LibrarySection
@@ -1338,19 +1340,24 @@ internal fun MainAppContent(
             openContinueWatching(item, true, false)
         }
 
-        val onContinueWatchingRemove: (ContinueWatchingItem) -> Unit = { item ->
-            continueWatchingDisintegrationRequests.arm(continueWatchingItemKey(item))
-            if (item.isNextUp) {
-                ContinueWatchingPreferencesRepository.addDismissedNextUpKey(
+        val removeContinueWatchingItems: (List<ContinueWatchingItem>) -> Unit = { items ->
+            val (nextUp, inProgress) = items.partition(ContinueWatchingItem::isNextUp)
+            if (nextUp.isNotEmpty()) {
+                ContinueWatchingPreferencesRepository.addDismissedNextUpKeys(nextUp.map { item ->
                     nextUpDismissKey(
                         item.parentMetaId,
                         item.nextUpSeedSeasonNumber,
                         item.nextUpSeedEpisodeNumber,
-                    ),
-                )
-            } else {
-                WatchProgressRepository.removeProgress(contentId = item.parentMetaId)
+                    )
+                })
             }
+            if (inProgress.isNotEmpty()) {
+                WatchProgressRepository.removeProgress(inProgress.map(ContinueWatchingItem::parentMetaId))
+            }
+        }
+        val onContinueWatchingRemove: (ContinueWatchingItem) -> Unit = { item ->
+            continueWatchingDisintegrationRequests.arm(continueWatchingItemKey(item))
+            removeContinueWatchingItems(listOf(item))
         }
 
         val onContinueWatchingMarkWatched: (ContinueWatchingItem) -> Unit = { item ->
@@ -1575,6 +1582,7 @@ internal fun MainAppContent(
                                 onDownloadDetails = ::openDownloadDetails,
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
+                                onContinueWatchingMore = { navController.navigate(ContinueWatchingRoute(continueWatchingSettingsTitle)) },
                                 onSwitchProfile = onSwitchProfile,
                                 onSettingsPageClick = if (useNativeNavigation && !isTabletLayout) {
                                     { pageName, title ->
@@ -1740,6 +1748,24 @@ internal fun MainAppContent(
                 entry<ContinueWatchingSettingsRoute> { route ->
                     SettingsDestination(route, navController) { onBack ->
                         ContinueWatchingSettingsScreen(onBack = onBack)
+                    }
+                }
+                entry<ContinueWatchingRoute> { route ->
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    key(activeProfileIndex) {
+                        FontScaleRegion(FontArea.HOME) {
+                            HomeScreen(continueWatchingContent = { items, preferences ->
+                                ContinueWatchingListScreen(
+                                    items = items,
+                                    preferences = preferences,
+                                    title = route.title,
+                                    onBack = onBack,
+                                    onItemClick = onContinueWatchingClick,
+                                    onItemLongPress = onContinueWatchingLongPress,
+                                    onRemove = removeContinueWatchingItems,
+                                )
+                            })
+                        }
                     }
                 }
                 entry<SettingsPageRoute> { route ->

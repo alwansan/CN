@@ -281,6 +281,7 @@ internal fun HomeContinueWatchingSection(
     onItemClick: ((ContinueWatchingItem) -> Unit)? = null,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
+    onViewAllClick: (() -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -299,6 +300,7 @@ internal fun HomeContinueWatchingSection(
             onItemClick = onItemClick,
             onItemLongPress = onItemLongPress,
             disintegrationRequest = disintegrationRequest,
+            onViewAllClick = onViewAllClick,
         )
     } else {
         BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -316,6 +318,7 @@ internal fun HomeContinueWatchingSection(
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
                 disintegrationRequest = disintegrationRequest,
+                onViewAllClick = onViewAllClick,
             )
         }
     }
@@ -336,6 +339,7 @@ private fun HomeContinueWatchingSectionContent(
     onItemClick: ((ContinueWatchingItem) -> Unit)?,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
     disintegrationRequest: DisintegrationRequest<String>?,
+    onViewAllClick: (() -> Unit)?,
 ) {
     key(dataSourceKey) {
         val disintegration = remember {
@@ -355,6 +359,8 @@ private fun HomeContinueWatchingSectionContent(
             key = { entry -> entry.key },
             animatePlacement = true,
             state = listState,
+            onViewAllClick = onViewAllClick,
+            viewAllLabel = stringResource(Res.string.cn_continue_watching_more),
         ) { entry ->
             val item = entry.item
             val onClick = if (entry.exiting) null else onItemClick?.let { { it(item) } }
@@ -886,17 +892,18 @@ private fun continueWatchingCardBadgeText(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ContinueWatchingWideCard(
+internal fun ContinueWatchingWideCard(
     item: ContinueWatchingItem,
     layout: ContinueWatchingLayout,
     useEpisodeThumbnails: Boolean,
     blurNextUp: Boolean,
     onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
     Row(
-        modifier = Modifier
+        modifier = modifier
             .width(layout.wideCardWidth)
             .height(layout.wideCardHeight)
             .clip(RoundedCornerShape(cornerRadius))

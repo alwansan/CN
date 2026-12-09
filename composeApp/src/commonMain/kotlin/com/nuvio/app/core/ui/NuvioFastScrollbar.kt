@@ -24,11 +24,18 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
+internal const val DefaultFastScrollbarOpacity = 75
+
 @Composable
-internal fun NuvioFastScrollbar(state: LazyListState, modifier: Modifier = Modifier) {
-    if (!state.canScrollBackward && !state.canScrollForward) return
-    val track = MaterialTheme.colorScheme.outlineVariant
-    val thumb = MaterialTheme.colorScheme.primary
+internal fun NuvioFastScrollbar(
+    state: LazyListState,
+    modifier: Modifier = Modifier,
+    opacityPercent: Int = 100,
+) {
+    val alpha = opacityPercent.coerceIn(0, 100) / 100f
+    if (alpha == 0f || (!state.canScrollBackward && !state.canScrollForward)) return
+    val track = MaterialTheme.colorScheme.outlineVariant.copy(alpha = alpha)
+    val thumb = MaterialTheme.colorScheme.primary.copy(alpha = alpha)
     var draggedFraction by remember(state) { mutableFloatStateOf(Float.NaN) }
     Canvas(
         modifier.fillMaxHeight().width(24.dp)
@@ -71,8 +78,11 @@ internal fun NuvioFastScrollbar(state: LazyListState, modifier: Modifier = Modif
         val width = 4.dp.toPx()
         val x = (size.width - width) / 2f
         val corners = CornerRadius(width / 2f)
-        drawRoundRect(track, Offset(x, 0f), Size(width, size.height), corners)
-        drawRoundRect(thumb, Offset(x, (size.height - thumbHeight) * fraction), Size(width, thumbHeight), corners)
+        val top = (size.height - thumbHeight) * fraction
+        drawRoundRect(track, Offset(x, 0f), Size(width, top), corners)
+        val bottom = top + thumbHeight
+        drawRoundRect(track, Offset(x, bottom), Size(width, size.height - bottom), corners)
+        drawRoundRect(thumb, Offset(x, top), Size(width, thumbHeight), corners)
     }
 }
 

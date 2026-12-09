@@ -1,6 +1,7 @@
 package com.nuvio.app.features.details
 
 import com.nuvio.app.features.cinemana.builtinCinemanaAvailable
+import com.nuvio.app.core.ui.DefaultFastScrollbarOpacity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,6 +50,7 @@ data class MetaScreenSettingsUiState(
     val tabLayout: Boolean = false,
     val episodeCardStyle: MetaEpisodeCardStyle = defaultEpisodeCardStyle(),
     val episodeShowAllEnabled: Boolean = true,
+    val episodeScrollbarOpacity: Int = DefaultFastScrollbarOpacity,
     val blurUnwatchedEpisodes: Boolean = false,
     val posterTransitionEnabled: Boolean = false,
     val showOverallRatings: Boolean = true,
@@ -137,6 +139,8 @@ private data class StoredMetaScreenSettingsPayload(
     val episodeCardStyle: String = "horizontal",
     @SerialName("episode_show_all_enabled")
     val episodeShowAllEnabled: Boolean = true,
+    @SerialName("episode_scrollbar_opacity")
+    val episodeScrollbarOpacity: Int = DefaultFastScrollbarOpacity,
     @SerialName("blur_unwatched_episodes")
     val blurUnwatchedEpisodes: Boolean = false,
     @SerialName("poster_transition_enabled")
@@ -223,6 +227,7 @@ object MetaScreenSettingsRepository {
     private var tabLayout: Boolean = false
     private var episodeCardStyle: MetaEpisodeCardStyle = defaultEpisodeCardStyle()
     private var episodeShowAllEnabled: Boolean = true
+    private var episodeScrollbarOpacity: Int = DefaultFastScrollbarOpacity
     private var blurUnwatchedEpisodes: Boolean = false
     private var showOverallRatings: Boolean = true
     private var episodeRatingsVisibility: EpisodeRatingsVisibility = EpisodeRatingsVisibility.SHOW_ALL
@@ -248,6 +253,7 @@ object MetaScreenSettingsRepository {
             episodeCardStyle = MetaEpisodeCardStyle.parse(parsed.episodeCardStyle)
                 ?: defaultEpisodeCardStyle()
             episodeShowAllEnabled = parsed.episodeShowAllEnabled
+            episodeScrollbarOpacity = parsed.episodeScrollbarOpacity.coerceIn(0, 100)
             blurUnwatchedEpisodes = parsed.blurUnwatchedEpisodes
             posterTransitionEnabled = parsed.posterTransitionEnabled
             showOverallRatings = parsed.showOverallRatings
@@ -274,6 +280,7 @@ object MetaScreenSettingsRepository {
         tabLayout = false
         episodeCardStyle = defaultEpisodeCardStyle()
         episodeShowAllEnabled = true
+        episodeScrollbarOpacity = DefaultFastScrollbarOpacity
         blurUnwatchedEpisodes = false
         posterTransitionEnabled = false
         showOverallRatings = true
@@ -328,6 +335,13 @@ object MetaScreenSettingsRepository {
         persist()
     }
 
+    fun setEpisodeScrollbarOpacity(opacity: Int) {
+        ensureLoaded()
+        episodeScrollbarOpacity = opacity.coerceIn(0, 100)
+        publish()
+        persist()
+    }
+
     fun setBlurUnwatchedEpisodes(enabled: Boolean) {
         ensureLoaded()
         blurUnwatchedEpisodes = enabled
@@ -378,6 +392,7 @@ object MetaScreenSettingsRepository {
         tabLayout = false
         episodeCardStyle = defaultEpisodeCardStyle()
         episodeShowAllEnabled = true
+        episodeScrollbarOpacity = DefaultFastScrollbarOpacity
         blurUnwatchedEpisodes = false
         posterTransitionEnabled = false
         showOverallRatings = true
@@ -452,6 +467,7 @@ object MetaScreenSettingsRepository {
         tabLayout = false
         episodeCardStyle = defaultEpisodeCardStyle()
         episodeShowAllEnabled = true
+        episodeScrollbarOpacity = DefaultFastScrollbarOpacity
         blurUnwatchedEpisodes = false
         posterTransitionEnabled = false
         showOverallRatings = true
@@ -522,6 +538,7 @@ object MetaScreenSettingsRepository {
             tabLayout = tabLayout,
             episodeCardStyle = episodeCardStyle,
             episodeShowAllEnabled = episodeShowAllEnabled,
+            episodeScrollbarOpacity = episodeScrollbarOpacity,
             blurUnwatchedEpisodes = blurUnwatchedEpisodes,
             posterTransitionEnabled = posterTransitionEnabled,
             showOverallRatings = showOverallRatings,
@@ -541,6 +558,7 @@ object MetaScreenSettingsRepository {
                     tabLayout = tabLayout,
                     episodeCardStyle = MetaEpisodeCardStyle.persist(episodeCardStyle),
                     episodeShowAllEnabled = episodeShowAllEnabled,
+                    episodeScrollbarOpacity = episodeScrollbarOpacity,
                     blurUnwatchedEpisodes = blurUnwatchedEpisodes,
                     posterTransitionEnabled = posterTransitionEnabled,
                     showOverallRatings = showOverallRatings,

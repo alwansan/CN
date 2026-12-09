@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.*
@@ -41,12 +42,19 @@ import com.nuvio.app.features.cinemana.CinemanaBatchDownloads
 import com.nuvio.app.features.cinemana.builtinCinemanaAvailable
 import com.nuvio.app.features.cinemana.isCinemanaVideoId
 import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.details.ImdbEpisodeRatingsRepository
+import com.nuvio.app.features.details.components.ImdbEpisodeRatingBadge
+import com.nuvio.app.features.details.components.formatEpisodeRating
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -81,8 +89,10 @@ internal fun DownloadsLibraryPanel(
     val groupGridState = rememberLazyGridState()
     val groupRowState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val artworkByWork = remember(profile) { mutableStateMapOf<String, MetaDetails?>() }
-    val artworkRequests = remember(profile) { Semaphore(2) }
+    val metadataByWork = remember(profile) { mutableStateMapOf<Pair<String, String>, MetaDetails?>() }
+    val loadingMetadata = remember(profile) { mutableSetOf<Pair<String, String>>() }
+    val ratingsByWork = remember(profile) { mutableStateMapOf<Pair<String, String>, Map<Pair<Int, Int>, Double>>() }
+    val metadataRequests = remember(profile) { Semaphore(2) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var selecting by rememberSaveable { mutableStateOf(false) }
     var checked by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -222,23 +232,67 @@ internal fun DownloadsLibraryPanel(
                     if (entries.isEmpty()) item { DownloadsEmpty(Res.string.downloads_empty_title) }
                     items(entries, key = { it.id }) { item ->
                         val status = statusText(item)
-                        val workId = item.parentMetaId
-                        if (settings.showArtwork && item.episodeNumber != null && item.episodeThumbnail.isNullOrBlank() &&
-                            builtinCinemanaAvailable && isCinemanaVideoId(workId)
-                        ) LaunchedEffect(profile, workId) {
-                            if (!artworkByWork.containsKey(workId)) {
-                                // Claim the work once; other visible rows use the same metadata.
-                                artworkByWork[workId] = null
-                                scope.launch {
-                                    artworkRequests.withPermit {
-                                        artworkByWork[workId] = loadCinemanaEpisodeArtwork(workId)
+                        val work = item.parentMetaType to item.parentMetaId
+                        val episodeNumber = item.episodeNumber
+                        val showRating = episodeNumber != null && settings.episodeRating != DownloadEpisodeRating.Disabled
+                        val cinemana = builtinCinemanaAvailable && isCinemanaVideoId(work.second)
+                        val recoverArtwork = cinemana && settings.showArtwork && episodeNumber != null &&
+                            item.episodeThumbnail.isNullOrBlank()
+                        if (showRating || recoverArtwork) {
+                            LaunchedEffect(profile, work) {
+                                if (work !in metadataByWork && loadingMetadata.add(work)) {
+                                    scope.launch {
+                                        try {
+                                            metadataRequests.withPermit {
+                                                metadataByWork[work] = if (cinemana) loadCinemanaEpisodeArtwork(work.second)
+                                                else withTimeoutOrNull(12_000) {
+                                                    withContext(Dispatchers.Default) {
+                                                        MetaDetailsRepository.fetch(work.first, work.second, cacheResult = false)
+                                                    }
+                                                }
+                                            }
+                                        } catch (error: Exception) {
+                                            if (error is CancellationException) throw error
+                                            metadataByWork[work] = null
+                                        } finally {
+                                            loadingMetadata.remove(work)
+                                        }
                                     }
                                 }
                             }
                         }
+                        val metadata = metadataByWork[work]
+                        val episode = remember(item, metadata) { item.downloadEpisode(metadata) }
+                        val seasonEpisode = (item.seasonNumber ?: episode?.season)?.let { season ->
+                            episodeNumber?.let { season to it }
+                        }
+                        if (showRating && seasonEpisode != null && work in metadataByWork) {
+                            LaunchedEffect(profile, work) {
+                                if (work !in ratingsByWork) {
+                                    ratingsByWork[work] = emptyMap()
+                                    scope.launch {
+                                        metadataRequests.withPermit {
+                                            ratingsByWork[work] = try {
+                                                withTimeoutOrNull(12_000) {
+                                                    ImdbEpisodeRatingsRepository.getEpisodeRatings(metadata, work.first, work.second)
+                                                }.orEmpty()
+                                            } catch (error: Exception) {
+                                                if (error is CancellationException) throw error
+                                                emptyMap()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        val rating = if (showRating) {
+                            (seasonEpisode?.let { ratingsByWork[work]?.get(it) } ?: episode?.rating)
+                                ?.takeIf { it > 0.0 && it <= 10.0 }
+                        } else null
                         DownloadLibraryItem(
                             item, status, settings, selecting, item.id in checked, settings.personalGroups,
-                            artwork = item.downloadArtwork(artworkByWork[workId]),
+                            artwork = item.downloadArtwork(metadata.takeIf { cinemana }),
+                            episodeRating = rating,
                             onOpen = {
                                 when {
                                     selecting -> toggle(item.id)
@@ -257,6 +311,7 @@ internal fun DownloadsLibraryPanel(
                 NuvioFastScrollbar(
                     itemListState,
                     Modifier.align(AbsoluteAlignment.CenterRight).padding(top = 4.dp, bottom = nuvioSafeBottomPadding(12.dp)),
+                    settings.itemScrollbarOpacity,
                 )
             }
         }
@@ -370,6 +425,7 @@ private fun DownloadLibraryItem(
     checked: Boolean,
     personalGroups: List<PersonalDownloadGroup>,
     artwork: List<String>,
+    episodeRating: Double?,
     onOpen: () -> Unit,
     onDetails: () -> Unit,
     onPause: () -> Unit,
@@ -412,6 +468,16 @@ private fun DownloadLibraryItem(
                 val subtitle = downloadDisplaySubtitle(item, title, showDetails = style.showEpisode)
                 if (subtitle.isNotBlank()) Text(subtitle, color = tokens.colors.textMuted,
                     style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (episodeRating != null) {
+                    val scale = (height.value / 125f).coerceIn(0.72f, 1.35f)
+                    ImdbEpisodeRatingBadge(
+                        rating = formatEpisodeRating(episodeRating),
+                        logoWidth = (26f * scale).dp,
+                        logoHeight = (13f * scale).dp,
+                        textSize = (12f * scale).sp,
+                        white = style.episodeRating == DownloadEpisodeRating.White,
+                    )
+                }
                 if (style.showStatus || !item.isPlayable) Text(status, color = tokens.colors.textMuted,
                     style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (item.status == DownloadStatus.Downloading && !item.cinemanaQueued && !item.cinemanaMuxQueued) {
