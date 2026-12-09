@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-09",
   "timezone": "Asia/Baghdad",
-  "phase": "list_appearance_and_continue_watching_validation",
+  "phase": "list_appearance_phone_feedback_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,7 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-09_list_appearance_continue_watching.md",
+  "latest_session": "memory/sessions/2026-12-09_list_appearance_phone_feedback.md",
   "validation": {
     "cn_android_build": {
       "status": "success",
@@ -1148,6 +1148,14 @@
     "download_ui_verified": true,
     "failed_playback_fixture_run": 48211288111,
     "android_playback_run": 48213113476
+  },
+  "list_appearance_phone_feedback": {
+    "source_sha": "725f7fc9b7e3b83c1c1a8f031292f1b3f8c66b64",
+    "android_build_run": 48258312571,
+    "android_host_run": 48258312504,
+    "live_example_series_id": "tt0988824",
+    "live_example_episode_ratings": [8.2, 7.8, 7.9, 8.1, 8.1],
+    "phone_install_performed": false
   },
   "list_appearance_continue_watching": {
     "source_sha": "84458d02a29f074211e5b28858255094e69501a1",

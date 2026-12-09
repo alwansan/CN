@@ -1728,11 +1728,23 @@ def verify_list_appearance(directory, port):
     wait_for("the vertical Continue Watching page", lambda: (
         labels() & {"Select items to remove", "تحديد أعمال لإزالتها"}
     ), seconds=25)
-    visible = wait_for("all three wide cards", lambda: (
-        cards if len(cards := [(node.get("text"), bounds(node)[1]) for node in nodes()
-                               if node.get("text") in watch_names]) == 3 else None
-    ), seconds=18)
-    assert [name for name, _ in sorted(visible, key=lambda pair: pair[1])] == watch_names, visible
+    def visible_wide_cards():
+        tree = hierarchy()
+        parents = {child: parent for parent in tree.iter() for child in parent}
+        cards = {}
+        for node in tree.iter("node"):
+            name = node.get("text")
+            if name not in watch_names:
+                continue
+            row = node
+            while row in parents and row.get("clickable") != "true":
+                row = parents[row]
+            cards[name] = bounds(row)
+        return cards if len(cards) == 3 else None
+
+    visible = wait_for("all three wide cards", visible_wide_cards, seconds=18)
+    assert sorted(visible, key=lambda name: visible[name][1]) == watch_names, visible
+    assert all(right - left >= width * 85 // 100 for left, _, right, _ in visible.values()), visible
     tap_node("Select items to remove", "تحديد أعمال لإزالتها")
     tap_node(watch_names[0])
     tap_node(watch_names[2])
@@ -1781,6 +1793,17 @@ def verify_list_appearance(directory, port):
         swipe(width // 2, height * 86 // 100, height * 57 // 100)
     tap_node("Yellow", "أصفر")
     wait_for("yellow choice saved", lambda: presentation().get("episodeRating") == "Yellow", seconds=15)
+    dismiss_sheet("Episode IMDb rating")
+    force_stop()
+    launch()
+    tap_node("Library", "المكتبة")
+    wait_for("episode rating in yellow mode", lambda: {"List episode 01", "IMDb", "7.6"} <= labels(), seconds=20)
+    tap_node("Download settings", "إعدادات التنزيلات")
+    tap_node("Item appearance", "شكل العناصر")
+    for _ in range(3):
+        if labels() & {"Disabled", "معطّل"}:
+            break
+        swipe(width // 2, height * 86 // 100, height * 57 // 100)
     tap_node("Disabled", "معطّل")
     wait_for("disabled choice saved", lambda: presentation().get("episodeRating") == "Disabled", seconds=15)
     dismiss_sheet("Episode IMDb rating")
@@ -1795,6 +1818,7 @@ def verify_list_appearance(directory, port):
     tap_node("Download actions", "خيارات العنصر")
     tap_node("View title details", "عرض تفاصيل العمل")
     wait_for("fixture Details loaded", lambda: LIST_WORK in labels(), seconds=30)
+    assert load_setting("nuvio_meta_screen_settings", "meta_screen_settings_payload_1").get("episode_scrollbar_opacity") == 20
     for _ in range(8):
         lookup = next((node for node in nodes() if node.get("text") in {"Show all", "عرض الكل"}
                        and height // 6 < (bounds(node)[1] + bounds(node)[3]) // 2 < height * 3 // 4), None)
