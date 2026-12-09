@@ -67,6 +67,7 @@ import com.nuvio.app.features.details.MetaScreenSettingsUiState
 import com.nuvio.app.supportsPosterNavigationMotion
 import nuvio.composeapp.generated.resources.settings_episode_show_all
 import nuvio.composeapp.generated.resources.settings_episode_show_all_description
+import nuvio.composeapp.generated.resources.cn_episode_scrollbar_opacity
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_reorder
 import nuvio.composeapp.generated.resources.action_reset
