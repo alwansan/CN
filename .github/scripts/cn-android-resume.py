@@ -795,6 +795,7 @@ def verify_search_history(directory, port):
         tap_node("Recent Searches", "عمليات البحث الأخيرة")
         tap_node(replay)
         wait_for("replaying a query from below returned to the first result", lambda: title_bounds(SEARCH_SERIES), seconds=25)
+        print(f"Back restored the series result at y={after[1]} (started at {before[1]}); replay restarted at the first row", flush=True)
         shell("input keyevent KEYCODE_BACK")
         wait_for("Back from results cleared the query and stayed on Search", search_idle, seconds=25)
         shell("input keyevent KEYCODE_BACK")
@@ -811,6 +812,10 @@ def verify_search_history(directory, port):
                  lambda: search_idle() and not search_focused(), seconds=25)
         tap_search_tab()
         wait_for("reselecting empty Search focused the text field", search_focused, seconds=25)
+        shell("input text fixture%snew")
+        wait_for("typing a new query opened at the first result", lambda: (
+            "fixture new" in labels() and title_bounds(SEARCH_SERIES)
+        ), seconds=25)
         print("Back preserved details navigation and cleared results before Home; reselect reset filled Search and focused empty Search", flush=True)
 
         force_stop()
@@ -841,7 +846,7 @@ def verify_search_history(directory, port):
         ), seconds=25)
         tap_node("Clear all recently opened titles", "حذف سجل الأعمال المفتوحة مؤخرًا")
         tap_node("Yes", "نعم")
-        shell("input keyevent KEYCODE_BACK")
+        tap_node("Close sheet", "Dismiss sheet", "إغلاق الورقة")
         wait_for("opened history empty", lambda: (
             (visible := labels()) & {"Titles you open from search will appear here.", "تظهر هنا الأعمال التي تفتحها من نتائج البحث."}
         ), seconds=25)
@@ -940,7 +945,10 @@ def verify_library_downloads_tab():
     tap_node("Groups", "المجموعات")
     tap_node("Create group", "إنشاء مجموعة")
     tap_node("Group name", "اسم المجموعة")
-    shell("input text Fixture%20personal%20group")
+    shell("input text Fixture%spersonal%sgroup")
+    wait_for("group name typed", lambda: any(
+        node.get("text") == "Fixture personal group" for node in hierarchy().iter("node")
+    ), seconds=15)
     tap_node("Done", "تم")
     wait_for("group created from the default Downloads tab", lambda: any(
         node.get("text") == "Fixture personal group" for node in hierarchy().iter("node")
@@ -951,7 +959,8 @@ def verify_library_downloads_tab():
         node.get("content-desc") in ("Groups per row", "المجموعات في كل صف")
         for node in hierarchy().iter("node")
     ), seconds=20)
-    shell("input keyevent KEYCODE_BACK")
+    tap_node("Back", "رجوع")
+    tap_node("Done", "تم")
     tap_node("Home", "الرئيسية")
     print("Library opened Downloads by default, created a group and exposed its appearance settings", flush=True)
 
