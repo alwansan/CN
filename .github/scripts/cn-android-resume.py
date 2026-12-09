@@ -291,7 +291,7 @@ def seed_task(directory, port, file_name=MOVIE_NAME, job_id=8137):
                 "language": "und",
                 "name": "special",
                 "subtitleFormat": "ass",
-                "url": f"http://127.0.0.1:{port}/subtitle-large.ass",
+                "url": f"http://127.0.0.1:{port}/subtitle.ass",
             }],
             "fileName": file_name,
             "status": "Downloading",
@@ -359,8 +359,6 @@ def test_resume(server, directory):
     ))
     assert len(staged_subtitles) == 2, staged_subtitles
     assert any(path.endswith(".ass") for path in staged_subtitles)
-    large_ass = next(path for path in staged_subtitles if path.endswith(".ass"))
-    assert int(shell(f"stat -c %s {shlex.quote(large_ass)}")) > 4 * 1024 * 1024
     work_dir = shlex.quote(str(pathlib.PurePosixPath(staged_subtitles[0]).parent))
     assert not shell(f"find {DATA}/files/Cinemana/work -name 'video.input.part' 2>/dev/null || true")
     print("Video partial and both subtitle files are in Download/cn/work", flush=True)
@@ -412,7 +410,6 @@ def test_resume(server, directory):
     print("CN committed the final shared MKV and cleaned its temporary MP4 and subtitles", flush=True)
     journal["output"] = str(pathlib.PurePosixPath(file).relative_to(root))
     recover_mkv_checkpoint(server, directory, record, item, output, capsule, journal)
-    verify_recover_old_subtitle_failure(server, directory, port)
     verify_automatic_retry(server, directory, port)
     verify_ordered_batch(server, directory, port)
     verify_bandwidth_mode(server, directory, port)
@@ -462,6 +459,7 @@ def verify_recover_old_subtitle_failure(server, directory, port):
         errorMessage="Cinemana returned an incomplete download response",
         downloadedBytes=len(server.media), totalBytes=len(server.media),
     )
+    item["sourceSubtitles"][1]["url"] = f"http://127.0.0.1:{port}/subtitle-large.ass"
     transfer["retryCount"] = 8
     transfer["retryOnRecovery"] = False
     write_private_json(directory, record, transfer)
@@ -495,6 +493,11 @@ def verify_recover_old_subtitle_failure(server, directory, port):
                         lambda: (state if (state := json.loads(shell(f"cat {record}"))["item"])["status"] == "Completed" else None))
     assert migrated.get("cinemanaOmittedSubtitles", 0) == 0
     assert tuple(server.offsets) == requests_before, "Recovery re-downloaded an already verified video"
+    published = directory / "recovered-large-ass.mkv"
+    adb("pull", unquote(urlparse(migrated["localFileUri"]).path), str(published))
+    codecs = run("ffprobe", "-v", "error", "-select_streams", "s", "-show_entries",
+                 "stream=codec_name", "-of", "csv=p=0", str(published)).splitlines()
+    assert sorted(codecs) == ["ass", "subrip"], codecs
     print("A legacy failed record reopened on startup, used its staged MP4 and merged the large ASS without fetching the video", flush=True)
 
 
@@ -548,7 +551,7 @@ def verify_bandwidth_mode(server, directory, port):
     print("Zero percent held without a video request when smart mode was saved; default full-speed mode released it", flush=True)
 
 
-def verify_ordered_batch(server, directory, port):
+def verify_ordered_batch(server, directory, port, subtitle_repair=False):
     profile = 2  # Keep the fixture's batch record separate from the active profile's admission worker.
     batch = "cn-arm64-ordered"
     path = f"{DATA}/files/cn-batches/{profile}.json"
@@ -571,7 +574,7 @@ def verify_ordered_batch(server, directory, port):
                 "providerTrackId": "ordered-held", "language": "ara", "containerLanguage": "ara",
                 "name": "Arabic", "subtitleFormat": "srt", "url": f"http://127.0.0.1:{port}/ordered/held.srt",
             }]
-        if key == "s1e50":
+        if subtitle_repair and key == "s1e50":
             transfer["item"]["sourceSubtitles"] = [{
                 "providerTrackId": "ordered-good-ar", "language": "ara", "containerLanguage": "ara",
                 "name": "Arabic", "subtitleFormat": "srt", "url": f"http://127.0.0.1:{port}/subtitle.srt",
@@ -619,15 +622,16 @@ def verify_ordered_batch(server, directory, port):
         server.ordered_subtitle_release.set()
     wait_for("ordered transfers finishing", lambda: all(completed(record) for record in records.values()))
     assert server.ordered_requests == [(f"/ordered/{key}.mp4", 0) for key in ("s1e1", "s1e50", "s2e1")], server.ordered_requests
-    repaired = completed(records["s1e50"])
-    assert repaired.get("cinemanaOmittedSubtitles") == 1, repaired.get("cinemanaOmittedSubtitles")
-    assert server.failed_sidecar_attempts == 2, server.failed_sidecar_attempts
-    published = directory / "repaired-order.mkv"
-    adb("pull", unquote(urlparse(repaired["localFileUri"]).path), str(published))
-    tracks = run("ffprobe", "-v", "error", "-select_streams", "s", "-show_entries",
-                 "stream_tags=language", "-of", "csv=p=0", str(published))
-    assert tracks == "ara", tracks
-    print("An empty ASS response retried once, retained the Arabic track and did not hold up later videos", flush=True)
+    if subtitle_repair:
+        repaired = completed(records["s1e50"])
+        assert repaired.get("cinemanaOmittedSubtitles") == 1, repaired.get("cinemanaOmittedSubtitles")
+        assert server.failed_sidecar_attempts == 2, server.failed_sidecar_attempts
+        published = directory / "repaired-order.mkv"
+        adb("pull", unquote(urlparse(repaired["localFileUri"]).path), str(published))
+        tracks = run("ffprobe", "-v", "error", "-select_streams", "s", "-show_entries",
+                     "stream_tags=language", "-of", "csv=p=0", str(published))
+        assert tracks == "ara", tracks
+        print("An empty ASS response retried once, retained the Arabic track and did not hold up later videos", flush=True)
     print("Ordered batch waited for admission and started S1E1, S1E50, S2E1 in order without restarting either video", flush=True)
 
 
@@ -1959,6 +1963,7 @@ def main():
     parser.add_argument("--download-reliability", action="store_true")
     parser.add_argument("--download-playback-only", action="store_true")
     parser.add_argument("--list-ui", action="store_true")
+    parser.add_argument("--subtitle-recovery", action="store_true")
     options = parser.parse_args()
     if options.live_cinemana_player:
         test_live_cinemana_player()
@@ -1994,6 +1999,16 @@ def main():
                 shell("svc power stayon true")
                 shell("input keyevent KEYCODE_WAKEUP")
                 shell("wm dismiss-keyguard")
+                if options.subtitle_recovery:
+                    force_stop()
+                    seed_local_profile(directory)
+                    shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
+                    shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
+                    shell(f"cmd deviceidle whitelist +{PACKAGE}")
+                    adb("reverse", f"tcp:{server.server_address[1]}", f"tcp:{server.server_address[1]}")
+                    verify_recover_old_subtitle_failure(server, directory, server.server_address[1])
+                    verify_ordered_batch(server, directory, server.server_address[1], subtitle_repair=True)
+                    return
                 if options.list_ui:
                     force_stop()
                     assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"

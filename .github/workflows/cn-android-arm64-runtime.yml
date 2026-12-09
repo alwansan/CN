@@ -32,6 +32,10 @@ on:
         description: Run only the episode, Downloads appearance and Continue Watching fixtures
         type: boolean
         default: false
+      subtitle_recovery:
+        description: Verify large subtitles, recovery of a saved video and ordered queue fairness
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -168,6 +172,7 @@ jobs:
           CHECK_DOWNLOAD_RELIABILITY: ${{ inputs.download_reliability }}
           CHECK_DOWNLOAD_PLAYBACK_ONLY: ${{ inputs.download_playback_only }}
           CHECK_LIST_UI: ${{ inputs.list_ui }}
+          CHECK_SUBTITLE_RECOVERY: ${{ inputs.subtitle_recovery }}
         run: |
           args=()
           if [[ "$CHECK_DOWNLOAD_PLAYBACK_ONLY" == true ]]; then
@@ -181,6 +186,9 @@ jobs:
           fi
           if [[ "$CHECK_LIST_UI" == true ]]; then
             args+=(--list-ui)
+          fi
+          if [[ "$CHECK_SUBTITLE_RECOVERY" == true ]]; then
+            args+=(--subtitle-recovery)
           fi
           python3 .github/scripts/cn-android-resume.py "${args[@]}"
 
