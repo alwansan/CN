@@ -652,6 +652,8 @@ private fun isLegacyInterruptedDownload(message: String?): Boolean =
     message != null && (message.contains("startForegroundService() not allowed") || message in setOf(
         "Could not connect to or read from the Cinemana media server",
         "Cinemana returned an incomplete or invalid download response",
+        "Cinemana returned an incomplete download response",
+        "A subtitle link failed; the video is retained",
         "This Cinemana download is already active",
         "MKV conversion failed; source video retained for retry",
     ))
