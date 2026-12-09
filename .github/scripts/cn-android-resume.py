@@ -1703,6 +1703,7 @@ def verify_active_download_removal(directory, server):
 def test_local_download_playback():
     require_fixture_root()
     assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
+    shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
     shell("svc power stayon true")
     shell("input keyevent KEYCODE_WAKEUP")
     shell("wm dismiss-keyguard")
