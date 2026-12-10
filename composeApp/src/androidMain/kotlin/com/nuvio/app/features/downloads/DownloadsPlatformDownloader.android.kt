@@ -1,9 +1,9 @@
 package com.nuvio.app.features.downloads
 
-import android.media.MediaMetadataRetriever
-
 import android.content.Context
 import android.content.Intent
+import android.media.MediaMetadataRetriever
+import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -210,13 +210,18 @@ internal actual object DownloadsPlatformDownloader {
         }
     }
 
-    actual fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String): String? {
+    actual fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String, requireReadable: Boolean): String? {
         if (localFileUri?.startsWith("content://") == true) {
-            return appContext?.let { CinemanaMediaLibrary.playableUri(it, localFileUri) }
+            val context = appContext ?: return null
+            val uri = CinemanaMediaLibrary.playableUri(context, localFileUri) ?: return null
+            if (!requireReadable) return uri
+            return runCatching {
+                context.contentResolver.openFileDescriptor(Uri.parse(uri), "r")?.use { uri }
+            }.getOrNull()
         }
         localFileUri
             ?.toLocalFileOrNull()
-            ?.takeIf { it.exists() }
+            ?.takeIf { if (requireReadable) it.isFile && it.canRead() else it.exists() }
             ?.let { return it.toURI().toString() }
 
         val context = appContext ?: return null
@@ -228,7 +233,7 @@ internal actual object DownloadsPlatformDownloader {
             ?: return null
         val downloadsDir = File(context.filesDir, "downloads")
         val localFile = File(downloadsDir, fileName)
-        return localFile.takeIf { it.exists() }?.toURI()?.toString()
+        return localFile.takeIf { if (requireReadable) it.isFile && it.canRead() else it.exists() }?.toURI()?.toString()
     }
 
     actual fun readLocalVideoHeight(localFileUri: String): Int? {

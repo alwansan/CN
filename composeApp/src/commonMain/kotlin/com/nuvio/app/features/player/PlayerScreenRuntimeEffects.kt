@@ -116,7 +116,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             val playable = withContext(Dispatchers.IO) {
                 items.mapNotNull { item ->
                     ensureActive()
-                    DownloadsPlatformDownloader.resolveLocalFileUri(item.localFileUri, item.fileName)
+                    DownloadsPlatformDownloader.resolveLocalFileUri(item.localFileUri, item.fileName, requireReadable = true)
                         ?.let { uri -> PlayerDownload(item, uri) }
                 }
             }

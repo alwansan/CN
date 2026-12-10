@@ -181,9 +181,11 @@ internal actual object DownloadsPlatformDownloader {
 
     actual fun readLocalVideoHeight(localFileUri: String): Int? = null
 
-    actual fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String): String? {
+    actual fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String, requireReadable: Boolean): String? {
+        val files = NSFileManager.defaultManager
+        fun available(path: String) = if (requireReadable) files.isReadableFileAtPath(path) else files.fileExistsAtPath(path)
         localFileUri?.toLocalPath()
-            ?.takeIf { NSFileManager.defaultManager.fileExistsAtPath(it) }
+            ?.takeIf(::available)
             ?.let { path ->
                 return NSURL.fileURLWithPath(path).absoluteString ?: "file://$path"
             }
@@ -192,7 +194,7 @@ internal actual object DownloadsPlatformDownloader {
             ?: localFileUri?.toLocalPath()?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
             ?: return null
         val currentPath = "${downloadsDirectoryPath()}/$fileName"
-        return if (NSFileManager.defaultManager.fileExistsAtPath(currentPath)) {
+        return if (available(currentPath)) {
             NSURL.fileURLWithPath(currentPath).absoluteString ?: "file://$currentPath"
         } else {
             null

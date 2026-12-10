@@ -29,7 +29,7 @@ internal expect object DownloadsPlatformDownloader {
 
     fun removePartialFile(destinationFileName: String): Boolean
 
-    fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String): String?
+    fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String, requireReadable: Boolean = false): String?
     fun readLocalVideoHeight(localFileUri: String): Int?
 
     fun openDownloadsDirectory(): Boolean
