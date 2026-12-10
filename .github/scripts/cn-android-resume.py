@@ -1803,10 +1803,10 @@ def verify_player_subtitle_refresh():
         if not set(names) & controls():
             visible = controls()
             if not ({"Pause", "Play", "إيقاف مؤقت", "تشغيل"} | more) & visible:
-                rect = next(n.get("bounds") for n in hierarchy().iter("node")
-                            if n.get("package") == PACKAGE and n.get("bounds"))
-                left, top, right, bottom = map(int, re.findall(r"\d+", rect))
-                shell(f"input tap {left + (right - left) // 4} {top + (bottom - top) // 3}")
+                width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+                # A bare video surface has no accessible nodes, in either orientation.
+                edge = min(width, height)
+                shell(f"input tap {edge // 4} {edge // 3}")
                 visible = wait_for("player controls become visible", lambda: controls() & (
                     set(names) | more | {"Pause", "Play", "إيقاف مؤقت", "تشغيل"}
                 ), seconds=8)
