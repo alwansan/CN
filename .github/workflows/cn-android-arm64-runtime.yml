@@ -37,6 +37,10 @@ on:
         description: Check ASS/SRT switching and locked preview on the offline fixture
         type: boolean
         default: false
+      player_subtitle_online:
+        description: Check ASS/SRT switching and preview via a controlled HTTP stream
+        type: boolean
+        default: false
       list_ui:
         description: Run only the episode, Downloads appearance and Continue Watching fixtures
         type: boolean
@@ -190,6 +194,7 @@ jobs:
           CHECK_DOWNLOAD_PLAYBACK_ONLY: ${{ inputs.download_playback_only }}
           CHECK_DOWNLOAD_PLAYER_ENGINE: ${{ inputs.download_player_engine }}
           CHECK_PLAYER_SUBTITLE_REFRESH: ${{ inputs.player_subtitle_refresh }}
+          CHECK_PLAYER_SUBTITLE_ONLINE: ${{ inputs.player_subtitle_online }}
           CHECK_LIST_UI: ${{ inputs.list_ui }}
           CHECK_SUBTITLE_RECOVERY: ${{ inputs.subtitle_recovery }}
           CHECK_DOWNLOAD_NOTIFICATIONS: ${{ inputs.download_notifications }}
@@ -201,6 +206,9 @@ jobs:
           fi
           if [[ "$CHECK_PLAYER_SUBTITLE_REFRESH" == true ]]; then
             args+=(--player-subtitle-refresh)
+          fi
+          if [[ "$CHECK_PLAYER_SUBTITLE_ONLINE" == true ]]; then
+            args+=(--player-subtitle-online --download-player-engine "${CHECK_DOWNLOAD_PLAYER_ENGINE:-Libmpv}")
           fi
           if [[ "$CHECK_DOWNLOAD_INTERACTIONS" == true ]]; then
             args+=(--download-interactions)

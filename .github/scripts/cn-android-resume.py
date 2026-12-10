@@ -4,6 +4,7 @@ This runs only on the disposable Android release-test container on GitHub.
 A generated clip and subtitle are served over the adb reverse connection.
 """
 import argparse
+from contextlib import ExitStack
 import hashlib
 import http.server
 import json
@@ -33,6 +34,8 @@ DOWNLOAD_WORK = "000 Paused UI fixture"
 LIST_WORK_ID = "test.cn.list:series"
 LIST_WORK = "List appearance fixture"
 LIST_EPISODE_COUNT = 20
+PLAYER_FIXTURE_ID = "test.cn.player:fixture"
+PLAYER_FIXTURE_TITLE = "Subtitle playback fixture"
 
 
 def run(*arguments):
@@ -82,6 +85,9 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
+        if path.startswith("/player-fixture/"):
+            self.player_fixture(unquote(path))
+            return
         if path == "/list-fixture/manifest.json":
             self.send_json({
                 "id": "test.cn.list", "version": "1.0.0", "name": "List fixture provider",
@@ -216,6 +222,45 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
                 time.sleep(0.03)
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    def player_fixture(self, path):
+        base = f"http://127.0.0.1:{self.server.server_port}/player-fixture"
+        if path == "/player-fixture/manifest.json":
+            self.send_json({
+                "id": "test.cn.player", "version": "1.0.0", "name": "Player fixture provider",
+                "resources": ["meta", "stream"], "types": ["movie"], "catalogs": [],
+                "idPrefixes": ["test.cn.player:"],
+            })
+        elif path == f"/player-fixture/meta/movie/{PLAYER_FIXTURE_ID}.json":
+            self.send_json({"meta": {"id": PLAYER_FIXTURE_ID, "type": "movie", "name": PLAYER_FIXTURE_TITLE}})
+        elif path == f"/player-fixture/stream/movie/{PLAYER_FIXTURE_ID}.json":
+            self.send_json({"streams": [{"title": "HTTP subtitle fixture", "url": f"{base}/playback.mkv"}]})
+        elif path == "/player-fixture/playback.mkv":
+            media = self.server.media
+            requested = self.headers.get("Range")
+            match = re.fullmatch(r"bytes=(\d+)-(\d*)", requested or "")
+            start, end = 0, len(media) - 1
+            if match:
+                start = int(match.group(1))
+                if match.group(2):
+                    end = min(int(match.group(2)), end)
+            if start > end:
+                self.send_error(416)
+                return
+            self.send_response(206 if match else 200)
+            self.send_header("Content-Type", "video/x-matroska")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(end - start + 1))
+            if match:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{len(media)}")
+            self.end_headers()
+            try:
+                self.wfile.write(media[start:end + 1])
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            print(f"Player fixture: media at byte {start}", flush=True)
+        else:
+            self.send_error(404)
 
 
 def prepare_media(path):
@@ -1700,20 +1745,21 @@ def verify_active_download_removal(directory, server):
         release.set()
 
 
-def test_local_download_playback(engine="ExoPlayer", verify_subtitles=False):
+def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, online=False):
     require_fixture_root()
     assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
     shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
     shell("svc power stayon true")
     shell("input keyevent KEYCODE_WAKEUP")
     shell("wm dismiss-keyguard")
-    with tempfile.TemporaryDirectory(prefix="cn-offline-player-") as storage:
-        directory = pathlib.Path(storage)
+    with ExitStack() as cleanup:
+        directory = pathlib.Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix="cn-player-")))
         output = directory / "cp-playback.mkv"
         # Probe the player on a headless Android image without depending on audio output.
         # The CP archive contains 46 seconds of saved progress.
         srt = directory / "check.srt"
-        srt.write_text("1\n00:00:45,000 --> 00:01:29,000\nSample SRT dialogue\n", encoding="utf-8")
+        start = "00" if online else "45"
+        srt.write_text(f"1\n00:00:{start},000 --> 00:01:29,000\nSample SRT dialogue\n", encoding="utf-8")
         ass = directory / "check.ass"
         ass.write_text(
             "[Script Info]\nScriptType: v4.00+\nPlayResX: 640\nPlayResY: 360\n"
@@ -1724,8 +1770,8 @@ def test_local_download_playback(engine="ExoPlayer", verify_subtitles=False):
             "Style: Default,sans-serif,24,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
             "0,0,0,0,100,100,0,0,1,2,0,2,20,20,20,1\n"
             "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
-            "Dialogue: 0,0:00:45.00,0:01:29.00,Default,,0,0,0,,Sample ASS dialogue\n"
-            "Dialogue: 1,0:00:45.00,0:01:29.00,Default,,0,0,0,,{\\an7\\pos(32,28)}Sample positioned sign\n",
+            f"Dialogue: 0,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,Sample ASS dialogue\n"
+            f"Dialogue: 1,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{{\\an7\\pos(32,28)}}Sample positioned sign\n",
             encoding="utf-8",
         )
         run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=320x180:r=12",
@@ -1738,16 +1784,40 @@ def test_local_download_playback(engine="ExoPlayer", verify_subtitles=False):
             f'<map><string name="android_playback_engine_1">{engine}</string>'
             '<boolean name="android_libmpv_hardware_decoding_enabled_1" value="false" />'
             '<boolean name="auto_switch_playback_engine_on_error_1" value="false" />'
+            '<boolean name="pause_overlay_enabled_1" value="false" />'
             f'<string name="cn_playback_settings_1">{{"cinemanaPlayerLayout":{str(verify_subtitles).lower()}}}</string></map>',
         )
-        write_cp_fixture(directory, output, SHARED)
-        shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
-        launch()
-        tap_node("Library", "المكتبة")
-        tap_node("Groups", "المجموعات")
-        tap_node("CP fixture")
-        tap_node("Download actions", "خيارات العنصر")
-        tap_node("Play", "تشغيل")
+        if online:
+            server = cleanup.enter_context(http.server.ThreadingHTTPServer(("127.0.0.1", 0), MediaFixture))
+            server.media = output.read_bytes()
+            port = server.server_port
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            cleanup.callback(server.shutdown)
+            adb("reverse", f"tcp:{port}", f"tcp:{port}")
+            write_private_text(
+                directory, f"{DATA}/shared_prefs/nuvio_addons.xml",
+                f'<map><string name="installed_manifest_urls_1">http://127.0.0.1:{port}/player-fixture/manifest.json</string>'
+                '<boolean name="cinemana_provisioned_1" value="true" /></map>',
+            )
+            write_private_text(
+                directory, f"{DATA}/shared_prefs/cn_storage_prompt.xml",
+                '<map><boolean name="direct_access_intro_done" value="true" />'
+                '<boolean name="shown" value="true" /></map>',
+            )
+            launch()
+            tap_link = shlex.quote(f"nuvio://meta?type=movie&id={PLAYER_FIXTURE_ID}")
+            shell(f"am start -W -a android.intent.action.VIEW -d {tap_link} -p {PACKAGE}")
+            tap_node("Play", "تشغيل")
+            tap_node("HTTP subtitle fixture", seconds=25)
+        else:
+            write_cp_fixture(directory, output, SHARED)
+            shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
+            launch()
+            tap_node("Library", "المكتبة")
+            tap_node("Groups", "المجموعات")
+            tap_node("CP fixture")
+            tap_node("Download actions", "خيارات العنصر")
+            tap_node("Play", "تشغيل")
 
         library_controls = {"Library", "المكتبة", "Select downloads to delete", "تحديد التنزيلات للحذف"}
         player_controls = {"Subtitles", "الترجمات", "Audio tracks", "المسارات الصوتية", "Pause", "إيقاف مؤقت"}
@@ -1769,18 +1839,20 @@ def test_local_download_playback(engine="ExoPlayer", verify_subtitles=False):
             if library_controls & visible:
                 return False
             if player_controls & visible or tree.get("rotation") in {"1", "3"}:
-                return playback_position()
+                position = playback_position()
+                return None if position is None else (position,)
             return None
 
         try:
-            position = wait_for("CP player replaces Library and its navigation bar", player_without_library_bar, seconds=30)
-            wait_for("the local CP playback position advances", lambda: (playback_position() or 0) > position, seconds=12)
+            (position,) = wait_for("player opens with transport controls", player_without_library_bar, seconds=30)
+            wait_for("fixture playback position advances", lambda: (playback_position() or 0) > position, seconds=12)
         except AssertionError:
-            print(f"Last offline player UI: {last_ui}", flush=True)
+            print(f"Last player UI: {last_ui}", flush=True)
             print(shell("dumpsys media_session"), flush=True)
             print(adb("logcat", "-d", "-s", "NuvioPlayer", "NuvioExoPerf", "ExoPlayerImplInternal", "MediaCodec", "CCodec", "AudioTrack", "Mpv"), flush=True)
             raise
-        print(f"{engine} played the local SRT/ASS fixture after resuming from 46 seconds", flush=True)
+        location = "the HTTP SRT/ASS fixture" if online else "the local SRT/ASS fixture after resuming from 46 seconds"
+        print(f"{engine} played {location}", flush=True)
         if verify_subtitles:
             verify_player_subtitle_refresh()
             return
@@ -1814,7 +1886,8 @@ def verify_player_subtitle_refresh():
                 tap_node(*more, seconds=8)
         tap_node(*names, seconds=10)
 
-    open_control("Pause", "إيقاف مؤقت")
+    # Avoid the player controls' auto-hide window while UI Automator polls.
+    shell("input keyevent KEYCODE_MEDIA_PAUSE")
     open_control("SRT · Quick subtitles", "SRT · إعدادات الترجمة السريعة")
     tap_node("Subtitles", "الترجمات", seconds=8)
     tap_node("Sample ASS", seconds=8)
@@ -2160,6 +2233,7 @@ def main():
     parser.add_argument("--download-playback-only", action="store_true")
     parser.add_argument("--download-player-engine", choices=("ExoPlayer", "Libmpv"), default="ExoPlayer")
     parser.add_argument("--player-subtitle-refresh", action="store_true")
+    parser.add_argument("--player-subtitle-online", action="store_true")
     parser.add_argument("--list-ui", action="store_true")
     parser.add_argument("--subtitle-recovery", action="store_true")
     parser.add_argument("--download-notifications", action="store_true")
@@ -2171,8 +2245,11 @@ def main():
     if options.live_cinemana_player:
         test_live_cinemana_player()
         return
-    if options.download_playback_only:
-        test_local_download_playback(options.download_player_engine, options.player_subtitle_refresh)
+    if options.download_playback_only or options.player_subtitle_online:
+        test_player_fixture_playback(
+            options.download_player_engine, options.player_subtitle_refresh or options.player_subtitle_online,
+            online=options.player_subtitle_online,
+        )
         return
     with tempfile.TemporaryDirectory(prefix="cn-arm64-fixture-") as storage:
         directory = pathlib.Path(storage)
