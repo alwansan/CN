@@ -496,6 +496,7 @@ internal fun PlayerScreenRuntime.playEpisodeFromPlayer(episode: MetaVideo, rewin
     val season = episode.season ?: return
     val number = episode.episode ?: return
     if (!rewind && !(playerSettingsUiState.cinemana.autoQuality && isCinemanaVideoId(episode.id))) {
+        cancelNextEpisodeAutoPlay()
         showEpisodeSources(episode)
         return
     }
@@ -534,8 +535,7 @@ private fun PlayerScreenRuntime.playAdjacentEpisode(
     if (fromEpisodeList) {
         cancelNextEpisodeAutoPlay()
         nextEpisodePreloadJob?.cancel()
-    }
-    else if (nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null) return
+    } else if (nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null) return
     nextEpisodePreloadTriggered = fromEpisodeList
     val playbackKey = activePlaybackKey
     fun isCurrentRequest(): Boolean = playbackKey == activePlaybackKey &&
@@ -588,6 +588,7 @@ private fun PlayerScreenRuntime.playAdjacentEpisode(
         onNextEpisodeCardVisibleChanged = {
             if (playbackKey == activePlaybackKey) showNextEpisodeCard = it
         },
+        cinemanaQualityOnly = fromEpisodeList,
     )?.let { job ->
         nextEpisodeAutoPlayJob = job
     }

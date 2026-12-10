@@ -1713,7 +1713,7 @@ def test_local_download_playback(engine="ExoPlayer", verify_subtitles=False):
         # Probe the player on a headless Android image without depending on audio output.
         # The CP archive contains 46 seconds of saved progress.
         srt = directory / "check.srt"
-        srt.write_text("1\n00:00:45,000 --> 00:01:04,000\nSample SRT dialogue\n", encoding="utf-8")
+        srt.write_text("1\n00:00:45,000 --> 00:01:29,000\nSample SRT dialogue\n", encoding="utf-8")
         ass = directory / "check.ass"
         ass.write_text(
             "[Script Info]\nScriptType: v4.00+\nPlayResX: 640\nPlayResY: 360\n"
@@ -1724,13 +1724,13 @@ def test_local_download_playback(engine="ExoPlayer", verify_subtitles=False):
             "Style: Default,sans-serif,24,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
             "0,0,0,0,100,100,0,0,1,2,0,2,20,20,20,1\n"
             "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
-            "Dialogue: 0,0:00:45.00,0:01:04.00,Default,,0,0,0,,Sample ASS dialogue\n"
-            "Dialogue: 1,0:00:45.00,0:01:04.00,Default,,0,0,0,,{\\an7\\pos(32,28)}Sample positioned sign\n",
+            "Dialogue: 0,0:00:45.00,0:01:29.00,Default,,0,0,0,,Sample ASS dialogue\n"
+            "Dialogue: 1,0:00:45.00,0:01:29.00,Default,,0,0,0,,{\\an7\\pos(32,28)}Sample positioned sign\n",
             encoding="utf-8",
         )
         run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=320x180:r=12",
             "-i", str(srt), "-i", str(ass), "-map", "0:v", "-map", "1:s", "-map", "2:s",
-            "-t", "65", "-c:v", "libx264", "-g", "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
+            "-t", "90", "-c:v", "libx264", "-g", "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
             "-metadata:s:s:0", "title=Sample SRT", "-metadata:s:s:1", "title=Sample ASS", str(output))
         seed_local_profile(directory)
         write_private_text(
@@ -1798,19 +1798,28 @@ def verify_player_subtitle_refresh():
         return {n.get(attr) for n in hierarchy().iter("node") if n.get("package") == PACKAGE
                 for attr in ("text", "content-desc")}
 
-    def open_control(*names):
+    def open_control(*names, can_overflow=False):
+        more = {"More controls", "عناصر تحكم أكثر"}
         if not set(names) & controls():
-            rect = next(n.get("bounds") for n in hierarchy().iter("node")
-                        if n.get("package") == PACKAGE and n.get("bounds"))
-            left, top, right, bottom = map(int, re.findall(r"\d+", rect))
-            shell(f"input tap {left + (right - left) // 4} {top + (bottom - top) // 3}")
+            visible = controls()
+            if not ({"Pause", "Play", "إيقاف مؤقت", "تشغيل"} | more) & visible:
+                rect = next(n.get("bounds") for n in hierarchy().iter("node")
+                            if n.get("package") == PACKAGE and n.get("bounds"))
+                left, top, right, bottom = map(int, re.findall(r"\d+", rect))
+                shell(f"input tap {left + (right - left) // 4} {top + (bottom - top) // 3}")
+                visible = wait_for("player controls become visible", lambda: controls() & (
+                    set(names) | more | {"Pause", "Play", "إيقاف مؤقت", "تشغيل"}
+                ), seconds=8)
+            if can_overflow and not set(names) & controls() and more & visible:
+                tap_node(*more, seconds=8)
         tap_node(*names, seconds=10)
 
+    open_control("Pause", "إيقاف مؤقت")
     open_control("SRT · Quick subtitles", "SRT · إعدادات الترجمة السريعة")
     tap_node("Subtitles", "الترجمات", seconds=8)
     tap_node("Sample ASS", seconds=8)
     shell("input keyevent KEYCODE_BACK")
-    open_control("Subtitle preview", "معاينة الترجمة")
+    open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
     wait_for("selected ASS dialogue and positioned sign are listed", lambda: {
         "Sample ASS dialogue", "Sample positioned sign"
     } <= controls(), seconds=12)

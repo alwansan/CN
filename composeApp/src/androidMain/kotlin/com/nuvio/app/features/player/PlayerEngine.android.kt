@@ -625,6 +625,14 @@ private fun ExoPlayerSurface(
     )
 
     val assHandler = exoPlayer.getAssHandlerCompat()
+    fun redrawPausedAss() {
+        val handler = assHandler ?: return
+        if (!exoPlayer.isPlaying) {
+            val positionUs = exoPlayer.currentPosition * 1_000L -
+                handler.subtitleDelayUs + handler.audioDelayUs - handler.calibratedOffsetUs
+            playerViewRef?.requestAssFrame(positionUs)
+        }
+    }
     val assSidecarFormat = remember { Format.Builder().setId("cn-ass-sidecar").setSampleMimeType(MimeTypes.TEXT_SSA).build() }
     val sidecarController = remember(exoPlayer, coroutineScope) {
         SidecarSubtitleController(
@@ -641,9 +649,8 @@ private fun ExoPlayerSurface(
                     if (track != null && assHandler.render == null) assHandler.createTrack(assSidecarFormat)
                     assHandler.render?.setTrack(track)
                     playerViewRef?.syncLibassOverlayGeometry()
-                    if (track != null && !exoPlayer.isPlaying) {
-                        playerViewRef?.requestAssFrame(exoPlayer.currentPosition * 1_000L - assHandler.subtitleDelayUs + assHandler.audioDelayUs)
-                    }
+                    if (track == null) playerViewRef?.invalidateAssSubtitles()
+                    else redrawPausedAss()
                 }
             },
         ).also { sidecarControllerRef = it }
@@ -666,6 +673,7 @@ private fun ExoPlayerSurface(
         playerViewRef?.syncLibassOverlayGeometry(
             if (applied) SubtitleStyleState.DEFAULT.bottomOffset else style.bottomOffset,
         )
+        redrawPausedAss()
     }
     LaunchedEffect(exoPlayer, currentSubtitleStyle, assFont, overrideAss) { refreshAssStyle() }
 
@@ -871,9 +879,6 @@ private fun ExoPlayerSurface(
                 } else if (selectedText?.isAssSubtitleFormat() == true) {
                     clearSubtitleSurfaces(detachAss = false)
                     refreshAssStyle()
-                    if (!exoPlayer.isPlaying && assHandler != null) {
-                        playerViewRef?.requestAssFrame(exoPlayer.currentPosition * 1_000L - assHandler.subtitleDelayUs + assHandler.audioDelayUs)
-                    }
                 } else if (selectedText == null && !sidecarController.isSidecarActive()) {
                     clearSubtitleSurfaces(detachAss = false)
                 }
@@ -1154,12 +1159,8 @@ private fun ExoPlayerSurface(
 
                 override fun setSubtitleDelayMs(delayMs: Int) {
                     subtitleDelayMs = delayMs
-                    exoPlayer.getAssHandlerCompat()?.let {
-                        it.subtitleDelayUs = subtitleDelayMs.toLong() * 1000L
-                        if (!exoPlayer.isPlaying) playerViewRef?.requestAssFrame(
-                            exoPlayer.currentPosition * 1_000L - it.subtitleDelayUs + it.audioDelayUs,
-                        )
-                    }
+                    assHandler?.subtitleDelayUs = subtitleDelayMs.toLong() * 1_000L
+                    redrawPausedAss()
                 }
 
                 override val supportsAudioDelay = true
@@ -1167,7 +1168,8 @@ private fun ExoPlayerSurface(
                 override fun setAudioDelayMs(delayMs: Int) {
                     val delayUs = delayMs.coerceIn(AUDIO_DELAY_MIN_MS, AUDIO_DELAY_MAX_MS).toLong() * 1000L
                     audioDelayUs.set(delayUs)
-                    exoPlayer.getAssHandlerCompat()?.audioDelayUs = delayUs
+                    assHandler?.audioDelayUs = delayUs
+                    redrawPausedAss()
                 }
 
                 override val supportsAudioAmplification = true

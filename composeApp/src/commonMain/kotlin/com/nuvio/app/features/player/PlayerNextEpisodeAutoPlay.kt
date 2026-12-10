@@ -86,6 +86,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     onSourceNameChanged: (String?) -> Unit,
     onCountdownChanged: (Int?) -> Unit,
     onNextEpisodeCardVisibleChanged: (Boolean) -> Unit,
+    cinemanaQualityOnly: Boolean = false,
 ): Job? {
     val nextVideoId = nextEpisodeInfo?.videoId ?: return null
     val nextVideo = allEpisodes.firstOrNull { video -> video.id == nextVideoId } ?: return null
@@ -103,7 +104,10 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     }
 
     // Offline: the auto-play fan-out is a network search, so skip it entirely.
-    if (isNetworkOffline()) return null
+    if (isNetworkOffline()) {
+        if (cinemanaQualityOnly) onManualSelectionRequired(nextVideo)
+        return null
+    }
 
     previousJob?.cancel()
     onSearchingChanged(true)
@@ -160,6 +164,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
         // Connectivity may have dropped between the request and the actual search.
         if (isNetworkOffline()) {
             onSearchingChanged(false)
+            if (cinemanaQualityOnly) onManualSelectionRequired(nextVideo)
             return@launch
         }
 
@@ -254,6 +259,10 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
                         selectStream(preferred)
                         return@collectLatest
                     }
+                    if (cinemanaQualityOnly) {
+                        if (!state.isAnyLoading) finishWithoutSelection()
+                        return@collectLatest
+                    }
                 }
 
                 if (autoSelectTriggered) {
@@ -324,7 +333,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
             innerJob.cancel()
             if (completed == null && !autoSelectTriggered) {
                 val allStreams = PlayerStreamsRepository.episodeStreamsState.value.groups.flatMap { it.streams }
-                if (allStreams.isNotEmpty()) {
+                if (!cinemanaQualityOnly && allStreams.isNotEmpty()) {
                     selectedStream = trySelectStream(allStreams)
                 }
                 finishWithoutSelection()

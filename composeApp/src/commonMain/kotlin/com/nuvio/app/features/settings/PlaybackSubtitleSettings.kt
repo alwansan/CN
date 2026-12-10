@@ -135,6 +135,9 @@ internal fun PlaybackSubtitleSettings(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
                     )
+                    CinemanaSwitch(Res.string.cn_subtitle_smart, settings.cinemana.smartSubtitles, isTablet, subtitleRenderingEnabled) {
+                        copy(smartSubtitles = it)
+                    }
                     CinemanaSwitch(Res.string.cn_subtitle_quick_right, settings.cinemana.subtitlePanelOnRight, isTablet, subtitleRenderingEnabled) {
                         copy(subtitlePanelOnRight = it)
                     }

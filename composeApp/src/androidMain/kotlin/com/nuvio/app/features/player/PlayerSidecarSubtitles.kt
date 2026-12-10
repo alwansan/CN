@@ -223,6 +223,13 @@ internal class SidecarSubtitleController(
             subtitleMimeType = MimeTypes.TEXT_SSA
             sidecarTimedCues = emptyList()
             resetSidecarCursor()
+            val committedGeneration = activeSidecarGeneration
+            postToSubtitleView { view ->
+                if (activeSidecarGeneration == committedGeneration) {
+                    view.setTag(R.id.player_view_sidecar_generation_tag, committedGeneration)
+                    view.setCues(presentCues(emptyList()))
+                }
+            }
             val oldAss = assTrack
             assTrack = track
             updateAss(track)
@@ -351,31 +358,30 @@ internal class SidecarSubtitleController(
         if (cues.isEmpty() || activeSidecarSubtitleKey != expectedCurrentUrl) return false
         if (expectedGeneration != null && activeSidecarGeneration != expectedGeneration) return false
 
-        val urlChanged = newUrl != expectedCurrentUrl
-        if (urlChanged) {
-            sidecarSubtitleJob?.cancel()
-            activeSidecarSubtitleKey = newUrl
-            activeSidecarGeneration = ++sidecarGenerationCounter
+        sidecarSubtitleJob?.cancel()
+        val oldAss = assTrack
+        if (oldAss != null) {
+            assTrack = null
+            updateAss(null)
+            oldAss.release()
         }
-
-        val committedGeneration = activeSidecarGeneration
+        activeSidecarSubtitleKey = newUrl
+        val committedGeneration = ++sidecarGenerationCounter
+        activeSidecarGeneration = committedGeneration
+        subtitleMimeType = PlayerSubtitleUtils.mimeTypeFromUrl(newUrl)
         sidecarTimedCues = cues
         resetSidecarCursor()
         postToSubtitleView { view ->
-            view.setTag(R.id.player_view_sidecar_generation_tag, committedGeneration)
+            if (activeSidecarGeneration == committedGeneration) {
+                view.setTag(R.id.player_view_sidecar_generation_tag, committedGeneration)
+            }
         }
         renderSidecarCuesAtCurrentPosition()
 
-        if (urlChanged) {
-            sidecarSubtitleJob = scope.launch(Dispatchers.Main.immediate) {
-                while (
-                    isActive &&
-                    activeSidecarSubtitleKey == newUrl &&
-                    activeSidecarGeneration == committedGeneration
-                ) {
-                    renderSidecarCuesAtCurrentPosition()
-                    delay(SIDECAR_RENDER_INTERVAL_MS)
-                }
+        sidecarSubtitleJob = scope.launch(Dispatchers.Main.immediate) {
+            while (isActive && activeSidecarGeneration == committedGeneration) {
+                renderSidecarCuesAtCurrentPosition()
+                delay(SIDECAR_RENDER_INTERVAL_MS)
             }
         }
         return true

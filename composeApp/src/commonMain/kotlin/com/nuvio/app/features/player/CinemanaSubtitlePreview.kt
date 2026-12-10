@@ -100,8 +100,13 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
     val activeIndex = lines.indexOfFirst { position in it.startTimeMs until it.endTimeMs }
     val listState = rememberLazyListState()
     val dragged by listState.interactionSource.collectIsDraggedAsState()
-    var manuallyScrolled by remember(cacheKey) { mutableStateOf(false) }
-    LaunchedEffect(dragged) { if (dragged) manuallyScrolled = true }
+    var manuallyScrolled by remember(activePlaybackKey, choice?.key) { mutableStateOf(false) }
+    LaunchedEffect(dragged, activePlaybackKey, choice?.key) {
+        if (dragged) {
+            manuallyScrolled = true
+            if (windowStart != null && browsedPosition == null) browsedPosition = position
+        }
+    }
     val anchorIndex = if (browsedPosition == null && activeIndex >= 0) activeIndex else
         lines.indexOfFirst { it.startTimeMs >= listPosition }.takeIf { it >= 0 } ?: lines.lastIndex
     LaunchedEffect(cacheKey, lines, anchorIndex, manuallyScrolled) {
@@ -150,9 +155,11 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (windowStart != null) {
                     SubtitleTextAction(stringResource(Res.string.cn_preview_earlier), onClick = {
+                        manuallyScrolled = false
                         browsedPosition = (listPosition - 20_000L).coerceAtLeast(0L)
                     })
                     SubtitleTextAction(stringResource(Res.string.cn_preview_later), onClick = {
+                        manuallyScrolled = false
                         browsedPosition = (listPosition + 20_000L).coerceAtMost(
                             (playbackSnapshot.durationMs - timingOffset).coerceAtLeast(0L),
                         )
