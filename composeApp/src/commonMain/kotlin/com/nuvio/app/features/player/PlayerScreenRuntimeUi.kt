@@ -21,6 +21,8 @@ import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -459,7 +461,11 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 ),
             ),
             seekPreview = {
-                PlayerSeekThumbnail(previewFrame, previewPosition, previewDuration, cn.seekThumbnailSizePercent)
+                PlayerSeekThumbnail(
+                    previewFrame, previewPosition, previewDuration, cn.seekThumbnailSizePercent,
+                    rightToLeft = !folded && playerSettingsUiState.useLegacyPlayerLayout &&
+                        LocalLayoutDirection.current == LayoutDirection.Rtl,
+                )
             },
             onNextEpisodeClick = if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null) {
                 {

@@ -66,12 +66,15 @@ internal fun rememberPlayerSeekFrame(url: String, headers: Map<String, String>, 
 }
 
 @Composable
-internal fun PlayerSeekThumbnail(frame: ImageBitmap?, positionMs: Long?, durationMs: Long, sizePercent: Int) {
+internal fun PlayerSeekThumbnail(
+    frame: ImageBitmap?, positionMs: Long?, durationMs: Long, sizePercent: Int, rightToLeft: Boolean,
+) {
     if (frame == null || positionMs == null || durationMs <= 0L) return
     BoxWithConstraints(Modifier.fillMaxWidth().height(0.dp)) {
         val width = (144.dp * (sizePercent / 100f)).coerceAtMost(maxWidth * 0.65f)
         val fraction = (positionMs.toDouble() / durationMs).coerceIn(0.0, 1.0).toFloat()
-        val left = (maxWidth * fraction - width / 2).coerceIn(0.dp, maxWidth - width)
+        val physicalFraction = if (rightToLeft) 1f - fraction else fraction
+        val left = (maxWidth * physicalFraction - width / 2).coerceIn(0.dp, maxWidth - width)
         Column(
             Modifier.align(Alignment.BottomCenter)
                 .absoluteOffset(x = left - (maxWidth - width) / 2, y = (-4).dp)

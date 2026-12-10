@@ -1386,6 +1386,10 @@ private fun LibmpvPlayerSurface(
         preferredSubtitleLanguage = preferredSubtitleLanguage,
     )
     var playerViewRef by remember { mutableStateOf<NuvioLibmpvView?>(null) }
+    val subtitleSettings by PlayerSettingsRepository.uiState.collectAsState()
+    LaunchedEffect(playerViewRef, subtitleSettings.cinemana.overrideAssDialogueStyle) {
+        playerViewRef?.setAssDialogueOverride(subtitleSettings.cinemana.overrideAssDialogueStyle)
+    }
     val nowPlayingController = remember(context, playerViewRef) {
         playerViewRef?.let { view ->
             AndroidPlayerNowPlayingController(
@@ -1751,6 +1755,14 @@ private class NuvioLibmpvView(
     private var nativeSubtitleText = ""
     private var appliedSubtitleStyle = SubtitleStyleState.DEFAULT
     private var styledSubtitleVisible = false
+
+    fun setAssDialogueOverride(enabled: Boolean) {
+        executeMpv {
+            // mpv's selective force mode preserves positioned signs unless scale-signs is set.
+            mpv.setPropertyBoolean("sub-scale-signs", false)
+            mpv.setPropertyString("sub-ass-override", if (enabled) "force" else "scale")
+        }
+    }
 
     fun updateStyledSubtitle() {
         executeMpv {
@@ -2144,8 +2156,12 @@ private class NuvioLibmpvView(
             override fun applySubtitleStyle(style: SubtitleStyleState) {
                 executeMpv {
                     appliedSubtitleStyle = style
-                    mpv.setPropertyString("sub-ass-override", "scale")
-                    mpv.setPropertyDouble("sub-scale", style.fontSizeSp / SubtitleStyleState.DEFAULT.fontSizeSp.toDouble())
+                    mpv.setPropertyDouble("sub-scale", style.fontSizeSp.coerceAtMost(2_000) / SubtitleStyleState.DEFAULT.fontSizeSp.toDouble())
+                    mpv.setPropertyString("sub-font", when (style.appearance.fontId) {
+                        "mono" -> "monospace"
+                        "serif" -> "serif"
+                        else -> "sans-serif"
+                    })
                     mpv.setPropertyString("sub-color", style.textColor.toMpvColor())
                     mpv.setPropertyString("sub-back-color", style.backgroundColor.toMpvColor())
                     mpv.setPropertyString("sub-outline-color", style.outlineColor.toMpvColor())
@@ -2155,6 +2171,13 @@ private class NuvioLibmpvView(
                     mpv.setPropertyInt("sub-font-size", style.toMpvSubtitleFontSize())
                     mpv.setPropertyInt("sub-outline-size", style.toMpvSubtitleOutlineSize())
                     mpv.setPropertyInt("sub-border-size", style.toMpvSubtitleOutlineSize())
+                    mpv.setPropertyDouble(
+                        "sub-shadow-offset", if (style.appearance.shadowEnabled) style.appearance.shadowSize.toDouble() else 0.0,
+                    )
+                    mpv.setPropertyString(
+                        "sub-shadow-color",
+                        androidx.compose.ui.graphics.Color.Black.copy(alpha = style.appearance.shadowOpacity / 100f).toMpvColor(),
+                    )
                     mpv.setPropertyInt("sub-pos", (100 - style.bottomOffset / 10).coerceIn(0, 100))
                     mpv.setPropertyBoolean("sub-filter-sdh", style.stripSdh)
                     mpv.setPropertyBoolean("sub-filter-sdh-harder", style.stripSdh)
@@ -2250,7 +2273,9 @@ private class NuvioLibmpvView(
     private fun extractLibmpvTracks(context: Context, type: String): List<LibmpvTrack> {
         val nodes = mpv.getPropertyNode("track-list")?.asArray()?.toList().orEmpty()
         return nodes
-            .filter { node -> node.nodeString("type") == type }
+            .filter { node ->
+                node.nodeString("type") == type && (type != "sub" || node.nodeBoolean("external") != true)
+            }
             .mapIndexedNotNull { index, node ->
                 val id = node.nodeInt("id") ?: return@mapIndexedNotNull null
                 val rawLabel = node.nodeString("title")
@@ -2317,10 +2342,7 @@ private fun androidx.compose.ui.graphics.Color.alphaByte(): Int =
     (toArgb() ushr 24) and 0xff
 
 private fun SubtitleStyleState.toMpvSubtitleFontSize(): Int =
-    (fontSizeSp * MPV_SUBTITLE_FONT_SIZE_SCALE).toInt().coerceIn(
-        MPV_SUBTITLE_FONT_SIZE_MIN,
-        MPV_SUBTITLE_FONT_SIZE_MAX,
-    )
+    (fontSizeSp * MPV_SUBTITLE_FONT_SIZE_SCALE).toInt().coerceIn(1, 900)
 
 private fun SubtitleStyleState.toMpvSubtitleOutlineSize(): Int =
     if (!outlineEnabled) 0 else (outlineWidth * MPV_SUBTITLE_OUTLINE_SIZE_SCALE).toInt().coerceAtLeast(1)
@@ -2335,8 +2357,6 @@ private fun SubtitleStyleState.toMpvSubtitleBorderStyle(): String =
     }
 
 private const val MPV_SUBTITLE_FONT_SIZE_SCALE = 55.0 / 18.0
-private const val MPV_SUBTITLE_FONT_SIZE_MIN = 36
-private const val MPV_SUBTITLE_FONT_SIZE_MAX = 122
 private const val MPV_SUBTITLE_OUTLINE_SIZE_SCALE = 1.5
 
 private fun ExoPlayer.snapshot(): PlayerPlaybackSnapshot {
