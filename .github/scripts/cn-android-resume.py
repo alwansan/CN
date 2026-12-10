@@ -1700,7 +1700,7 @@ def verify_active_download_removal(directory, server):
         release.set()
 
 
-def test_local_download_playback(engine="ExoPlayer"):
+def test_local_download_playback(engine="ExoPlayer", verify_subtitles=False):
     require_fixture_root()
     assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
     shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
@@ -1737,7 +1737,8 @@ def test_local_download_playback(engine="ExoPlayer"):
             directory, f"{DATA}/shared_prefs/nuvio_player_settings.xml",
             f'<map><string name="android_playback_engine_1">{engine}</string>'
             '<boolean name="android_libmpv_hardware_decoding_enabled_1" value="false" />'
-            '<boolean name="auto_switch_playback_engine_on_error_1" value="false" /></map>',
+            '<boolean name="auto_switch_playback_engine_on_error_1" value="false" />'
+            f'<string name="cn_playback_settings_1">{{"cinemanaPlayerLayout":{str(verify_subtitles).lower()}}}</string></map>',
         )
         write_cp_fixture(directory, output, SHARED)
         shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
@@ -1779,6 +1780,10 @@ def test_local_download_playback(engine="ExoPlayer"):
             print(shell("dumpsys media_session"), flush=True)
             print(adb("logcat", "-d", "-s", "NuvioPlayer", "NuvioExoPerf", "ExoPlayerImplInternal", "MediaCodec", "CCodec", "AudioTrack", "Mpv"), flush=True)
             raise
+        print(f"{engine} played the local SRT/ASS fixture after resuming from 46 seconds", flush=True)
+        if verify_subtitles:
+            verify_player_subtitle_refresh()
+            return
         shell("input keyevent KEYCODE_BACK")
         wait_for("Back restores the CP group and Library toolbar", lambda: (
             {"CP fixture"} <= (visible := {n.get("text") or n.get("content-desc")
@@ -1786,6 +1791,39 @@ def test_local_download_playback(engine="ExoPlayer"):
             and bool(visible & library_controls)
         ), seconds=25)
         print("Local CP playback hid Library navigation and Back restored the download group", flush=True)
+
+
+def verify_player_subtitle_refresh():
+    def controls():
+        return {n.get(attr) for n in hierarchy().iter("node") if n.get("package") == PACKAGE
+                for attr in ("text", "content-desc")}
+
+    def open_control(*names):
+        if not set(names) & controls():
+            rect = next(n.get("bounds") for n in hierarchy().iter("node")
+                        if n.get("package") == PACKAGE and n.get("bounds"))
+            left, top, right, bottom = map(int, re.findall(r"\d+", rect))
+            shell(f"input tap {left + (right - left) // 4} {top + (bottom - top) // 3}")
+        tap_node(*names, seconds=10)
+
+    open_control("SRT · Quick subtitles", "SRT · إعدادات الترجمة السريعة")
+    tap_node("Subtitles", "الترجمات", seconds=8)
+    tap_node("Sample ASS", seconds=8)
+    shell("input keyevent KEYCODE_BACK")
+    open_control("Subtitle preview", "معاينة الترجمة")
+    wait_for("selected ASS dialogue and positioned sign are listed", lambda: {
+        "Sample ASS dialogue", "Sample positioned sign"
+    } <= controls(), seconds=12)
+    tap_node("Subtitles", "الترجمات", seconds=8)
+    tap_node("Sample SRT", seconds=8)
+    wait_for("locked SRT preview is independent of the active ASS track", lambda: {
+        "Sample SRT dialogue"
+    } <= controls(), seconds=12)
+    tap_node("Follow selected track", "متابعة المسار المختار", seconds=8)
+    wait_for("following the active ASS track restores ASS preview", lambda: {
+        "Sample ASS dialogue", "Sample positioned sign"
+    } <= controls(), seconds=12)
+    print("Verified Cinemana layout, active ASS preview, independently locked SRT preview, and return to following", flush=True)
 
 
 def verify_list_appearance(directory, port):
@@ -2112,6 +2150,7 @@ def main():
     parser.add_argument("--download-reliability", action="store_true")
     parser.add_argument("--download-playback-only", action="store_true")
     parser.add_argument("--download-player-engine", choices=("ExoPlayer", "Libmpv"), default="ExoPlayer")
+    parser.add_argument("--player-subtitle-refresh", action="store_true")
     parser.add_argument("--list-ui", action="store_true")
     parser.add_argument("--subtitle-recovery", action="store_true")
     parser.add_argument("--download-notifications", action="store_true")
@@ -2124,7 +2163,7 @@ def main():
         test_live_cinemana_player()
         return
     if options.download_playback_only:
-        test_local_download_playback(options.download_player_engine)
+        test_local_download_playback(options.download_player_engine, options.player_subtitle_refresh)
         return
     with tempfile.TemporaryDirectory(prefix="cn-arm64-fixture-") as storage:
         directory = pathlib.Path(storage)

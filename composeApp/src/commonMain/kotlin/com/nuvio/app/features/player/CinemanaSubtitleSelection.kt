@@ -72,7 +72,7 @@ internal fun PlayerScreenRuntime.selectCinemanaSubtitle(choice: CinemanaSubtitle
     useCustomSubtitles = external != null
     if (external != null) {
         if (controller != null) {
-            if (choice?.isUserFile == true || !manual) controller.setSubtitleUri(external.url)
+            if (choice?.isUserFile == true) controller.setSubtitleUri(external.url)
             else attachSelectedAddonSubtitleWithAutoSync(external.url)
         }
     } else {

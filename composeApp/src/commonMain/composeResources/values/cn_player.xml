@@ -22,6 +22,7 @@
     <string name="cn_seek_forward">Forward %1$d seconds</string>
     <string name="cn_controls_title">Player controls</string>
     <string name="cn_player_layout">Cinemana layout</string>
+    <string name="cn_ass_display_resolution">ASS subtitles are rendered at display resolution independently of video quality.</string>
     <string name="cn_controls_audio">Show audio tracks button</string>
     <string name="cn_controls_previous">Show previous episode button</string>
     <string name="cn_controls_next">Show next episode button</string>

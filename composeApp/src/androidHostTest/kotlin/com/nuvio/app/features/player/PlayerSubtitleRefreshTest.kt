@@ -1,11 +1,10 @@
 package com.nuvio.app.features.player
 
 import android.app.Application
-import com.nuvio.tv.libass.AssTrack
-import java.util.concurrent.locks.ReentrantLock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -25,38 +24,34 @@ import kotlin.test.assertTrue
 @Config(sdk = [34], application = Application::class)
 class PlayerSubtitleRefreshTest {
     @Test
-    fun rapidSelectionDiscardsOldAssAndOffClearsTheCurrentRenderer() = runBlocking {
+    fun rapidSelectionDiscardsOldResponseAndOffClearsRetimedCues() = runBlocking {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         val staleBody = CompletableDeferred<String>()
-        val installed = CompletableDeferred<AssTrack>()
-        var visible: AssTrack? = null
         val controller = SidecarSubtitleController(
             scope = this,
             getPlayer = { null },
-            installAss = { AssTrack(0, ReentrantLock()) },
-            updateAss = {
-                visible = it
-                if (it != null) installed.complete(it)
-            },
         )
-        val first = "https://example.test/late.ass"
-        val second = "file:///enhanced.ass"
-        val ass = "[Script Info]\nScriptType: v4.00+\n[Events]\nDialogue: 0,0:00:00.00,0:00:03.00,Default,,0,0,0,,Text"
+        val first = "https://example.test/late.srt"
+        val second = "file:///enhanced.srt"
+        fun srt(text: String) = "1\n00:00:01,000 --> 00:00:03,000\n$text\n"
         try {
-            assertTrue(controller.startSidecarAddonSubtitle(first, useLibass = true, rawBodyLoader = { staleBody.await() }))
-            assertTrue(controller.startSidecarAddonSubtitle(second, useLibass = true, rawBodyLoader = { ass }))
-            staleBody.complete(ass)
-            val track = withTimeout(5_000) { installed.await() }
+            assertTrue(controller.startSidecarAddonSubtitle(first, rawBodyLoader = { staleBody.await() }))
+            val oldGeneration = controller.currentGenerationFor(first)
+            assertTrue(controller.startSidecarAddonSubtitle(second, rawBodyLoader = { srt("Enhanced") }))
+            staleBody.complete(srt("Late response"))
+            withTimeout(5_000) {
+                while (controller.sidecarTimedCues.isEmpty()) delay(10)
+            }
             assertEquals(second, controller.activeSidecarSubtitleKey)
-            assertEquals(track, visible)
-            assertFalse(track.released)
+            assertEquals("Enhanced", controller.sidecarTimedCues.first().cues.first().text.toString())
 
-            assertTrue(controller.replaceAssSubtitle(second, ass))
-            assertTrue(track.released)
-            val replacement = controller.assTrack
+            val retimed = parseSidecarTimedCuesRobust(srt("Retimed"), second).cues
+            assertFalse(controller.commitPreparedSidecarSubtitle(first, second, retimed, oldGeneration))
+            assertTrue(controller.commitPreparedSidecarSubtitle(second, second, retimed, controller.currentGenerationFor(second)))
+            assertEquals("Retimed", controller.sidecarTimedCues.first().cues.first().text.toString())
             controller.stopSidecarAddonSubtitle()
-            assertTrue(replacement?.released == true)
-            assertNull(visible)
+            assertNull(controller.activeSidecarSubtitleKey)
+            assertTrue(controller.sidecarTimedCues.isEmpty())
             assertFalse(controller.isSidecarActive())
         } finally {
             controller.stopSidecarAddonSubtitle()

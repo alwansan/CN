@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.nuvio.app.core.ui.DialogButton
@@ -13,6 +14,7 @@ import com.nuvio.app.core.ui.DialogSurface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -21,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.AvailableLanguageOptions
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.SubtitleLanguageOption
@@ -39,8 +40,6 @@ internal fun PlaybackSubtitleSettings(
 ) {
     var showPreferredSubtitleDialog by remember { mutableStateOf(false) }
     var showSecondarySubtitleDialog by remember { mutableStateOf(false) }
-    var showLibassRenderScaleDialog by remember { mutableStateOf(false) }
-    var showLibassRenderModeDialog by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
         SettingsSection(
             title = stringResource(Res.string.settings_playback_page_subtitles),
@@ -128,45 +127,14 @@ internal fun PlaybackSubtitleSettings(
                 enabled = subtitleRenderingEnabled,
                 onStyleChanged = PlayerSettingsRepository::setSubtitleStyle,
             )
-            val showLibassSettings = !isIos && settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv
-            if (showLibassSettings) {
+            if (!isIos) {
                 SettingsGroup(isTablet = isTablet) {
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.settings_playback_enable_libass),
-                        description = stringResource(Res.string.settings_playback_enable_libass_description),
-                        checked = settings.useLibass,
-                        enabled = subtitleRenderingEnabled,
-                        isTablet = isTablet,
-                        onCheckedChange = PlayerSettingsRepository::setUseLibass,
+                    Text(
+                        text = stringResource(Res.string.cn_ass_display_resolution),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
                     )
-                    if (settings.useLibass) {
-                        SettingsGroupDivider(isTablet = isTablet)
-                        SettingsNavigationRow(
-                            title = stringResource(Res.string.settings_playback_render_mode),
-                            description = if (settings.tunnelingEnabled) {
-                                stringResource(Res.string.settings_playback_render_mode_tunneled)
-                            } else {
-                                when (settings.libassRenderMode) {
-                                    "OVERLAY" -> stringResource(Res.string.settings_playback_render_mode_overlay)
-                                    else -> stringResource(Res.string.settings_playback_render_mode_video_effect)
-                                }
-                            },
-                            enabled = subtitleRenderingEnabled && !settings.tunnelingEnabled,
-                            isTablet = isTablet,
-                            onClick = { showLibassRenderModeDialog = true },
-                        )
-                        SettingsGroupDivider(isTablet = isTablet)
-                        SettingsNavigationRow(
-                            title = stringResource(Res.string.settings_playback_render_scale),
-                            description = libassRenderScaleLabel(settings.libassRenderScale),
-                            enabled = subtitleRenderingEnabled,
-                            isTablet = isTablet,
-                            onClick = { showLibassRenderScaleDialog = true },
-                        )
-                    }
-                    CinemanaSwitch(Res.string.cn_subtitle_smart, settings.cinemana.smartSubtitles, isTablet, subtitleRenderingEnabled) {
-                        copy(smartSubtitles = it)
-                    }
                     CinemanaSwitch(Res.string.cn_subtitle_quick_right, settings.cinemana.subtitlePanelOnRight, isTablet, subtitleRenderingEnabled) {
                         copy(subtitlePanelOnRight = it)
                     }
@@ -212,27 +180,6 @@ internal fun PlaybackSubtitleSettings(
         )
     }
 
-    if (showLibassRenderScaleDialog) {
-        LibassRenderScaleDialog(
-            selectedScale = settings.libassRenderScale,
-            onScaleSelected = { scale ->
-                PlayerSettingsRepository.setLibassRenderScale(scale)
-                showLibassRenderScaleDialog = false
-            },
-            onDismiss = { showLibassRenderScaleDialog = false },
-        )
-    }
-
-    if (showLibassRenderModeDialog) {
-        LibassRenderModeDialog(
-            selectedMode = settings.libassRenderMode,
-            onModeSelected = { mode ->
-                PlayerSettingsRepository.setLibassRenderMode(mode)
-                showLibassRenderModeDialog = false
-            },
-            onDismiss = { showLibassRenderModeDialog = false },
-        )
-    }
 }
 
 @Composable
@@ -241,102 +188,6 @@ internal fun subtitleColorLabel(color: Color): String {
         stringResource(Res.string.settings_playback_subtitle_color_transparent)
     } else {
         color.toStorageHexString()
-    }
-}
-
-private fun libassRenderScaleLabel(scale: String): String = when (scale) {
-    "FULL" -> "1:1"
-    "THREE_QUARTER" -> "\u00BE"
-    "HALF" -> "\u00BD"
-    "THIRD" -> "\u2153"
-    "QUARTER" -> "\u00BC"
-    else -> scale
-}
-
-@Composable
-@OptIn(ExperimentalMaterial3Api::class)
-private fun LibassRenderScaleDialog(
-    selectedScale: String,
-    onScaleSelected: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val options = listOf(
-        "FULL" to "1:1",
-        "THREE_QUARTER" to "\u00BE",
-        "HALF" to "\u00BD",
-        "THIRD" to "\u2153",
-        "QUARTER" to "\u00BC",
-    )
-
-    DialogSurface(
-        onDismissRequest = onDismiss,
-        title = stringResource(Res.string.settings_playback_render_scale),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            options.forEach { (value, label) ->
-                val isSelected = value == selectedScale
-                DialogOption(
-                    text = label,
-                    selected = isSelected,
-                    onClick = { onScaleSelected(value) },
-                )
-            }
-        }
-
-        DialogButtons {
-            DialogButton(
-                text = stringResource(Res.string.action_done),
-                onClick = onDismiss,
-            )
-        }
-    }
-}
-
-@Composable
-@OptIn(ExperimentalMaterial3Api::class)
-private fun LibassRenderModeDialog(
-    selectedMode: String,
-    onModeSelected: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val options = listOf(
-        "OVERLAY" to Pair(
-            Res.string.settings_playback_render_mode_overlay,
-            Res.string.settings_playback_render_mode_overlay_description,
-        ),
-        "VIDEO_EFFECT" to Pair(
-            Res.string.settings_playback_render_mode_video_effect,
-            Res.string.settings_playback_render_mode_video_effect_description,
-        ),
-    )
-
-    DialogSurface(
-        onDismissRequest = onDismiss,
-        title = stringResource(Res.string.settings_playback_render_mode),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            options.forEach { (value, res) ->
-                DialogOption(
-                    text = stringResource(res.first),
-                    description = stringResource(res.second),
-                    selected = value == selectedMode,
-                    onClick = { onModeSelected(value) },
-                )
-            }
-        }
-
-        DialogButtons {
-            DialogButton(
-                text = stringResource(Res.string.action_done),
-                onClick = onDismiss,
-            )
-        }
     }
 }
 

@@ -128,7 +128,9 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
             } else {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(lines) { cue ->
-                        val target = (cue.startTimeMs + timingOffset).coerceAtLeast(0L)
+                        val target = (cue.startTimeMs + timingOffset).coerceIn(
+                            0L, playbackSnapshot.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE,
+                        )
                         DialogOption(
                             text = cue.text,
                             description = formatPlaybackTime(target),
@@ -136,7 +138,7 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
                             onClick = {
                                 val allowed = if (isPartyControlLocked) ownSeekTarget(target) else target
                                 if (allowed != null) {
-                                    seekFromPreview(allowed)
+                                    playerController?.seekTo(allowed)
                                     scheduleProgressSyncAfterSeek()
                                     publishPartyPlayback(positionMs = allowed)
                                 }

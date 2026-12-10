@@ -22,6 +22,7 @@
     <string name="cn_seek_forward">تقديم %1$d ثانية</string>
     <string name="cn_controls_title">أزرار المشغّل</string>
     <string name="cn_player_layout">تخطيط سينمانا</string>
+    <string name="cn_ass_display_resolution">تُرسم ترجمات ASS بدقة الشاشة، بصرف النظر عن جودة الفيديو.</string>
     <string name="cn_controls_audio">إظهار زر المسارات الصوتية</string>
     <string name="cn_controls_previous">إظهار زر الحلقة السابقة</string>
     <string name="cn_controls_next">إظهار زر الحلقة التالية</string>

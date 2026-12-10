@@ -24,14 +24,17 @@ internal fun PlayerScreenRuntime.configureAutoSyncController(
     controller: PlayerEngineController,
 ) {
     controller.setAutoSyncSubtitleCandidates(currentAutoSyncCandidates())
-    controller.setAutoSyncAppliedListener { subtitleUrl, delayMs ->
-        val appliedSubtitle = addonSubtitles.firstOrNull { it.url == subtitleUrl }
+    controller.setAutoSyncAppliedListener applied@{ subtitleUrl, delayMs ->
+        if (playerController !== controller || playerControllerSourceUrl != activeSourceUrl) return@applied
+        val choice = cinemanaSubtitleChoices().firstOrNull { it.external?.url == subtitleUrl }
+        val appliedSubtitle = choice?.external
         selectedAddonSubtitleId = appliedSubtitle?.selectionKey ?: subtitleUrl
         selectedSubtitleIndex = -1
         useCustomSubtitles = true
         preferredSubtitleSelectionApplied = true
         if (appliedSubtitle != null && isUserExplicitSubtitleSelection) {
             persistAddonSubtitlePreference(appliedSubtitle)
+            requestedCinemanaSubtitle = playbackSession.videoId to choice
         }
 
         val appliedDelayMs = delayMs.coerceIn(

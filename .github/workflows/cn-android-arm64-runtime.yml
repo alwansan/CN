@@ -33,6 +33,10 @@ on:
         type: choice
         options: [ExoPlayer, Libmpv]
         default: ExoPlayer
+      player_subtitle_refresh:
+        description: Check ASS/SRT switching and locked preview on the offline fixture
+        type: boolean
+        default: false
       list_ui:
         description: Run only the episode, Downloads appearance and Continue Watching fixtures
         type: boolean
@@ -185,6 +189,7 @@ jobs:
           CHECK_DOWNLOAD_RELIABILITY: ${{ inputs.download_reliability }}
           CHECK_DOWNLOAD_PLAYBACK_ONLY: ${{ inputs.download_playback_only }}
           CHECK_DOWNLOAD_PLAYER_ENGINE: ${{ inputs.download_player_engine }}
+          CHECK_PLAYER_SUBTITLE_REFRESH: ${{ inputs.player_subtitle_refresh }}
           CHECK_LIST_UI: ${{ inputs.list_ui }}
           CHECK_SUBTITLE_RECOVERY: ${{ inputs.subtitle_recovery }}
           CHECK_DOWNLOAD_NOTIFICATIONS: ${{ inputs.download_notifications }}
@@ -193,6 +198,9 @@ jobs:
           args=()
           if [[ "$CHECK_DOWNLOAD_PLAYBACK_ONLY" == true ]]; then
             args+=(--download-playback-only --download-player-engine "${CHECK_DOWNLOAD_PLAYER_ENGINE:-ExoPlayer}")
+          fi
+          if [[ "$CHECK_PLAYER_SUBTITLE_REFRESH" == true ]]; then
+            args+=(--player-subtitle-refresh)
           fi
           if [[ "$CHECK_DOWNLOAD_INTERACTIONS" == true ]]; then
             args+=(--download-interactions)
