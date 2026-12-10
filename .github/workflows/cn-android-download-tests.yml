@@ -14,6 +14,7 @@ on:
       - 'composeApp/src/**/player/AddonSubtitleLoader.kt'
       - 'composeApp/src/**/player/PlayerScreenRuntimeSubtitleActions.kt'
       - 'composeApp/src/**/player/CinemanaSubtitleRequestsTest.kt'
+      - 'composeApp/src/**/player/CinemanaPlaybackSelectionTest.kt'
       - 'composeApp/src/androidFull/**/cinemana/BuiltinCinemana.android.kt'
       - 'composeApp/src/**/cinemana/CinemanaDownload*.kt'
       - 'composeApp/src/**/cinemana/CinemanaBatchDownload*.kt'
@@ -26,6 +27,7 @@ on:
       - androidApp/build.gradle.kts
       - settings.gradle.kts
       - '.github/workflows/cn-android-download-tests.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -58,6 +60,7 @@ jobs:
             --tests 'com.nuvio.app.features.profiles.AvatarPickerTest' \
             --tests 'com.nuvio.app.features.streams.StreamParserTest' \
             --tests com.nuvio.app.features.player.CinemanaSubtitleRequestsTest \
+            --tests com.nuvio.app.features.player.CinemanaPlaybackSelectionTest \
             --tests com.nuvio.app.features.addons.AddonModelsTest \
             --tests com.nuvio.app.features.home.CinemanaHomeFeedTest \
             --tests com.nuvio.app.features.home.CinemanaHomeHeroTest \

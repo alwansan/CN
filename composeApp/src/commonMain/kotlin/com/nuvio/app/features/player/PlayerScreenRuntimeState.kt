@@ -239,6 +239,7 @@ internal class PlayerScreenRuntime(
     var showSubtitlePreview by mutableStateOf(false)
     var importedSubtitles by mutableStateOf<Map<String, AddonSubtitle>>(emptyMap())
     var followedSubtitle by mutableStateOf<AddonSubtitle?>(null)
+    var attachedFollowedSubtitleUrl: String? = null
     var followedSubtitleDelayMs by mutableStateOf(0)
     var showVideoSettingsModal by mutableStateOf(false)
     var showStreamInfo by mutableStateOf(false)

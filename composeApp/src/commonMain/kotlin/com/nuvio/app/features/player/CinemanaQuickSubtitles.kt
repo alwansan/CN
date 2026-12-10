@@ -41,7 +41,8 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
     var showTracks by remember { mutableStateOf(false) }
     var loadedFolder by remember(profileId, workId) { mutableStateOf(false) }
     var lookingForSubtitle by remember { mutableStateOf(false) }
-    var requestedImportVideoId by remember { mutableStateOf<String?>(null) }
+    var requestedImportVideoId by remember(profileId, workId) { mutableStateOf<String?>(null) }
+    var pendingImport by remember(profileId, workId) { mutableStateOf<Pair<String, AddonSubtitle>?>(null) }
     val files = rememberCinemanaSubtitleFiles(
         onImported = { subtitle ->
             val targetId = requestedImportVideoId
@@ -49,6 +50,7 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
                 NuvioToastController.show(importError)
             } else if (targetId != null) {
                 importedSubtitles = importedSubtitles + (targetId to subtitle)
+                pendingImport = targetId to subtitle
                 if (targetId == videoId) selectCinemanaSubtitle(CinemanaSubtitleChoice(external = subtitle), manual = true)
             }
         },
@@ -57,6 +59,16 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
             reload++
         },
     )
+    LaunchedEffect(files, profileId, workId, videoId) {
+        if (videoId !in importedSubtitles) {
+            files?.loadImported(workId, videoId)?.let { importedSubtitles = importedSubtitles + (videoId to it) }
+        }
+    }
+    LaunchedEffect(files, profileId, workId, pendingImport) {
+        val (id, subtitle) = pendingImport ?: return@LaunchedEffect
+        files?.saveImported(workId, id, subtitle)
+        pendingImport = null
+    }
     LaunchedEffect(files, profileId, workId) {
         folder = files?.load(workId) ?: FollowedSubtitleFolder()
         loadedFolder = true
@@ -69,18 +81,22 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
     LaunchedEffect(files, folder.tree, folder.enabled, videoId, activeSeasonNumber, activeEpisodeNumber, reload) {
         followedSubtitle = null
         val episode = activeEpisodeNumber ?: return@LaunchedEffect
-        if (files == null || !folder.enabled || folder.tree == null) return@LaunchedEffect
+        if (files == null || !folder.enabled || folder.tree == null) {
+            clearFollowedSubtitleSelection()
+            return@LaunchedEffect
+        }
         lookingForSubtitle = true
         try {
             followedSubtitle = files.find(folder, activeSeasonNumber, episode)
+            if (followedSubtitle == null) clearFollowedSubtitleSelection()
         } finally {
             lookingForSubtitle = false
         }
     }
-    LaunchedEffect(followedSubtitle, playerController, playbackSnapshot.isLoading, videoId, reload) {
-        val candidate = followedSubtitle ?: return@LaunchedEffect
+    LaunchedEffect(followedSubtitle, importedSubtitles[videoId], playerController, playbackSnapshot.isLoading, videoId) {
+        val candidate = importedSubtitles[videoId] ?: followedSubtitle ?: return@LaunchedEffect
         if (playerController == null || playbackSnapshot.isLoading) return@LaunchedEffect
-        if (!isUserExplicitSubtitleSelection || reload > 0 && selectedAddonSubtitleId == null) {
+        if (!isUserExplicitSubtitleSelection || attachedFollowedSubtitleUrl != null && selectedAddonSubtitleId == attachedFollowedSubtitleUrl) {
             selectCinemanaSubtitle(CinemanaSubtitleChoice(external = candidate), manual = true)
         }
     }
@@ -168,11 +184,7 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
                 }))
                 followedSubtitle?.let { Text(it.display) }
                 SubtitleTextAction(stringResource(Res.string.cn_subtitle_forget), onClick = {
-                    if (selectedAddonSubtitle?.id?.startsWith(CN_FOLLOWED_SUBTITLE) == true) {
-                        selectCinemanaSubtitle(null, manual = false)
-                        isUserExplicitSubtitleSelection = false
-                        preferredSubtitleSelectionApplied = false
-                    }
+                    clearFollowedSubtitleSelection()
                     folder = FollowedSubtitleFolder()
                 })
             }
@@ -181,6 +193,14 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
             }
         }
     }
+}
+
+private fun PlayerScreenRuntime.clearFollowedSubtitleSelection() {
+    if (attachedFollowedSubtitleUrl == null || selectedAddonSubtitleId != attachedFollowedSubtitleUrl) return
+    selectCinemanaSubtitle(null, manual = false)
+    isUserExplicitSubtitleSelection = false
+    preferredSubtitleSelectionApplied = false
+    refreshTracks()
 }
 
 private fun PlayerScreenRuntime.isSubtitleChoiceSelected(choice: CinemanaSubtitleChoice): Boolean =

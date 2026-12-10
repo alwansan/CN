@@ -459,9 +459,8 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 ),
             ),
             seekPreview = {
-                val position = scrubbingPositionMs
-                if (cn.seekThumbnails && position != null) {
-                    PlayerSeekThumbnail(activeSourceUrl, activeSourceHeaders, position)
+                if (cn.seekThumbnails) {
+                    PlayerSeekThumbnail(activeSourceUrl, activeSourceHeaders, scrubbingPositionMs.takeIf { isScrubbingTimeline })
                 }
             },
             onNextEpisodeClick = if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null) {

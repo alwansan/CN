@@ -33,19 +33,11 @@ internal data class CinemanaSubtitleChoice(
 }
 
 internal val PlayerScreenRuntime.playingLocalFile: Boolean
-    get() = activeSourceUrl.startsWith("file:", ignoreCase = true) ||
-        activeSourceUrl.startsWith("content:", ignoreCase = true)
+    get() = activeSourceUrl.isLocalSubtitleUri()
 
 internal fun PlayerScreenRuntime.cinemanaSubtitleChoices(): List<CinemanaSubtitleChoice> {
-    val direct = externalSubtitles.map { streamSubtitle ->
-        val name = streamSubtitle.name?.takeIf { it.isNotBlank() } ?: streamSubtitle.language
-        AddonSubtitle(
-            id = streamSubtitle.providerTrackId ?: streamSubtitle.url,
-            url = streamSubtitle.url,
-            language = streamSubtitle.containerLanguage ?: streamSubtitle.language,
-            display = name,
-        )
-    }
+    val direct = externalSubtitles.filter { !playingLocalFile || it.url.isLocalSubtitleUri() }
+        .map { it.toAddonSubtitle().copy(language = it.containerLanguage ?: it.language) }
     val remote = addonSubtitles.takeUnless { playingLocalFile }.orEmpty()
     val embedded = (serverSubtitleTracks.ifEmpty { subtitleTracks })
         .map { CinemanaSubtitleChoice(internal = it) }
@@ -78,6 +70,7 @@ internal fun PlayerScreenRuntime.selectCinemanaSubtitle(choice: CinemanaSubtitle
     }
     selectedSubtitleIndex = track?.index ?: -1
     selectedAddonSubtitleId = external?.selectionKey
+    attachedFollowedSubtitleUrl = external?.url?.takeIf { external.id.startsWith(CN_FOLLOWED_SUBTITLE) }
     useCustomSubtitles = external != null
     if (external != null) {
         if (previousSelection != external.selectionKey || !wasCustom) {
@@ -99,8 +92,7 @@ internal fun PlayerScreenRuntime.selectCinemanaSubtitle(choice: CinemanaSubtitle
 }
 
 internal fun PlayerScreenRuntime.applyCinemanaSubtitleDelay() {
-    val selected = selectedAddonSubtitle
-    val effectiveDelay = if (selected?.id?.startsWith(CN_FOLLOWED_SUBTITLE) == true) {
+    val effectiveDelay = if (attachedFollowedSubtitleUrl != null && selectedAddonSubtitleId == attachedFollowedSubtitleUrl) {
         subtitleDelayMs + followedSubtitleDelayMs
     } else subtitleDelayMs
     playerController?.setSubtitleDelayMs(effectiveDelay.coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS))

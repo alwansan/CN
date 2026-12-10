@@ -19,6 +19,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.Serializable
 import java.io.File
 import java.security.MessageDigest
 
@@ -67,6 +68,25 @@ private class AndroidSubtitleFiles(private val context: Context) : CinemanaSubti
         if (settings == FollowedSubtitleFolder()) edit.remove(key) else edit.putString(key, json.encodeToString(settings))
         edit.apply()
     }
+
+    @Serializable
+    private data class ImportedFile(val id: String, val pathname: String, val name: String)
+
+    override fun loadImported(workId: String, videoId: String): AddonSubtitle? {
+        val raw = prefs.getString(importKey(workId, videoId), null) ?: return null
+        val imported = runCatching { json.decodeFromString<ImportedFile>(raw) }.getOrNull() ?: return null
+        val local = File(context.filesDir, "cn-player-subtitles/${imported.pathname}")
+        if (!local.isFile) return null
+        return AddonSubtitle(imported.id, Uri.fromFile(local).toString(), "und", imported.name)
+    }
+
+    override fun saveImported(workId: String, videoId: String, subtitle: AddonSubtitle) {
+        val path = Uri.parse(subtitle.url).lastPathSegment ?: return
+        val file = ImportedFile(subtitle.id, path, subtitle.display)
+        prefs.edit().putString(importKey(workId, videoId), json.encodeToString(file)).apply()
+    }
+
+    private fun importKey(workId: String, videoId: String) = ProfileScopedKey.of("import:${workId.length}:$workId$videoId")
 
     suspend fun grantFolder(uri: Uri): String? = withContext(Dispatchers.IO) {
         runCatching {
@@ -139,10 +159,11 @@ private class AndroidSubtitleFiles(private val context: Context) : CinemanaSubti
         val extension = filename.substringAfterLast('.', "").lowercase()
         if (extension !in supportedSubtitleFileExtensions) return null
         return runCatching {
-            val directory = File(context.cacheDir, "cn-player-subtitles").apply { mkdirs() }
-            val input = resolver.openInputStream(uri) ?: return null
+            val root = if (prefix == CN_IMPORTED_SUBTITLE) context.filesDir else context.cacheDir
+            val directory = File(root, "cn-player-subtitles").apply { mkdirs() }
             val temporary = File.createTempFile("copy-", ".$extension", directory)
             try {
+                val input = resolver.openInputStream(uri) ?: return null
                 val hash = MessageDigest.getInstance("SHA-256")
                 java.security.DigestInputStream(input, hash).use { source ->
                     temporary.outputStream().use { source.copyTo(it) }

@@ -146,6 +146,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         hasScannedTextTracksOnce = false
         selectedSubtitleIndex = -1
         selectedAddonSubtitleId = null
+        attachedFollowedSubtitleUrl = null
         useCustomSubtitles = false
         showSourcesPanel = false
         showEpisodesPanel = false
@@ -262,6 +263,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         playerSettingsUiState.preferredSubtitleLanguage,
         playerSettingsUiState.secondaryPreferredSubtitleLanguage.orEmpty(),
         subtitleStyle.useForcedSubtitles,
+        playerSettingsUiState.cinemana.autoSubtitles,
+        playerSettingsUiState.cinemana.rememberSubtitles,
     ).joinToString("|")
     var lastSubtitlePreferenceKey by remember { mutableStateOf<String?>(null) }
 
@@ -316,7 +319,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         addonSubtitleFetchKey,
         networkCondition,
     ) {
-        if (activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()) return@LaunchedEffect
+        if (playingLocalFile) return@LaunchedEffect
         val fetchKey = addonSubtitleFetchKey ?: return@LaunchedEffect
         // For P2P streams, wait until the local engine URL is available before
         // triggering the fetch so that hash computation can use the real HTTP URL.

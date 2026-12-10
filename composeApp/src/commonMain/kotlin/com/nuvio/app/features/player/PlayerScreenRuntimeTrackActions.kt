@@ -100,7 +100,8 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
 
     restorePersistedAudioPreference(preference)
 
-    if (!playerSettingsUiState.cinemana.autoSubtitles) when (preference.subtitleType) {
+    val cinemana = playerSettingsUiState.cinemana
+    if (!cinemana.autoSubtitles || (cinemana.rememberSubtitles && cinemana.rememberedSubtitle == null)) when (preference.subtitleType) {
         PersistedSubtitleSelectionType.DISABLED -> {
             playerController?.selectSubtitleTrack(-1)
             selectedSubtitleIndex = -1

@@ -27,14 +27,15 @@ internal interface SeekThumbnailReader {
 internal expect fun rememberSeekThumbnailReader(url: String, headers: Map<String, String>): SeekThumbnailReader?
 
 @Composable
-internal fun PlayerSeekThumbnail(url: String, headers: Map<String, String>, positionMs: Long) {
+internal fun PlayerSeekThumbnail(url: String, headers: Map<String, String>, positionMs: Long?) {
     val reader = rememberSeekThumbnailReader(url, headers) ?: return
-    val bucket by rememberUpdatedState(positionMs.coerceAtLeast(0L) / 1000L * 1000L)
+    val bucket by rememberUpdatedState(positionMs?.let { it.coerceAtLeast(0L) / 1000L * 1000L })
     var frame by remember(reader) { mutableStateOf<Pair<Long, ImageBitmap>?>(null) }
     LaunchedEffect(reader) {
         val frames = linkedMapOf<Long, ImageBitmap?>()
         try {
             snapshotFlow { bucket }.conflate().collect { position ->
+                if (position == null) return@collect
                 val image = if (position in frames) frames[position] else reader.frame(position).also {
                     frames[position] = it
                     if (frames.size > 10) frames.remove(frames.keys.first())

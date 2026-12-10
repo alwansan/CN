@@ -1969,7 +1969,6 @@ def test_live_cinemana_player():
     result = shell(f"am start -W -a android.intent.action.VIEW -d {deep_link} -p {PACKAGE}")
     assert "Status: ok" in result, result
     tap_node("Play", "تشغيل", seconds=85)
-    tap_node("سينمانا • 360p", "سينمانا • 240p", seconds=65)
     pid = wait_for("CN after opening the live stream", lambda: shell(f"pidof {PACKAGE}"))
     wait_for("two tracks from the embedded Android subtitle runtime", lambda: (
         "Embedded lookup returned 2 tracks" in adb("logcat", "-d", f"--pid={pid}", "-s", "CinemanaSubtitles")
