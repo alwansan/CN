@@ -86,8 +86,9 @@
       "c2_node_tests_passed": 47,
       "embedded_node_tests_passed": 52,
       "isolated_kotlin_tests_passed": 4,
-      "android_trial_run": 48485488726,
-      "android_host_run": 48485732857
+      "android_trial_run": 48488328484,
+      "android_release_run": 48488991176,
+      "android_host_run": 48489266149
     },
     "cn_android_build": {
       "status": "success",
