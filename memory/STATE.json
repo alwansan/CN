@@ -85,6 +85,8 @@
     "c2_search_sha": "b4dfbe670f704e92ddb68a89b928390f4c841323",
     "android_arm64_run": 48529647553,
     "android_host_run": 48530008534,
+    "android_host_tests_passed": 157,
+    "android_host_player_tests_passed": 32,
     "embedded_node_tests": 53,
     "standalone_c2_tests": 48,
     "native_ass_host_check": "dialogue override, unchanged positioned sign, exact 40ms event, 15 overlapping reference events"
@@ -149,7 +151,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نجحت اختبارات Android 15 على الحزمة النهائية. بقي اختبار حساب حجم تنزيلات سينمانا من شبكة حية إذا توفر اتصال بالمزوّد.",
+  "next_step": "تحقّق من حزمة مراجعة المشغّل ARM64 ونتيجة Android 15، ثم جرّب المعاينة وتبديل SRT وASS على الهاتف.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",

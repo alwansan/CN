@@ -1710,10 +1710,28 @@ def test_local_download_playback():
     with tempfile.TemporaryDirectory(prefix="cn-offline-player-") as storage:
         directory = pathlib.Path(storage)
         output = directory / "cp-playback.mkv"
+        # Probe the player on a headless Android image without depending on audio output.
         # The CP archive contains 46 seconds of saved progress.
-        run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=240x136:r=10",
-            "-f", "lavfi", "-i", "sine=frequency=330", "-t", "65", "-c:v", "libx264",
-            "-pix_fmt", "yuv420p", "-c:a", "aac", str(output))
+        srt = directory / "check.srt"
+        srt.write_text("1\n00:00:45,000 --> 00:01:04,000\nSample SRT dialogue\n", encoding="utf-8")
+        ass = directory / "check.ass"
+        ass.write_text(
+            "[Script Info]\nScriptType: v4.00+\nPlayResX: 640\nPlayResY: 360\n"
+            "[V4+ Styles]\n"
+            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+            "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
+            "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+            "Style: Default,sans-serif,24,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
+            "0,0,0,0,100,100,0,0,1,2,0,2,20,20,20,1\n"
+            "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+            "Dialogue: 0,0:00:45.00,0:01:04.00,Default,,0,0,0,,Sample ASS dialogue\n"
+            "Dialogue: 1,0:00:45.00,0:01:04.00,Default,,0,0,0,,{\\an7\\pos(32,28)}Sample positioned sign\n",
+            encoding="utf-8",
+        )
+        run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=320x180:r=12",
+            "-i", str(srt), "-i", str(ass), "-map", "0:v", "-map", "1:s", "-map", "2:s",
+            "-t", "65", "-c:v", "libx264", "-g", "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
+            "-metadata:s:s:0", "title=Sample SRT", "-metadata:s:s:1", "title=Sample ASS", str(output))
         seed_local_profile(directory)
         write_cp_fixture(directory, output, SHARED)
         shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
