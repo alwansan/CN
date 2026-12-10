@@ -65,7 +65,7 @@ class PlayerGestureOverlayTest {
                             playbackGesturesEnabled = true,
                             sideGestureSystemEdgeExclusionPx = 0f,
                             playerControlsLockedState = callbacks.playerControlsLocked,
-                            touchGesturesEnabledState = callbacks.touchGesturesEnabled,
+                            dragSettings = callbacks.dragSettings,
                             isHoldToSpeedGestureActiveState = callbacks.isHoldToSpeedGestureActive,
                             currentPositionMsState = callbacks.currentPositionMs,
                             currentDurationMsState = callbacks.currentDurationMs,

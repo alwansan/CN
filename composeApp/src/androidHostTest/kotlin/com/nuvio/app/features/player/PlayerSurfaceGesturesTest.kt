@@ -76,7 +76,7 @@ class PlayerSurfaceGesturesTest {
                         sideGestureSystemEdgeExclusionPx = 0f,
                         horizontalSeekSystemEdgeExclusionPx = backGestureEdgePx,
                         playerControlsLockedState = locked,
-                        touchGesturesEnabledState = rememberUpdatedState(true),
+                        dragSettings = rememberUpdatedState(PlayerSettingsUiState()),
                         isHoldToSpeedGestureActiveState = rememberUpdatedState(false),
                         currentPositionMsState = rememberUpdatedState(30_000L),
                         currentDurationMsState = rememberUpdatedState(120_000L),

@@ -163,7 +163,7 @@ class NextEpisodeCardTest {
                         playbackGesturesEnabled = true,
                         sideGestureSystemEdgeExclusionPx = 0f,
                         playerControlsLockedState = unlocked,
-                        touchGesturesEnabledState = rememberUpdatedState(true),
+                        dragSettings = rememberUpdatedState(PlayerSettingsUiState()),
                         isHoldToSpeedGestureActiveState = unlocked,
                         currentPositionMsState = rememberUpdatedState(30_000L),
                         currentDurationMsState = rememberUpdatedState(120_000L),
