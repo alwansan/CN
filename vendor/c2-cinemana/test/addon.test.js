@@ -101,3 +101,26 @@ test('only two search catalogs are advertised and search returns results beyond 
   assert.equal(searchable.length,2);assert(searchable.every(c=>!c.extra.some(e=>e.name==='skip')));
   assert.equal((await addon.catalog('movie','cinemana-search-movie',{search:'example'},opts)).metas.length,120);
 });
+
+test('native search pages bypass discovery, keep empty filtered pages, and refresh from upstream',async t=>{
+  const config=await fixture(t),api=new FakeApi();
+  api.categories=async()=>{throw Error('discovery unavailable');};
+  let requests=0;
+  api.search=async ({page})=>{
+    requests++;
+    if(page===0) return [video(requests)];
+    if(page===1) return [video(800,'2')];
+    return [];
+  };
+  const addon=new CinemanaAddon(api,config);
+  const search=page=>addon.catalog('movie','cinemana-search-movie',{search:'example',nativeSearchPage:String(page)},opts);
+  const first=await search(0);
+  assert.deepEqual(first.metas.map(meta=>meta.id),['alwan.cinemana:1']);
+  assert.equal(requests,1);
+  const refreshed=await search(0);
+  assert.notEqual(refreshed.nativeSearchPageKey,first.nativeSearchPageKey);
+  const filtered=await search(1);
+  assert.deepEqual(filtered.metas,[]);
+  assert.match(filtered.nativeSearchPageKey,/^[a-f0-9]{64}$/);
+  assert.equal((await search(2)).nativeSearchPageKey,undefined);
+});

@@ -18,6 +18,7 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -254,9 +255,9 @@ private fun ExoPlayerSurface(
     val normalizedStreamType = remember(streamType) {
         normalizeStreamType(streamType)
     }
-    val useLibass = playerSettings.useLibass || playerSettings.cinemana.smartSubtitles || playerSettings.cinemana.overrideAssDialogueStyle
-    // Render the subtitle surface in display pixels, never into the decoded video frame.
-    val libassRenderMode = "OVERLAY"
+    val livePlayerSettings by PlayerSettingsRepository.uiState.collectAsState()
+    val overrideAss by rememberUpdatedState(livePlayerSettings.cinemana.overrideAssDialogueStyle)
+    val useLibass = playerSettings.useLibass || playerSettings.cinemana.smartSubtitles || overrideAss
     val playerSourceKey = listOf(
         sourceUrl,
         sourceAudioUrl.orEmpty(),
@@ -269,8 +270,7 @@ private fun ExoPlayerSurface(
     val playbackDiagnostics = remember(playerSourceKey) { PlaybackDiagnostics() }
     var subtitleDelayMs by remember(playerSourceKey) { mutableStateOf(0) }
     var selectedExternalSubtitleMimeType by remember(playerSourceKey) { mutableStateOf<String?>(null) }
-    // Addon subtitle attached by media reload. A player rebuild (libass VIDEO_EFFECT) prepares
-    // resolvedMediaItem again, so it must carry this subtitle or the selection is lost.
+    // A player rebuild must carry an attached addon subtitle forward.
     var attachedAddonSubtitleConfig by remember(playerSourceKey) {
         mutableStateOf<MediaItem.SubtitleConfiguration?>(null)
     }
@@ -288,7 +288,6 @@ private fun ExoPlayerSurface(
     val latestVideoAspectRatio = rememberUpdatedState(videoAspectRatio)
     var currentSubtitleStyle by remember { mutableStateOf(SubtitleStyleState.DEFAULT) }
     val smartSubtitles by rememberUpdatedState(playerSettings.cinemana.smartSubtitles)
-    val overrideAss by rememberUpdatedState(playerSettings.cinemana.overrideAssDialogueStyle)
     val assFontId = currentSubtitleStyle.appearance.fontId.takeIf { overrideAss } ?: "default"
     var assFont by remember { mutableStateOf(AssDialogueFont()) }
     LaunchedEffect(assFontId) {
@@ -469,8 +468,11 @@ private fun ExoPlayerSurface(
                 val format = playerViewRef?.player?.currentTracks?.groups
                     ?.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
                     ?.getTrackFormat(0)
-                if (sidecarControllerRef?.isSidecarActive() == true) emptyList()
-                else subtitlePresenter.present(cues, format?.sampleMimeType != MimeTypes.TEXT_SSA && format?.codecs != MimeTypes.TEXT_SSA)
+                when {
+                    sidecarControllerRef?.isSidecarActive() == true -> emptyList()
+                    useLibass && format?.isAssSubtitleFormat() == true -> subtitlePresenter.present(emptyList())
+                    else -> subtitlePresenter.present(cues, format?.isAssSubtitleFormat() != true)
+                }
             },
             videoBoundsFractionProvider = {
                 playerViewRef?.videoBoundsFraction(latestVideoAspectRatio.value)
@@ -667,10 +669,7 @@ private fun ExoPlayerSurface(
 
     fun clearSubtitleSurfaces(detachAss: Boolean) {
         playerViewRef?.subtitleView?.setCues(subtitlePresenter.present(emptyList()))
-        if (detachAss) {
-            assHandler?.render?.setTrack(null)
-            playerViewRef?.invalidateAssSubtitles()
-        }
+        if (detachAss) playerViewRef?.invalidateAssSubtitles()
     }
 
     val autoSyncCoordinator = rememberAutoSyncCoordinator( // AutoSync hook
@@ -879,7 +878,9 @@ private fun ExoPlayerSurface(
                         Log.d(TAG, "onTracksChanged: restored pending audio selection=$restored")
                     }
                 }
-                if (pendingSubtitleTrackIndex.isNotEmpty() && tracks.groups.isNotEmpty()) {
+                val pendingIndex = pendingSubtitleTrackIndex.firstOrNull()
+                if (pendingIndex != null && (pendingIndex < 0 ||
+                        exoPlayer.extractSubtitleTracks(context).any { it.index == pendingIndex })) {
                     val idx = pendingSubtitleTrackIndex.removeAt(0)
                     Log.d(TAG, "onTracksChanged: applying pending subtitle selection index=$idx")
                     exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
@@ -1182,6 +1183,7 @@ private fun ExoPlayerSurface(
                 override fun clearExternalSubtitle() {
                     Log.d(TAG, "clearExternalSubtitle called")
                     subtitleSelectionJob?.cancel()
+                    pendingSubtitleTrackIndex.clear()
                     sidecarController.stopSidecarAddonSubtitle(clearView = true)
                     clearSubtitleSurfaces(detachAss = true)
                     selectedExternalSubtitleMimeType = null
@@ -1190,6 +1192,10 @@ private fun ExoPlayerSurface(
                     val wasPlaying = exoPlayer.playWhenReady
                     val currentMediaItem = exoPlayer.currentMediaItem ?: return
                     if (currentMediaItem.localConfiguration?.subtitleConfigurations?.isNotEmpty() == true) {
+                        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                            .build()
                         preserveAudioSelectionForReload("clearExternalSubtitle")
                         val newMediaItem = currentMediaItem.buildUpon()
                             .setSubtitleConfigurations(emptyList())
@@ -1319,8 +1325,6 @@ private fun ExoPlayerSurface(
                     syncLibassOverlay(
                         player = exoPlayer,
                         enabled = useLibass,
-                        renderMode = libassRenderMode,
-                        tunnelingEnabled = playerSettings.tunnelingEnabled,
                     )
                     if (subtitleStyleGuard.shouldApply(this, currentSubtitleStyle, pipVideoHeightPx)) {
                         applySubtitleStyle(currentSubtitleStyle, pipVideoHeightPx)
@@ -1337,8 +1341,6 @@ private fun ExoPlayerSurface(
                 playerView.syncLibassOverlay(
                     player = exoPlayer,
                     enabled = useLibass,
-                    renderMode = libassRenderMode,
-                    tunnelingEnabled = playerSettings.tunnelingEnabled,
                 )
                 if (subtitleStyleGuard.shouldApply(playerView, currentSubtitleStyle, pipVideoHeightPx)) {
                     playerView.applySubtitleStyle(currentSubtitleStyle, pipVideoHeightPx)
@@ -2471,19 +2473,14 @@ private fun PlayerResizeMode.toExoResizeMode(): Int =
 private fun PlayerView.syncLibassOverlay(
     player: ExoPlayer,
     enabled: Boolean,
-    renderMode: String = "VIDEO_EFFECT",
-    tunnelingEnabled: Boolean = false,
 ) {
-    // Atlas pipeline always draws through AssSubtitleSurfaceView in the top-level overlay container.
+    // Render in display pixels even when the decoded video uses a lower resolution.
     val containerId = R.id.libass_overlay_container_gl
     val overlayContainer = findViewById<android.widget.FrameLayout>(containerId) ?: return
-    // Overlay is needed only in OVERLAY render mode or tunneled playback.
-    // VIDEO_EFFECT draws subtitles directly onto each video frame - no overlay needed.
-    val needsOverlay = enabled && (renderMode == "OVERLAY" || tunnelingEnabled)
     val boundPlayer = getTag(R.id.libass_overlay_bound_player) as? ExoPlayer
     val hasOverlayChild = overlayContainer.hasAssOverlayChild()
 
-    if (!needsOverlay) {
+    if (!enabled) {
         if (hasOverlayChild) {
             overlayContainer.removeAssOverlayChildren()
         }

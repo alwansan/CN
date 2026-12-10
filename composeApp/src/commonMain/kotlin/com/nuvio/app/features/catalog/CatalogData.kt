@@ -21,6 +21,7 @@ data class CatalogPage(
     val items: List<MetaPreview>,
     val rawItemCount: Int,
     val nextSkip: Int?,
+    val nativeSearchPageKey: String? = null,
 )
 
 data class CatalogPaginationState(
@@ -78,6 +79,7 @@ suspend fun fetchCatalogPage(
     forceRefresh: Boolean = false,
     language: String? = null,
     sort: String? = null,
+    nativeSearchPage: Int? = null,
 ): CatalogPage {
     val url = buildCatalogUrl(
         manifestUrl = manifestUrl,
@@ -88,11 +90,13 @@ suspend fun fetchCatalogPage(
         skip = skip,
         language = language,
         sort = sort,
+        nativeSearchPage = nativeSearchPage,
     )
-    val payload = deduplicatedHttpGetText(
-        url = url,
-        forceRefresh = forceRefresh,
-    )
+    val payload = if (nativeSearchPage != null) {
+        fetchAddonResponseText(url, forceRefresh)
+    } else {
+        deduplicatedHttpGetText(url, forceRefresh)
+    }
     val parsed = HomeCatalogParser.parseCatalogResponse(
         payload = payload,
         maxItems = maxItems,
@@ -106,6 +110,7 @@ suspend fun fetchCatalogPage(
         items = parsed.items,
         rawItemCount = parsed.rawItemCount,
         nextSkip = nextSkip,
+        nativeSearchPageKey = parsed.nativeSearchPageKey,
     )
 }
 
@@ -188,6 +193,7 @@ internal fun buildCatalogUrl(
     skip: Int?,
     language: String? = null,
     sort: String? = null,
+    nativeSearchPage: Int? = null,
 ): String {
     val extraParts = buildList {
         if (!search.isNullOrBlank()) add("search=${search.encodeCatalogExtra()}")
@@ -195,6 +201,7 @@ internal fun buildCatalogUrl(
         if (!language.isNullOrBlank()) add("language=${language.encodeCatalogExtra()}")
         if (!sort.isNullOrBlank()) add("sort=${sort.encodeCatalogExtra()}")
         if (skip != null && skip > 0) add("skip=$skip")
+        if (nativeSearchPage != null) add("nativeSearchPage=$nativeSearchPage")
     }
 
     return buildAddonResourceUrl(

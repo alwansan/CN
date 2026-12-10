@@ -72,6 +72,7 @@ internal object HomeCatalogParser {
         return ParsedCatalogResponse(
             items = parsedItems,
             rawItemCount = metas.size,
+            nativeSearchPageKey = root.string("nativeSearchPageKey"),
         )
     }
 
@@ -92,4 +93,5 @@ internal object HomeCatalogParser {
 data class ParsedCatalogResponse(
     val items: List<MetaPreview>,
     val rawItemCount: Int,
+    val nativeSearchPageKey: String? = null,
 )

@@ -613,6 +613,7 @@ class CinemanaHome {
 Object.assign(exports,{HOME_GROUP_PREFIX,HOME_RECENT_ID,CinemanaHome});
 };
 factories['addon'] = exports => {
+
 const { assert }=require('errors');
 const { Discovery, catalogDefinitions, SORTS, mapLimit, validRef, slug, TYPES }=require('discovery');
 const { Pager }=require('pager');
@@ -759,13 +760,15 @@ class CinemanaAddon {
     assert(false,'RESOURCE','Unsupported resource',404);
   }
   async catalog(type,id,extras,opts) {
-    const known=['skip','search','genre','language','year','rating','sort','staff'];
+    const known=['skip','search','genre','language','year','rating','sort','staff','nativeSearchPage'];
     assert(Object.keys(extras).every(key=>known.includes(key)),'FILTER','Unknown catalog filter');
     assert(extras.skip===undefined || /^\d+$/.test(extras.skip),'OFFSET','Invalid skip');
     const skip=Number(extras.skip||0);
-    // A category has no dependency on home groups or collection discovery.
-    const index=id.startsWith('cinemana-category-')
-      ? {categories:await this.discovery.getCategories(),groups:[],collections:[],collectionItems:{}}
+    const searchCatalog=id===`cinemana-search-${type}`;
+    const emptyIndex={categories:[],groups:[],collections:[],collectionItems:{}};
+    // Text search needs neither home groups nor collection discovery.
+    const index=searchCatalog || id.startsWith('cinemana-category-')
+      ? {...emptyIndex,categories:!searchCatalog || extras.genre || extras.language ? await this.discovery.getCategories() : []}
       : await this.discovery.get(opts);
     const descriptor=catalogDefinitions(index,opts).find(d=>d.id===id&&d.type===type)
       || catalogDefinitions(index,opts,{includeLanguageVariants:true}).find(d=>d.id===id&&d.type===type);
@@ -809,6 +812,9 @@ class CinemanaAddon {
     const request={type,category,lang,sort,query,staff,year:year?`${first},${last}`:undefined,rating:rating||undefined,level:opts.level};
     const key=JSON.stringify([descriptor.id,type,opts,request]);
     const isSearch=Boolean(query||staff);
+    const nativePage=extras.nativeSearchPage;
+    assert(nativePage===undefined || (searchCatalog && isSearch && /^\d+$/.test(nativePage) &&
+      Number.isSafeInteger(Number(nativePage)) && extras.skip===undefined),'OFFSET','Invalid native search page');
     let finite=false,load;
     if(filterable) {
       load=async page=>{
@@ -852,6 +858,17 @@ class CinemanaAddon {
         const result=descriptor.source==='banner'?await this.api.banner(opts.level):await this.api.newly(opts.level);
         assert(Array.isArray(result),'UPSTREAM_SHAPE','Invalid curated feed',502);return result;
       };
+    }
+    if(nativePage!==undefined) {
+      // Stateless pages let Android render incrementally across independent JS workers.
+      const frame=await load(Number(nativePage));
+      const raw=Array.isArray(frame)?frame:frame.raw;
+      const rows=Array.isArray(frame)?frame:frame.rows;
+      const metas=rows.map(row=>preview(row,opts)).filter(item=>item?.type===type);
+      const nativeSearchPageKey=raw.length
+        ? createHash('sha256').update(JSON.stringify(raw.map(row=>text(row?.nb)).sort())).digest('hex')
+        : undefined;
+      return {metas,nativeSearchPageKey};
     }
     const metas=await this.pager.page(key,skip,type,opts,load,{finite,all:isSearch&&skip===0});
     return {metas};
