@@ -2,9 +2,9 @@
   "schema_version": 1,
   "repository": "alwansan/CN",
   "branch": "integration/nuvio-stable-1.0.1",
-  "updated_on": "2026-12-09",
+  "updated_on": "2026-12-10",
   "timezone": "Asia/Baghdad",
-  "phase": "subtitle_recovery_and_download_notifications_arm64_verified",
+  "phase": "cinemana_player_settings_validation",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,8 +78,17 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-09_subtitle_stall_recovery.md",
+  "latest_session": "memory/sessions/2026-12-10_cinemana_player.md",
   "validation": {
+    "cinemana_player_settings": {
+      "candidate_branch": "cn/player-settings",
+      "c2_skip_markers_sha": "aef622b4b790a93f71eac9b872143b4aabd167cf",
+      "c2_node_tests_passed": 47,
+      "embedded_node_tests_passed": 52,
+      "isolated_kotlin_tests_passed": 4,
+      "android_trial_run": 48485488726,
+      "android_host_run": 48485732857
+    },
     "cn_android_build": {
       "status": "success",
       "variant": "fullRelease",

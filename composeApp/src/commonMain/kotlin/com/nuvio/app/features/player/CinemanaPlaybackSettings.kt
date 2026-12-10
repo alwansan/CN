@@ -22,7 +22,7 @@ data class CinemanaPlaybackSettings(
     val hideControlsOnDoubleTap: Boolean = true,
     val seekSeconds: Int = 10,
     val horizontalSeek: Boolean = true,
-    val horizontalSeekSeconds: Int = 60,
+    val horizontalSeekSeconds: Int? = null,
     val seekThumbnails: Boolean = true,
     val fastSeek: Boolean = false,
     val showAudio: Boolean = false,
@@ -50,7 +50,7 @@ data class CinemanaPlaybackSettings(
         lastHeight = lastHeight.takeIf { it in 1..8640 } ?: CINEMANA_DEFAULT_HEIGHT,
         fixedHeight = fixedHeight.takeIf { it in CINEMANA_QUALITY_HEIGHTS } ?: CINEMANA_DEFAULT_HEIGHT,
         seekSeconds = seekSeconds.coerceIn(2, 120),
-        horizontalSeekSeconds = horizontalSeekSeconds.coerceIn(10, 240),
+        horizontalSeekSeconds = horizontalSeekSeconds?.coerceIn(10, 240),
         previousRewindSeconds = previousRewindSeconds.coerceIn(0, 120),
         multiSkipSeconds = multiSkipSeconds.coerceIn(1, 300),
     )

@@ -15,6 +15,7 @@
     <string name="cn_seek_seconds">مدة التقديم والتأخير</string>
     <string name="cn_seek_horizontal">السحب الأفقي لتمرير الفيديو</string>
     <string name="cn_seek_sensitivity">مدة التمرير لكل عرض الشاشة</string>
+    <string name="cn_seek_auto_sensitivity">استعادة حساسية التمرير حسب طول الفيديو</string>
     <string name="cn_seek_thumbnails">معاينة اللقطة أثناء سحب شريط الوقت</string>
     <string name="cn_seek_fast">تمرير سريع قرب إطار مفتاحي</string>
     <string name="cn_seek_back">رجوع %1$d ثانية</string>

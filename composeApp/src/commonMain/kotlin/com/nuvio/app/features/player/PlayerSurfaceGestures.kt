@@ -182,7 +182,11 @@ internal fun Modifier.playerSurfaceDragGestures(
 
                 when (gestureMode) {
                     PlayerGestureMode.HorizontalSeek -> {
-                        val sensitivitySeconds = gestures.horizontalSeekSeconds
+                        val sensitivitySeconds = gestures.horizontalSeekSeconds ?: when {
+                            currentDurationMsState.value >= 3_600_000L -> 120
+                            currentDurationMsState.value >= 1_800_000L -> 90
+                            else -> 60
+                        }
                         val previewOffsetMs =
                             ((totalDx / width) * sensitivitySeconds * 1000f).roundToLong()
                         val unclampedPreviewMs = horizontalSeekBaselineMs + previewOffsetMs

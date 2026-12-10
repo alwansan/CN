@@ -106,7 +106,15 @@ jobs:
         run: |
           options=()
           if [[ "$CN_FAST_TEST" == true ]]; then
-            options+=(-PreleaseMinifyEnabled=false)
+            # Trial builds are verified separately by the Android host/runtime jobs.
+            # Avoid keeping a second large compiler heap alive during D8 and APK packaging.
+            options+=(
+              -PreleaseMinifyEnabled=false
+              -Pkotlin.compiler.execution.strategy=in-process
+              '-Dorg.gradle.jvmargs=-Xmx9g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1536m'
+              --max-workers=3
+              -x :androidApp:lintVitalFullRelease
+            )
           fi
           ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -PcnArm64Only=true -PcnTestSigning=true -PcnRustNativeDir="$RUNNER_TEMP/cn-rust-jni" "${options[@]}" --stacktrace
 

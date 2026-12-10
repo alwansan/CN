@@ -15,6 +15,7 @@
     <string name="cn_seek_seconds">Seek interval</string>
     <string name="cn_seek_horizontal">Swipe horizontally to seek</string>
     <string name="cn_seek_sensitivity">Seek distance per screen width</string>
+    <string name="cn_seek_auto_sensitivity">Restore duration-based seek sensitivity</string>
     <string name="cn_seek_thumbnails">Preview frames while scrubbing</string>
     <string name="cn_seek_fast">Fast seek near a keyframe</string>
     <string name="cn_seek_back">Back %1$d seconds</string>

@@ -29,8 +29,17 @@ internal fun CinemanaSeekSettings(isTablet: Boolean, settings: CinemanaPlaybackS
     CinemanaSeconds(Res.string.cn_seek_seconds, settings.seekSeconds, 2..120, isTablet, enabled) { copy(seekSeconds = it) }
     CinemanaSwitch(Res.string.cn_seek_horizontal, settings.horizontalSeek, isTablet, enabled) { copy(horizontalSeek = it) }
     if (settings.horizontalSeek) {
-        CinemanaSeconds(Res.string.cn_seek_sensitivity, settings.horizontalSeekSeconds, 10..240, isTablet, enabled) {
+        CinemanaSeconds(Res.string.cn_seek_sensitivity, settings.horizontalSeekSeconds ?: 60, 10..240, isTablet, enabled) {
             copy(horizontalSeekSeconds = it)
+        }
+        if (settings.horizontalSeekSeconds != null) {
+            SettingsGroupDivider(isTablet = isTablet)
+            SettingsNavigationRow(
+                title = stringResource(Res.string.cn_seek_auto_sensitivity),
+                isTablet = isTablet,
+                enabled = enabled,
+                onClick = { PlayerSettingsRepository.updateCinemana { it.copy(horizontalSeekSeconds = null) } },
+            )
         }
     }
     CinemanaSwitch(Res.string.cn_seek_thumbnails, settings.seekThumbnails, isTablet, enabled) { copy(seekThumbnails = it) }
