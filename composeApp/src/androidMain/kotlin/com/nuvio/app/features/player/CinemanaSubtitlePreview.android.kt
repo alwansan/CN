@@ -23,10 +23,15 @@ internal actual fun rememberEmbeddedSubtitlePreviewReader(): EmbeddedSubtitlePre
 }
 
 private class AndroidEmbeddedSubtitlePreviewReader(private val context: Context) : EmbeddedSubtitlePreviewReader {
-    override suspend fun read(url: String, headers: Map<String, String>, index: Int): List<SubtitleSyncCue> =
+    override suspend fun read(
+        url: String, headers: Map<String, String>, index: Int, windowStartMs: Long?,
+    ): List<SubtitleSyncCue> =
         withContext(Dispatchers.IO) {
             val uri = Uri.parse(url)
             val local = uri.scheme == "file" || uri.scheme == "content"
+            if (!local) {
+                return@withContext readOnlineSubtitleWindow(context, uri, headers, index, windowStartMs ?: 0)
+            }
             if (local) {
                 val executable = File(context.applicationInfo.nativeLibraryDir, "libcn_ffmpeg.so")
                 if (executable.canExecute()) {
@@ -44,7 +49,7 @@ private class AndroidEmbeddedSubtitlePreviewReader(private val context: Context)
             // cannot be opened by the packaged file-only FFmpeg.
             val extractor = MediaExtractor()
             try {
-                if (local) extractor.setDataSource(context, uri, null) else extractor.setDataSource(url, headers)
+                extractor.setDataSource(context, uri, null)
                 val tracks = (0 until extractor.trackCount).filter { track ->
                     val mime = extractor.getTrackFormat(track).getString(MediaFormat.KEY_MIME).orEmpty()
                     mime.startsWith("text/") || mime in setOf("application/x-subrip", "application/ttml+xml", "application/x-quicktime-tx3g")

@@ -177,13 +177,14 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
             transparency = settings.subtitlePanelTransparency / 100f,
         ) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                if (maxWidth < 150.dp) {
+                val panelWidth = maxWidth
+                if (panelWidth < 150.dp) {
                     Box(
                         Modifier.fillMaxSize().semantics { contentDescription = panelTitle }
                             .clickable(role = Role.Button) { showCompactSettings = true },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(if (maxWidth < 44.dp) "⋮" else "SRT", color = MaterialTheme.colorScheme.onSurface)
+                        Text(if (panelWidth < 44.dp) "⋮" else "SRT", color = MaterialTheme.colorScheme.onSurface)
                     }
                 } else {
                     Column(Modifier.fillMaxSize()) {

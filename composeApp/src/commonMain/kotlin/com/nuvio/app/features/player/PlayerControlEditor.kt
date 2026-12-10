@@ -89,7 +89,7 @@ internal fun PlayerControlEditor(
                 ReorderableItem(reorderState, key = action.id) { dragging ->
                     val elevation by animateDpAsState(if (dragging) 6.dp else 0.dp, label = "controlDragElevation")
                     val index = rows.indexOf(action)
-                    val dragHandle = Modifier.size(44.dp).longPressDraggable()
+                    val dragHandle = Modifier.size(44.dp).draggableHandle()
                     Surface(shadowElevation = elevation) {
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics {

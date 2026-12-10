@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -25,11 +25,12 @@ import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 internal interface EmbeddedSubtitlePreviewReader {
-    suspend fun read(url: String, headers: Map<String, String>, index: Int): List<SubtitleSyncCue>
+    suspend fun read(url: String, headers: Map<String, String>, index: Int, windowStartMs: Long?): List<SubtitleSyncCue>
 }
 
 @Composable
@@ -48,26 +49,42 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
     val external = choice?.external
     val embedded = choice?.internal
     val embeddedReader = rememberEmbeddedSubtitlePreviewReader()
-    var cues by remember(activeSourceUrl, choice?.key) { mutableStateOf<List<SubtitleSyncCue>?>(null) }
-    var loading by remember(activeSourceUrl, choice?.key) { mutableStateOf(false) }
-    LaunchedEffect(activePlaybackKey, choice?.key, external?.url) {
+    val timingOffset = subtitleDelayMs.toLong() +
+        (if (external?.id?.startsWith(CN_FOLLOWED_SUBTITLE) == true) followedSubtitleDelayMs else 0)
+    val playbackPosition = scrubbingPositionMs ?: playbackSnapshot.positionMs
+    val position = (playbackPosition - timingOffset).coerceAtLeast(0L)
+    val isActiveTrack = choice != null && choice.key == selected?.key
+    val liveText = if (isActiveTrack && scrubbingPositionMs == null) playerController?.currentSubtitleText().orEmpty() else ""
+    // Keep one bounded seek window while scrubbing or locking to an online embedded track.
+    val windowStart = if (embedded != null && !playingLocalFile) (position / 20_000L * 20_000L - 10_000L).coerceAtLeast(0L) else null
+    val cueCache = remember(activePlaybackKey) { linkedMapOf<Pair<String, Long?>, List<SubtitleSyncCue>>() }
+    val cacheKey = choice?.key?.let { it to windowStart }
+    var cues by remember(activePlaybackKey, cacheKey) { mutableStateOf(cacheKey?.let(cueCache::get)) }
+    var loading by remember(activePlaybackKey, cacheKey) { mutableStateOf(false) }
+    LaunchedEffect(activePlaybackKey, cacheKey) {
         if (choice == null) return@LaunchedEffect
+        if (cues != null) return@LaunchedEffect
         loading = true
         try {
-            cues = if (external != null) {
+            val loaded = if (external != null) {
                 val url = external.url
                 val headers = externalSubtitles.firstOrNull { it.url == url }?.headers.orEmpty()
                 val body = if (url.startsWith("file:") || url.startsWith("content:")) {
                     files?.readLocalSubtitle(url)
                 } else {
-                    httpGetTextWithHeaders(url = url, headers = headers)
+                    withTimeoutOrNull(12_000L) { httpGetTextWithHeaders(url = url, headers = headers) }
                 }
                 withContext(Dispatchers.Default) {
                     body?.let { PlayerSubtitleCueParser.parse(it, url) }.orEmpty()
                 }
             } else {
-                embeddedReader?.read(activeSourceUrl, activeSourceHeaders, embedded!!.index).orEmpty()
+                embedded?.let { embeddedReader?.read(activeSourceUrl, activeSourceHeaders, it.index, windowStart) }.orEmpty()
             }
+            if (loaded.isNotEmpty() && cacheKey != null) {
+                cueCache[cacheKey] = loaded
+                if (cueCache.size > 8) cueCache.remove(cueCache.keys.first())
+            }
+            cues = loaded
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -76,30 +93,33 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
             loading = false
         }
     }
-    val timingOffset = if (choice?.external?.id?.startsWith(CN_FOLLOWED_SUBTITLE) == true) {
-        followedSubtitleDelayMs + subtitleDelayMs
-    } else subtitleDelayMs
-    val position = playbackSnapshot.positionMs - timingOffset
-    val liveText = if (choice?.key == selected?.key && embedded != null) playerController?.currentSubtitleText().orEmpty() else ""
-    val preview = liveText.ifBlank {
+    val exact = liveText.ifBlank {
         cues.orEmpty().asSequence()
             .filter { position >= it.startTimeMs && position < it.endTimeMs }
             .map { it.text }.distinct().joinToString("\n")
     }
-    Box(Modifier.fillMaxSize().padding(top = 72.dp, start = 14.dp, end = 14.dp)) {
+    val nearest = if (exact.isBlank()) cues.orEmpty().minByOrNull {
+        kotlin.math.abs(it.startTimeMs - position)
+    }?.takeIf { kotlin.math.abs(it.startTimeMs - position) <= 12_000L } else null
+    Box(Modifier.fillMaxSize().padding(top = 22.dp, start = 14.dp, end = 14.dp)) {
         Column(
             modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 440.dp)
                 .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(12.dp))
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Text("${choice?.name ?: stringResource(Res.string.cn_subtitle_none)} · ${formatPlaybackTime(playbackSnapshot.positionMs)}", color = Color.White)
+            Text("${choice?.displayName() ?: stringResource(Res.string.cn_subtitle_none)} · ${formatPlaybackTime(playbackPosition)}", color = Color.White)
+            if (nearest != null) Text(
+                stringResource(Res.string.cn_preview_nearest, formatPlaybackTime((nearest.startTimeMs + timingOffset).coerceAtLeast(0L))),
+                color = Color.White.copy(alpha = 0.72f),
+                style = MaterialTheme.typography.labelSmall,
+            )
             Text(
-                preview.ifBlank {
+                exact.ifBlank { nearest?.text.orEmpty() }.ifBlank {
                     stringResource(
                         when {
                             loading -> Res.string.cn_subtitle_scanning
-                            cues?.isEmpty() == true && embedded != null -> Res.string.cn_subtitle_preview_unavailable
+                            cues?.isEmpty() == true -> Res.string.cn_subtitle_preview_unavailable
                             else -> Res.string.cn_subtitle_preview_empty
                         },
                     )
@@ -108,7 +128,7 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
                 color = Color.White,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SubtitleTextAction(
                     stringResource(if (followsSelection) Res.string.cn_subtitle_preview_lock else Res.string.cn_subtitle_preview_follow),
                     onClick = {
