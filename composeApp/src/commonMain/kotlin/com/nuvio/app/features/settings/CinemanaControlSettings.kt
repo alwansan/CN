@@ -36,6 +36,7 @@ internal fun CinemanaSeekSettings(isTablet: Boolean, settings: CinemanaPlaybackS
             SettingsGroupDivider(isTablet = isTablet)
             SettingsNavigationRow(
                 title = stringResource(Res.string.cn_seek_auto_sensitivity),
+                description = null,
                 isTablet = isTablet,
                 enabled = enabled,
                 onClick = { PlayerSettingsRepository.updateCinemana { it.copy(horizontalSeekSeconds = null) } },
