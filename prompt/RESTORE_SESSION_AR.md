@@ -2,7 +2,7 @@
 
 > اقرأ هذه الرسالة من فرع `integration/nuvio-stable-1.0.1` في `alwansan/CN` وتابع معي من آخر حالة مثبتة. CN مشروع Android مبني على NuvioMobile ومخصّص لسينمانا. اقرأ [AGENTS.md](../AGENTS.md) ثم [متطلبات المالك](../docs/OWNER_REQUIREMENTS_AR.md) و[الحالة](../memory/STATE.json) و[الذاكرة](../memory/MEMORY.md) و[الخطة](../memory/PLAN_AR.md) و[القضايا المفتوحة](../memory/ISSUES_AR.md). افتح أحدث سجل جلسة تشير إليه الحالة وتحقّق من رأس الفرع الحي وتوجيه المالك الأخير.
 
-**الدفعة الحالية على `cn/player-settings`:** [مراجعة المشغّل والبحث بعد تجربة الهاتف](../memory/sessions/2026-12-10_cinemana_player_phone_feedback.md) · [بناء ARM64](https://github.com/alwansan/CN/actions/runs/48529647553) · [اختبارات Android](https://github.com/alwansan/CN/actions/runs/48530008534).
+**الدفعة الحالية على `cn/player-settings`:** [مراجعة المشغّل والبحث بعد تجربة الهاتف](../memory/sessions/2026-12-10_cinemana_player_phone_feedback.md) · [APK ARM64 تجريبي موقّع](https://github.com/alwansan/CN/actions/runs/48529647553/artifacts/16398922660) · [اختبارات Android](https://github.com/alwansan/CN/actions/runs/48530008534) · [فحص إعدادات Android 15](https://github.com/alwansan/CN/actions/runs/48533523508).
 
 **الدفعة السابقة:** [إعدادات مشغّل سينمانا والجودة والترجمات](../memory/sessions/2026-12-10_cinemana_player.md) · [APK ARM64 تجريبي موقّع](https://github.com/alwansan/CN/actions/runs/48488328484/artifacts/16374247518) · [اختبارات Android](https://github.com/alwansan/CN/actions/runs/48489266149) · [تثبيت وفحص الجودة على Android 15](https://github.com/alwansan/CN/actions/runs/48490599580).
 
