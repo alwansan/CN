@@ -45,19 +45,17 @@ internal fun PlayerScreenRuntime.cinemanaSubtitleChoices(): List<CinemanaSubtitl
     val itemId = playbackSession.videoId
     val localChoices = listOfNotNull(importedSubtitles[itemId], followedSubtitle)
         .map { CinemanaSubtitleChoice(external = it) }
-    // Engines may list the same sidecar in their native track list. Keep embedded tracks
-    // with distinct labels/variants while avoiding a second entry for a known sidecar.
-    return localChoices + supplied + embedded.filterNot { builtIn ->
-        supplied.any { external -> external.name.equals(builtIn.name, true) && external.identity == builtIn.identity }
-    }
+    return (localChoices + supplied).distinctBy { it.external?.url } + embedded
 }
 
 internal fun PlayerScreenRuntime.selectCinemanaSubtitle(choice: CinemanaSubtitleChoice?, manual: Boolean) {
-    val previousSelection = selectedAddonSubtitleId
+    val controller = playerController?.takeIf { playerControllerSourceUrl == activeSourceUrl }
     val wasCustom = useCustomSubtitles
     val track = choice?.internal
     val external = choice?.external
     if (manual) {
+        requestedCinemanaSubtitle = playbackSession.videoId to choice
+        restoreCinemanaSubtitleOnNextController = controller == null
         isUserExplicitSubtitleSelection = true
         if (choice?.isUserFile != true && playerSettingsUiState.cinemana.rememberSubtitles) {
             PlayerSettingsRepository.updateCinemana { it.copy(rememberedSubtitle = choice?.identity ?: CN_SUBTITLE_OFF) }
@@ -73,22 +71,50 @@ internal fun PlayerScreenRuntime.selectCinemanaSubtitle(choice: CinemanaSubtitle
     attachedFollowedSubtitleUrl = external?.url?.takeIf { external.id.startsWith(CN_FOLLOWED_SUBTITLE) }
     useCustomSubtitles = external != null
     if (external != null) {
-        if (previousSelection != external.selectionKey || !wasCustom) {
-            if (choice?.isUserFile == true) {
-                playerController?.setSubtitleUri(external.url)
-            } else {
-                attachSelectedAddonSubtitleWithAutoSync(external.url)
-            }
+        if (controller != null) {
+            if (choice?.isUserFile == true || !manual) controller.setSubtitleUri(external.url)
+            else attachSelectedAddonSubtitleWithAutoSync(external.url)
         }
     } else {
-        if (wasCustom) playerController?.clearExternalSubtitleAndSelect(selectedSubtitleIndex)
-        else playerController?.selectSubtitleTrack(selectedSubtitleIndex)
+        if (wasCustom) controller?.clearExternalSubtitleAndSelect(selectedSubtitleIndex)
+        else controller?.selectSubtitleTrack(selectedSubtitleIndex)
     }
     if (manual && choice?.isUserFile != true) {
         if (external != null) persistAddonSubtitlePreference(external) else persistInternalSubtitlePreference(track)
     }
     if (hasBurnedInServerSubtitle) clearServerSubtitleTrack()
     applyCinemanaSubtitleDelay()
+}
+
+/** Track IDs and URLs may change with quality. Keep the explicit intent on the same episode. */
+internal fun findCinemanaSubtitleAfterSourceChange(
+    previous: CinemanaSubtitleChoice,
+    choices: List<CinemanaSubtitleChoice>,
+): CinemanaSubtitleChoice? {
+    val sameKind = choices.filter { (it.external != null) == (previous.external != null) }
+    if (previous.isUserFile) return sameKind.firstOrNull { it.isUserFile && it.key == previous.key }
+    return sameKind.firstOrNull { !it.isUserFile && it.key == previous.key && it.identity == previous.identity }
+        ?: sameKind.firstOrNull { !it.isUserFile && it.identity == previous.identity && it.name.equals(previous.name, true) }
+        ?: sameKind.singleOrNull { !it.isUserFile && it.identity == previous.identity }
+}
+
+internal fun PlayerScreenRuntime.restoreCinemanaSubtitleOnSourceIfNeeded(): Boolean {
+    if (!restoreCinemanaSubtitleOnNextController) return false
+    val request = requestedCinemanaSubtitle ?: return false
+    if (playerController == null || playerControllerSourceUrl != activeSourceUrl || playbackSnapshot.isLoading) return true
+    val previous = request.second
+    val choice = previous?.let { findCinemanaSubtitleAfterSourceChange(it, cinemanaSubtitleChoices()) }
+    if (previous != null && choice == null) {
+        if (previous.isUserFile || isLoadingAddonSubtitles ||
+            (!playingLocalFile && addonSubtitleFetchKey != null && autoFetchedAddonSubtitlesForKey == null)
+        ) return true
+        restoreCinemanaSubtitleOnNextController = false
+        return false
+    }
+    restoreCinemanaSubtitleOnNextController = false
+    isUserExplicitSubtitleSelection = true
+    selectCinemanaSubtitle(choice, manual = false)
+    return true
 }
 
 internal fun PlayerScreenRuntime.applyCinemanaSubtitleDelay() {

@@ -141,6 +141,9 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         preferredAudioSelectionApplied = false
         appliedAudioPreferences = null
         preferredSubtitleSelectionApplied = false
+        trackPreferenceRestoreApplied = false
+        requestedCinemanaSubtitle = requestedCinemanaSubtitle?.takeIf { it.first == playbackSession.videoId }
+        restoreCinemanaSubtitleOnNextController = requestedCinemanaSubtitle != null
         isUserExplicitAudioSelection = false
         isUserExplicitSubtitleSelection = false
         hasScannedTextTracksOnce = false
@@ -148,6 +151,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         selectedAddonSubtitleId = null
         attachedFollowedSubtitleUrl = null
         useCustomSubtitles = false
+        subtitleTracks = emptyList()
         showSourcesPanel = false
         showEpisodesPanel = false
         showChaptersPanel = false

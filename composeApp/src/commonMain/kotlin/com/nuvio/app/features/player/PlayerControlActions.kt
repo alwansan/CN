@@ -190,7 +190,7 @@ internal fun PlayerControlStrip(
 }
 
 @Composable
-private fun PlayerAction(
+internal fun PlayerAction(
     description: String,
     onClick: () -> Unit,
     icon: ImageVector? = null,

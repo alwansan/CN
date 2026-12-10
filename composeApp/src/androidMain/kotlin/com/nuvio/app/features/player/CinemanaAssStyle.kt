@@ -3,6 +3,7 @@ package com.nuvio.app.features.player
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.nuvio.tv.libass.AssRender
+import com.nuvio.tv.libass.AssTrack
 import com.nuvio.tv.libass.media.AssHandler
 import java.nio.ByteBuffer
 import java.util.WeakHashMap
@@ -50,10 +51,10 @@ internal object CinemanaAssStyle {
         }
     }
 
-    fun currentText(handler: AssHandler, positionMs: Long): String {
+    fun currentText(handler: AssHandler, positionMs: Long, sidecarTrack: AssTrack? = null): String {
         if (!available || handler.render?.hasTrack != true) return ""
         return handler.ass.lock.withLock {
-            val track = handler.track?.takeUnless { it.released } ?: return@withLock ""
+            val track = (sidecarTrack ?: handler.track)?.takeUnless { it.released } ?: return@withLock ""
             currentTextNative(track.nativeAssTrack, positionMs)?.decodeToString().orEmpty()
                 .lineSequence().map(PlayerSubtitleCueParser::assDialogueText)
                 .filter(String::isNotBlank).distinct().joinToString("\n")

@@ -178,11 +178,13 @@ internal fun PlayerScreenRuntime.refreshTracks() {
         preferredSubtitleSelectionApplied = false
     }
 
-    val subtitlePreferenceReady = restorePersistedTrackPreferenceIfNeeded()
-
     val preferredAudioTargets = preferredAudioLanguageTargets
-
     applyPreferredAudioTrack(preferredAudioTargets)
+    if (restoreCinemanaSubtitleOnSourceIfNeeded()) {
+        if (preferredSubtitleSelectionApplied) trackPreferenceRestoreApplied = true
+        return
+    }
+    val subtitlePreferenceReady = restorePersistedTrackPreferenceIfNeeded()
 
     if (subtitlePreferenceReady && (preferredAudioSelectionApplied || audioTracks.isEmpty())) {
         tryAutoSelectPreferredSubtitleFromAvailableTracks(preferredAudioTargets)

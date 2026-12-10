@@ -33,10 +33,15 @@ internal fun PlaybackInterfaceSettings(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                CinemanaSwitch(Res.string.cn_player_layout, settings.cinemana.cinemanaPlayerLayout, isTablet, divider = false) {
+                    copy(cinemanaPlayerLayout = it)
+                }
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_legacy_layout),
                     description = stringResource(Res.string.settings_playback_legacy_layout_description),
                     checked = settings.useLegacyPlayerLayout,
+                    enabled = !settings.cinemana.cinemanaPlayerLayout,
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setUseLegacyPlayerLayout,
                 )

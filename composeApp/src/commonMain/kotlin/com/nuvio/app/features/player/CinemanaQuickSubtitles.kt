@@ -252,6 +252,10 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
 }
 
 private fun PlayerScreenRuntime.clearFollowedSubtitleSelection() {
+    if (requestedCinemanaSubtitle?.second?.external?.id?.startsWith(CN_FOLLOWED_SUBTITLE) == true) {
+        requestedCinemanaSubtitle = null
+        restoreCinemanaSubtitleOnNextController = false
+    }
     if (attachedFollowedSubtitleUrl == null || selectedAddonSubtitleId != attachedFollowedSubtitleUrl) return
     selectCinemanaSubtitle(null, manual = false)
     isUserExplicitSubtitleSelection = false

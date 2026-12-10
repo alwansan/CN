@@ -10,9 +10,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.nuvio.app.features.player.PlayerEngineController
 import com.nuvio.app.features.player.PlayerSubtitleUtils
 import com.nuvio.app.features.player.SidecarSubtitleController
-import com.nuvio.app.features.player.addonSubtitleTrackId
 import com.nuvio.app.features.player.getAssHandlerCompat
-import com.nuvio.tv.libass.media.AssHandler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -115,7 +113,7 @@ internal class AutoSyncPlayerCoordinator(
         // ASS/SSA stays on libass's own path so its styling is kept; the result is applied there.
         val assHandler = player.getAssHandlerCompat()
         if (useLibass && assHandler != null && PlayerSubtitleUtils.mimeTypeFromUrl(url) == MimeTypes.TEXT_SSA) {
-            startLibass(token, url, candidateScope, subtitleHeaders, subtitleLanguage, assHandler, fallbackAttach)
+            startLibass(token, url, candidateScope, subtitleHeaders, subtitleLanguage, fallbackAttach)
             return
         }
         if (!sidecar.canAttachAddonSubtitleViaSidecar(url, useLibass)) {
@@ -254,7 +252,6 @@ internal class AutoSyncPlayerCoordinator(
         candidateScope: AutoSyncCandidateScope,
         subtitleHeaders: Map<String, String>,
         subtitleLanguage: String?,
-        assHandler: AssHandler,
         attach: (String) -> Unit,
     ) {
         attach(url)
@@ -333,14 +330,7 @@ internal class AutoSyncPlayerCoordinator(
                     } ?: return@launch
                     currentCoroutineContext().ensureActive()
                     if (token != operationToken) return@launch
-                    val trackId = addonSubtitleTrackId(chosenUrl)
-                    if (chosenUrl == url) {
-                        AutoSyncLibassSubtitles.apply(assHandler, trackId, retimed)
-                    } else {
-                        // Nuvio's own switch loads the chosen subtitle; libass gets the synced copy.
-                        AutoSyncLibassSubtitles.remember(assHandler, trackId, retimed)
-                        attach(chosenUrl)
-                    }
+                    if (!sidecar.replaceAssSubtitle(chosenUrl, retimed)) return@launch
                 }
                 onSubtitleDelayChanged(0)
                 appliedListener?.invoke(chosenUrl, 0)

@@ -18,6 +18,7 @@ import androidx.media3.ui.SubtitleView
 import com.nuvio.app.R
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
+import com.nuvio.tv.libass.AssTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,6 +40,8 @@ internal class SidecarSubtitleController(
     private val getSubtitleDelayMs: () -> Int = { 0 },
     private val getAudioDelayUs: () -> Long = { 0L },
     private val presentCues: (List<Cue>) -> List<Cue> = { it },
+    private val installAss: ((ByteArray) -> AssTrack)? = null,
+    private val updateAss: (AssTrack?) -> Unit = {},
 ) {
     private var sidecarSubtitleJob: Job? = null
     private var sidecarGenerationCounter = 0L
@@ -49,6 +52,9 @@ internal class SidecarSubtitleController(
         private set
     var subtitleMimeType: String? = null
         private set
+    var assTrack: AssTrack? = null
+        private set
+    private var assBody: String? = null
     private var lastSidecarCueSignature: Long? = null
     private var exoSubtitleViewRef: WeakReference<SubtitleView>? = null
 
@@ -70,7 +76,7 @@ internal class SidecarSubtitleController(
     fun canAttachAddonSubtitleViaSidecar(url: String, useLibass: Boolean): Boolean {
         val mime = PlayerSubtitleUtils.mimeTypeFromUrl(url)
         if (mime == MimeTypes.TEXT_SSA && useLibass) {
-            return false
+            return installAss != null
         }
         val format = Format.Builder().setSampleMimeType(mime).build()
         return sidecarParserFactory.supportsFormat(format)
@@ -91,6 +97,11 @@ internal class SidecarSubtitleController(
         sidecarSubtitleJob = null
         activeSidecarSubtitleKey = null
         subtitleMimeType = null
+        assBody = null
+        if (assTrack != null) {
+            assTrack = null
+            updateAss(null)
+        }
         activeSidecarGeneration = 0L
         AutoSyncSyncedSubtitle.clear() // AutoSync hook
         sidecarTimedCues = emptyList()
@@ -111,6 +122,7 @@ internal class SidecarSubtitleController(
     ): Boolean {
         if (!canAttachAddonSubtitleViaSidecar(url, useLibass)) return false
 
+        stopSidecarAddonSubtitle()
         val subtitleKey = url
         val urlMimeHint = PlayerSubtitleUtils.mimeTypeFromUrl(url)
         subtitleMimeType = urlMimeHint
@@ -137,6 +149,10 @@ internal class SidecarSubtitleController(
                 if (!isCurrent()) return@launch
 
                 val resolvedMime = PlayerSubtitleUtils.sniffSubtitleMimeType(rawBody, url)
+                if (resolvedMime == MimeTypes.TEXT_SSA && installAss != null) {
+                    replaceAssSubtitle(url, rawBody)
+                    return@launch
+                }
                 val parseResult = withContext(Dispatchers.Default) {
                     parseSidecarTimedCuesRobust(rawBody, url)
                 }
@@ -186,6 +202,30 @@ internal class SidecarSubtitleController(
             }
         }
         return true
+    }
+
+    /** Install a whole ASS file (original or retimed) without changing the video source. */
+    internal fun replaceAssSubtitle(url: String, body: String): Boolean {
+        val install = installAss ?: return false
+        val track = install(body.encodeToByteArray())
+        sidecarSubtitleJob?.cancel()
+        sidecarSubtitleJob = null
+        activeSidecarSubtitleKey = url
+        activeSidecarGeneration = ++sidecarGenerationCounter
+        subtitleMimeType = MimeTypes.TEXT_SSA
+        sidecarTimedCues = emptyList()
+        resetSidecarCursor()
+        assTrack = track
+        assBody = body
+        updateAss(track)
+        return true
+    }
+
+    fun restoreAssAfterTrackChange() {
+        val url = activeSidecarSubtitleKey ?: return
+        val body = assBody
+        if (body != null && assTrack?.released == true) replaceAssSubtitle(url, body)
+        else updateAss(assTrack)
     }
 
     fun renderSidecarCuesAtCurrentPosition() {

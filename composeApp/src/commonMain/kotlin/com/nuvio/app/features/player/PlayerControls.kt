@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -147,6 +148,8 @@ internal fun PlayerControlsShell(
     gestureController: PlayerGestureController? = null,
     onWake: () -> Unit = {},
 ) {
+    val cinemanaLayout = cnSettings.cinemanaPlayerLayout
+    val legacyLayout = useLegacyLayout && !cinemanaLayout
     val centerEpisodes = cnSettings.centerEpisodeButtons
     val editAction = PlayerControlAction(
         stringResource(Res.string.cn_edit_controls), { onEditControls(true) }, icon = Icons.Rounded.Edit, id = "edit",
@@ -194,10 +197,7 @@ internal fun PlayerControlsShell(
     val previous = visibleActions.firstOrNull { it.id == "previous" }.takeIf { centerEpisodes }
     val next = visibleActions.firstOrNull { it.id == "next" }.takeIf { centerEpisodes }
     val bottomActions = visibleActions.filterNot { it === previous || it === next }
-    if (editingControls) {
-        PlayerControlEditor(cnSettings, allActions, onDismiss = { onEditControls(false) })
-    }
-    if (foldLayout) {
+    if (foldLayout && !cinemanaLayout) {
         FoldControls(
             title = title,
             seasonNumber = seasonNumber,
@@ -227,13 +227,16 @@ internal fun PlayerControlsShell(
             horizontalSafePadding = horizontalSafePadding,
             modifier = modifier,
         )
+        if (editingControls) PlayerControlEditor(cnSettings, allActions, onDismiss = { onEditControls(false) })
         return
     }
     val density = LocalDensity.current
     var timelineHeight by remember { mutableStateOf(0.dp) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val controlsWidth = maxWidth
+        val controlsHeight = maxHeight
         val centerControlHeight = metrics.playIconSize + maxOf(metrics.playButtonPadding, metrics.sideButtonPadding) * 2
-        val centerBottomPadding = if (useLegacyLayout) metrics.centerLift else maxOf(
+        val centerBottomPadding = if (legacyLayout) metrics.centerLift else maxOf(
             metrics.centerLift,
             timelineHeight * 2 + centerControlHeight + 16.dp - maxHeight,
         )
@@ -272,7 +275,7 @@ internal fun PlayerControlsShell(
                 .fillMaxSize()
                 .padding(horizontal = horizontalSafePadding),
         ) {
-            if (useLegacyLayout) {
+            if (legacyLayout) {
                 PlayerHeader(
                     title = title,
                     streamTitle = streamTitle,
@@ -307,7 +310,7 @@ internal fun PlayerControlsShell(
 
             if (showPlaybackControls) {
                 CompositionLocalProvider(
-                    LocalLayoutDirection provides if (useLegacyLayout) LocalLayoutDirection.current else LayoutDirection.Ltr,
+                    LocalLayoutDirection provides if (legacyLayout) LocalLayoutDirection.current else LayoutDirection.Ltr,
                 ) {
                     CenterControls(
                         snapshot = playbackSnapshot,
@@ -334,7 +337,7 @@ internal fun PlayerControlsShell(
                 }
             }
 
-            if (showPlaybackControls && useLegacyLayout) {
+            if (showPlaybackControls && legacyLayout) {
                 ProgressControls(
                     playbackSnapshot = playbackSnapshot,
                     displayedPositionMs = displayedPositionMs,
@@ -353,7 +356,56 @@ internal fun PlayerControlsShell(
                         .padding(bottom = metrics.sliderBottomOffset),
                 )
             }
-            if (showPlaybackControls && !useLegacyLayout) {
+            if (showPlaybackControls && cinemanaLayout) {
+                val headerInsets = WindowInsets.safeContent.only(WindowInsetsSides.Top)
+                val layoutLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
+                val left = if (layoutLtr) Alignment.TopStart else Alignment.TopEnd
+                val right = if (layoutLtr) Alignment.TopEnd else Alignment.TopStart
+                val actionsWidth = controlsWidth * if (controlsWidth >= 580.dp) 0.62f else 0.66f
+                if (!hideDetails) {
+                    Column(
+                        Modifier.align(left).windowInsetsPadding(headerInsets)
+                            .padding(horizontal = metrics.horizontalPadding, vertical = 12.dp)
+                            .widthIn(max = (controlsWidth - actionsWidth - metrics.horizontalPadding * 2).coerceAtLeast(0.dp)),
+                    ) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            PlayerTimelineDetails(
+                                title, seasonNumber, episodeNumber, episodeTitle, releaseInfo, metrics, badges,
+                            )
+                        }
+                    }
+                }
+                CinemanaPlayerActions(
+                    actions = bottomActions,
+                    visibleCount = cnSettings.collapsedControlCount,
+                    width = actionsWidth,
+                    overflowHeight = controlsHeight - maxOf(timelineHeight, 86.dp) - 72.dp,
+                    onInteraction = onInteraction,
+                    modifier = Modifier.align(right).windowInsetsPadding(headerInsets)
+                        .padding(horizontal = metrics.horizontalPadding),
+                )
+                Column(
+                    Modifier.align(Alignment.BottomCenter)
+                        .onSizeChanged { size -> timelineHeight = with(density) { size.height.toDp() } }
+                        .fillMaxWidth().windowInsetsPadding(playerTimelineBottomInsets(metrics))
+                        .padding(horizontal = metrics.horizontalPadding),
+                ) {
+                    Text(
+                        text = formatPlaybackRuntime(displayedPositionMs, playbackSnapshot.durationMs, showRemainingTime),
+                        style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontSize = metrics.timeSize),
+                        color = Color.White.copy(alpha = 0.9f),
+                        modifier = Modifier.align(if (layoutLtr) Alignment.End else Alignment.Start)
+                            .clickable { onRuntimeClick(); onInteraction() },
+                    )
+                    PlayerChapterTitle(chapters, displayedPositionMs)
+                    seekPreview()
+                    PlayerTimeline(
+                        playbackSnapshot, displayedPositionMs, onScrubChange,
+                        onScrubFinished = { onInteraction(); onScrubFinished(it) }, chapters = chapters,
+                    )
+                }
+            }
+            if (showPlaybackControls && !legacyLayout && !cinemanaLayout) {
                 Column(
                     modifier = Modifier
                         .onSizeChanged { size -> timelineHeight = with(density) { size.height.toDp() } }
@@ -399,6 +451,7 @@ internal fun PlayerControlsShell(
             }
         }
     }
+    if (editingControls) PlayerControlEditor(cnSettings, allActions, onDismiss = { onEditControls(false) })
 }
 
 @Composable

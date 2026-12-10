@@ -257,7 +257,8 @@ private fun ExoPlayerSurface(
     }
     val livePlayerSettings by PlayerSettingsRepository.uiState.collectAsState()
     val overrideAss by rememberUpdatedState(livePlayerSettings.cinemana.overrideAssDialogueStyle)
-    val useLibass = playerSettings.useLibass || playerSettings.cinemana.smartSubtitles || overrideAss
+    // ASS must keep its own display-resolution surface in every CN playback mode.
+    val useLibass = true
     val playerSourceKey = listOf(
         sourceUrl,
         sourceAudioUrl.orEmpty(),
@@ -270,10 +271,6 @@ private fun ExoPlayerSurface(
     val playbackDiagnostics = remember(playerSourceKey) { PlaybackDiagnostics() }
     var subtitleDelayMs by remember(playerSourceKey) { mutableStateOf(0) }
     var selectedExternalSubtitleMimeType by remember(playerSourceKey) { mutableStateOf<String?>(null) }
-    // A player rebuild must carry an attached addon subtitle forward.
-    var attachedAddonSubtitleConfig by remember(playerSourceKey) {
-        mutableStateOf<MediaItem.SubtitleConfiguration?>(null)
-    }
     val latestSubtitleDelayMs = rememberUpdatedState(subtitleDelayMs)
     // Read by the loading and playback threads; outlives player rebuilds of the same surface.
     val audioDelayUs = remember { AtomicLong(0L) }
@@ -304,22 +301,12 @@ private fun ExoPlayerSurface(
     val stallSession = remember(playerSourceKey) { PlaybackReopenSession(initialPositionMs) }
     val effectiveDecoderPriority = decoderPriorityOverride ?: playerSettings.decoderPriority
 
-    var resolvedMediaItem by remember(playerSourceKey, externalSubtitles) {
-        mutableStateOf(
-            playbackMediaItemFromUrl(
-                url = sourceUrl,
-                responseHeaders = sanitizedSourceResponseHeaders,
-                streamType = normalizedStreamType,
-            ).buildUpon()
-                .setMediaId(sourceUrl)
-                .apply {
-                    val subtitleConfigs = startupSubtitleConfigurations(externalSubtitles)
-                    if (subtitleConfigs.isNotEmpty()) {
-                        setSubtitleConfigurations(subtitleConfigs)
-                    }
-                }
-                .build(),
-        )
+    var resolvedMediaItem by remember(playerSourceKey) {
+        mutableStateOf(playbackMediaItemFromUrl(
+            url = sourceUrl,
+            responseHeaders = sanitizedSourceResponseHeaders,
+            streamType = normalizedStreamType,
+        ).buildUpon().setMediaId(sourceUrl).build())
     }
     val isLocalFileSource = remember(resolvedMediaItem) {
         resolvedMediaItem.isLocalFileSource()
@@ -604,9 +591,7 @@ private fun ExoPlayerSurface(
     }
 
     LaunchedEffect(exoPlayer, resolvedMediaItem, initialPositionRequestKey, playbackResumeGeneration) {
-        val mediaItem = attachedAddonSubtitleConfig?.let { config ->
-            resolvedMediaItem.buildUpon().setSubtitleConfigurations(listOf(config)).build()
-        } ?: resolvedMediaItem
+        val mediaItem = resolvedMediaItem
         val requestedStartPositionMs = stallSession.prepareStartPositionMs(fallbackStartPositionMs)
         playbackDiagnostics.attempt += 1
         playbackDiagnostics.prepareStartedAtMs = SystemClock.elapsedRealtime()
@@ -629,9 +614,7 @@ private fun ExoPlayerSurface(
         exoPlayer.prepare()
     }
 
-    val pendingSubtitleTrackIndex = remember { mutableListOf<Int>() }
     val pendingAudioTrackSelection = remember { mutableListOf<TrackSelectionSnapshot>() }
-    var subtitleSelectionJob by remember { mutableStateOf<Job?>(null) }
     val isInPip = rememberIsInPictureInPicture()
     // Player size outside PiP, so PiP subtitles keep the full-screen size relative to the video.
     var playerSizeOutsidePip by remember { mutableStateOf(IntSize.Zero) }
@@ -639,6 +622,8 @@ private fun ExoPlayerSurface(
         if (isInPip) displayedVideoHeightPx(playerSizeOutsidePip, exoPlayer.videoSize) ?: 0f else null,
     )
 
+    val assHandler = exoPlayer.getAssHandlerCompat()
+    val assSidecarFormat = remember { Format.Builder().setId("cn-ass-sidecar").setSampleMimeType(MimeTypes.TEXT_SSA).build() }
     val sidecarController = remember(exoPlayer, coroutineScope) {
         SidecarSubtitleController(
             scope = coroutineScope,
@@ -646,10 +631,14 @@ private fun ExoPlayerSurface(
             getSubtitleDelayMs = { latestSubtitleDelayMs.value },
             getAudioDelayUs = audioDelayUs::get,
             presentCues = { cues -> subtitlePresenter.present(cues, sidecarControllerRef?.subtitleMimeType != MimeTypes.TEXT_SSA) },
+            installAss = assHandler?.let { handler -> { data -> handler.replaceTrack(assSidecarFormat, data) } },
+            updateAss = { track ->
+                assHandler?.render?.setTrack(track)
+                playerViewRef?.syncLibassOverlayGeometry()
+            },
         ).also { sidecarControllerRef = it }
     }
 
-    val assHandler = exoPlayer.getAssHandlerCompat()
     DisposableEffect(assHandler) {
         val handler = assHandler ?: return@DisposableEffect onDispose {}
         handler.renderCallback = { render ->
@@ -864,7 +853,9 @@ private fun ExoPlayerSurface(
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 Log.d(TAG, "onTracksChanged: ${tracks.groups.size} groups total")
                 val selectedText = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected }?.getTrackFormat(0)
-                if (selectedText?.isAssSubtitleFormat() == true && !sidecarController.isSidecarActive()) {
+                if (sidecarController.isSidecarActive()) {
+                    sidecarController.restoreAssAfterTrackChange()
+                } else if (selectedText?.isAssSubtitleFormat() == true) {
                     clearSubtitleSurfaces(detachAss = false)
                     refreshAssStyle()
                 } else if (selectedText == null && !sidecarController.isSidecarActive()) {
@@ -878,19 +869,6 @@ private fun ExoPlayerSurface(
                         Log.d(TAG, "onTracksChanged: restored pending audio selection=$restored")
                     }
                 }
-                val pendingIndex = pendingSubtitleTrackIndex.firstOrNull()
-                if (pendingIndex != null && (pendingIndex < 0 ||
-                        exoPlayer.extractSubtitleTracks(context).any { it.index == pendingIndex })) {
-                    val idx = pendingSubtitleTrackIndex.removeAt(0)
-                    Log.d(TAG, "onTracksChanged: applying pending subtitle selection index=$idx")
-                    exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
-                        .buildUpon()
-                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, idx < 0)
-                        .build()
-                    if (idx >= 0) {
-                        exoPlayer.selectTrackByIndex(C.TRACK_TYPE_TEXT, idx)
-                    }
-                }
                 dispatchExoPlayerSnapshot()
             }
 
@@ -901,7 +879,6 @@ private fun ExoPlayerSurface(
             PlayerPictureInPictureManager.registerTogglePlaybackCallback(null)
             exoPlayer.removeListener(listener)
             playerViewRef?.keepScreenOn = false
-            subtitleSelectionJob?.cancel()
             sidecarController.stopSidecarAddonSubtitle(clearView = true)
         }
     }
@@ -1064,6 +1041,7 @@ private fun ExoPlayerSurface(
                     val handler = assHandler ?: return@ifBlank ""
                     CinemanaAssStyle.currentText(
                         handler, exoPlayer.currentPosition - subtitleDelayMs + audioDelayUs.get() / 1_000L,
+                        sidecarController.assTrack,
                     )
                 }
 
@@ -1081,8 +1059,8 @@ private fun ExoPlayerSurface(
 
                 override fun selectSubtitleTrack(index: Int) {
                     Log.d(TAG, "selectSubtitleTrack: index=$index")
-                    subtitleSelectionJob?.cancel()
                     sidecarController.stopSidecarAddonSubtitle(clearView = true)
+                    selectedExternalSubtitleMimeType = null
                     if (index < 0 || exoPlayer.extractSubtitleTracks(context).none { it.index == index && it.isSelected }) {
                         clearSubtitleSurfaces(detachAss = true)
                     }
@@ -1094,10 +1072,6 @@ private fun ExoPlayerSurface(
                             .build()
                         return
                     }
-                    exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
-                        .buildUpon()
-                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                        .build()
                     exoPlayer.selectTrackByIndex(C.TRACK_TYPE_TEXT, index)
                     Log.d(TAG, "selectSubtitleTrack: after selection, textDisabled=${exoPlayer.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)}")
                     exoPlayer.logCurrentTracks("after selectSubtitleTrack")
@@ -1105,136 +1079,34 @@ private fun ExoPlayerSurface(
 
                 override fun setSubtitleUri(url: String) {
                     Log.d(TAG, "setSubtitleUri: url=${url.redactedForLogs()}")
-                    subtitleSelectionJob?.cancel()
-                    pendingSubtitleTrackIndex.clear()
                     sidecarController.stopSidecarAddonSubtitle(clearView = true)
                     clearSubtitleSurfaces(detachAss = true)
+                    assHandler?.render?.setTrack(null)
+                    playerViewRef?.invalidateAssSubtitles()
                     val mime = PlayerSubtitleUtils.mimeTypeFromUrl(url)
                     selectedExternalSubtitleMimeType = mime
                     exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                         .clearOverridesOfType(C.TRACK_TYPE_TEXT)
                         .build()
-                    if (sidecarController.canAttachAddonSubtitleViaSidecar(url, useLibass)) {
-                        Log.d(TAG, "setSubtitleUri: using buffer-preserving sidecar for url=${url.redactedForLogs()}")
-                        val headers = externalSubtitles.firstOrNull { it.url == url }?.headers.orEmpty()
-                        val attached = sidecarController.startSidecarAddonSubtitle(
-                            url = url,
-                            headers = headers,
-                            useLibass = useLibass,
-                            rawBodyLoader = if (url.startsWith("file:") || url.startsWith("content:")) {
-                                {
-                                    withContext(Dispatchers.IO) {
-                                        context.contentResolver.openInputStream(Uri.parse(url))?.bufferedReader()?.use { it.readText() }
-                                            ?: error("Subtitle file is unavailable")
-                                    }
+                    sidecarController.startSidecarAddonSubtitle(
+                        url = url,
+                        headers = externalSubtitles.firstOrNull { it.url == url }?.headers.orEmpty(),
+                        useLibass = useLibass,
+                        rawBodyLoader = if (url.isLocalSubtitleUri()) {
+                            {
+                                withContext(Dispatchers.IO) {
+                                    context.contentResolver.openInputStream(Uri.parse(url))?.bufferedReader()?.use { it.readText() }
+                                        ?: error("Subtitle file is unavailable")
                                 }
-                            } else null,
-                        )
-                        if (attached) {
-                            attachedAddonSubtitleConfig = null
-                            exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
-                                .buildUpon()
-                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                                .build()
-                            return
-                        }
-                    }
-                    subtitleSelectionJob = coroutineScope.launch {
-                        val currentPosition = exoPlayer.currentPosition
-                        val wasPlaying = exoPlayer.playWhenReady
-                        val currentMediaItem = exoPlayer.currentMediaItem ?: run {
-                            Log.e(TAG, "setSubtitleUri: currentMediaItem is null, aborting")
-                            return@launch
-                        }
-                        preserveAudioSelectionForReload("setSubtitleUri")
-                        val resolvedMime = mime
-                        selectedExternalSubtitleMimeType = resolvedMime
-                        Log.d(TAG, "setSubtitleUri: currentPosition=$currentPosition, wasPlaying=$wasPlaying")
-                        val subtitleConfig = MediaItem.SubtitleConfiguration.Builder(markedSubtitleUri(url))
-                            .setId(addonSubtitleTrackId(url))
-                            .setMimeType(resolvedMime)
-                            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                            .setRoleFlags(C.ROLE_FLAG_SUBTITLE)
-                            .build()
-                        Log.d(
-                            TAG,
-                            "setSubtitleUri: subtitleConfig built, uri=${url.redactedForLogs()}, mime=${subtitleConfig.mimeType}, selectionFlags=${subtitleConfig.selectionFlags}"
-                        )
-                        attachedAddonSubtitleConfig = subtitleConfig
-                        val newMediaItem = currentMediaItem.buildUpon()
-                            .setSubtitleConfigurations(listOf(subtitleConfig))
-                            .build()
-                        Log.d(TAG, "setSubtitleUri: newMediaItem subtitleConfigs count=${newMediaItem.localConfiguration?.subtitleConfigurations?.size}")
-                        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
-                            .buildUpon()
-                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
-                            .setPreferredTextRoleFlags(C.ROLE_FLAG_SUBTITLE)
-                            .build()
-                        Log.d(TAG, "setSubtitleUri: track params set before prepare, textDisabled=${exoPlayer.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)}")
-                        exoPlayer.setPlaybackMediaItem(newMediaItem, currentPosition)
-                        exoPlayer.prepare()
-                        exoPlayer.playWhenReady = wasPlaying
-                        Log.d(TAG, "setSubtitleUri: prepare() called, waiting for STATE_READY")
-                    }
+                            }
+                        } else null,
+                    )
                 }
 
-                override fun clearExternalSubtitle() {
-                    Log.d(TAG, "clearExternalSubtitle called")
-                    subtitleSelectionJob?.cancel()
-                    pendingSubtitleTrackIndex.clear()
-                    sidecarController.stopSidecarAddonSubtitle(clearView = true)
-                    clearSubtitleSurfaces(detachAss = true)
-                    selectedExternalSubtitleMimeType = null
-                    attachedAddonSubtitleConfig = null
-                    val currentPosition = exoPlayer.currentPosition
-                    val wasPlaying = exoPlayer.playWhenReady
-                    val currentMediaItem = exoPlayer.currentMediaItem ?: return
-                    if (currentMediaItem.localConfiguration?.subtitleConfigurations?.isNotEmpty() == true) {
-                        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
-                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
-                            .build()
-                        preserveAudioSelectionForReload("clearExternalSubtitle")
-                        val newMediaItem = currentMediaItem.buildUpon()
-                            .setSubtitleConfigurations(emptyList())
-                            .build()
-                        exoPlayer.setPlaybackMediaItem(newMediaItem, currentPosition)
-                        exoPlayer.prepare()
-                        exoPlayer.playWhenReady = wasPlaying
-                    } else {
-                        selectSubtitleTrack(-1)
-                    }
-                    Log.d(TAG, "clearExternalSubtitle: done, position=$currentPosition")
-                }
+                override fun clearExternalSubtitle() = selectSubtitleTrack(-1)
 
-                override fun clearExternalSubtitleAndSelect(trackIndex: Int) {
-                    Log.d(TAG, "clearExternalSubtitleAndSelect: trackIndex=$trackIndex")
-                    subtitleSelectionJob?.cancel()
-                    sidecarController.stopSidecarAddonSubtitle(clearView = true)
-                    clearSubtitleSurfaces(detachAss = true)
-                    selectedExternalSubtitleMimeType = null
-                    attachedAddonSubtitleConfig = null
-                    val currentPosition = exoPlayer.currentPosition
-                    val wasPlaying = exoPlayer.playWhenReady
-                    val currentMediaItem = exoPlayer.currentMediaItem ?: return
-                    if (currentMediaItem.localConfiguration?.subtitleConfigurations?.isNotEmpty() == true) {
-                        pendingSubtitleTrackIndex.clear()
-                        pendingSubtitleTrackIndex.add(trackIndex)
-                        preserveAudioSelectionForReload("clearExternalSubtitleAndSelect")
-                        val newMediaItem = currentMediaItem.buildUpon()
-                            .setSubtitleConfigurations(emptyList())
-                            .build()
-                        exoPlayer.setPlaybackMediaItem(newMediaItem, currentPosition)
-                        exoPlayer.prepare()
-                        exoPlayer.playWhenReady = wasPlaying
-                    } else {
-                        pendingSubtitleTrackIndex.clear()
-                        selectSubtitleTrack(trackIndex)
-                    }
-                    Log.d(TAG, "clearExternalSubtitleAndSelect: done, pending=$trackIndex position=$currentPosition")
-                }
+                override fun clearExternalSubtitleAndSelect(trackIndex: Int) = selectSubtitleTrack(trackIndex)
 
                 override fun applySubtitleStyle(style: SubtitleStyleState) {
                     currentSubtitleStyle = style
@@ -1521,7 +1393,6 @@ private fun LibmpvPlayerSurface(
                     MPV.mpvEvent.MPV_EVENT_PLAYBACK_RESTART -> {
                         if (eventId == MPV.mpvEvent.MPV_EVENT_FILE_LOADED) {
                             view.onFileLoaded()
-                            view.attachStartupSubtitles()
                         }
                         coroutineScope.launch(Dispatchers.Main.immediate) {
                             latestOnError.value(null)
@@ -1631,7 +1502,7 @@ private fun LibmpvPlayerSurface(
         }
     }
 
-    LaunchedEffect(playerViewRef, sourceUrl, sourceAudioUrl, sanitizedSourceHeaders, externalSubtitles) {
+    LaunchedEffect(playerViewRef, sourceUrl, sourceAudioUrl, sanitizedSourceHeaders) {
         val view = playerViewRef ?: return@LaunchedEffect
         playbackDiagnostics.attempt += 1
         playbackDiagnostics.prepareStartedAtMs = SystemClock.elapsedRealtime()
@@ -1647,7 +1518,6 @@ private fun LibmpvPlayerSurface(
             sourceUrl = sourceUrl,
             sourceAudioUrl = sourceAudioUrl,
             requestHeaders = sanitizedSourceHeaders,
-            externalSubtitles = externalSubtitles,
             playWhenReady = latestPlayWhenReady.value,
         )
     }
@@ -1737,7 +1607,6 @@ private class NuvioLibmpvView(
     private var currentSourceUrl: String? = null
     private var currentSourceAudioUrl: String? = null
     private var currentRequestHeaders: Map<String, String> = emptyMap()
-    private var currentExternalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle> = emptyList()
     @Volatile
     private var latestSnapshot = PlayerPlaybackSnapshot()
     /** mpv has opened the current file and read its tracks. */
@@ -1787,6 +1656,8 @@ private class NuvioLibmpvView(
 
     override fun initOptions() {
         mpv.setOptionString("profile", "fast")
+        // Keep ASS as an OSD layer rasterized at the output size instead of blending into video pixels.
+        mpv.setOptionString("blend-subtitles", "no")
         mpv.setOptionString("hwdec", if (hardwareDecodingEnabled) "auto" else "no")
         if (yuv420pEnabled) {
             mpv.setOptionString("vf", "format=yuv420p")
@@ -1829,7 +1700,6 @@ private class NuvioLibmpvView(
         sourceUrl: String,
         sourceAudioUrl: String?,
         requestHeaders: Map<String, String>,
-        externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle>,
         playWhenReady: Boolean,
     ) {
         surfaceReady.await()
@@ -1838,12 +1708,10 @@ private class NuvioLibmpvView(
                 val sameSource =
                     currentSourceUrl == sourceUrl &&
                         currentSourceAudioUrl == sourceAudioUrl &&
-                        currentRequestHeaders == requestHeaders &&
-                        currentExternalSubtitles == externalSubtitles
+                        currentRequestHeaders == requestHeaders
                 currentSourceUrl = sourceUrl
                 currentSourceAudioUrl = sourceAudioUrl
                 currentRequestHeaders = requestHeaders
-                currentExternalSubtitles = externalSubtitles
                 if (!sameSource) {
                     loadCurrentSourceNow(playWhenReady = playWhenReady)
                 } else {
@@ -1873,15 +1741,6 @@ private class NuvioLibmpvView(
 
     fun onFileLoaded() {
         fileLoaded = true
-    }
-
-    fun attachStartupSubtitles() {
-        executeMpv {
-            currentExternalSubtitles.forEachIndexed { index, subtitle ->
-                val flag = if (index == 0) "auto" else "cached"
-                mpv.command("sub-add", subtitle.url.toMpvSource(), flag, subtitle.name ?: subtitle.language, subtitle.language)
-            }
-        }
     }
 
     private fun String.toMpvSource(): String =
@@ -2098,24 +1957,26 @@ private class NuvioLibmpvView(
             }
 
             override fun selectSubtitleTrack(index: Int) {
-                if (index < 0) {
-                    executeMpv { mpv.setPropertyString("sid", "no") }
-                } else {
-                    latestSubtitleTracks.getOrNull(index)?.let { track ->
-                        executeMpv { mpv.setPropertyInt("sid", track.id) }
-                    }
+                val id = latestSubtitleTracks.getOrNull(index)?.id
+                executeMpv {
+                    removeMpvSidecars()
+                    if (id == null) mpv.setPropertyString("sid", "no") else mpv.setPropertyInt("sid", id)
+                    updateStyledSubtitle()
                 }
             }
 
             override fun currentSubtitleText(): String = nativeSubtitleText
 
             override fun setSubtitleUri(url: String) {
-                executeMpv { mpv.command("sub-add", url.toMpvSource(), "select") }
+                executeMpv {
+                    mpv.setPropertyString("sid", "no")
+                    removeMpvSidecars()
+                    mpv.command("sub-add", url.toMpvSource(), "select")
+                    updateStyledSubtitle()
+                }
             }
 
-            override fun clearExternalSubtitle() {
-                executeMpv { mpv.setPropertyString("sid", "no") }
-            }
+            override fun clearExternalSubtitle() = selectSubtitleTrack(-1)
 
             override fun clearExternalSubtitleAndSelect(trackIndex: Int) {
                 selectSubtitleTrack(trackIndex)
@@ -2213,6 +2074,14 @@ private class NuvioLibmpvView(
                 }
             }
         }
+
+    private fun removeMpvSidecars() {
+        mpv.getPropertyNode("track-list")?.asArray()?.forEach { track ->
+            if (track.nodeString("type") == "sub" && track.nodeBoolean("external") == true) {
+                track.nodeInt("id")?.let { mpv.command("sub-remove", it.toString()) }
+            }
+        }
+    }
 
     /**
      * Loads the local subtitle file at [path] in place of the external track loaded from
@@ -2647,6 +2516,10 @@ private fun PlayerView.syncLibassOverlayGeometry(offset: Int? = null) {
 
     val overlayWidth = overlay?.width ?: 0
     val overlayHeight = overlay?.height ?: 0
+    val frame = assOverlayView.holder.surfaceFrame
+    if (frame.width() > 0 && frame.height() > 0) {
+        assHandler.setOverlaySurfaceSize(frame.width(), frame.height())
+    }
     val videoBounds = transformedChildBoundsInParent(contentFrame) ?: return
     val margins = libassOverlayMargins(overlayWidth, overlayHeight, videoBounds) ?: return
 
@@ -2886,6 +2759,7 @@ private fun ExoPlayer.selectTrackByPredicate(
         Log.d(TAG, "selectTrack: found group at idx=$idx, format.id=${format.id}, lang=${format.language}, label=${format.label}")
         trackSelectionParameters = trackSelectionParameters
             .buildUpon()
+            .setTrackTypeDisabled(trackType, false)
             .setOverrideForType(
                 TrackSelectionOverride(group.mediaTrackGroup, listOf(0))
             )

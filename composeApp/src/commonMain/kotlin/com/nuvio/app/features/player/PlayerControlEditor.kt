@@ -2,14 +2,19 @@ package com.nuvio.app.features.player
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material3.Icon
@@ -18,19 +23,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.ui.DialogButton
-import com.nuvio.app.core.ui.DialogButtons
-import com.nuvio.app.core.ui.DialogSurface
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.material3.MaterialTheme
 import com.nuvio.app.features.settings.SettingsSliderRow
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -70,11 +76,27 @@ internal fun PlayerControlEditor(
     }
     val moveUp = stringResource(Res.string.cn_control_move_earlier)
     val moveDown = stringResource(Res.string.cn_control_move_later)
-    DialogSurface(
-        title = stringResource(Res.string.cn_edit_controls),
-        message = stringResource(Res.string.cn_edit_controls_hint),
-        onDismissRequest = onDismiss,
-    ) {
+    val save = {
+        PlayerSettingsRepository.updateCinemana {
+            it.copy(
+                controlOrder = order,
+                hiddenControls = hidden - setOf("audio", "previous", "next", "multiSkip"),
+                showAudio = showAudio,
+                showPrevious = showPrevious,
+                showNext = showNext,
+                showMultiSkip = showMultiSkip,
+                collapsedControlCount = collapsedCount,
+            )
+        }
+        onDismiss()
+    }
+    val settingsContent: @Composable () -> Unit = {
+        PlayerPanelHeader(stringResource(Res.string.cn_edit_controls), Modifier.padding(12.dp))
+        Text(
+            text = stringResource(Res.string.cn_edit_controls_hint),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
         SettingsSliderRow(
             title = stringResource(Res.string.cn_controls_visible_count),
             value = collapsedCount,
@@ -84,7 +106,9 @@ internal fun PlayerControlEditor(
             isTablet = false,
             onValueChange = { collapsedCount = it },
         )
-        LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 380.dp), state = listState) {
+    }
+    val listContent: @Composable (Modifier) -> Unit = { modifier ->
+        LazyColumn(modifier, state = listState) {
             items(rows, key = { it.id }) { action ->
                 ReorderableItem(reorderState, key = action.id) { dragging ->
                     val elevation by animateDpAsState(if (dragging) 6.dp else 0.dp, label = "controlDragElevation")
@@ -137,21 +161,31 @@ internal fun PlayerControlEditor(
                 }
             }
         }
-        DialogButtons {
-            DialogButton(text = stringResource(Res.string.action_done), onClick = {
-                PlayerSettingsRepository.updateCinemana {
-                    it.copy(
-                        controlOrder = order,
-                        hiddenControls = hidden - setOf("audio", "previous", "next", "multiSkip"),
-                        showAudio = showAudio,
-                        showPrevious = showPrevious,
-                        showNext = showNext,
-                        showMultiSkip = showMultiSkip,
-                        collapsedControlCount = collapsedCount,
-                    )
+    }
+    PlayerSidePanel(visible = true, onDismiss = onDismiss, physicalRight = true, widthFraction = 0.78f) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp)) {
+            val originalDirection = LocalLayoutDirection.current
+            if (maxWidth > 495.dp) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(Modifier.fillMaxSize()) {
+                        CompositionLocalProvider(LocalLayoutDirection provides originalDirection) {
+                            listContent(Modifier.weight(0.58f))
+                        }
+                        Column(Modifier.weight(0.42f).verticalScroll(rememberScrollState())) {
+                            CompositionLocalProvider(LocalLayoutDirection provides originalDirection) {
+                                settingsContent()
+                                PlayerDialogButton(stringResource(Res.string.action_done), save, Modifier.fillMaxWidth().padding(12.dp))
+                            }
+                        }
+                    }
                 }
-                onDismiss()
-            })
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) { settingsContent() }
+                    listContent(Modifier.weight(1f))
+                    PlayerDialogButton(stringResource(Res.string.action_done), save, Modifier.fillMaxWidth().padding(12.dp))
+                }
+            }
         }
     }
 }

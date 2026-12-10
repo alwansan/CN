@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
+import com.nuvio.app.features.cinemana.isCinemanaVideoId
 
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
@@ -488,8 +489,16 @@ internal fun PlayerScreenRuntime.previousEpisode(): MetaVideo? {
 }
 
 internal fun PlayerScreenRuntime.playPreviousEpisode(episode: MetaVideo) {
+    playEpisodeFromPlayer(episode, rewind = true)
+}
+
+internal fun PlayerScreenRuntime.playEpisodeFromPlayer(episode: MetaVideo, rewind: Boolean = false) {
     val season = episode.season ?: return
     val number = episode.episode ?: return
+    if (!rewind && !(playerSettingsUiState.cinemana.autoQuality && isCinemanaVideoId(episode.id))) {
+        showEpisodeSources(episode)
+        return
+    }
     playAdjacentEpisode(
         NextEpisodeInfo(
             videoId = episode.id,
@@ -504,16 +513,30 @@ internal fun PlayerScreenRuntime.playPreviousEpisode(episode: MetaVideo) {
             unairedMessage = null,
         ),
         automatic = false,
-        rewind = true,
+        rewind = rewind,
+        fromEpisodeList = !rewind,
     )
 }
 
-private fun PlayerScreenRuntime.playAdjacentEpisode(target: NextEpisodeInfo, automatic: Boolean, rewind: Boolean) {
-    if (nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null) return
+internal fun PlayerScreenRuntime.showEpisodeSources(episode: MetaVideo) {
+    PlayerStreamsRepository.loadEpisodeStreams(
+        type = contentType ?: parentMetaType,
+        videoId = episode.id,
+        season = episode.season,
+        episode = episode.episode,
+    )
+    episodeStreamsPanelState = EpisodeStreamsPanelState(showStreams = true, selectedEpisode = episode)
+}
+
+private fun PlayerScreenRuntime.playAdjacentEpisode(
+    target: NextEpisodeInfo, automatic: Boolean, rewind: Boolean, fromEpisodeList: Boolean = false,
+) {
+    if (fromEpisodeList) cancelNextEpisodeAutoPlay()
+    else if (nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null) return
     nextEpisodePreloadTriggered = false
     val playbackKey = activePlaybackKey
     fun isCurrentRequest(): Boolean = playbackKey == activePlaybackKey &&
-        (rewind || nextEpisodeInfo?.videoId == target.videoId) &&
+        (rewind || fromEpisodeList || nextEpisodeInfo?.videoId == target.videoId) &&
         (!automatic || (
             playerSettingsUiState.streamAutoPlayNextEpisodeEnabled &&
                 !nextEpisodeCardDismissed && isAtNextEpisodeThreshold()
@@ -529,7 +552,7 @@ private fun PlayerScreenRuntime.playAdjacentEpisode(target: NextEpisodeInfo, aut
         parentMetaId = parentMetaId,
         parentMetaType = parentMetaType,
         contentType = contentType,
-        settings = if (rewind) playerSettingsUiState.copy(
+        settings = if (rewind || fromEpisodeList) playerSettingsUiState.copy(
             streamAutoPlayNextEpisodeEnabled = true,
             cinemana = playerSettingsUiState.cinemana.copy(immediateNext = true),
         ) else playerSettingsUiState,

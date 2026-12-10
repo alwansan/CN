@@ -45,6 +45,7 @@ data class CinemanaPlaybackSettings(
     val unrestrictedSubtitleValues: Boolean = false,
     val overrideAssDialogueStyle: Boolean = false,
     val collapsedControlCount: Int = 5,
+    val cinemanaPlayerLayout: Boolean = false,
     val controlOrder: List<String> = defaultCinemanaControlOrder,
     // Legacy saved layouts used topControls for the buttons the owner now wants in the overflow.
     val topControls: Set<String> = emptySet(),

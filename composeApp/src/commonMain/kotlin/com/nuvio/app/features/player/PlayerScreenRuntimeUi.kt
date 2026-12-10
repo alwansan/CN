@@ -401,15 +401,6 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         exit = fadeOut(),
     ) {
         val previous = previousEpisode()
-        if (showSeekSettings) {
-            DialogSurface(title = stringResource(Res.string.cn_seek_seconds), onDismissRequest = { showSeekSettings = false }) {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    SettingsGroup(isTablet = false) {
-                        CinemanaSeekSettings(false, cn, includeMultiSkip = true)
-                    }
-                }
-            }
-        }
         PlayerControlsShell(
             title = title,
             streamTitle = activeStreamTitle,
@@ -463,7 +454,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             seekPreview = {
                 PlayerSeekThumbnail(
                     previewFrame, previewPosition, previewDuration, cn.seekThumbnailSizePercent,
-                    rightToLeft = !folded && playerSettingsUiState.useLegacyPlayerLayout &&
+                    rightToLeft = !folded && !cn.cinemanaPlayerLayout && playerSettingsUiState.useLegacyPlayerLayout &&
                         LocalLayoutDirection.current == LayoutDirection.Rtl,
                 )
             },
@@ -589,6 +580,18 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 controlsActivityTick += 1
             },
         )
+        if (showSeekSettings) {
+            PlayerSidePanel(visible = true, onDismiss = { showSeekSettings = false }, physicalRight = true, width = 480.dp) {
+                PlayerPanelHeader(stringResource(Res.string.cn_seek_seconds), Modifier.padding(12.dp))
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp)) {
+                    SettingsGroup(isTablet = false) { CinemanaSeekSettings(false, cn, includeMultiSkip = true) }
+                }
+                PlayerDialogButton(
+                    stringResource(Res.string.action_done), { showSeekSettings = false },
+                    Modifier.fillMaxWidth().padding(12.dp),
+                )
+            }
+        }
     }
     AnimatedVisibility(
         visible = folded && playerControlsLocked && !isInPip,
@@ -827,15 +830,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
                 onDownloadedEpisodeSelected = { item, video -> switchToDownloadedEpisode(item, video) },
             )
         },
-        onEpisodeStreamsRequested = { episode ->
-            PlayerStreamsRepository.loadEpisodeStreams(
-                type = contentType ?: parentMetaType,
-                videoId = episode.id,
-                season = episode.season,
-                episode = episode.episode,
-            )
-            episodeStreamsPanelState = EpisodeStreamsPanelState(showStreams = true, selectedEpisode = episode)
-        },
+        onEpisodeStreamsRequested = { episode -> playEpisodeFromPlayer(episode) },
         onEpisodeStreamFilterSelected = PlayerStreamsRepository::selectEpisodeStreamsFilter,
         onEpisodeStreamSelected = { stream, episode -> switchToEpisodeStream(stream, episode) },
         onBackToEpisodes = {

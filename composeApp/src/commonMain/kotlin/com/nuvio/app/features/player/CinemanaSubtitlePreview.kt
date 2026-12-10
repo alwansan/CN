@@ -1,14 +1,13 @@
 package com.nuvio.app.features.player
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,10 +16,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.DialogOption
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -53,10 +51,14 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
         (if (external?.id?.startsWith(CN_FOLLOWED_SUBTITLE) == true) followedSubtitleDelayMs else 0)
     val playbackPosition = scrubbingPositionMs ?: playbackSnapshot.positionMs
     val position = (playbackPosition - timingOffset).coerceAtLeast(0L)
+    var browsedPosition by remember(activePlaybackKey, choice?.key) { mutableStateOf<Long?>(null) }
+    val listPosition = browsedPosition ?: position
     val isActiveTrack = choice != null && choice.key == selected?.key
     val liveText = if (isActiveTrack && scrubbingPositionMs == null) playerController?.currentSubtitleText().orEmpty() else ""
     // Keep one bounded seek window while scrubbing or locking to an online embedded track.
-    val windowStart = if (embedded != null && !playingLocalFile) (position / 20_000L * 20_000L - 10_000L).coerceAtLeast(0L) else null
+    val windowStart = if (embedded != null && !playingLocalFile) {
+        (listPosition / 20_000L * 20_000L - 10_000L).coerceAtLeast(0L)
+    } else null
     val cueCache = remember(activePlaybackKey) { linkedMapOf<Pair<String, Long?>, List<SubtitleSyncCue>>() }
     val cacheKey = choice?.key?.let { it to windowStart }
     var cues by remember(activePlaybackKey, cacheKey) { mutableStateOf(cacheKey?.let(cueCache::get)) }
@@ -93,47 +95,71 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
             loading = false
         }
     }
-    val exact = liveText.ifBlank {
-        cues.orEmpty().asSequence()
-            .filter { position >= it.startTimeMs && position < it.endTimeMs }
-            .map { it.text }.distinct().joinToString("\n")
+    val lines = cues.orEmpty()
+    val activeIndex = lines.indexOfFirst { position in it.startTimeMs until it.endTimeMs }
+    val listState = rememberLazyListState()
+    val anchorIndex = if (browsedPosition == null && activeIndex >= 0) activeIndex else
+        lines.indexOfFirst { it.startTimeMs >= listPosition }.takeIf { it >= 0 } ?: lines.lastIndex
+    LaunchedEffect(cacheKey, lines, anchorIndex) {
+        if (anchorIndex >= 0 && anchorIndex !in listState.layoutInfo.visibleItemsInfo.map { it.index }) {
+            listState.scrollToItem((anchorIndex - 1).coerceAtLeast(0))
+        }
     }
-    val nearest = if (exact.isBlank()) cues.orEmpty().minByOrNull {
-        kotlin.math.abs(it.startTimeMs - position)
-    }?.takeIf { kotlin.math.abs(it.startTimeMs - position) <= 12_000L } else null
-    Box(Modifier.fillMaxSize().padding(top = 22.dp, start = 14.dp, end = 14.dp)) {
-        Column(
-            modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 440.dp)
-                .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(12.dp))
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Text("${choice?.displayName() ?: stringResource(Res.string.cn_subtitle_none)} · ${formatPlaybackTime(playbackPosition)}", color = Color.White)
-            if (nearest != null) Text(
-                stringResource(Res.string.cn_preview_nearest, formatPlaybackTime((nearest.startTimeMs + timingOffset).coerceAtLeast(0L))),
-                color = Color.White.copy(alpha = 0.72f),
-                style = MaterialTheme.typography.labelSmall,
-            )
-            Text(
-                exact.ifBlank { nearest?.text.orEmpty() }.ifBlank {
-                    stringResource(
+    PlayerSidePanel(visible = true, onDismiss = { showSubtitlePreview = false }, width = 640.dp, physicalRight = true) {
+        Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PlayerPanelHeader(stringResource(Res.string.cn_subtitle_preview))
+            Text("${choice?.displayName() ?: stringResource(Res.string.cn_subtitle_none)} · ${formatPlaybackTime(playbackPosition)}")
+            if (lines.isEmpty()) {
+                Text(
+                    liveText.ifBlank { stringResource(
                         when {
                             loading -> Res.string.cn_subtitle_scanning
-                            cues?.isEmpty() == true -> Res.string.cn_subtitle_preview_unavailable
+                            choice != null -> Res.string.cn_subtitle_preview_unavailable
                             else -> Res.string.cn_subtitle_preview_empty
                         },
+                    ) },
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    itemsIndexed(lines) { _, cue ->
+                        val target = (cue.startTimeMs + timingOffset).coerceAtLeast(0L)
+                        DialogOption(
+                            text = cue.text,
+                            description = formatPlaybackTime(target),
+                            selected = position in cue.startTimeMs until cue.endTimeMs,
+                            onClick = {
+                                val allowed = if (isPartyControlLocked) ownSeekTarget(target) else target
+                                if (allowed != null) {
+                                    seekFromPreview(allowed)
+                                    scheduleProgressSyncAfterSeek()
+                                    publishPartyPlayback(positionMs = allowed)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (windowStart != null) {
+                    SubtitleTextAction(stringResource(Res.string.cn_preview_earlier), onClick = {
+                        browsedPosition = (listPosition - 20_000L).coerceAtLeast(0L)
+                    })
+                    SubtitleTextAction(stringResource(Res.string.cn_preview_later), onClick = {
+                        browsedPosition = (listPosition + 20_000L).coerceAtMost(
+                            (playbackSnapshot.durationMs - timingOffset).coerceAtLeast(0L),
+                        )
+                    })
+                    if (browsedPosition != null) SubtitleTextAction(
+                        stringResource(Res.string.cn_preview_current), onClick = { browsedPosition = null },
                     )
-                },
-                maxLines = 6,
-                color = Color.White,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                }
                 SubtitleTextAction(
                     stringResource(if (followsSelection) Res.string.cn_subtitle_preview_lock else Res.string.cn_subtitle_preview_follow),
                     onClick = {
-                    fixedKey = selected?.key
-                    followsSelection = !followsSelection
+                        fixedKey = selected?.key
+                        followsSelection = !followsSelection
                     },
                 )
                 SubtitleTextAction(stringResource(Res.string.compose_player_subtitles), onClick = { chooseTrack = true })

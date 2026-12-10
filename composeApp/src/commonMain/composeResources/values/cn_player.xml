@@ -21,6 +21,7 @@
     <string name="cn_seek_back">Back %1$d seconds</string>
     <string name="cn_seek_forward">Forward %1$d seconds</string>
     <string name="cn_controls_title">Player controls</string>
+    <string name="cn_player_layout">Cinemana layout</string>
     <string name="cn_controls_audio">Show audio tracks button</string>
     <string name="cn_controls_previous">Show previous episode button</string>
     <string name="cn_controls_next">Show next episode button</string>
@@ -50,6 +51,9 @@
     <string name="cn_subtitle_offset">Vertical subtitle offset</string>
     <string name="cn_subtitle_special">Special subtitles</string>
     <string name="cn_subtitle_preview">Subtitle preview</string>
+    <string name="cn_preview_earlier">Earlier lines</string>
+    <string name="cn_preview_later">Later lines</string>
+    <string name="cn_preview_current">Current time</string>
     <string name="cn_subtitle_preview_follow">Follow selected track</string>
     <string name="cn_subtitle_preview_lock">Lock preview track</string>
     <string name="cn_subtitle_preview_empty">No subtitle at this time.</string>
