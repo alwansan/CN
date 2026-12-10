@@ -1996,7 +1996,7 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
         assert "240p" not in controls()
         print("Verified next downloaded episode across seasons (240p → 1080p), its local quality and filter", flush=True)
         shell("input keyevent KEYCODE_BACK")
-        open_control("Previous Episode", "الحلقة السابقة")
+        open_control("Previous episode", "الحلقة السابقة")
         wait_for("downloaded S1 E1 opens again", lambda: (
             "description=CP fixture, S1 E1" in shell("dumpsys media_session")
         ), seconds=15)
