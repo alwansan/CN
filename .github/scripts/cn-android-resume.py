@@ -1786,7 +1786,8 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             '<boolean name="android_libmpv_hardware_decoding_enabled_1" value="false" />'
             '<boolean name="auto_switch_playback_engine_on_error_1" value="false" />'
             '<boolean name="pause_overlay_enabled_1" value="false" />'
-            f'<string name="cn_playback_settings_1">{{"cinemanaPlayerLayout":{str(verify_subtitles).lower()}}}</string></map>',
+            f'<string name="cn_playback_settings_1">{{"cinemanaPlayerLayout":{str(verify_subtitles).lower()},'
+            '"subtitlePanelWidthPercent":70}</string></map>',
         )
         if online:
             server = cleanup.enter_context(http.server.ThreadingHTTPServer(("127.0.0.1", 0), MediaFixture))
