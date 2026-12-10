@@ -40,6 +40,10 @@ on:
         description: Verify that battery, active and completed notification bodies open Library Downloads
         type: boolean
         default: false
+      player_settings:
+        description: Verify Cinemana quality preferences through the Android settings UI
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -178,6 +182,7 @@ jobs:
           CHECK_LIST_UI: ${{ inputs.list_ui }}
           CHECK_SUBTITLE_RECOVERY: ${{ inputs.subtitle_recovery }}
           CHECK_DOWNLOAD_NOTIFICATIONS: ${{ inputs.download_notifications }}
+          CHECK_PLAYER_SETTINGS: ${{ inputs.player_settings }}
         run: |
           args=()
           if [[ "$CHECK_DOWNLOAD_PLAYBACK_ONLY" == true ]]; then
@@ -197,6 +202,9 @@ jobs:
           fi
           if [[ "$CHECK_DOWNLOAD_NOTIFICATIONS" == true ]]; then
             args+=(--download-notifications)
+          fi
+          if [[ "$CHECK_PLAYER_SETTINGS" == true ]]; then
+            args+=(--player-settings)
           fi
           python3 .github/scripts/cn-android-resume.py "${args[@]}"
 

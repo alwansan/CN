@@ -1997,6 +1997,56 @@ def test_live_cinemana_player():
     print("The built-in Cinemana player lists one Arabic SRT and one English SRT without Termux", flush=True)
 
 
+def test_player_quality_settings():
+    require_fixture_root()
+    assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
+    shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
+    with tempfile.TemporaryDirectory(prefix="cn-player-settings-") as storage:
+        seed_local_profile(pathlib.Path(storage))
+
+    def enter_stream_settings():
+        tap_node("Account", "Settings", "الحساب", "الإعدادات")
+        size = re.findall(r"(\d+)x(\d+)", shell("wm size"))
+        width, height = map(int, size[-1])
+        for _ in range(7):
+            nodes = hierarchy().iter("node")
+            if any(n.get("text") in {"Playback", "التشغيل"} for n in nodes):
+                break
+            shell(f"input swipe {width // 2} {height * 3 // 4} {width // 2} {height // 3} 380")
+        tap_node("Playback", "التشغيل", seconds=18)
+        tap_node("Stream selection", "اختيار مصدر البث", seconds=18)
+
+    launch()
+    enter_stream_settings()
+    wait_for("initial automatic quality of 240", lambda: any(
+        ("240" in (node.get("text") or "") or "٢٤٠" in (node.get("text") or ""))
+        for node in hierarchy().iter("node")
+    ), seconds=22)
+    tap_node("Use a fixed preferred quality", "تحديد جودة مفضلة ثابتة")
+    tap_node("Preferred resolution", "الدقة المفضلة")
+    tap_node("720p", "720", "٧٢٠")
+    path = f"{DATA}/shared_prefs/nuvio_player_settings.xml"
+
+    def fixed_quality_saved():
+        raw = shell(f"cat {path} 2>/dev/null || true")
+        if not raw:
+            return False
+        element = ET.fromstring(raw).find("./string[@name='cn_playback_settings_1']")
+        if element is None:
+            return False
+        preferences = json.loads(element.text)
+        return preferences.get("fixedQuality") is True and preferences.get("fixedHeight") == 720
+
+    wait_for("720 fixed quality stored for active profile", fixed_quality_saved, seconds=12)
+    force_stop()
+    launch()
+    enter_stream_settings()
+    wait_for("720 fixed quality restored after force stop", lambda: any(
+        node.get("text") in {"720p", "720", "٧٢٠"} for node in hierarchy().iter("node")
+    ), seconds=18)
+    print("Cinemana quality started at 240 and persisted fixed 720 across relaunch", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live-cinemana-player", action="store_true")
@@ -2006,7 +2056,11 @@ def main():
     parser.add_argument("--list-ui", action="store_true")
     parser.add_argument("--subtitle-recovery", action="store_true")
     parser.add_argument("--download-notifications", action="store_true")
+    parser.add_argument("--player-settings", action="store_true")
     options = parser.parse_args()
+    if options.player_settings:
+        test_player_quality_settings()
+        return
     if options.live_cinemana_player:
         test_live_cinemana_player()
         return
