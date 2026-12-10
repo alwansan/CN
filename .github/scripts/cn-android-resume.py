@@ -1977,9 +1977,20 @@ def test_live_cinemana_player():
     # The clean test device ships with the embedded provider only.
     assert not shell("pm path com.termux || true")
     reset_player_fixture()
+    launch()
+    wait_for("the Home screen with the Cinemana provider provisioned", lambda: (
+        "cinemana_provisioned_1" in shell(f"cat {DATA}/shared_prefs/nuvio_addons.xml 2>/dev/null || true")
+        and any(
+            node.get(attr) in {"Home", "الرئيسية"}
+            for node in hierarchy().iter("node") if node.get("package") == PACKAGE
+            for attr in ("text", "content-desc")
+        )
+    ), seconds=40)
     deep_link = shlex.quote("nuvio://meta?type=movie&id=alwan.cinemana%3A101909")
     result = shell(f"am start -W -a android.intent.action.VIEW -d {deep_link} -p {PACKAGE}")
     assert "Status: ok" in result, result
+    if any(node.get("text") in {"Retry", "إعادة المحاولة"} for node in hierarchy().iter("node")):
+        tap_node("Retry", "إعادة المحاولة", seconds=10)
     tap_node("Play", "تشغيل", seconds=85)
     pid = wait_for("CN after opening the live stream", lambda: shell(f"pidof {PACKAGE}"))
     wait_for("two tracks from the embedded Android subtitle runtime", lambda: (

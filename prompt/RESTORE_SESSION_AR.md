@@ -2,7 +2,7 @@
 
 > اقرأ هذه الرسالة من فرع `integration/nuvio-stable-1.0.1` في `alwansan/CN` وتابع معي من آخر حالة مثبتة. CN مشروع Android مبني على NuvioMobile ومخصّص لسينمانا. اقرأ [AGENTS.md](../AGENTS.md) ثم [متطلبات المالك](../docs/OWNER_REQUIREMENTS_AR.md) و[الحالة](../memory/STATE.json) و[الذاكرة](../memory/MEMORY.md) و[الخطة](../memory/PLAN_AR.md) و[القضايا المفتوحة](../memory/ISSUES_AR.md). افتح أحدث سجل جلسة تشير إليه الحالة وتحقّق من رأس الفرع الحي وتوجيه المالك الأخير.
 
-**الدفعة الحالية:** [إعدادات مشغّل سينمانا والجودة والترجمات](../memory/sessions/2026-12-10_cinemana_player.md) · [بناء Android التجريبي](https://github.com/alwansan/CN/actions/runs/48488328484) · [بناء R8](https://github.com/alwansan/CN/actions/runs/48488991176) · [اختبارات Android](https://github.com/alwansan/CN/actions/runs/48489266149).
+**الدفعة الحالية على `cn/player-settings`:** [إعدادات مشغّل سينمانا والجودة والترجمات](../memory/sessions/2026-12-10_cinemana_player.md) · [APK ARM64 تجريبي موقّع](https://github.com/alwansan/CN/actions/runs/48488328484/artifacts/16374247518) · [اختبارات Android](https://github.com/alwansan/CN/actions/runs/48489266149) · [تثبيت وفحص الجودة على Android 15](https://github.com/alwansan/CN/actions/runs/48490599580).
 
 **الدفعة السابقة:** [استرداد تنزيلات سينمانا وتوجيه الإشعارات إلى تنزيلات المكتبة](../memory/sessions/2026-12-09_subtitle_stall_recovery.md) · [APK ARM64 موقّع مع R8](https://github.com/alwansan/CN/actions/runs/48274132444/artifacts/16270286849) · [فحص الاسترداد على Android 15](https://github.com/alwansan/CN/actions/runs/48276273066) · [فحص نقر الإشعارات](https://github.com/alwansan/CN/actions/runs/48278134429).
 
