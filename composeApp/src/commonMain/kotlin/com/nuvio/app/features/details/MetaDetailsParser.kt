@@ -17,6 +17,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import com.nuvio.app.features.cinemana.isCinemanaVideoId
+import com.nuvio.app.features.cinemana.cinemanaSkipIntervals
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
@@ -41,6 +42,7 @@ internal object MetaDetailsParser {
             cinemanaOriginalArtwork = meta.string("originalArtwork")?.takeIf(String::isNotBlank),
             cinemanaSeasonPreviews = meta.cinemanaSeasonPreviews(videos),
             cinemanaSeriesId = meta.string("cinemanaSeriesId")?.takeIf(::isCinemanaVideoId),
+            cinemanaSkipIntervals = if (isCinemanaVideoId(meta.requiredString("id"))) meta.cinemanaSkipIntervals() else emptyList(),
             cinemanaOriginalTitles = meta["cinemana"].asJsonObjectOrNull()?.let { source ->
                 listOfNotNull(source.string("en_title"), source.string("other_title"))
                     .map(String::trim).filter(String::isNotEmpty).distinct()
@@ -282,6 +284,7 @@ internal object MetaDetailsParser {
                 runtime = parseRuntimeMinutes((video["runtime"] as? JsonPrimitive)?.contentOrNull),
                 rating = video.string("rating")?.trim()?.toDoubleOrNull()?.takeIf { it > 0.0 },
                 streams = video.embeddedStreams(),
+                cinemanaSkipIntervals = if (isCinemanaVideoId(id)) video.cinemanaSkipIntervals() else emptyList(),
             )
         }
 

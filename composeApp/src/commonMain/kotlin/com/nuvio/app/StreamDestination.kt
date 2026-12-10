@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import com.nuvio.app.features.cinemana.isCinemanaVideoId
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -301,6 +303,7 @@ internal fun StreamDestination(
         if (reuseHandled) return@LaunchedEffect
         reuseHandled = true
         if (launch.manualSelection) return@LaunchedEffect
+        if (playerSettings.cinemana.autoQuality && isCinemanaVideoId(effectiveVideoId)) return@LaunchedEffect
         if (!playerSettings.streamReuseLastLinkEnabled) return@LaunchedEffect
         val cacheKey = StreamLinkCacheRepository.contentKey(
             type = launch.type,

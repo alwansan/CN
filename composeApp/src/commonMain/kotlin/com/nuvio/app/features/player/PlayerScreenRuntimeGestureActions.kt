@@ -25,7 +25,7 @@ internal data class PlayerSurfaceGestureCallbacks(
     val clearLiveGestureFeedback: State<() -> Unit>,
     val revealLockedOverlay: State<() -> Unit>,
     val isHoldToSpeedGestureActive: State<Boolean>,
-    val touchGesturesEnabled: State<Boolean>,
+    val dragSettings: State<PlayerSettingsUiState>,
     val playerControlsLocked: State<Boolean>,
     val currentPositionMs: State<Long>,
     val currentDurationMs: State<Long>,
@@ -222,16 +222,26 @@ internal fun PlayerScreenRuntime.seekBy(offsetMs: Long) {
     }
 }
 
+internal fun PlayerScreenRuntime.seekFromPreview(positionMs: Long) {
+    val controller = playerController ?: return
+    if (playerSettingsUiState.cinemana.fastSeek && !isPartySynced) {
+        controller.seekNearKeyframe(positionMs)
+    } else {
+        controller.seekTo(positionMs)
+    }
+}
+
 internal fun PlayerScreenRuntime.handleDoubleTapSeek(direction: PlayerSeekDirection) {
+    val stepMs = playerSettingsUiState.cinemana.seekSeconds * 1000L
     val currentPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
     val currentSeekState = accumulatedSeekState
     val nextState = if (currentSeekState?.direction == direction) {
-        currentSeekState.copy(amountMs = currentSeekState.amountMs + PlayerDoubleTapSeekStepMs)
+        currentSeekState.copy(amountMs = currentSeekState.amountMs + stepMs)
     } else {
         PlayerAccumulatedSeekState(
             direction = direction,
             baselinePositionMs = currentPositionMs,
-            amountMs = PlayerDoubleTapSeekStepMs,
+            amountMs = stepMs,
         )
     }
     val maxDurationMs = playbackSnapshot.durationMs.takeIf { it > 0L }
@@ -334,16 +344,26 @@ internal fun PlayerScreenRuntime.rememberSurfaceGestureCallbacks(): PlayerSurfac
             revealLockedOverlay()
             return@rememberUpdatedState
         }
-        if (!playerSettingsUiState.touchGesturesEnabled) {
+        val gestures = playerSettingsUiState.cinemana
+        if (!gestures.customizeGestures && !playerSettingsUiState.touchGesturesEnabled) {
             controlsVisible = !controlsVisible
             return@rememberUpdatedState
         }
         when {
             offset.x < layoutSize.width * PlayerLeftGestureBoundary -> {
-                handleDoubleTapSeek(PlayerSeekDirection.Backward)
+                if (!gestures.customizeGestures || gestures.sideDoubleTap) handleDoubleTapSeek(PlayerSeekDirection.Backward)
             }
             offset.x > layoutSize.width * PlayerRightGestureBoundary -> {
-                handleDoubleTapSeek(PlayerSeekDirection.Forward)
+                if (!gestures.customizeGestures || gestures.sideDoubleTap) handleDoubleTapSeek(PlayerSeekDirection.Forward)
+            }
+            gestures.customizeGestures -> {
+                if (gestures.centerDoubleTap) {
+                    togglePlayback()
+                    if (gestures.hideControlsOnDoubleTap) {
+                        controlsVisible = false
+                        pausedOverlayVisible = false
+                    }
+                }
             }
             else -> controlsVisible = !controlsVisible
         }
@@ -359,7 +379,7 @@ internal fun PlayerScreenRuntime.rememberSurfaceGestureCallbacks(): PlayerSurfac
         clearLiveGestureFeedback = rememberUpdatedState(::clearLiveGestureFeedback),
         revealLockedOverlay = rememberUpdatedState(::revealLockedOverlay),
         isHoldToSpeedGestureActive = rememberUpdatedState(isHoldToSpeedGestureActive),
-        touchGesturesEnabled = rememberUpdatedState(playerSettingsUiState.touchGesturesEnabled),
+        dragSettings = rememberUpdatedState(playerSettingsUiState),
         playerControlsLocked = rememberUpdatedState(playerControlsLocked),
         currentPositionMs = rememberUpdatedState(playbackSnapshot.positionMs.coerceAtLeast(0L)),
         currentDurationMs = rememberUpdatedState(playbackSnapshot.durationMs),
@@ -370,7 +390,7 @@ internal fun PlayerScreenRuntime.rememberSurfaceGestureCallbacks(): PlayerSurfac
                 requestedPositionMs
             }
             lastManualSkipSeekPositions = playbackSnapshot.positionMs to targetPositionMs
-            playerController?.seekTo(targetPositionMs)
+            seekFromPreview(targetPositionMs)
             scheduleProgressSyncAfterSeek()
             publishPartyPlayback(positionMs = targetPositionMs)
         },

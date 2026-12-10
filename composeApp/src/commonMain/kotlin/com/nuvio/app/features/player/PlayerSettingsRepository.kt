@@ -36,7 +36,8 @@ data class PlayerSettingsUiState(
     val useLegacyPlayerLayout: Boolean = false,
     val showLoadingOverlay: Boolean = true,
     val showPlayerLoadingStatus: Boolean = true,
-    val pauseOverlayEnabled: Boolean = true,
+    val pauseOverlayEnabled: Boolean = false,
+    val cinemana: CinemanaPlaybackSettings = CinemanaPlaybackSettings(),
     val showParentalGuide: Boolean = true,
     val resizeMode: PlayerResizeMode = PlayerResizeMode.Fit,
     val holdToSpeedEnabled: Boolean = true,
@@ -104,7 +105,7 @@ data class PlayerSettingsUiState(
     val nextEpisodeThresholdPercent: Float = 99f,
     val nextEpisodeThresholdMinutesBeforeEnd: Float = 2f,
     val preloadNextEpisodeSources: Boolean = false,
-    val useLibass: Boolean = true,
+    val useLibass: Boolean = false,
     val libassRenderType: String = "CUES",
     val libassRenderScale: String = "FULL",
     val libassRenderMode: String = "OVERLAY",
@@ -151,7 +152,8 @@ object PlayerSettingsRepository {
     private var useLegacyPlayerLayout = false
     private var showLoadingOverlay = true
     private var showPlayerLoadingStatus = true
-    private var pauseOverlayEnabled = true
+    private var pauseOverlayEnabled = false
+    private var cinemana = CinemanaPlaybackSettings()
     private var showParentalGuide = true
     private var resizeMode = PlayerResizeMode.Fit
     private var holdToSpeedEnabled = true
@@ -219,7 +221,7 @@ object PlayerSettingsRepository {
     private var nextEpisodeThresholdPercent = 99f
     private var nextEpisodeThresholdMinutesBeforeEnd = 2f
     private var preloadNextEpisodeSources = false
-    private var useLibass = true
+    private var useLibass = false
     private var libassRenderType = "OVERLAY_OPEN_GL"
     private var libassRenderScale = "FULL"
     private var libassRenderMode = "OVERLAY"
@@ -248,12 +250,22 @@ object PlayerSettingsRepository {
         loadFromDisk()
     }
 
+    internal fun updateCinemana(transform: (CinemanaPlaybackSettings) -> CinemanaPlaybackSettings) {
+        ensureLoaded()
+        val updated = transform(cinemana).normalized()
+        if (cinemana == updated) return
+        cinemana = updated
+        PlayerSettingsStorage.saveCinemanaPlayback(CinemanaPlaybackSettings.encode(updated))
+        publish()
+    }
+
     fun clearLocalState() {
         hasLoaded = false
         useLegacyPlayerLayout = false
         showLoadingOverlay = true
         showPlayerLoadingStatus = true
-        pauseOverlayEnabled = true
+        pauseOverlayEnabled = false
+        cinemana = CinemanaPlaybackSettings()
         showParentalGuide = true
         resizeMode = PlayerResizeMode.Fit
         holdToSpeedEnabled = true
@@ -322,7 +334,7 @@ object PlayerSettingsRepository {
         nextEpisodeThresholdPercent = 99f
         nextEpisodeThresholdMinutesBeforeEnd = 2f
         preloadNextEpisodeSources = false
-        useLibass = true
+        useLibass = false
         libassRenderType = "OVERLAY_OPEN_GL"
         libassRenderScale = "FULL"
         libassRenderMode = "OVERLAY"
@@ -349,7 +361,8 @@ object PlayerSettingsRepository {
         useLegacyPlayerLayout = PlayerSettingsStorage.loadUseLegacyPlayerLayout() ?: false
         showLoadingOverlay = PlayerSettingsStorage.loadShowLoadingOverlay() ?: true
         showPlayerLoadingStatus = PlayerSettingsStorage.loadShowPlayerLoadingStatus() ?: true
-        pauseOverlayEnabled = PlayerSettingsStorage.loadPauseOverlayEnabled() ?: true
+        pauseOverlayEnabled = PlayerSettingsStorage.loadPauseOverlayEnabled() ?: false
+        cinemana = CinemanaPlaybackSettings.decode(PlayerSettingsStorage.loadCinemanaPlayback())
         showParentalGuide = PlayerSettingsStorage.loadShowParentalGuide() ?: true
         resizeMode = PlayerSettingsStorage.loadResizeMode()
             ?.let { runCatching { PlayerResizeMode.valueOf(it) }.getOrNull() }
@@ -498,7 +511,7 @@ object PlayerSettingsRepository {
         nextEpisodeThresholdPercent = PlayerSettingsStorage.loadNextEpisodeThresholdPercent() ?: 99f
         nextEpisodeThresholdMinutesBeforeEnd = PlayerSettingsStorage.loadNextEpisodeThresholdMinutesBeforeEnd() ?: 2f
         preloadNextEpisodeSources = PlayerSettingsStorage.loadPreloadNextEpisodeSources() ?: false
-        useLibass = PlayerSettingsStorage.loadUseLibass() ?: true
+        useLibass = PlayerSettingsStorage.loadUseLibass() ?: false
         libassRenderType = PlayerSettingsStorage.loadLibassRenderType() ?: "CUES"
         libassRenderScale = PlayerSettingsStorage.loadLibassRenderScale() ?: "FULL"
         libassRenderMode = PlayerSettingsStorage.loadLibassRenderMode() ?: "OVERLAY"
@@ -1373,6 +1386,7 @@ object PlayerSettingsRepository {
             showLoadingOverlay = showLoadingOverlay,
             showPlayerLoadingStatus = showPlayerLoadingStatus,
             pauseOverlayEnabled = pauseOverlayEnabled,
+            cinemana = cinemana,
             showParentalGuide = showParentalGuide,
             resizeMode = resizeMode,
             holdToSpeedEnabled = holdToSpeedEnabled,

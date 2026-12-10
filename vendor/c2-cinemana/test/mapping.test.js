@@ -13,6 +13,7 @@ test('metadata keeps source fields, crew, categories, ratings and original episo
   assert.deepEqual(mapped.videos.map(e=>e.id),[encodeId(201),encodeId(202)]);assert.equal(mapped.videos[0].season,0);assert.equal(mapped.videos[0].cinemana.releaseDateUnknown,true);
   assert.equal(mapped.videos[1].released,'2020-10-11T12:00:00.000Z');assert.deepEqual(mapped.cinemana.introSkipping,row.introSkipping);assert.deepEqual(mapped.cinemana.rejectedEpisodeIds,['201','999']);
   assert.equal(mapped.trailers[0].source,'abcDEF12345');
+  assert.deepEqual(mapped.cinemanaSkipIntervals, [{start:5,end:25},{start:90,end:100}]);
 });
 test('details retain the original artwork separately from the catalogue thumbnail',()=>{
   const original='https://media.example/full.jpg', thumbnail='https://media.example/medium.jpg';

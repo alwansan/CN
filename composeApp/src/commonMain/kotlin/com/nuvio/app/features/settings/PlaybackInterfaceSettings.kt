@@ -77,10 +77,11 @@ internal fun PlaybackInterfaceSettings(
                     title = stringResource(Res.string.settings_playback_touch_gestures),
                     description = stringResource(Res.string.settings_playback_touch_gestures_description),
                     checked = settings.touchGesturesEnabled,
-                    enabled = !settings.externalPlayerEnabled,
+                    enabled = !settings.externalPlayerEnabled && !settings.cinemana.customizeGestures,
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setTouchGesturesEnabled,
                 )
+                CinemanaGestureSettings(isTablet, settings.cinemana, enabled = !settings.externalPlayerEnabled)
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_hold_to_speed),
@@ -120,6 +121,7 @@ internal fun PlaybackInterfaceSettings(
                 )
             }
         }
+        CinemanaControlSettings(isTablet, settings.cinemana)
     }
 
     if (showHoldToSpeedValueDialog) {

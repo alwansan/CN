@@ -50,7 +50,7 @@ internal fun Modifier.playerSurfaceDragGestures(
     sideGestureSystemEdgeExclusionPx: Float,
     horizontalSeekSystemEdgeExclusionPx: Float = 0f,
     playerControlsLockedState: State<Boolean>,
-    touchGesturesEnabledState: State<Boolean>,
+    dragSettings: State<PlayerSettingsUiState>,
     isHoldToSpeedGestureActiveState: State<Boolean>,
     currentPositionMsState: State<Long>,
     currentDurationMsState: State<Long>,
@@ -75,7 +75,9 @@ internal fun Modifier.playerSurfaceDragGestures(
             if (playerControlsLockedState.value) {
                 return@awaitEachGesture
             }
-            if (!touchGesturesEnabledState.value) {
+            val settings = dragSettings.value
+            val gestures = settings.cinemana
+            if (!gestures.customizeGestures && !settings.touchGesturesEnabled) {
                 return@awaitEachGesture
             }
             val controller = gestureController
@@ -94,8 +96,10 @@ internal fun Modifier.playerSurfaceDragGestures(
                 (down.position.x <= backGestureEdgePx || down.position.x >= width - backGestureEdgePx)
             val region = when {
                 isInSideGestureSystemEdge -> null
-                down.position.x < width * PlayerLeftGestureBoundary -> PlayerSideGesture.Brightness
-                down.position.x > width * PlayerRightGestureBoundary -> PlayerSideGesture.Volume
+                down.position.x < width * PlayerLeftGestureBoundary &&
+                    (!gestures.customizeGestures || gestures.brightnessGesture) -> PlayerSideGesture.Brightness
+                down.position.x > width * PlayerRightGestureBoundary &&
+                    (!gestures.customizeGestures || gestures.volumeGesture) -> PlayerSideGesture.Volume
                 else -> null
             }
 
@@ -134,6 +138,7 @@ internal fun Modifier.playerSurfaceDragGestures(
                     )
                     val horizontalDominant =
                         !holdToSpeedActive &&
+                            gestures.horizontalSeek &&
                             !isInBackGestureEdge &&
                             abs(totalDx) > viewConfiguration.touchSlop &&
                             abs(totalDx) > abs(totalDy)
@@ -177,11 +182,7 @@ internal fun Modifier.playerSurfaceDragGestures(
 
                 when (gestureMode) {
                     PlayerGestureMode.HorizontalSeek -> {
-                        val sensitivitySeconds = when {
-                            currentDurationMsState.value >= 3_600_000L -> 120f
-                            currentDurationMsState.value >= 1_800_000L -> 90f
-                            else -> 60f
-                        }
+                        val sensitivitySeconds = gestures.horizontalSeekSeconds
                         val previewOffsetMs =
                             ((totalDx / width) * sensitivitySeconds * 1000f).roundToLong()
                         val unclampedPreviewMs = horizontalSeekBaselineMs + previewOffsetMs

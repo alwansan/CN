@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Icon
@@ -65,9 +66,15 @@ internal fun PlayerToolbar(
     onPartyClick: (() -> Unit)? = null,
     partyActive: Boolean = false,
     onSwitchEngineClick: (() -> Unit)? = null,
+    customActions: List<PlayerControlAction> = emptyList(),
 ) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.weight(1f))
+        Row(Modifier.weight(4f, fill = false).horizontalScroll(rememberScrollState())) {
+            customActions.forEach { action ->
+                PlayerAction(action.description, action.onClick, action.icon, action.painter, action.iconSize)
+            }
+        }
         if (onSwitchEngineClick != null) {
             PlayerAction(
                 description = stringResource(Res.string.cd_switch_player_engine),
@@ -108,41 +115,13 @@ internal fun PlayerControlActions(
     showRemainingTime: Boolean,
     onRuntimeClick: () -> Unit,
     metrics: PlayerLayoutMetrics,
-    resizeMode: PlayerResizeMode,
-    onSubtitleClick: () -> Unit,
-    onAudioClick: () -> Unit,
-    onSourcesClick: (() -> Unit)?,
-    onEpisodesClick: (() -> Unit)?,
-    onChaptersClick: (() -> Unit)?,
-    onNextEpisodeClick: (() -> Unit)?,
-    onSpeedClick: () -> Unit,
-    onResizeModeClick: () -> Unit,
-    onVideoSettingsClick: (() -> Unit)?,
-    onOpenInExternalPlayer: (() -> Unit)?,
-    onStreamInfoClick: () -> Unit,
-    onSubmitIntroClick: (() -> Unit)?,
+    actions: List<PlayerControlAction>,
     onInteraction: () -> Unit,
 ) {
-    val actions = playerControlActions(
-        playbackSnapshot = playbackSnapshot,
-        resizeMode = resizeMode,
-        onSubtitleClick = onSubtitleClick,
-        onAudioClick = onAudioClick,
-        onSourcesClick = onSourcesClick,
-        onEpisodesClick = onEpisodesClick,
-        onChaptersClick = onChaptersClick,
-        onNextEpisodeClick = onNextEpisodeClick,
-        onSpeedClick = onSpeedClick,
-        onResizeModeClick = onResizeModeClick,
-        onVideoSettingsClick = onVideoSettingsClick,
-        onOpenInExternalPlayer = onOpenInExternalPlayer,
-        onStreamInfoClick = onStreamInfoClick,
-        onSubmitIntroClick = onSubmitIntroClick,
-    )
     val hasOverflow = actions.size > 5
     var expanded by remember(hasOverflow) { mutableStateOf(false) }
     val scrollState = rememberScrollState()
-    val startOffset = if (onNextEpisodeClick != null) (-13).dp else (-12).dp
+    val startOffset = if (actions.firstOrNull()?.id == "next") (-13).dp else (-12).dp
     LaunchedEffect(expanded, scrollState.maxValue) {
         if (expanded) scrollState.animateScrollTo(scrollState.maxValue) else scrollState.scrollTo(0)
     }
@@ -239,68 +218,73 @@ internal fun playerControlActions(
     onOpenInExternalPlayer: (() -> Unit)?,
     onStreamInfoClick: () -> Unit,
     onSubmitIntroClick: (() -> Unit)?,
+    onPreviousEpisodeClick: (() -> Unit)? = null,
 ): List<PlayerControlAction> =
     listOfNotNull(
+        PlayerControlAction(
+            stringResource(Res.string.cn_previous_episode), onPreviousEpisodeClick ?: {},
+            icon = Icons.Rounded.SkipPrevious, iconSize = 40.dp, id = "previous", available = onPreviousEpisodeClick != null,
+        ),
         onNextEpisodeClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.player_next_episode), it,
-                icon = Icons.Rounded.SkipNext, iconSize = 40.dp,
+                icon = Icons.Rounded.SkipNext, iconSize = 40.dp, id = "next",
             )
         },
         PlayerControlAction(
             stringResource(Res.string.compose_player_subtitles), onSubtitleClick,
-            painter = appIconPainter(AppIconResource.PlayerSubtitles),
+            painter = appIconPainter(AppIconResource.PlayerSubtitles), id = "subtitles",
         ),
         PlayerControlAction(
             stringResource(Res.string.compose_player_audio), onAudioClick,
-            painter = appIconPainter(AppIconResource.PlayerAudioFilled),
+            painter = appIconPainter(AppIconResource.PlayerAudioFilled), id = "audio",
         ),
         onChaptersClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.compose_player_chapters), it,
-                icon = Icons.AutoMirrored.Rounded.Toc,
+                icon = Icons.AutoMirrored.Rounded.Toc, id = "chapters",
             )
         },
         onSourcesClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.compose_player_sources), it,
-                painter = appIconPainter(AppIconResource.PlayerSource),
+                painter = appIconPainter(AppIconResource.PlayerSource), id = "sources",
             )
         },
         onEpisodesClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.compose_player_episodes), it,
-                painter = appIconPainter(AppIconResource.PlayerEpisodes),
+                painter = appIconPainter(AppIconResource.PlayerEpisodes), id = "episodes",
             )
         },
         PlayerControlAction(
             "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed)}",
-            onSpeedClick, icon = Icons.Rounded.Speed,
+            onSpeedClick, icon = Icons.Rounded.Speed, id = "speed",
         ),
         PlayerControlAction(
             stringResource(resizeMode.labelRes), onResizeModeClick,
-            painter = appIconPainter(AppIconResource.PlayerAspectRatio),
+            painter = appIconPainter(AppIconResource.PlayerAspectRatio), id = "aspect",
         ),
         onOpenInExternalPlayer?.let {
             PlayerControlAction(
                 stringResource(Res.string.streams_open_external_player), it,
-                icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                icon = Icons.AutoMirrored.Rounded.OpenInNew, id = "external",
             )
         },
         PlayerControlAction(
             stringResource(Res.string.cd_stream_info), onStreamInfoClick,
-            icon = Icons.Rounded.Info,
+            icon = Icons.Rounded.Info, id = "info",
         ),
         onVideoSettingsClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.player_action_video_settings), it,
-                icon = Icons.Rounded.Build,
+                icon = Icons.Rounded.Build, id = "video",
             )
         },
         onSubmitIntroClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.submit_intro_action), it,
-                icon = Icons.Rounded.Flag,
+                icon = Icons.Rounded.Flag, id = "submit",
             )
         },
     )
@@ -311,4 +295,6 @@ internal data class PlayerControlAction(
     val icon: ImageVector? = null,
     val painter: Painter? = null,
     val iconSize: Dp = 24.dp,
+    val id: String = "",
+    val available: Boolean = true,
 )

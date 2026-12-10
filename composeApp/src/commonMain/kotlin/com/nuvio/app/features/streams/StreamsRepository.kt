@@ -1,5 +1,9 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
+import com.nuvio.app.features.cinemana.isCinemanaVideoId
+import com.nuvio.app.features.player.cinemanaQualityOrder
+
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.addons.AddonRepository
@@ -125,7 +129,8 @@ object StreamsRepository {
         val bingeGroupDirectFlow = !manualSelection &&
             persistedBingeGroup != null &&
             autoPlayMode == StreamAutoPlayMode.MANUAL
-        val isDirectAutoPlayFlow = isAutoPlayEnabled || bingeGroupDirectFlow
+        val autoCinemanaQuality = !manualSelection && isCinemanaVideoId(videoId) && playerSettings.cinemana.autoQuality
+        val isDirectAutoPlayFlow = autoCinemanaQuality || isAutoPlayEnabled || bingeGroupDirectFlow
 
         if (isDirectAutoPlayFlow) {
             _uiState.value = StreamsUiState(
@@ -257,6 +262,9 @@ object StreamsRepository {
             val installedAddonIds = streamAddons.map { it.addonId }.toSet()
             var autoSelectTriggered = false
             var timeoutElapsed = false
+            fun cinemanaGroupPending(): Boolean =
+                autoCinemanaQuality && _uiState.value.groups.any { it.addonId == CINEMANA_STREAM_ADDON_ID && it.isLoading }
+
             fun evaluateAutoPlay(bingeGroupOnly: Boolean = false): StreamAutoPlayEvaluation =
                 StreamAutoPlaySelector.evaluateAutoPlayStream(
                     streams = _uiState.value.groups.flatMap { it.streams },
@@ -295,6 +303,15 @@ object StreamsRepository {
 
             fun updateAutoPlayAfterStreamsChanged() {
                 if (!isDirectAutoPlayFlow || autoSelectTriggered) return
+                if (autoCinemanaQuality) {
+                    if (cinemanaGroupPending()) return
+                    val sources = _uiState.value.groups.flatMap { it.streams }
+                        .cinemanaQualityOrder(playerSettings.cinemana.automaticHeight)
+                    if (sources.isNotEmpty()) {
+                        settleAutoPlay(StreamAutoPlayEvaluation(sources.first(), sources))
+                        return
+                    }
+                }
 
                 // Try binge group + filename first (most precise), then infoHash
                 if (persistedBingeGroup != null && !timeoutElapsed) {
@@ -411,7 +428,7 @@ object StreamsRepository {
                         timeoutElapsed = true
                         if (!autoSelectTriggered) {
                             val allStreams = _uiState.value.groups.flatMap { it.streams }
-                            if (allStreams.isNotEmpty()) {
+                            if (allStreams.isNotEmpty() && !cinemanaGroupPending()) {
                                 val evaluation = evaluateAutoPlay()
                                 if (evaluation.stream != null || !evaluation.hasPendingDebridCandidate) {
                                     settleAutoPlay(evaluation)
@@ -510,7 +527,8 @@ object StreamsRepository {
             }
 
             if (isDirectAutoPlayFlow && !autoSelectTriggered) {
-                settleAutoPlay(evaluateAutoPlay())
+                updateAutoPlayAfterStreamsChanged()
+                if (!autoSelectTriggered) settleAutoPlay(evaluateAutoPlay())
             }
             timeoutJob?.cancel()
         }

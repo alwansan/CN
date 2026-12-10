@@ -690,6 +690,21 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         }
     }
 
+    val providerIntervals = activeStream?.cinemanaSkipIntervals.orEmpty().ifEmpty {
+        if ((contentType ?: parentMetaType).equals("movie", ignoreCase = true)) {
+            playerMeta?.cinemanaSkipIntervals.orEmpty()
+        } else {
+            playerMetaVideos.firstOrNull { it.id == activeVideoId }?.cinemanaSkipIntervals.orEmpty()
+                .ifEmpty { playerMeta?.takeIf { it.id == activeVideoId }?.cinemanaSkipIntervals.orEmpty() }
+        }
+    }
+    LaunchedEffect(providerIntervals, playerSettingsUiState.cinemana.providerSkip, playerSettingsUiState.skipIntroEnabled, activeVideoId) {
+        cinemanaSkipIntervals = providerIntervals.takeIf {
+            playerSettingsUiState.skipIntroEnabled && playerSettingsUiState.cinemana.providerSkip
+        }.orEmpty()
+        recomputeMergedSkipIntervals()
+    }
+
     LaunchedEffect(
         playbackSnapshot.positionMs, playbackSnapshot.durationMs, playbackSnapshot.isPlaying, skipIntervals,
         playerSettingsUiState.autoSkipSegmentTypes,

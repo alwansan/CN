@@ -72,5 +72,8 @@ internal fun PlayerScreenRuntime.clearChapterSkipState() {
 /** Recompute the merged skipIntervals from chapters (priority) + API (gap-fill). */
 internal fun PlayerScreenRuntime.recomputeMergedSkipIntervals() {
     val isMovie = (contentType ?: parentMetaType).equals("movie", ignoreCase = true)
-    skipIntervals = mergeSkipIntervals(apiSkipIntervals, chapterSkipIntervals, isMovie = isMovie)
+    val otherIntervals = mergeSkipIntervals(apiSkipIntervals, chapterSkipIntervals, isMovie = isMovie)
+    skipIntervals = (cinemanaSkipIntervals + otherIntervals.filterNot { interval ->
+        interval.type == "intro" && cinemanaSkipIntervals.isNotEmpty()
+    }).sortedBy { it.startTime }
 }

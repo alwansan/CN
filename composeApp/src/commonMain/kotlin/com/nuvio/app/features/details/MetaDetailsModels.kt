@@ -44,6 +44,7 @@ data class MetaDetails(
     val cinemanaSeasonPreviews: Map<Int, CinemanaSeasonPreview> = emptyMap(),
     val cinemanaSeriesId: String? = null,
     val cinemanaOriginalTitles: List<String> = emptyList(),
+    val cinemanaSkipIntervals: List<com.nuvio.app.features.player.skip.SkipInterval> = emptyList(),
 )
 
 data class CinemanaSeasonPreview(
@@ -115,6 +116,7 @@ data class MetaVideo(
     val runtime: Int? = null,
     val rating: Double? = null,
     val streams: List<StreamItem> = emptyList(),
+    val cinemanaSkipIntervals: List<com.nuvio.app.features.player.skip.SkipInterval> = emptyList(),
 )
 
 data class MetaDetailsUiState(

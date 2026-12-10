@@ -34,6 +34,11 @@ import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -103,6 +108,10 @@ internal fun PlayerControlsShell(
     badges: List<StreamBadge> = emptyList(),
     hideDetails: Boolean = false,
     onNextEpisodeClick: (() -> Unit)? = null,
+    onPreviousEpisodeClick: (() -> Unit)? = null,
+    cnSettings: CinemanaPlaybackSettings = CinemanaPlaybackSettings(),
+    shortcuts: List<PlayerControlAction> = emptyList(),
+    seekPreview: @Composable () -> Unit = {},
     onInteraction: () -> Unit = {},
     showPlaybackControls: Boolean = true,
     onLockToggle: () -> Unit,
@@ -136,6 +145,31 @@ internal fun PlayerControlsShell(
     gestureController: PlayerGestureController? = null,
     onWake: () -> Unit = {},
 ) {
+    var editingControls by remember { mutableStateOf(false) }
+    val centerEpisodes = cnSettings.centerEpisodeButtons || useLegacyLayout
+    val previous = onPreviousEpisodeClick?.takeIf { cnSettings.showPrevious && "previous" !in cnSettings.hiddenControls }
+    val next = onNextEpisodeClick?.takeIf { cnSettings.showNext && "next" !in cnSettings.hiddenControls }
+    val allActions = playerControlActions(
+        playbackSnapshot, resizeMode, onSubtitleClick, onAudioClick, onSourcesClick, onEpisodesClick,
+        onChaptersClick, onNextEpisodeClick, onSpeedClick, onResizeModeClick, onVideoSettingsClick,
+        onOpenInExternalPlayer, onStreamInfoClick, onSubmitIntroClick, onPreviousEpisodeClick,
+    ) + shortcuts
+    val visibleActions = allActions
+        .orderedBy(cnSettings.controlOrder)
+        .filter { action ->
+            action.available && action.id !in cnSettings.hiddenControls && when (action.id) {
+                "audio" -> cnSettings.showAudio
+                "previous" -> !centerEpisodes && previous != null
+                "next" -> !centerEpisodes && next != null
+                else -> true
+            }
+        }
+    val editAction = PlayerControlAction(
+        stringResource(Res.string.cn_edit_controls), { editingControls = true }, icon = Icons.Rounded.Edit,
+    )
+    if (editingControls) {
+        PlayerControlEditor(cnSettings, allActions, onDismiss = { editingControls = false })
+    }
     if (foldLayout) {
         FoldControls(
             title = title,
@@ -153,7 +187,7 @@ internal fun PlayerControlsShell(
             onLockToggle = onLockToggle,
             onPartyClick = onPartyClick,
             partyActive = partyActive,
-            onNextEpisodeClick = onNextEpisodeClick,
+            onNextEpisodeClick = next,
             onTogglePlayback = onTogglePlayback,
             onSeekBack = onSeekBack,
             onSeekForward = onSeekForward,
@@ -173,6 +207,9 @@ internal fun PlayerControlsShell(
             onSubmitIntroClick = onSubmitIntroClick,
             onSwitchEngineClick = onSwitchEngineClick,
             gestureController = gestureController,
+            cnSettings = cnSettings,
+            onPreviousEpisodeClick = previous,
+            shortcuts = shortcuts + editAction,
             dimmed = !showPlaybackControls,
             onWake = onWake,
             horizontalSafePadding = horizontalSafePadding,
@@ -263,6 +300,7 @@ internal fun PlayerControlsShell(
                         onPartyClick = onPartyClick,
                         partyActive = partyActive,
                         onSwitchEngineClick = onSwitchEngineClick,
+                        customActions = listOf(editAction) + visibleActions.filter { it.id in cnSettings.topControls },
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
@@ -285,6 +323,9 @@ internal fun PlayerControlsShell(
                     CenterControls(
                         snapshot = playbackSnapshot,
                         metrics = metrics,
+                        seekSeconds = cnSettings.seekSeconds,
+                        onPreviousEpisode = previous.takeIf { centerEpisodes },
+                        onNextEpisode = next.takeIf { centerEpisodes },
                         onSeekBack = {
                             if (!useLegacyLayout) onInteraction()
                             onSeekBack()
@@ -315,7 +356,7 @@ internal fun PlayerControlsShell(
                     onResizeModeClick = onResizeModeClick,
                     onSpeedClick = onSpeedClick,
                     onSubtitleClick = onSubtitleClick,
-                    onAudioClick = onAudioClick,
+                    onAudioClick = onAudioClick.takeIf { cnSettings.showAudio },
                     onSourcesClick = onSourcesClick,
                     onEpisodesClick = onEpisodesClick,
                     chapters = chapters,
@@ -347,6 +388,7 @@ internal fun PlayerControlsShell(
                             badges = badges,
                         )
                     }
+                    seekPreview()
                     PlayerChapterTitle(chapters = chapters, positionMs = displayedPositionMs)
                     PlayerTimeline(
                         snapshot = playbackSnapshot,
@@ -364,19 +406,7 @@ internal fun PlayerControlsShell(
                         showRemainingTime = showRemainingTime,
                         onRuntimeClick = onRuntimeClick,
                         metrics = metrics,
-                        resizeMode = resizeMode,
-                        onSubtitleClick = onSubtitleClick,
-                        onAudioClick = onAudioClick,
-                        onSourcesClick = onSourcesClick,
-                        onEpisodesClick = onEpisodesClick,
-                        onChaptersClick = onChaptersClick,
-                        onNextEpisodeClick = onNextEpisodeClick,
-                        onSpeedClick = onSpeedClick,
-                        onResizeModeClick = onResizeModeClick,
-                        onVideoSettingsClick = onVideoSettingsClick,
-                        onOpenInExternalPlayer = onOpenInExternalPlayer,
-                        onStreamInfoClick = onStreamInfoClick,
-                        onSubmitIntroClick = onSubmitIntroClick,
+                        actions = visibleActions.filterNot { it.id in cnSettings.topControls },
                         onInteraction = onInteraction,
                     )
                 }
@@ -588,6 +618,9 @@ internal fun PlayerHeaderIconButton(
 private fun CenterControls(
     snapshot: PlayerPlaybackSnapshot,
     metrics: PlayerLayoutMetrics,
+    seekSeconds: Int,
+    onPreviousEpisode: (() -> Unit)?,
+    onNextEpisode: (() -> Unit)?,
     onSeekBack: () -> Unit,
     onSeekForward: () -> Unit,
     onTogglePlayback: () -> Unit,
@@ -595,12 +628,17 @@ private fun CenterControls(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(metrics.centerGap),
+        horizontalArrangement = Arrangement.spacedBy(
+            if (onPreviousEpisode != null || onNextEpisode != null) minOf(metrics.centerGap, 12.dp) else metrics.centerGap,
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        onPreviousEpisode?.let {
+            SideControlButton(Icons.Rounded.SkipPrevious, stringResource(Res.string.cn_previous_episode), metrics, it)
+        }
         SideControlButton(
-            icon = Icons.Rounded.Replay10,
-            contentDescription = stringResource(Res.string.compose_player_seek_back_10),
+            icon = if (seekSeconds == 10) Icons.Rounded.Replay10 else Icons.Rounded.FastRewind,
+            contentDescription = stringResource(Res.string.cn_seek_back, seekSeconds),
             metrics = metrics,
             onClick = onSeekBack,
         )
@@ -611,11 +649,14 @@ private fun CenterControls(
             onClick = onTogglePlayback,
         )
         SideControlButton(
-            icon = Icons.Rounded.Forward10,
-            contentDescription = stringResource(Res.string.compose_player_seek_forward_10),
+            icon = if (seekSeconds == 10) Icons.Rounded.Forward10 else Icons.Rounded.FastForward,
+            contentDescription = stringResource(Res.string.cn_seek_forward, seekSeconds),
             metrics = metrics,
             onClick = onSeekForward,
         )
+        onNextEpisode?.let {
+            SideControlButton(Icons.Rounded.SkipNext, stringResource(Res.string.player_next_episode), metrics, it)
+        }
     }
 }
 
@@ -690,7 +731,7 @@ private fun ProgressControls(
     onResizeModeClick: () -> Unit,
     onSpeedClick: () -> Unit,
     onSubtitleClick: () -> Unit,
-    onAudioClick: () -> Unit,
+    onAudioClick: (() -> Unit)?,
     onSourcesClick: (() -> Unit)? = null,
     onEpisodesClick: (() -> Unit)? = null,
     chapters: List<PlayerChapter> = emptyList(),
@@ -750,7 +791,7 @@ private fun ProgressControls(
                         painter = subtitlesPainter,
                         onClick = onSubtitleClick,
                     )
-                    PlayerActionPillButton(
+                    if (onAudioClick != null) PlayerActionPillButton(
                         label = stringResource(Res.string.compose_player_audio),
                         painter = audioPainter,
                         onClick = onAudioClick,

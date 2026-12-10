@@ -211,6 +211,8 @@ internal class PlayerScreenRuntime(
     var parentalGuideHasShown by mutableStateOf(false)
     var playbackStartedForParentalGuide by mutableStateOf(false)
     var nextEpisodeInfo by mutableStateOf<NextEpisodeInfo?>(null)
+    var cinemanaSkipIntervals by mutableStateOf<List<com.nuvio.app.features.player.skip.SkipInterval>>(emptyList())
+    var rewindEpisodeId: String? = null
     var showNextEpisodeCard by mutableStateOf(false)
     var nextEpisodeCardDismissed by mutableStateOf(false)
     var nextEpisodeAutoPlaySearching by mutableStateOf(false)

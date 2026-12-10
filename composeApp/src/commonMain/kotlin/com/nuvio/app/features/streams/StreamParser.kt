@@ -1,6 +1,7 @@
 package com.nuvio.app.features.streams
 
 import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
+import com.nuvio.app.features.cinemana.cinemanaSkipIntervals
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -60,6 +61,7 @@ object StreamParser {
                 cinemanaVariantKey = if (addonId == CINEMANA_STREAM_ADDON_ID) obj.cinemanaVariant(hintsObj) else null,
                 cinemanaHeight = obj.objectValue("cinemana")?.int("height")
                     ?.takeIf { addonId == CINEMANA_STREAM_ADDON_ID && it > 0 },
+                cinemanaSkipIntervals = if (addonId == CINEMANA_STREAM_ADDON_ID) obj.cinemanaSkipIntervals() else emptyList(),
                 behaviorHints = StreamBehaviorHints(
                     bingeGroup = hintsObj?.string("bingeGroup"),
                     notWebReady = (hintsObj?.boolean("notWebReady") ?: false) || proxyHeaders != null,

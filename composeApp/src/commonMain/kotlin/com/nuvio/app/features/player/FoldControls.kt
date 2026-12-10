@@ -138,6 +138,9 @@ internal fun FoldControls(
     onWake: () -> Unit,
     horizontalSafePadding: Dp,
     modifier: Modifier = Modifier,
+    cnSettings: CinemanaPlaybackSettings = CinemanaPlaybackSettings(),
+    onPreviousEpisodeClick: (() -> Unit)? = null,
+    shortcuts: List<PlayerControlAction> = emptyList(),
 ) {
     val currentOnWake by rememberUpdatedState(onWake)
     val contentAlpha by animateFloatAsState(
@@ -160,7 +163,9 @@ internal fun FoldControls(
         onOpenInExternalPlayer = onOpenInExternalPlayer,
         onStreamInfoClick = onStreamInfoClick,
         onSubmitIntroClick = onSubmitIntroClick,
-    ) + listOfNotNull(
+        onPreviousEpisodeClick = onPreviousEpisodeClick,
+    ).filter { it.available && (it.id != "audio" || cnSettings.showAudio) && it.id !in cnSettings.hiddenControls } +
+        shortcuts.filter { it.available && it.id !in cnSettings.hiddenControls } + listOfNotNull(
         onSwitchEngineClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.cd_switch_player_engine), it,

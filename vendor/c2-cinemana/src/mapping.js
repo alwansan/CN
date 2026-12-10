@@ -83,6 +83,7 @@ export function meta(row, episodes, opts) {
   try { const url = new URL(trailer); if (/^(www\.|m\.)?youtube\.com$/.test(url.hostname)) youtube=url.searchParams.get('v'); else if (url.hostname==='youtu.be') youtube=url.pathname.slice(1); } catch { if (/^[A-Za-z0-9_-]{11}$/.test(trailer)) youtube=trailer; }
   if (youtube && /^[A-Za-z0-9_-]{11}$/.test(youtube)) result.trailers = [{source:youtube,type:'Trailer'}];
   result.cinemana = { ...row, nativeId:text(row.nb) }; // Lossless source fields, including cast images, skips, and all translation variants.
+  result.cinemanaSkipIntervals = skipIntervals(row);
   if (result.type==='series') {
     result.cinemanaSeriesId = result.id;
     const seen = new Set(); const rejected = [];
@@ -96,6 +97,7 @@ export function meta(row, episodes, opts) {
         title:text(episode[`custom_${opts.language}_title`]) || localized(episode,'title',opts.language) || (opts.language==='ar'?`الحلقة ${number}`:`Episode ${number}`),
         released:released || '1970-01-01T00:00:00.000Z',available:true,
         thumbnail:httpUrl(episode.imgMediumThumbObjUrl) || httpUrl(episode.imgObjUrl),overview:localized(episode,'content',opts.language),
+        cinemanaSkipIntervals:skipIntervals(episode),
         cinemana:{...episode,releaseDateUnknown:!released,releaseDateTimezone:released?'UTC assumed for timezone-less API values':undefined},
       })];
     }).sort((a,b)=>a.season-b.season || a.episode-b.episode);
@@ -116,6 +118,20 @@ export function meta(row, episodes, opts) {
     result.cinemana.nativeEpisodes = episodes;
   }
   return compact(result);
+}
+function skipIntervals(row) {
+  const native = row?.skippingDurations;
+  const starts = Array.isArray(native?.start) ? native.start : [native?.start];
+  const ends = Array.isArray(native?.end) ? native.end : [native?.end];
+  const seconds = value => /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(text(value).trim()) ? Number(value) : NaN;
+  const intervals = new Map();
+  for (const segment of [...array(row?.introSkipping), ...starts.map((start, index) => ({ start, end: ends[index] }))]) {
+    const start = seconds(segment?.start), end = seconds(segment?.end);
+    if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > start) {
+      intervals.set(`${start}:${end}`, { start, end });
+    }
+  }
+  return [...intervals.values()].sort((a, b) => a.start - b.start || a.end - b.end);
 }
 function subtitleLanguage(name) {
   const label = name.normalize('NFKC').replace(/[\u064b-\u065f\u0670]/g,'').toLowerCase();
@@ -182,6 +198,7 @@ export function subtitles(row, opts) {
   });
 }
 export function streams(id, rows, detail, opts, config) {
+  const cinemanaSkipIntervals = skipIntervals(detail);
   const subs = subtitles(detail,opts); const seen = new Set();
   const result = array(rows).flatMap(row=>{
     const url = httpUrl(row.videoUrl); if (!url) return [];
@@ -191,7 +208,7 @@ export function streams(id, rows, detail, opts, config) {
     const height = Number(/(?:^|\D)(\d{3,4})(?:p|\D|$)/i.exec(resolution)?.[1] || (/4k/i.test(resolution)?2160:0));
     const container = text(row.container); const title = [resolution,container,text(row.name)].filter(Boolean).join(' • ');
     const mediaHeaders = config.mediaHeaders || {};
-    return [{url,name:`سينمانا • ${resolution}`,title,description:title,subtitles:subs,
+    return [{url,name:`سينمانا • ${resolution}`,title,description:title,subtitles:subs,cinemanaSkipIntervals,
       behaviorHints:compact({notWebReady:new URL(url).protocol!=='https:' || !/\.mp4$/i.test(new URL(url).pathname) || Object.keys(mediaHeaders).length>0,
         bingeGroup:`${PREFIX}${resolution}:${container}`,filename:text(row.transcoddedFileName) || new URL(url).pathname.split('/').pop(),
         proxyHeaders:Object.keys(mediaHeaders).length?{request:mediaHeaders}:undefined}),

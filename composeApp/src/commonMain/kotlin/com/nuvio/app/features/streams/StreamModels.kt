@@ -40,6 +40,7 @@ data class StreamItem(
     /** True when [url] was produced by Nuvio's own debrid resolver, not returned by the add-on. */
     val debridResolved: Boolean = false,
     val cinemanaHeight: Int? = null,
+    val cinemanaSkipIntervals: List<com.nuvio.app.features.player.skip.SkipInterval> = emptyList(),
 ) {
     val streamLabel: String
         get() = name?.takeIf { it.isNotBlank() } ?: "Stream"

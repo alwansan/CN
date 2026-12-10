@@ -11,6 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -18,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -34,6 +41,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.core.ui.LocalFold
+import com.nuvio.app.core.ui.DialogSurface
+import com.nuvio.app.features.settings.CinemanaSeekSettings
+import com.nuvio.app.features.settings.CinemanaSeconds
+import com.nuvio.app.features.settings.SettingsGroup
 import com.nuvio.app.features.p2p.P2pStreamingState
 import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.p2p.formatP2pMegabytes
@@ -186,7 +197,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 sideGestureSystemEdgeExclusionPx = sideGestureSystemEdgeExclusionPx,
                 horizontalSeekSystemEdgeExclusionPx = horizontalSeekSystemEdgeExclusionPx,
                 playerControlsLockedState = gestureCallbacks.playerControlsLocked,
-                touchGesturesEnabledState = gestureCallbacks.touchGesturesEnabled,
+                dragSettings = gestureCallbacks.dragSettings,
                 isHoldToSpeedGestureActiveState = gestureCallbacks.isHoldToSpeedGestureActive,
                 currentPositionMsState = gestureCallbacks.currentPositionMs,
                 currentDurationMsState = gestureCallbacks.currentDurationMs,
@@ -380,6 +391,23 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         enter = fadeIn(),
         exit = fadeOut(),
     ) {
+        val cn = playerSettingsUiState.cinemana
+        val previous = previousEpisode()
+        var showSeekSettings by remember { mutableStateOf(false) }
+        if (showSeekSettings) {
+            DialogSurface(title = stringResource(Res.string.cn_seek_seconds), onDismissRequest = { showSeekSettings = false }) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    SettingsGroup(isTablet = false) {
+                        CinemanaSeekSettings(false, cn)
+                        if (cn.showMultiSkip) {
+                            CinemanaSeconds(Res.string.cn_multi_skip, cn.multiSkipSeconds, 1..300, false) {
+                                copy(multiSkipSeconds = it)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         PlayerControlsShell(
             title = title,
             streamTitle = activeStreamTitle,
@@ -398,6 +426,26 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             releaseInfo = metaUiState.meta?.takeIf { it.id == parentMetaId }?.releaseInfo,
             badges = playerBadges,
             hideDetails = activeSkipInterval != null && !skipIntervalDismissed,
+            cnSettings = cn,
+            onPreviousEpisodeClick = previous?.takeUnless { nextEpisodeAutoPlaySearching }?.let { episode ->
+                { if (!partyBlocksControl()) playPreviousEpisode(episode) }
+            },
+            shortcuts = listOf(
+                PlayerControlAction(
+                    stringResource(Res.string.cn_seek_seconds), { showSeekSettings = true },
+                    icon = Icons.Rounded.Tune, id = "seek",
+                ),
+                PlayerControlAction(
+                    stringResource(Res.string.cn_multi_skip), { seekBy(cn.multiSkipSeconds * 1000L) },
+                    icon = Icons.Rounded.FastForward, id = "multiSkip", available = cn.showMultiSkip,
+                ),
+            ),
+            seekPreview = {
+                val position = scrubbingPositionMs
+                if (cn.seekThumbnails && position != null) {
+                    PlayerSeekThumbnail(activeSourceUrl, activeSourceHeaders, position)
+                }
+            },
             onNextEpisodeClick = if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null) {
                 {
                     if (!partyBlocksControl()) playNextEpisode()
@@ -419,8 +467,8 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             },
             partyActive = partyActive,
             onTogglePlayback = { togglePlayback() },
-            onSeekBack = { seekBy(-10_000L) },
-            onSeekForward = { seekBy(10_000L) },
+            onSeekBack = { seekBy(-playerSettingsUiState.cinemana.seekSeconds * 1000L) },
+            onSeekForward = { seekBy(playerSettingsUiState.cinemana.seekSeconds * 1000L) },
             onResizeModeClick = { cycleResizeMode() },
             onSpeedClick = { cyclePlaybackSpeed() },
             onSubtitleClick = {
@@ -506,7 +554,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                     scrubbingPositionMs = null
                 } else {
                     finishTimelineScrub(targetMs)
-                    playerController?.seekTo(targetMs)
+                    seekFromPreview(targetMs)
                     scheduleProgressSyncAfterSeek()
                     publishPartyPlayback(positionMs = targetMs)
                 }

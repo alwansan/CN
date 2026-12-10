@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
+
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
@@ -11,6 +13,8 @@ import com.nuvio.app.features.downloads.DownloadSubtitles
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.p2p.P2pStreamingEngine
+import com.nuvio.app.features.player.skip.NextEpisodeInfo
+import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
 import com.nuvio.app.features.servers.ServerPlayback
 import com.nuvio.app.features.servers.serverPlaybackMessage
 import com.nuvio.app.features.streams.StreamBehaviorHints
@@ -328,6 +332,9 @@ internal fun PlayerScreenRuntime.switchToSource(
     }
     if (openExternalSourceUrl(stream)) return
     val url = stream.playableDirectUrl ?: return
+    if (stream.addonId == CINEMANA_STREAM_ADDON_ID) {
+        stream.cinemanaHeight?.let { height -> PlayerSettingsRepository.updateCinemana { it.copy(lastHeight = height) } }
+    }
     val sourceIdentityKey = stream.playerSourceIdentityKey()
     if (url == activeSourceUrl) {
         activeSourceIdentityKey = sourceIdentityKey ?: activeSourceIdentityKey
@@ -431,17 +438,7 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(downloadItem: Downloa
         fallbackVideoId = episode.id,
     )
     val resolvedVideoId = episode.id.takeIf { it.isNotBlank() } ?: fallbackVideoId
-    val epEntry = WatchProgressRepository.progressForVideo(
-        videoId = resolvedVideoId,
-        parentMetaId = parentMetaId,
-        seasonNumber = episode.season,
-        episodeNumber = episode.episode,
-    )
-        ?.takeIf { !it.isCompleted }
-    val epResumeFraction = epEntry?.progressPercent
-        ?.takeIf { it > 0f }
-        ?.let { (it / 100f).coerceIn(0f, 1f) }
-    val epResumePositionMs = epEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L
+    val resume = resolveEpisodeResume(resolvedVideoId, episode)
 
     externalSubtitles = DownloadSubtitles.localSubtitles(localFileUri)
     activeSourceUrl = localFileUri
@@ -469,33 +466,73 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(downloadItem: Downloa
     activeEpisodeThumbnail = episode.thumbnail
     activePauseDescription = episode.overview
     activeVideoId = resolvedVideoId
-    activeInitialPositionMs = epResumePositionMs
-    activeInitialProgressFraction = epResumeFraction
+    activeInitialPositionMs = resume.positionMs
+    activeInitialProgressFraction = resume.fraction
+    shouldPlay = true
     controlsVisible = true
 }
 
 internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
+    val next = nextEpisodeInfo?.takeIf { it.hasAired } ?: return
+    playAdjacentEpisode(next, automatic, rewind = false)
+}
+
+internal fun PlayerScreenRuntime.previousEpisode(): MetaVideo? {
+    val season = activeSeasonNumber ?: return null
+    val number = activeEpisodeNumber ?: return null
+    return playerMetaVideos.asSequence()
+        .filter { it.available && it.season != null && it.episode != null }
+        .filter { it.season!! < season || (it.season == season && it.episode!! < number) }
+        .filter { PlayerNextEpisodeRules.hasEpisodeAired(it.released) }
+        .maxWithOrNull(compareBy<MetaVideo> { it.season }.thenBy { it.episode })
+}
+
+internal fun PlayerScreenRuntime.playPreviousEpisode(episode: MetaVideo) {
+    val season = episode.season ?: return
+    val number = episode.episode ?: return
+    playAdjacentEpisode(
+        NextEpisodeInfo(
+            videoId = episode.id,
+            season = season,
+            episode = number,
+            title = episode.title,
+            thumbnail = episode.thumbnail,
+            overview = episode.overview,
+            released = episode.released,
+            hasAired = true,
+            isWatched = false,
+            unairedMessage = null,
+        ),
+        automatic = false,
+        rewind = true,
+    )
+}
+
+private fun PlayerScreenRuntime.playAdjacentEpisode(target: NextEpisodeInfo, automatic: Boolean, rewind: Boolean) {
     if (nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null) return
     nextEpisodePreloadTriggered = false
     val playbackKey = activePlaybackKey
-    val nextVideoId = nextEpisodeInfo?.takeIf { it.hasAired }?.videoId ?: return
     fun isCurrentRequest(): Boolean = playbackKey == activePlaybackKey &&
-        nextEpisodeInfo?.videoId == nextVideoId &&
+        (rewind || nextEpisodeInfo?.videoId == target.videoId) &&
         (!automatic || (
             playerSettingsUiState.streamAutoPlayNextEpisodeEnabled &&
                 !nextEpisodeCardDismissed && isAtNextEpisodeThreshold()
             ))
     if (!isCurrentRequest()) return
+    rewindEpisodeId = target.videoId.takeIf { rewind }
     nextEpisodeAutoPlayAutomatic = automatic
 
     scope.launchPlayerNextEpisodeAutoPlay(
         previousJob = nextEpisodeAutoPlayJob,
-        nextEpisodeInfo = nextEpisodeInfo,
+        nextEpisodeInfo = target,
         allEpisodes = playerMetaVideos,
         parentMetaId = parentMetaId,
         parentMetaType = parentMetaType,
         contentType = contentType,
-        settings = playerSettingsUiState,
+        settings = if (rewind) playerSettingsUiState.copy(
+            streamAutoPlayNextEpisodeEnabled = true,
+            cinemana = playerSettingsUiState.cinemana.copy(immediateNext = true),
+        ) else playerSettingsUiState,
         currentStreamBingeGroup = currentStreamBingeGroup,
         onDownloadedEpisodeSelected = { item, episode ->
             if (isCurrentRequest()) switchToDownloadedEpisode(item, episode)
@@ -587,7 +624,19 @@ private suspend fun PlayerScreenRuntime.newerServerResumeMs(stream: StreamItem, 
     ServerPlayback.newerResumePositionMs(stream.playableDirectUrl, episodeProgress(episode.id, episode)?.lastUpdatedEpochMs)
 
 private fun PlayerScreenRuntime.resolveEpisodeResume(epVideoId: String, episode: MetaVideo): EpisodeResume {
-    val epEntry = episodeProgress(epVideoId, episode)?.takeIf { !it.isCompleted }
+    val progress = episodeProgress(epVideoId, episode)
+    val rewind = rewindEpisodeId == episode.id
+    rewindEpisodeId = null
+    if (rewind && progress != null) {
+        val lastPosition = progress.lastPositionMs.takeIf { it > 0L }
+            ?: progress.durationMs.takeIf { progress.isCompleted && it > 0L }
+            ?: 0L
+        return EpisodeResume(
+            positionMs = (lastPosition - playerSettingsUiState.cinemana.previousRewindSeconds * 1000L).coerceAtLeast(0L),
+            fraction = null,
+        )
+    }
+    val epEntry = progress?.takeIf { !it.isCompleted }
     val epResumeFraction = epEntry?.progressPercent
         ?.takeIf { it > 0f }
         ?.let { (it / 100f).coerceIn(0f, 1f) }
@@ -619,6 +668,7 @@ private fun PlayerScreenRuntime.applyEpisodeStreamMetadata(
     activeVideoId = episode.id
     activeInitialPositionMs = resume.positionMs
     activeInitialProgressFraction = resume.fraction
+    shouldPlay = true
     controlsVisible = true
 }
 

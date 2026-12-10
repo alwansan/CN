@@ -121,7 +121,11 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         runtime.scope = rememberCoroutineScope()
         runtime.hapticFeedback = LocalHapticFeedback.current
         runtime.gestureController = rememberPlayerGestureController(
-            restoreBrightness = playerSettingsUiState.touchGesturesEnabled,
+            restoreBrightness = if (playerSettingsUiState.cinemana.customizeGestures) {
+                playerSettingsUiState.cinemana.brightnessGesture
+            } else {
+                playerSettingsUiState.touchGesturesEnabled
+            },
         )
         runtime.playerSettingsUiState = playerSettingsUiState
         runtime.p2pSettingsUiState = p2pSettingsUiState

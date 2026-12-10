@@ -1,5 +1,8 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
+import com.nuvio.app.features.cinemana.isCinemanaVideoId
+
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
@@ -108,6 +111,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     onCountdownChanged(null)
 
     val type = contentType ?: parentMetaType
+    val autoQuality = settings.cinemana.autoQuality && isCinemanaVideoId(nextVideo.id)
     val shouldAutoSelectInManualMode =
         settings.streamAutoPlayMode == StreamAutoPlayMode.MANUAL &&
             (
@@ -166,7 +170,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
             episode = nextVideo.episode,
         )
 
-        if (effectiveMode == StreamAutoPlayMode.MANUAL) {
+        if (effectiveMode == StreamAutoPlayMode.MANUAL && !autoQuality) {
             onSearchingChanged(false)
             onNextEpisodeCardVisibleChanged(false)
             onManualSelectionRequired(nextVideo)
@@ -241,6 +245,16 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
                 if (state.groups.isEmpty() && state.isAnyLoading) return@collectLatest
 
                 val allStreams = state.groups.flatMap { it.streams }
+                if (autoQuality && !autoSelectTriggered) {
+                    if (state.groups.any { it.addonId == CINEMANA_STREAM_ADDON_ID && it.isLoading }) {
+                        return@collectLatest
+                    }
+                    val preferred = allStreams.cinemanaQualityOrder(settings.cinemana.automaticHeight).firstOrNull()
+                    if (preferred != null) {
+                        selectStream(preferred)
+                        return@collectLatest
+                    }
+                }
 
                 if (autoSelectTriggered) {
                     // Already resolved.
@@ -276,7 +290,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
         }
 
         val timeoutMs = timeoutSeconds * 1_000L
-        val isBoundedTimeout = timeoutSeconds in 1..30
+        val isBoundedTimeout = !autoQuality && timeoutSeconds in 1..30
 
         if (isBoundedTimeout) {
             // If streams are already cached (preload), autoSelectSettled
@@ -300,7 +314,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
             }
         } else {
             timeoutElapsed = true
-            if (!autoSelectTriggered) {
+            if (!autoSelectTriggered && !autoQuality) {
                 val allStreams = PlayerStreamsRepository.episodeStreamsState.value.groups.flatMap { it.streams }
                 if (allStreams.isNotEmpty()) {
                     trySelectStream(allStreams)?.let(::selectStream)
@@ -336,9 +350,11 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
         onSearchingChanged(false)
         if (selected != null) {
             onSourceNameChanged((selected.name?.takeIf { it.isNotBlank() } ?: selected.addonName).trim())
-            for (i in 3 downTo 1) {
-                onCountdownChanged(i)
-                delay(1000)
+            if (!settings.cinemana.immediateNext) {
+                for (i in 3 downTo 1) {
+                    onCountdownChanged(i)
+                    delay(1000)
+                }
             }
             onEpisodeStreamSelected(selected, nextVideo)
             onNextEpisodeCardVisibleChanged(false)

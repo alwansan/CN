@@ -117,6 +117,10 @@ internal fun PlaybackSkipSettings(
                         )
                     }
                 }
+                CinemanaSwitch(
+                    Res.string.cn_provider_skip, settings.cinemana.providerSkip, isTablet,
+                    settings.skipIntroEnabled && !settings.externalPlayerEnabled,
+                ) { copy(providerSkip = it) }
             }
         }
     }

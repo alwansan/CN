@@ -1017,6 +1017,16 @@ private fun ExoPlayerSurface(
                     exoPlayer.seekTo(positionMs.coerceAtLeast(0L))
                 }
 
+                override fun seekNearKeyframe(positionMs: Long) {
+                    val previous = exoPlayer.seekParameters
+                    try {
+                        exoPlayer.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)
+                        exoPlayer.seekTo(positionMs.coerceAtLeast(0L))
+                    } finally {
+                        exoPlayer.setSeekParameters(previous)
+                    }
+                }
+
                 override fun seekBy(offsetMs: Long) {
                     exoPlayer.seekTo((exoPlayer.currentPosition + offsetMs).coerceAtLeast(0L))
                 }
@@ -1857,9 +1867,10 @@ private class NuvioLibmpvView(
         executeMpv { setPausedNow(paused) }
     }
 
-    fun seekToMs(positionMs: Long) {
+    fun seekToMs(positionMs: Long, keyframe: Boolean = false) {
         executeMpv {
-            mpv.command("seek", (positionMs.coerceAtLeast(0L) / 1000.0).toString(), "absolute")
+            val mode = if (keyframe) "absolute+keyframes" else "absolute"
+            mpv.command("seek", (positionMs.coerceAtLeast(0L) / 1000.0).toString(), mode)
         }
     }
 
@@ -1984,6 +1995,8 @@ private class NuvioLibmpvView(
             override fun pause() = setPaused(true)
 
             override fun seekTo(positionMs: Long) = this@NuvioLibmpvView.seekToMs(positionMs)
+
+            override fun seekNearKeyframe(positionMs: Long) = this@NuvioLibmpvView.seekToMs(positionMs, keyframe = true)
 
             override fun seekBy(offsetMs: Long) = this@NuvioLibmpvView.seekByMs(offsetMs)
 
