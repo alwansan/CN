@@ -87,8 +87,17 @@
       "embedded_node_tests_passed": 52,
       "isolated_kotlin_tests_passed": 4,
       "android_trial_run": 48488328484,
+      "android_trial_source_sha": "3cb105b5e1b6c143d2d763ebc541d644e0703ba5",
+      "android_trial_artifact": 16374247518,
+      "android_trial_apk_sha256": "ff127142187a768a2c39603212473e4d3742f994862ef22af28c777d5d71d61f",
       "android_release_run": 48488991176,
-      "android_host_run": 48489266149
+      "android_host_run": 48489266149,
+      "android_host_source_sha": "1b0417c4bbf99f7d183724ad1563808160544736",
+      "android_host_tests_passed": 157,
+      "android_runtime_run": 48490599580,
+      "android_runtime_install_launch_and_quality": "success",
+      "android_local_playback_run": 48490796833,
+      "android_local_playback_status": "hosted_android_buffering_at_saved_position"
     },
     "cn_android_build": {
       "status": "success",

@@ -1958,13 +1958,25 @@ def verify_list_appearance(directory, port):
     print("Episode search stayed pinned and the scrollbar on the right began under it and reached the final episode", flush=True)
 
 
+def reset_player_fixture():
+    require_fixture_root()
+    assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
+    shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
+    with tempfile.TemporaryDirectory(prefix="cn-player-settings-") as storage:
+        directory = pathlib.Path(storage)
+        seed_local_profile(directory)
+        write_private_text(
+            directory,
+            f"{DATA}/shared_prefs/cn_storage_prompt.xml",
+            '<map><boolean name="direct_access_intro_done" value="true" />'
+            '<boolean name="shown" value="true" /></map>',
+        )
+
+
 def test_live_cinemana_player():
     # The clean test device ships with the embedded provider only.
     assert not shell("pm path com.termux || true")
-    require_fixture_root()
-    assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
-    with tempfile.TemporaryDirectory(prefix="cn-player-fixture-") as storage:
-        seed_local_profile(pathlib.Path(storage))
+    reset_player_fixture()
     deep_link = shlex.quote("nuvio://meta?type=movie&id=alwan.cinemana%3A101909")
     result = shell(f"am start -W -a android.intent.action.VIEW -d {deep_link} -p {PACKAGE}")
     assert "Status: ok" in result, result
@@ -1998,18 +2010,7 @@ def test_live_cinemana_player():
 
 
 def test_player_quality_settings():
-    require_fixture_root()
-    assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
-    shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
-    with tempfile.TemporaryDirectory(prefix="cn-player-settings-") as storage:
-        directory = pathlib.Path(storage)
-        seed_local_profile(directory)
-        write_private_text(
-            directory,
-            f"{DATA}/shared_prefs/cn_storage_prompt.xml",
-            '<map><boolean name="direct_access_intro_done" value="true" />'
-            '<boolean name="shown" value="true" /></map>',
-        )
+    reset_player_fixture()
 
     def enter_stream_settings():
         tap_node("Account", "الحساب")
