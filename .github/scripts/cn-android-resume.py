@@ -36,6 +36,7 @@ LIST_WORK = "List appearance fixture"
 LIST_EPISODE_COUNT = 20
 PLAYER_FIXTURE_ID = "test.cn.player:fixture"
 PLAYER_FIXTURE_TITLE = "Subtitle playback fixture"
+PLAYER_FIXTURE_EPISODE_ID = f"{PLAYER_FIXTURE_ID}:1:1"
 
 
 def run(*arguments):
@@ -228,12 +229,16 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
         if path == "/player-fixture/manifest.json":
             self.send_json({
                 "id": "test.cn.player", "version": "1.0.0", "name": "Player fixture provider",
-                "resources": ["meta", "stream"], "types": ["movie"], "catalogs": [],
+                "resources": ["meta", "stream"], "types": ["series"], "catalogs": [],
                 "idPrefixes": ["test.cn.player:"],
             })
-        elif path == f"/player-fixture/meta/movie/{PLAYER_FIXTURE_ID}.json":
-            self.send_json({"meta": {"id": PLAYER_FIXTURE_ID, "type": "movie", "name": PLAYER_FIXTURE_TITLE}})
-        elif path == f"/player-fixture/stream/movie/{PLAYER_FIXTURE_ID}.json":
+        elif path == f"/player-fixture/meta/series/{PLAYER_FIXTURE_ID}.json":
+            self.send_json({"meta": {
+                "id": PLAYER_FIXTURE_ID, "type": "series", "name": PLAYER_FIXTURE_TITLE,
+                "videos": [{"id": PLAYER_FIXTURE_EPISODE_ID, "title": "Subtitle fixture episode",
+                            "season": 1, "episode": 1, "released": "2025-01-01T00:00:00.000Z"}],
+            }})
+        elif path == f"/player-fixture/stream/series/{PLAYER_FIXTURE_EPISODE_ID}.json":
             self.send_json({"streams": [{"title": "HTTP subtitle fixture", "url": f"{base}/playback.mkv"}]})
         elif path == "/player-fixture/playback.mkv":
             media = self.server.media
@@ -1818,12 +1823,12 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
                 '<boolean name="shown" value="true" /></map>',
             )
             launch()
-            tap_link = shlex.quote(f"nuvio://meta?type=movie&id={PLAYER_FIXTURE_ID}")
+            tap_link = shlex.quote(f"nuvio://meta?type=series&id={PLAYER_FIXTURE_ID}")
             shell(f"am start -W -a android.intent.action.VIEW -d {tap_link} -p {PACKAGE}")
             wait_for("HTTP fixture details", lambda: any(
                 n.get("text") == PLAYER_FIXTURE_TITLE for n in hierarchy().iter("node")
             ), seconds=25)
-            play_labels = ("Play", "تشغيل", "Watch now", "شاهد الآن")
+            play_labels = ("Play S1 E1", "تشغيل S1 E1", "Play", "تشغيل")
             width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
             for _ in range(4):
                 if any(
