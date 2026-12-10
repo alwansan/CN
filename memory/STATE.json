@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-10",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_player_settings_validation",
+  "phase": "cinemana_player_settings_trial_delivered",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -96,6 +96,8 @@
       "android_host_tests_passed": 157,
       "android_runtime_run": 48490599580,
       "android_runtime_install_launch_and_quality": "success",
+      "android_live_retry_run": 48492432897,
+      "android_live_status": "no_ready_metadata_provider_for_live_fixture",
       "android_local_playback_run": 48490796833,
       "android_local_playback_status": "hosted_android_buffering_at_saved_position"
     },
