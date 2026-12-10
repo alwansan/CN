@@ -1898,23 +1898,47 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
 
     def open_control(*names, can_overflow=False):
         more = {"More controls", "عناصر تحكم أكثر"}
-        visible = controls()
-        if not (set(names) | more) & visible:
-            # The image header gives the current orientation when the bare video
-            # surface has no accessible nodes and wm size reports portrait dimensions.
-            png = subprocess.check_output(["adb", "-s", "127.0.0.1:5555", "exec-out", "screencap", "-p"], timeout=10)
-            width, height = struct.unpack(">II", png[16:24])
-            for x, y in ((0.25, 0.40), (0.62, 0.24), (0.50, 0.30)):
-                shell(f"input touchscreen tap {int(width * x)} {int(height * y)}")
-                visible = controls()
-                if visible & (set(names) | more):
-                    break
-        if can_overflow and not set(names) & visible and more & visible:
-            tap_node(*more, seconds=8)
+        def tap_visible(labels):
+            for node in hierarchy().iter("node"):
+                if node.get("package") != PACKAGE or not any(node.get(attr) in labels for attr in ("text", "content-desc")):
+                    continue
+                coords = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
+                if len(coords) != 4:
+                    continue
+                left, top, right, bottom = coords
+                if right > left and bottom > top:
+                    shell(f"input touchscreen tap {(left + right) // 2} {(top + bottom) // 2}")
+                    return True
+            return False
+
+        if tap_visible(names):
+            return
+        if can_overflow and tap_visible(more):
+            tap_node(*names, seconds=10)
+            return
+
+        # The image header gives the current orientation when the bare video
+        # surface has no accessible nodes and wm size reports portrait dimensions.
+        png = subprocess.check_output(["adb", "-s", "127.0.0.1:5555", "exec-out", "screencap", "-p"], timeout=10)
+        width, height = struct.unpack(">II", png[16:24])
+        for x, y in ((0.25, 0.40), (0.62, 0.24), (0.50, 0.30)):
+            shell(f"input touchscreen tap {int(width * x)} {int(height * y)}")
+            if tap_visible(names):
+                return
+            if can_overflow and tap_visible(more):
+                tap_node(*names, seconds=10)
+                return
         tap_node(*names, seconds=10)
 
-    # Avoid the player controls' auto-hide window while UI Automator polls.
-    shell("cmd media_session dispatch pause")
+    def pause_playback():
+        # The headless image routes media keys to the system Telecom session.
+        open_control("Pause", "إيقاف مؤقت")
+        wait_for("CN media session pauses", lambda: re.search(
+            rf"package={re.escape(PACKAGE)}\n(?:[^\n]*\n){{0,12}}?"
+            r"\s*state=PlaybackState \{state=(?:PAUSED\(2\)|2),", shell("dumpsys media_session"),
+        ), seconds=8)
+
+    pause_playback()
     open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
     tap_node("Subtitle preview settings", "إعدادات معاينة الترجمة", seconds=10)
     wait_for("preview width and transparency settings", lambda: (
@@ -1943,7 +1967,7 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
         wait_for("downloaded S2 E3 opens directly", lambda: any(
             "S2 E3" in (label or "") for label in controls()
         ), seconds=12)
-        shell("cmd media_session dispatch pause")
+        pause_playback()
         open_control("Sources", "المصادر", can_overflow=True)
         wait_for("the 1080p local quality is listed for the next episode", lambda: {"1080p"} <= controls(), seconds=12)
         assert "240p" not in controls()
