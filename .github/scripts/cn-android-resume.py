@@ -2002,10 +2002,17 @@ def test_player_quality_settings():
     assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
     shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
     with tempfile.TemporaryDirectory(prefix="cn-player-settings-") as storage:
-        seed_local_profile(pathlib.Path(storage))
+        directory = pathlib.Path(storage)
+        seed_local_profile(directory)
+        write_private_text(
+            directory,
+            f"{DATA}/shared_prefs/cn_storage_prompt.xml",
+            '<map><boolean name="direct_access_intro_done" value="true" />'
+            '<boolean name="shown" value="true" /></map>',
+        )
 
     def enter_stream_settings():
-        tap_node("Account", "Settings", "الحساب", "الإعدادات")
+        tap_node("Account", "الحساب")
         size = re.findall(r"(\d+)x(\d+)", shell("wm size"))
         width, height = map(int, size[-1])
         for _ in range(7):
