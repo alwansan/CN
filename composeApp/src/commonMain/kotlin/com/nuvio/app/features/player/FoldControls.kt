@@ -30,11 +30,14 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.Icon
@@ -106,7 +109,6 @@ internal fun FoldControls(
     playbackSnapshot: PlayerPlaybackSnapshot,
     displayedPositionMs: Long,
     badges: List<StreamBadge>,
-    resizeMode: PlayerResizeMode,
     showRemainingTime: Boolean,
     onRuntimeClick: () -> Unit,
     onInteraction: () -> Unit,
@@ -115,63 +117,29 @@ internal fun FoldControls(
     onPartyClick: (() -> Unit)?,
     partyActive: Boolean,
     onNextEpisodeClick: (() -> Unit)?,
+    onPreviousEpisodeClick: (() -> Unit)?,
     onTogglePlayback: () -> Unit,
+    seekSeconds: Int,
     onSeekBack: () -> Unit,
     onSeekForward: () -> Unit,
     onScrubChange: (Long) -> Unit,
     onScrubFinished: (Long) -> Unit,
-    onSubtitleClick: () -> Unit,
-    onAudioClick: () -> Unit,
-    onSourcesClick: (() -> Unit)?,
-    onEpisodesClick: (() -> Unit)?,
-    onChaptersClick: (() -> Unit)?,
     chapters: List<PlayerChapter>,
-    onSpeedClick: () -> Unit,
-    onResizeModeClick: () -> Unit,
-    onVideoSettingsClick: (() -> Unit)?,
-    onOpenInExternalPlayer: (() -> Unit)?,
-    onStreamInfoClick: () -> Unit,
-    onSubmitIntroClick: (() -> Unit)?,
     onSwitchEngineClick: (() -> Unit)?,
+    topActions: List<PlayerControlAction>,
+    bottomActions: List<PlayerControlAction>,
+    seekPreview: @Composable () -> Unit,
     gestureController: PlayerGestureController?,
     dimmed: Boolean,
     onWake: () -> Unit,
     horizontalSafePadding: Dp,
     modifier: Modifier = Modifier,
-    cnSettings: CinemanaPlaybackSettings = CinemanaPlaybackSettings(),
-    onPreviousEpisodeClick: (() -> Unit)? = null,
-    shortcuts: List<PlayerControlAction> = emptyList(),
 ) {
     val currentOnWake by rememberUpdatedState(onWake)
     val contentAlpha by animateFloatAsState(
         targetValue = if (dimmed) DimmedAlpha else 1f,
         animationSpec = tween(durationMillis = if (dimmed) 700 else 150),
         label = "foldControlsAlpha",
-    )
-    val actions = playerControlActions(
-        playbackSnapshot = playbackSnapshot,
-        resizeMode = resizeMode,
-        onSubtitleClick = onSubtitleClick,
-        onAudioClick = onAudioClick,
-        onSourcesClick = onSourcesClick,
-        onEpisodesClick = onEpisodesClick,
-        onChaptersClick = onChaptersClick,
-        onNextEpisodeClick = null,
-        onSpeedClick = onSpeedClick,
-        onResizeModeClick = onResizeModeClick,
-        onVideoSettingsClick = onVideoSettingsClick,
-        onOpenInExternalPlayer = onOpenInExternalPlayer,
-        onStreamInfoClick = onStreamInfoClick,
-        onSubmitIntroClick = onSubmitIntroClick,
-        onPreviousEpisodeClick = onPreviousEpisodeClick,
-    ).filter { it.available && (it.id != "audio" || cnSettings.showAudio) && it.id !in cnSettings.hiddenControls } +
-        shortcuts.filter { it.available && it.id !in cnSettings.hiddenControls } + listOfNotNull(
-        onSwitchEngineClick?.let {
-            PlayerControlAction(
-                stringResource(Res.string.cd_switch_player_engine), it,
-                icon = Icons.Rounded.SwapHoriz,
-            )
-        },
     )
     val interact: (() -> Unit) -> () -> Unit = { action ->
         {
@@ -216,9 +184,25 @@ internal fun FoldControls(
                 seasonNumber = seasonNumber,
                 episodeNumber = episodeNumber,
                 episodeTitle = episodeTitle,
-                onNextEpisodeClick = onNextEpisodeClick?.let(interact),
                 modifier = Modifier.weight(1f),
             )
+            Row(
+                modifier = Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(TileGap),
+            ) {
+                topActions.forEach { action ->
+                    Tile(onClick = interact(action.onClick), modifier = Modifier.size(RowHeight)) {
+                        val painter = action.painter
+                        if (painter != null) {
+                            Icon(painter, action.description, tint = Color.White, modifier = Modifier.size(NuvioTokens.Icon.lg))
+                        } else {
+                            action.icon?.let { icon ->
+                                Icon(icon, action.description, tint = Color.White, modifier = Modifier.size(NuvioTokens.Icon.lg))
+                            }
+                        }
+                    }
+                }
+            }
             IconTile(
                 icon = Icons.Rounded.Lock,
                 description = stringResource(Res.string.compose_player_lock_controls),
@@ -247,10 +231,13 @@ internal fun FoldControls(
                     modifier = Modifier.width(SideTileWidth),
                 )
             }
+            onPreviousEpisodeClick?.let {
+                IconTile(Icons.Rounded.SkipPrevious, stringResource(Res.string.cn_previous_episode), interact(it))
+            }
             Tile(onClick = interact(onSeekBack), modifier = Modifier.weight(1f).fillMaxHeight()) {
                 Icon(
-                    imageVector = Icons.Rounded.Replay10,
-                    contentDescription = stringResource(Res.string.compose_player_seek_back_10),
+                    imageVector = if (seekSeconds == 10) Icons.Rounded.Replay10 else Icons.Rounded.FastRewind,
+                    contentDescription = stringResource(Res.string.cn_seek_back, seekSeconds),
                     tint = Color.White,
                     modifier = Modifier.size(NuvioTokens.Icon.xl),
                 )
@@ -277,11 +264,14 @@ internal fun FoldControls(
             }
             Tile(onClick = interact(onSeekForward), modifier = Modifier.weight(1f).fillMaxHeight()) {
                 Icon(
-                    imageVector = Icons.Rounded.Forward10,
-                    contentDescription = stringResource(Res.string.compose_player_seek_forward_10),
+                    imageVector = if (seekSeconds == 10) Icons.Rounded.Forward10 else Icons.Rounded.FastForward,
+                    contentDescription = stringResource(Res.string.cn_seek_forward, seekSeconds),
                     tint = Color.White,
                     modifier = Modifier.size(NuvioTokens.Icon.xl),
                 )
+            }
+            onNextEpisodeClick?.let {
+                IconTile(Icons.Rounded.SkipNext, stringResource(Res.string.player_next_episode), interact(it))
             }
             if (gestureController != null) {
                 LevelTile(
@@ -299,6 +289,7 @@ internal fun FoldControls(
                 if (badges.isNotEmpty()) {
                     PlayerBadges(badges = badges, modifier = Modifier.padding(bottom = 10.dp))
                 }
+                seekPreview()
                 PlayerChapterTitle(chapters = chapters, positionMs = displayedPositionMs)
                 TimelineRow(
                     chapters = chapters,
@@ -319,8 +310,14 @@ internal fun FoldControls(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(TileGap),
         ) {
-            actions.forEach { action ->
+            bottomActions.forEach { action ->
                 ActionTile(action = action, onClick = interact(action.onClick))
+            }
+            onSwitchEngineClick?.let {
+                val action = PlayerControlAction(
+                    stringResource(Res.string.cd_switch_player_engine), it, icon = Icons.Rounded.SwapHoriz,
+                )
+                ActionTile(action = action, onClick = interact(it))
             }
         }
     }
@@ -362,7 +359,6 @@ private fun NowPlayingTile(
     seasonNumber: Int?,
     episodeNumber: Int?,
     episodeTitle: String?,
-    onNextEpisodeClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val typeScale = MaterialTheme.nuvioTypeScale
@@ -388,19 +384,6 @@ private fun NowPlayingTile(
                         color = Color.White.copy(alpha = 0.64f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (onNextEpisodeClick != null) {
-                Box(
-                    modifier = Modifier.size(48.dp).clip(TileShape).clickable(onClick = onNextEpisodeClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = stringResource(Res.string.player_next_episode),
-                        tint = Color.White,
-                        modifier = Modifier.size(NuvioTokens.Icon.lg),
                     )
                 }
             }
