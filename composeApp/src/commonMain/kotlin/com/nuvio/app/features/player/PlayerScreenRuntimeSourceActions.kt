@@ -333,9 +333,6 @@ internal fun PlayerScreenRuntime.switchToSource(
     }
     if (openExternalSourceUrl(stream)) return
     val url = stream.playableDirectUrl ?: return
-    if (stream.addonId == CINEMANA_STREAM_ADDON_ID) {
-        stream.cinemanaHeight?.let { height -> PlayerSettingsRepository.updateCinemana { it.copy(lastHeight = height) } }
-    }
     val sourceIdentityKey = stream.playerSourceIdentityKey()
     if (url == activeSourceUrl) {
         activeSourceIdentityKey = sourceIdentityKey ?: activeSourceIdentityKey
@@ -371,6 +368,12 @@ internal fun PlayerScreenRuntime.switchToSource(
     showSourcesPanel = false
     controlsVisible = true
     PlayerStreamsRepository.pauseSearchForPlayback()
+}
+
+internal fun rememberExplicitCinemanaQuality(stream: StreamItem) {
+    if (stream.addonId != CINEMANA_STREAM_ADDON_ID || stream.playableDirectUrl == null) return
+    val height = stream.cinemanaHeight ?: return
+    PlayerSettingsRepository.updateCinemana { it.copy(lastHeight = height) }
 }
 
 internal fun PlayerScreenRuntime.switchToEpisodeStream(

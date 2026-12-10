@@ -817,6 +817,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
                     switchToDownloadedEpisode(download.item, download.episode(), keepPlaybackPosition = true)
                 }
             } else {
+                rememberExplicitCinemanaQuality(stream)
                 switchToSource(stream)
             }
         },
@@ -853,6 +854,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
                     switchToDownloadedEpisode(download.item, episode)
                 }
             } else {
+                rememberExplicitCinemanaQuality(stream)
                 switchToEpisodeStream(stream, episode)
             }
         },

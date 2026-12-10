@@ -1955,6 +1955,9 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
 
     pause_playback()
     open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
+    active_cue = wait_for("preview follows the active fixture track", lambda: next(iter(
+        {"Sample ASS dialogue", "Sample SRT dialogue"} & controls()
+    ), None), seconds=12)
     tap_node("Subtitle preview settings", "إعدادات معاينة الترجمة", seconds=10)
     wait_for("preview width and transparency settings", lambda: (
         {"Preview width", "Preview background transparency"} <= controls()
@@ -1964,21 +1967,24 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
     tap_node("Subtitles", "الترجمات", seconds=8)
     select_fixture_track(1, "Sample ASS", "Arabic", "العربية")
     def shows_ass():
-        visible = controls()
-        return "Sample ASS dialogue" in visible and any("Sample positioned sign" in (label or "") for label in visible)
+        return {"Sample ASS dialogue", "Sample positioned sign"} <= controls()
 
     wait_for("selected ASS dialogue and positioned sign are listed", shows_ass, seconds=12)
     tap_node("Subtitles", "الترجمات", seconds=8)
     select_fixture_track(0, "Sample SRT", "English", "الإنجليزية")
-    wait_for("locked SRT preview is independent of the active ASS track", lambda: {
+    wait_for("preview can be locked to the SRT track", lambda: {
         "Sample SRT dialogue"
     } <= controls(), seconds=12)
     tap_node("Follow selected track", "متابعة المسار المختار", seconds=8)
     wait_for("preview returns to following the player track", lambda: {
         "Lock preview track", "قفل مسار المعاينة"
     } & controls(), seconds=12)
+    wait_for("following restores the initial player track", lambda: active_cue in controls(), seconds=12)
     print("Verified preview settings, ASS dialogue and sign, an independently locked SRT track, and return to following", flush=True)
     if check_download_navigation:
+        shell("input keyevent KEYCODE_BACK")
+        open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
+        wait_for("the active-track preview can be reopened", lambda: active_cue in controls(), seconds=12)
         shell("input keyevent KEYCODE_BACK")
         open_control("Next Episode", "الحلقة التالية")
         wait_for("downloaded S2 E3 opens directly", lambda: (
@@ -1989,6 +1995,16 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
         wait_for("the 1080p local quality is listed for the next episode", lambda: {"1080p"} <= controls(), seconds=12)
         assert "240p" not in controls()
         print("Verified next downloaded episode across seasons (240p → 1080p), its local quality and filter", flush=True)
+        shell("input keyevent KEYCODE_BACK")
+        open_control("Previous Episode", "الحلقة السابقة")
+        wait_for("downloaded S1 E1 opens again", lambda: (
+            "description=CP fixture, S1 E1" in shell("dumpsys media_session")
+        ), seconds=15)
+        pause_playback()
+        open_control("Sources", "المصادر", can_overflow=True)
+        wait_for("the 240p local quality is restored", lambda: {"240p"} <= controls(), seconds=12)
+        assert "1080p" not in controls()
+        print("Verified previous downloaded episode across seasons (1080p → 240p)", flush=True)
 
 
 def verify_list_appearance(directory, port):
