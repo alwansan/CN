@@ -2054,7 +2054,21 @@ def test_player_quality_settings():
         if element is None:
             return False
         preferences = json.loads(element.text)
-        return preferences.get("fixedQuality") is True and preferences.get("fixedHeight") == 720
+        if preferences.get("fixedQuality") is not True or preferences.get("fixedHeight") != 720:
+            return False
+        expected_defaults = {
+            "customizeGestures": True, "volumeGesture": False, "brightnessGesture": False,
+            "sideDoubleTap": True, "centerDoubleTap": True, "hideControlsOnDoubleTap": True,
+            "seekSeconds": 5, "horizontalSeekSeconds": 60, "seekThumbnails": True, "fastSeek": False,
+            "showPrevious": True, "showNext": True, "centerEpisodeButtons": True,
+            "previousRewindSeconds": 15, "immediateNext": True, "showAudio": False,
+            "showMultiSkip": True, "multiSkipSeconds": 85,
+            "subtitlePanelTransparency": 30, "unrestrictedSubtitleValues": False,
+            "overrideAssDialogueStyle": False,
+        }
+        for name, expected in expected_defaults.items():
+            assert preferences.get(name) == expected, (name, preferences.get(name), expected)
+        return True
 
     wait_for("720 fixed quality stored for active profile", fixed_quality_saved, seconds=12)
     force_stop()
@@ -2064,6 +2078,7 @@ def test_player_quality_settings():
         node.get("text") in {"720p", "720", "٧٢٠"} for node in hierarchy().iter("node")
     ), seconds=18)
     print("Cinemana quality started at 240 and persisted fixed 720 across relaunch", flush=True)
+    print("Verified the saved defaults for gestures, episode controls and SRT/ASS preferences", flush=True)
 
 
 def main():
