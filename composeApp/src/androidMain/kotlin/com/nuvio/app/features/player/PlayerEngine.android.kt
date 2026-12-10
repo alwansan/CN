@@ -652,7 +652,10 @@ private fun ExoPlayerSurface(
     DisposableEffect(assHandler) {
         val handler = assHandler ?: return@DisposableEffect onDispose {}
         handler.renderCallback = { render ->
-            if (render != null) CinemanaAssStyle.apply(handler, render, currentSubtitleStyle, overrideAss, assFont)
+            if (render != null) {
+                CinemanaAssStyle.apply(handler, render, currentSubtitleStyle, overrideAss, assFont)
+                playerViewRef?.post { playerViewRef?.syncLibassOverlayGeometry() }
+            }
         }
         onDispose { handler.renderCallback = null }
     }
@@ -1205,6 +1208,8 @@ private fun ExoPlayerSurface(
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                     playerViewRef = this
                     sidecarController.bindSubtitleView(this.subtitleView)
+                    findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame)
+                        ?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncLibassOverlayGeometry() }
                     subtitleView?.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
                         val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
                             context.findActivity()?.isInPictureInPictureMode == true
@@ -1686,6 +1691,7 @@ private class NuvioLibmpvView(
         mpv.setOptionString("profile", "fast")
         // Keep ASS as an OSD layer rasterized at the output size instead of blending into video pixels.
         mpv.setOptionString("blend-subtitles", "no")
+        mpv.setOptionString("sub-ass-use-video-data", "aspect-ratio").logIfMpvError("sub-ass-use-video-data")
         mpv.setOptionString("sub-auto", "no")
         mpv.setOptionString("hwdec", if (hardwareDecodingEnabled) "auto" else "no")
         if (yuv420pEnabled) {
@@ -2609,6 +2615,12 @@ private fun PlayerView.syncLibassOverlayGeometry(offset: Int? = null) {
     }
     val videoBounds = transformedChildBoundsInParent(contentFrame) ?: return
     val margins = libassOverlayMargins(overlayWidth, overlayHeight, videoBounds) ?: return
+    // libass also uses its storage dimensions for rasterization and scaling. Use the
+    // displayed picture rectangle so a lower-resolution encoding doesn't change them.
+    val displayWidth = videoBounds.width().roundToInt().coerceAtLeast(1)
+    val displayHeight = videoBounds.height().roundToInt().coerceAtLeast(1)
+    assHandler.setVideoSize(displayWidth, displayHeight)
+    assHandler.render?.setStorageSize(displayWidth, displayHeight)
 
     val offset = getTag(R.id.cn_subtitle_vertical_offset) as? Int ?: SubtitleStyleState.DEFAULT.bottomOffset
     val offsetPx = ((offset.toLong() - SubtitleStyleState.DEFAULT.bottomOffset) * overlayHeight / 1000)

@@ -28,6 +28,11 @@ on:
         description: Run only the local CP playback and navigation check
         type: boolean
         default: false
+      download_player_engine:
+        description: Engine for the local playback check
+        type: choice
+        options: [ExoPlayer, Libmpv]
+        default: ExoPlayer
       list_ui:
         description: Run only the episode, Downloads appearance and Continue Watching fixtures
         type: boolean
@@ -179,6 +184,7 @@ jobs:
           CHECK_DOWNLOAD_INTERACTIONS: ${{ inputs.download_interactions }}
           CHECK_DOWNLOAD_RELIABILITY: ${{ inputs.download_reliability }}
           CHECK_DOWNLOAD_PLAYBACK_ONLY: ${{ inputs.download_playback_only }}
+          CHECK_DOWNLOAD_PLAYER_ENGINE: ${{ inputs.download_player_engine }}
           CHECK_LIST_UI: ${{ inputs.list_ui }}
           CHECK_SUBTITLE_RECOVERY: ${{ inputs.subtitle_recovery }}
           CHECK_DOWNLOAD_NOTIFICATIONS: ${{ inputs.download_notifications }}
@@ -186,7 +192,7 @@ jobs:
         run: |
           args=()
           if [[ "$CHECK_DOWNLOAD_PLAYBACK_ONLY" == true ]]; then
-            args+=(--download-playback-only)
+            args+=(--download-playback-only --download-player-engine "${CHECK_DOWNLOAD_PLAYER_ENGINE:-ExoPlayer}")
           fi
           if [[ "$CHECK_DOWNLOAD_INTERACTIONS" == true ]]; then
             args+=(--download-interactions)

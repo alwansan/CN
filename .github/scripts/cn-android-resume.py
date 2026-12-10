@@ -1700,7 +1700,7 @@ def verify_active_download_removal(directory, server):
         release.set()
 
 
-def test_local_download_playback():
+def test_local_download_playback(engine="ExoPlayer"):
     require_fixture_root()
     assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
     shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
@@ -1733,6 +1733,12 @@ def test_local_download_playback():
             "-t", "65", "-c:v", "libx264", "-g", "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
             "-metadata:s:s:0", "title=Sample SRT", "-metadata:s:s:1", "title=Sample ASS", str(output))
         seed_local_profile(directory)
+        write_private_text(
+            directory, f"{DATA}/shared_prefs/nuvio_player_settings.xml",
+            f'<map><string name="android_playback_engine_1">{engine}</string>'
+            '<boolean name="android_libmpv_hardware_decoding_enabled_1" value="false" />'
+            '<boolean name="auto_switch_playback_engine_on_error_1" value="false" /></map>',
+        )
         write_cp_fixture(directory, output, SHARED)
         shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
         launch()
@@ -1771,7 +1777,7 @@ def test_local_download_playback():
         except AssertionError:
             print(f"Last offline player UI: {last_ui}", flush=True)
             print(shell("dumpsys media_session"), flush=True)
-            print(adb("logcat", "-d", "-s", "NuvioPlayer", "NuvioExoPerf", "ExoPlayerImplInternal", "MediaCodec", "CCodec", "AudioTrack"), flush=True)
+            print(adb("logcat", "-d", "-s", "NuvioPlayer", "NuvioExoPerf", "ExoPlayerImplInternal", "MediaCodec", "CCodec", "AudioTrack", "Mpv"), flush=True)
             raise
         shell("input keyevent KEYCODE_BACK")
         wait_for("Back restores the CP group and Library toolbar", lambda: (
@@ -2105,6 +2111,7 @@ def main():
     parser.add_argument("--download-interactions", action="store_true")
     parser.add_argument("--download-reliability", action="store_true")
     parser.add_argument("--download-playback-only", action="store_true")
+    parser.add_argument("--download-player-engine", choices=("ExoPlayer", "Libmpv"), default="ExoPlayer")
     parser.add_argument("--list-ui", action="store_true")
     parser.add_argument("--subtitle-recovery", action="store_true")
     parser.add_argument("--download-notifications", action="store_true")
@@ -2117,7 +2124,7 @@ def main():
         test_live_cinemana_player()
         return
     if options.download_playback_only:
-        test_local_download_playback()
+        test_local_download_playback(options.download_player_engine)
         return
     with tempfile.TemporaryDirectory(prefix="cn-arm64-fixture-") as storage:
         directory = pathlib.Path(storage)
