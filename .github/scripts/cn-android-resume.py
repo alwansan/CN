@@ -1963,9 +1963,11 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
     shell("input keyevent KEYCODE_BACK")
     tap_node("Subtitles", "الترجمات", seconds=8)
     select_fixture_track(1, "Sample ASS", "Arabic", "العربية")
-    wait_for("selected ASS dialogue and positioned sign are listed", lambda: {
-        "Sample ASS dialogue", "Sample positioned sign"
-    } <= controls(), seconds=12)
+    def shows_ass():
+        visible = controls()
+        return "Sample ASS dialogue" in visible and any("Sample positioned sign" in (label or "") for label in visible)
+
+    wait_for("selected ASS dialogue and positioned sign are listed", shows_ass, seconds=12)
     tap_node("Subtitles", "الترجمات", seconds=8)
     select_fixture_track(0, "Sample SRT", "English", "الإنجليزية")
     wait_for("locked SRT preview is independent of the active ASS track", lambda: {

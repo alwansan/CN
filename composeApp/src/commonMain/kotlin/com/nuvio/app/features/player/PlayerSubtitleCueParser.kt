@@ -5,6 +5,7 @@ import kotlin.math.max
 object PlayerSubtitleCueParser {
     private val timestampRegex = Regex("""(?:(\d+):)?(\d{1,2}):(\d{2})([.,](\d+))?""")
     private val assOverrideBlock = Regex("""\{[^\}]*\}""")
+    private val assOverrideInPlainText = Regex("""\{\\[^\}]*\}""")
 
     fun parse(text: String, sourceUrl: String? = null): List<SubtitleSyncCue> {
         val cleanedText = cleanText(text)
@@ -323,6 +324,8 @@ object PlayerSubtitleCueParser {
 
     private fun normalizeCueText(text: String): String {
         return text
+            // FFmpeg can retain the ASS alignment tag when extracting an embedded track to SRT.
+            .replace(assOverrideInPlainText, "")
             .replace(Regex("""<(?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d+)?>"""), "")
             .replace(Regex("""</?[a-zA-Z0-9._-]+(?: [^>]*)?>"""), "")
             .replace("&nbsp;", " ")

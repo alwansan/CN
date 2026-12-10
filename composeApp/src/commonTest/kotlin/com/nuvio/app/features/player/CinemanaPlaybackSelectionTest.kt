@@ -19,6 +19,8 @@ class CinemanaPlaybackSelectionTest {
     fun previewHandlesLiveAssTagsAndPreservesArabicDialogue() {
         assertEquals("النص\nالتالي", PlayerSubtitleCueParser.assDialogueText("""{\an7\pos(32,28)}النص\N{\i1}التالي{\i0}"""))
         assertEquals("Before {unterminated", PlayerSubtitleCueParser.assDialogueText("Before {unterminated"))
+        val converted = "1\n00:00:01,000 --> 00:00:03,000\n{\\an7}إشارة {حرفية}\n"
+        assertEquals("إشارة {حرفية}", PlayerSubtitleCueParser.parse(converted, "extracted.srt").single().text)
     }
 
     @Test
