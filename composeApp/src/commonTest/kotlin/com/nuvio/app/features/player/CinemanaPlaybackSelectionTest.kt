@@ -37,9 +37,9 @@ class CinemanaPlaybackSelectionTest {
 
     @Test
     fun sourcesCanShowOnlyTheLocalQualityOrIncludeTheOtherOnlineQualities() {
-        val local = download("e1", 1, 1, 1080)
+        val local = download("e1", 1, 1, 1080).let { it.copy(item = it.item.copy(cinemanaVariantKey = "cp:archive")) }
         val state = StreamsUiState(groups = listOf(AddonStreamGroup(
-            "Cinemana", CINEMANA_STREAM_ADDON_ID, listOf(stream(240), stream(1080)),
+            "Cinemana", CINEMANA_STREAM_ADDON_ID, listOf(stream(240), stream(1080).copy(cinemanaVariantKey = "mp4-1080")),
         )))
         assertEquals(listOf(local.uri), state.withPlayerDownloads(listOf(local), true, "Downloaded").allStreams.map { it.url })
         val all = state.withPlayerDownloads(listOf(local), false, "Downloaded").allStreams

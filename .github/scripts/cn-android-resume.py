@@ -1263,7 +1263,7 @@ def grant_storage():
         wait_for("return to Library Downloads after allowing storage", library_download_items, seconds=20)
 
 
-def write_cp_fixture(directory, output, shared):
+def write_cp_fixture(directory, output, shared, player_variants=None):
     def number(value):
         return struct.pack(">i", value)
 
@@ -1280,26 +1280,30 @@ def write_cp_fixture(directory, output, shared):
             + number(len(rows)) + b"".join(value(field) for row in rows for field in row)
         )
 
-    legacy = f"{shared}/CP fixture/Season 1"
     proofs = f"{shared}/work/data/mkv-proofs"
-    shell(f"mkdir -p {shlex.quote(legacy)} {proofs}")
-    media_bytes = output.stat().st_size
-    paths = [f"{legacy}/Episode {episode}.mkv" for episode in (1, 2)]
+    shell(f"mkdir -p {proofs}")
+    variants = player_variants or [(1, 1, "720p", output), (1, 2, "720p", output)]
+    paths = []
+    for season, episode, _, media in variants:
+        folder = f"{shared}/CP fixture/Season {season}"
+        shell(f"mkdir -p {shlex.quote(folder)}")
+        path = f"{folder}/Episode {episode}.mkv"
+        adb("push", str(media), path)
+        paths.append(path)
     # CP proofs refer to their original Cinemana root, even if the media was moved.
     stable_paths = [f"/storage/emulated/0/Cinemana/{path.removeprefix(shared + '/')}" for path in paths]
-    for path in paths:
-        adb("push", str(output), path)
-    proof = directory / "cncpfixture01.path"
-    proof.write_text(stable_paths[0] + "\n")
-    adb("push", str(proof), f"{proofs}/{proof.name}")
+    for index, stable_path in enumerate(stable_paths if player_variants else stable_paths[:1], 1):
+        proof = directory / f"cncpfixture{index:02d}.path"
+        proof.write_text(stable_path + "\n")
+        adb("push", str(proof), f"{proofs}/{proof.name}")
 
     items = table("local", "CinemanaDownloadItem",
                   ("id", "rootEpisode", "title", "season", "episodeNumber", "qualityName", "path", "downloadTaskId"),
-                  [(str(800100 + episode), "800100", "CP fixture", "1", str(episode), "720p", path, -episode)
-                   for episode, path in enumerate(stable_paths, 1)])
+                  [(str(800100 + index), "800100", "CP fixture", str(season), str(episode), quality, path, -index)
+                   for index, (path, (season, episode, quality, _)) in enumerate(zip(stable_paths, variants), 1)])
     transfers = table("downloads", "Downloads", ("external_id", "task_id", "path", "status", "size_bytes"),
-                      [(str(800100 + episode), -episode, path, -3, media_bytes)
-                       for episode, path in enumerate(stable_paths, 1)])
+                      [(str(800100 + index), -index, path, -3, media.stat().st_size)
+                       for index, (path, (_, _, _, media)) in enumerate(zip(stable_paths, variants), 1)])
     archive = directory / "library.v1.bin"
     prefs = number(1) + text("ca1_continue106") + number(2)
     for episode, path in enumerate(stable_paths, 1):
@@ -1775,10 +1779,13 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             f"Dialogue: 1,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{{\\an7\\pos(32,28)}}Sample positioned sign\n",
             encoding="utf-8",
         )
-        run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=320x180:r=12",
-            "-i", str(srt), "-i", str(ass), "-map", "0:v", "-map", "1:s", "-map", "2:s",
-            "-t", "90", "-c:v", "libx264", "-g", "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
-            "-metadata:s:s:0", "title=Sample SRT", "-metadata:s:s:1", "title=Sample ASS", str(output))
+        def make_clip(path, size):
+            run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"color=s={size}:r=12",
+                "-i", str(srt), "-i", str(ass), "-map", "0:v", "-map", "1:s", "-map", "2:s",
+                "-t", "90", "-c:v", "libx264", "-preset", "ultrafast", "-threads", "2",
+                "-g", "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
+                "-metadata:s:s:0", "title=Sample SRT", "-metadata:s:s:1", "title=Sample ASS", str(path))
+        make_clip(output, "426x240")
         seed_local_profile(directory)
         write_private_text(
             directory, f"{DATA}/shared_prefs/nuvio_player_settings.xml",
@@ -1824,7 +1831,12 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             tap_node(*play_labels, seconds=12)
             tap_node("HTTP subtitle fixture", seconds=25)
         else:
-            write_cp_fixture(directory, output, SHARED)
+            variants = None
+            if verify_subtitles:
+                following = directory / "following.mkv"
+                make_clip(following, "1920x1080")
+                variants = [(1, 1, "240p", output), (2, 3, "1080p", following)]
+            write_cp_fixture(directory, output, SHARED, player_variants=variants)
             shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
             launch()
             tap_node("Library", "المكتبة")
@@ -1868,7 +1880,7 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
         location = "the HTTP SRT/ASS fixture" if online else "the local SRT/ASS fixture after resuming from 46 seconds"
         print(f"{engine} played {location}", flush=True)
         if verify_subtitles:
-            verify_player_subtitle_refresh()
+            verify_player_subtitle_refresh(check_download_navigation=not online)
             return
         shell("input keyevent KEYCODE_BACK")
         wait_for("Back restores the CP group and Library toolbar", lambda: (
@@ -1879,7 +1891,7 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
         print("Local CP playback hid Library navigation and Back restored the download group", flush=True)
 
 
-def verify_player_subtitle_refresh():
+def verify_player_subtitle_refresh(check_download_navigation=False):
     def controls():
         return {n.get(attr) for n in hierarchy().iter("node") if n.get("package") == PACKAGE
                 for attr in ("text", "content-desc")}
@@ -1903,11 +1915,15 @@ def verify_player_subtitle_refresh():
 
     # Avoid the player controls' auto-hide window while UI Automator polls.
     shell("cmd media_session dispatch pause")
-    open_control("SRT · Quick subtitles", "SRT · إعدادات الترجمة السريعة")
+    open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
+    tap_node("Subtitle preview settings", "إعدادات معاينة الترجمة", seconds=10)
+    wait_for("preview width and transparency settings", lambda: (
+        {"Preview width", "Preview background transparency"} <= controls()
+        or {"عرض المعاينة", "شفافية خلفية المعاينة"} <= controls()
+    ), seconds=12)
+    shell("input keyevent KEYCODE_BACK")
     tap_node("Subtitles", "الترجمات", seconds=8)
     tap_node("Sample ASS", seconds=8)
-    shell("input keyevent KEYCODE_BACK")
-    open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
     wait_for("selected ASS dialogue and positioned sign are listed", lambda: {
         "Sample ASS dialogue", "Sample positioned sign"
     } <= controls(), seconds=12)
@@ -1917,10 +1933,21 @@ def verify_player_subtitle_refresh():
         "Sample SRT dialogue"
     } <= controls(), seconds=12)
     tap_node("Follow selected track", "متابعة المسار المختار", seconds=8)
-    wait_for("following the active ASS track restores ASS preview", lambda: {
-        "Sample ASS dialogue", "Sample positioned sign"
-    } <= controls(), seconds=12)
-    print("Verified Cinemana layout, active ASS preview, independently locked SRT preview, and return to following", flush=True)
+    wait_for("preview returns to following the player track", lambda: {
+        "Lock preview track", "قفل مسار المعاينة"
+    } & controls(), seconds=12)
+    print("Verified preview settings, ASS dialogue and sign, an independently locked SRT track, and return to following", flush=True)
+    if check_download_navigation:
+        shell("input keyevent KEYCODE_BACK")
+        open_control("Next Episode", "الحلقة التالية")
+        wait_for("downloaded S2 E3 opens directly", lambda: any(
+            "S2 E3" in (label or "") for label in controls()
+        ), seconds=12)
+        shell("cmd media_session dispatch pause")
+        open_control("Sources", "المصادر", can_overflow=True)
+        wait_for("the 1080p local quality is listed for the next episode", lambda: {"1080p"} <= controls(), seconds=12)
+        assert "240p" not in controls()
+        print("Verified next downloaded episode across seasons (240p → 1080p), its local quality and filter", flush=True)
 
 
 def verify_list_appearance(directory, port):
@@ -2222,6 +2249,8 @@ def test_player_quality_settings():
             "showPrevious": True, "showNext": True, "centerEpisodeButtons": True,
             "previousRewindSeconds": 15, "immediateNext": True, "showAudio": False,
             "showMultiSkip": True, "multiSkipSeconds": 85,
+            "pinMultiSkip": True, "cinemanaPlayerLayout": True, "splitCinemanaTime": True,
+            "combinedTimeOnLeft": True, "downloadedEpisodesOnly": True, "downloadedQualitiesOnly": True,
             "subtitlePanelTransparency": 30, "unrestrictedSubtitleValues": False,
             "overrideAssDialogueStyle": False,
         }

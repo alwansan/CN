@@ -48,6 +48,7 @@ import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.features.watching.application.WatchingState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -107,14 +108,32 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     LaunchedEffect(profileId, parentMetaId, parentMetaType) {
         playerDownloads = emptyList()
         DownloadsRepository.ensureLoaded()
+        val measuredHeights = mutableMapOf<String, Int?>()
         DownloadsRepository.uiState.collectLatest { state ->
             val items = state.items.filter {
                 it.parentMetaId == parentMetaId && it.parentMetaType == parentMetaType && it.status == DownloadStatus.Completed
             }
-            playerDownloads = withContext(Dispatchers.Default) {
+            val playable = withContext(Dispatchers.IO) {
                 items.mapNotNull { item ->
+                    ensureActive()
                     DownloadsPlatformDownloader.resolveLocalFileUri(item.localFileUri, item.fileName)
                         ?.let { uri -> PlayerDownload(item, uri) }
+                }
+            }
+            playerDownloads = playable
+            if (playable.any { it.height == null }) {
+                playerDownloads = withContext(Dispatchers.IO) {
+                    playable.map { download ->
+                        ensureActive()
+                        if (download.height != null) download
+                        else {
+                            val height = if (download.uri in measuredHeights) measuredHeights[download.uri]
+                                else DownloadsPlatformDownloader.readLocalVideoHeight(download.uri).also {
+                                    measuredHeights[download.uri] = it
+                                }
+                            download.copy(measuredHeight = height)
+                        }
+                    }
                 }
             }
         }

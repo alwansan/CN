@@ -31,7 +31,11 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun CinemanaPreviewText.previewStyle(base: TextStyle): TextStyle =
-    base.copy(fontSize = sizeSp.sp, fontFamily = if (fontId == "default") base.fontFamily else rememberSubtitleFontFamily(fontId))
+    base.copy(
+        fontSize = sizeSp.sp,
+        lineHeight = (sizeSp * 1.3f).sp,
+        fontFamily = if (fontId == "default") base.fontFamily else rememberSubtitleFontFamily(fontId),
+    )
 
 internal fun opaquePreviewColor(argb: Int?, fallback: Color): Color =
     (argb?.let { Color(it) } ?: fallback).copy(alpha = 1f)

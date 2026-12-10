@@ -649,12 +649,14 @@ internal fun PlayerScreenRuntime.openEpisodesPanel() {
 private data class EpisodeResume(val positionMs: Long, val fraction: Float?)
 
 private fun PlayerScreenRuntime.resetEpisodePanelAndNextEpisodeState() {
+    nextEpisodeInfo = null
     showNextEpisodeCard = false
     showSourcesPanel = false
     showEpisodesPanel = false
     showChaptersPanel = false
     episodeStreamsPanelState = EpisodeStreamsPanelState()
     cancelNextEpisodeAutoPlay()
+    cancelNextEpisodePreload()
     PlayerStreamsRepository.clearEpisodeStreams()
 }
 

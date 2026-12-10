@@ -24,10 +24,12 @@ internal const val PLAYER_DOWNLOAD_ADDON = "cn:player-downloads"
 
 private val savedQualityLabel = Regex("""(?<!\d)(\d{3,4})p\b""", RegexOption.IGNORE_CASE)
 
-internal data class PlayerDownload(val item: DownloadItem, val uri: String) {
+internal data class PlayerDownload(val item: DownloadItem, val uri: String, val measuredHeight: Int? = null) {
     val height: Int?
-        get() = item.cinemanaHeight ?: sequenceOf(item.streamTitle, item.streamSubtitle, item.fileName)
-            .firstNotNullOfOrNull { label -> label?.let(savedQualityLabel::find)?.groupValues?.get(1)?.toIntOrNull() }
+        get() = item.cinemanaHeight ?: item.streamTitle.trim().toIntOrNull()?.takeIf { it in 120..8640 }
+            ?: sequenceOf(item.streamTitle, item.streamSubtitle, item.fileName)
+                .firstNotNullOfOrNull { label -> label?.let { savedQualityLabel.find(it) }?.groupValues?.get(1)?.toIntOrNull() }
+            ?: measuredHeight
 
     fun matches(videoId: String?, season: Int?, episode: Int?): Boolean =
         when {
@@ -92,7 +94,7 @@ internal fun StreamsUiState.withPlayerDownloads(
     val onlineGroups = groups.map { group ->
         group.copy(streams = group.streams.filterNot { stream ->
             downloads.any { download ->
-                val variant = download.item.cinemanaVariantKey
+                val variant = download.item.cinemanaVariantKey?.takeUnless { it.startsWith("cp:") }
                 val height = download.height
                 stream.addonId == CINEMANA_STREAM_ADDON_ID && when {
                     variant != null && stream.cinemanaVariantKey != null -> variant == stream.cinemanaVariantKey
@@ -101,7 +103,10 @@ internal fun StreamsUiState.withPlayerDownloads(
             }
         })
     }
-    return copy(groups = listOfNotNull(localGroup) + onlineGroups)
+    return copy(
+        groups = listOfNotNull(localGroup) + onlineGroups,
+        selectedFilter = selectedFilter.takeUnless { it == PLAYER_DOWNLOAD_ADDON && localGroup == null },
+    )
 }
 
 @Composable

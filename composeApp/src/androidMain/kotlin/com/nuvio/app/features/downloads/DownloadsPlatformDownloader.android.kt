@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import android.media.MediaMetadataRetriever
+
 import android.content.Context
 import android.content.Intent
 import android.provider.DocumentsContract
@@ -227,6 +229,20 @@ internal actual object DownloadsPlatformDownloader {
         val downloadsDir = File(context.filesDir, "downloads")
         val localFile = File(downloadsDir, fileName)
         return localFile.takeIf { it.exists() }?.toURI()?.toString()
+    }
+
+    actual fun readLocalVideoHeight(localFileUri: String): Int? {
+        val context = appContext ?: return null
+        return runCatching {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, Uri.parse(localFileUri))
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                    ?.toIntOrNull()?.takeIf { it > 0 }
+            } finally {
+                retriever.release()
+            }
+        }.getOrNull()
     }
 
     actual fun openDownloadsDirectory(): Boolean {

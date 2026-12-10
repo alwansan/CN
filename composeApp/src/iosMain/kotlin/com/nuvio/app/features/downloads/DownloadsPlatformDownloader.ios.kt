@@ -179,6 +179,8 @@ internal actual object DownloadsPlatformDownloader {
         return removePartialFile(item.fileName) && removePathIfExists(path)
     }
 
+    actual fun readLocalVideoHeight(localFileUri: String): Int? = null
+
     actual fun resolveLocalFileUri(localFileUri: String?, destinationFileName: String): String? {
         localFileUri?.toLocalPath()
             ?.takeIf { NSFileManager.defaultManager.fileExistsAtPath(it) }
