@@ -1285,9 +1285,9 @@ def write_cp_fixture(directory, output, shared, player_variants=None):
     variants = player_variants or [(1, 1, "720p", output), (1, 2, "720p", output)]
     paths = []
     for season, episode, _, media in variants:
-        folder = f"{shared}/CP fixture/Season {season}"
+        folder = f"{shared}/CP fixture/Season {season}" if season is not None else f"{shared}/CP film fixture"
         shell(f"mkdir -p {shlex.quote(folder)}")
-        path = f"{folder}/Episode {episode}.mkv"
+        path = f"{folder}/Episode {episode}.mkv" if episode is not None else f"{folder}/Film.mkv"
         adb("push", str(media), path)
         paths.append(path)
     # CP proofs refer to their original Cinemana root, even if the media was moved.
@@ -1299,13 +1299,16 @@ def write_cp_fixture(directory, output, shared, player_variants=None):
 
     items = table("local", "CinemanaDownloadItem",
                   ("id", "rootEpisode", "title", "season", "episodeNumber", "qualityName", "path", "downloadTaskId"),
-                  [(str(800100 + index), "800100", "CP fixture", str(season), str(episode), quality, path, -index)
+                  [(str(800100 + index), "800100" if season is not None else str(800100 + index),
+                    "CP fixture" if season is not None else "CP film fixture",
+                    str(season) if season is not None else "", str(episode) if episode is not None else "",
+                    quality, path, -index)
                    for index, (path, (season, episode, quality, _)) in enumerate(zip(stable_paths, variants), 1)])
     transfers = table("downloads", "Downloads", ("external_id", "task_id", "path", "status", "size_bytes"),
                       [(str(800100 + index), -index, path, -3, media.stat().st_size)
                        for index, (path, (_, _, _, media)) in enumerate(zip(stable_paths, variants), 1)])
     archive = directory / "library.v1.bin"
-    prefs = number(1) + text("ca1_continue106") + number(2)
+    prefs = number(1) + text("ca1_continue106") + number(len(stable_paths))
     for episode, path in enumerate(stable_paths, 1):
         watch = json.dumps({
             "version": "1", "position": 46000, "duration": 120000,
@@ -1836,7 +1839,7 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             if verify_subtitles:
                 following = directory / "following.mkv"
                 make_clip(following, "1920x1080")
-                variants = [(1, 1, "240p", output), (2, 3, "1080p", following)]
+                variants = [(1, 1, "240p", output), (2, 3, "1080p", following), (None, None, "240p", output)]
             write_cp_fixture(directory, output, SHARED, player_variants=variants)
             shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
             launch()
@@ -1882,6 +1885,20 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
         print(f"{engine} played {location}", flush=True)
         if verify_subtitles:
             verify_player_subtitle_refresh(check_download_navigation=not online)
+            if not online:
+                shell("input keyevent KEYCODE_BACK")  # Sources
+                shell("input keyevent KEYCODE_BACK")  # Player
+                open_downloads()
+                tap_node("Groups", "المجموعات")
+                tap_node("CP film fixture")
+                tap_node("Download actions", "خيارات العنصر")
+                tap_node("Play", "تشغيل")
+                wait_for("the downloaded film starts playing", lambda: (
+                    "description=CP film fixture" in shell("dumpsys media_session")
+                    and playback_position() is not None
+                ), seconds=30)
+                verify_player_subtitle_refresh()
+                print("Verified the downloaded film's ASS/SRT preview", flush=True)
             return
         shell("input keyevent KEYCODE_BACK")
         wait_for("Back restores the CP group and Library toolbar", lambda: (
