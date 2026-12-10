@@ -1807,7 +1807,18 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             launch()
             tap_link = shlex.quote(f"nuvio://meta?type=movie&id={PLAYER_FIXTURE_ID}")
             shell(f"am start -W -a android.intent.action.VIEW -d {tap_link} -p {PACKAGE}")
-            tap_node("Play", "تشغيل")
+            wait_for("HTTP fixture details", lambda: any(
+                n.get("text") == PLAYER_FIXTURE_TITLE for n in hierarchy().iter("node")
+            ), seconds=25)
+            width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+            for _ in range(4):
+                if any(
+                    n.get(attr) in {"Play", "تشغيل"}
+                    for n in hierarchy().iter("node") for attr in ("text", "content-desc")
+                ):
+                    break
+                shell(f"input swipe {width // 2} {height * 3 // 4} {width // 2} {height // 3} 300")
+            tap_node("Play", "تشغيل", seconds=12)
             tap_node("HTTP subtitle fixture", seconds=25)
         else:
             write_cp_fixture(directory, output, SHARED)
@@ -1872,22 +1883,23 @@ def verify_player_subtitle_refresh():
 
     def open_control(*names, can_overflow=False):
         more = {"More controls", "عناصر تحكم أكثر"}
-        if not set(names) & controls():
-            visible = controls()
-            if not ({"Pause", "Play", "إيقاف مؤقت", "تشغيل"} | more) & visible:
-                width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
-                # A bare video surface has no accessible nodes, in either orientation.
-                edge = min(width, height)
-                shell(f"input tap {edge // 4} {edge // 3}")
-                visible = wait_for("player controls become visible", lambda: controls() & (
-                    set(names) | more | {"Pause", "Play", "إيقاف مؤقت", "تشغيل"}
-                ), seconds=8)
-            if can_overflow and not set(names) & controls() and more & visible:
-                tap_node(*more, seconds=8)
+        visible = controls()
+        if not (set(names) | more) & visible:
+            # The image header gives the current orientation when the bare video
+            # surface has no accessible nodes and wm size reports portrait dimensions.
+            png = subprocess.check_output(["adb", "-s", "127.0.0.1:5555", "exec-out", "screencap", "-p"], timeout=10)
+            width, height = struct.unpack(">II", png[16:24])
+            for x, y in ((0.25, 0.40), (0.62, 0.24), (0.50, 0.30)):
+                shell(f"input touchscreen tap {int(width * x)} {int(height * y)}")
+                visible = controls()
+                if visible & (set(names) | more):
+                    break
+        if can_overflow and not set(names) & visible and more & visible:
+            tap_node(*more, seconds=8)
         tap_node(*names, seconds=10)
 
     # Avoid the player controls' auto-hide window while UI Automator polls.
-    shell("input keyevent KEYCODE_MEDIA_PAUSE")
+    shell("cmd media_session dispatch pause")
     open_control("SRT · Quick subtitles", "SRT · إعدادات الترجمة السريعة")
     tap_node("Subtitles", "الترجمات", seconds=8)
     tap_node("Sample ASS", seconds=8)
