@@ -1784,7 +1784,8 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
                 "-i", str(srt), "-i", str(ass), "-map", "0:v", "-map", "1:s", "-map", "2:s",
                 "-t", "90", "-c:v", "libx264", "-preset", "ultrafast", "-threads", "2",
                 "-g", "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
-                "-metadata:s:s:0", "title=Sample SRT", "-metadata:s:s:1", "title=Sample ASS", str(path))
+                "-metadata:s:s:0", "title=Sample SRT", "-metadata:s:s:0", "language=eng",
+                "-metadata:s:s:1", "title=Sample ASS", "-metadata:s:s:1", "language=ara", str(path))
         make_clip(output, "426x240")
         seed_local_profile(directory)
         write_private_text(
@@ -1938,6 +1939,20 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
             r"\s*state=PlaybackState \{state=(?:PAUSED\(2\)|2),", shell("dumpsys media_session"),
         ), seconds=8)
 
+    def select_fixture_track(index, *labels):
+        def entry():
+            nodes = [n for n in hierarchy().iter("node") if n.get("package") == PACKAGE]
+            named = next((n for n in nodes if n.get("text") in labels), None)
+            if named is not None:
+                return named
+            # Both tracks are still selectable if an engine omits their container labels.
+            unknown = [n for n in nodes if n.get("text") in {"Unknown", "غير معروف"}]
+            return unknown[index] if len(unknown) == 2 else None
+
+        node = wait_for(f"fixture track {labels[0]}", entry, seconds=12)
+        left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+        shell(f"input touchscreen tap {(left + right) // 2} {(top + bottom) // 2}")
+
     pause_playback()
     open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
     tap_node("Subtitle preview settings", "إعدادات معاينة الترجمة", seconds=10)
@@ -1947,12 +1962,12 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
     ), seconds=12)
     shell("input keyevent KEYCODE_BACK")
     tap_node("Subtitles", "الترجمات", seconds=8)
-    tap_node("Sample ASS", seconds=8)
+    select_fixture_track(1, "Sample ASS", "Arabic", "العربية")
     wait_for("selected ASS dialogue and positioned sign are listed", lambda: {
         "Sample ASS dialogue", "Sample positioned sign"
     } <= controls(), seconds=12)
     tap_node("Subtitles", "الترجمات", seconds=8)
-    tap_node("Sample SRT", seconds=8)
+    select_fixture_track(0, "Sample SRT", "English", "الإنجليزية")
     wait_for("locked SRT preview is independent of the active ASS track", lambda: {
         "Sample SRT dialogue"
     } <= controls(), seconds=12)
