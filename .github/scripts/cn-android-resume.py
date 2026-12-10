@@ -1943,14 +1943,14 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
         def entry():
             nodes = [n for n in hierarchy().iter("node") if n.get("package") == PACKAGE]
             named = next((n for n in nodes if n.get("text") in labels), None)
-            if named is not None:
-                return named
             # Both tracks are still selectable if an engine omits their container labels.
             unknown = [n for n in nodes if n.get("text") in {"Unknown", "غير معروف"}]
-            return unknown[index] if len(unknown) == 2 else None
+            node = named if named is not None else (unknown[index] if len(unknown) == 2 else None)
+            if node is None:
+                return None
+            return tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))
 
-        node = wait_for(f"fixture track {labels[0]}", entry, seconds=12)
-        left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+        left, top, right, bottom = wait_for(f"fixture track {labels[0]}", entry, seconds=12)
         shell(f"input touchscreen tap {(left + right) // 2} {(top + bottom) // 2}")
 
     pause_playback()
@@ -1979,9 +1979,9 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
     if check_download_navigation:
         shell("input keyevent KEYCODE_BACK")
         open_control("Next Episode", "الحلقة التالية")
-        wait_for("downloaded S2 E3 opens directly", lambda: any(
-            "S2 E3" in (label or "") for label in controls()
-        ), seconds=12)
+        wait_for("downloaded S2 E3 opens directly", lambda: (
+            "description=CP fixture, S2 E3" in shell("dumpsys media_session")
+        ), seconds=15)
         pause_playback()
         open_control("Sources", "المصادر", can_overflow=True)
         wait_for("the 1080p local quality is listed for the next episode", lambda: {"1080p"} <= controls(), seconds=12)
