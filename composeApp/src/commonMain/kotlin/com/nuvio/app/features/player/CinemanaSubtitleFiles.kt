@@ -20,7 +20,7 @@ internal interface CinemanaSubtitleFiles {
     fun save(workId: String, settings: FollowedSubtitleFolder)
     fun loadImported(workId: String, videoId: String): AddonSubtitle?
     fun saveImported(workId: String, videoId: String, subtitle: AddonSubtitle)
-    suspend fun find(settings: FollowedSubtitleFolder, season: Int?, episode: Int): AddonSubtitle?
+    suspend fun find(settings: FollowedSubtitleFolder, season: Int?, episode: Int, revision: Int): AddonSubtitle?
     suspend fun readLocalSubtitle(url: String): String?
 }
 

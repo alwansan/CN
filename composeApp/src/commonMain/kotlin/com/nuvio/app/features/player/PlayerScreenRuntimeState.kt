@@ -236,6 +236,8 @@ internal class PlayerScreenRuntime(
     var showAudioModal by mutableStateOf(false)
     var showSubtitleModal by mutableStateOf(false)
     var showQuickSubtitles by mutableStateOf(false)
+    var showControlEditor by mutableStateOf(false)
+    var showSeekSettings by mutableStateOf(false)
     var showSubtitlePreview by mutableStateOf(false)
     var importedSubtitles by mutableStateOf<Map<String, AddonSubtitle>>(emptyMap())
     var followedSubtitle by mutableStateOf<AddonSubtitle?>(null)

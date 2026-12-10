@@ -68,6 +68,8 @@ internal fun PlayerScreenRuntime.lockPlayerControls() {
     showAudioModal = false
     showSubtitleModal = false
     showQuickSubtitles = false
+    showControlEditor = false
+    showSeekSettings = false
     showSubtitlePreview = false
     showVideoSettingsModal = false
     showStreamInfo = false

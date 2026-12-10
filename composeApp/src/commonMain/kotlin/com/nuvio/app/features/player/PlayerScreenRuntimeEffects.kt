@@ -504,6 +504,8 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
         snapshotSignals.isLoading,
         showParentalGuide,
         errorMessage,
+        showControlEditor,
+        showSeekSettings,
     ) {
         if (
             !controlsVisible ||
@@ -511,6 +513,8 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
             !playbackSnapshot.isPlaying ||
             playbackSnapshot.isLoading ||
             showParentalGuide ||
+            showControlEditor ||
+            showSeekSettings ||
             errorMessage != null
         ) {
             return@LaunchedEffect

@@ -87,7 +87,7 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
         }
         lookingForSubtitle = true
         try {
-            followedSubtitle = files.find(folder, activeSeasonNumber, episode)
+            followedSubtitle = files.find(folder, activeSeasonNumber, episode, reload)
             if (followedSubtitle == null) clearFollowedSubtitleSelection()
         } finally {
             lookingForSubtitle = false

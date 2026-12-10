@@ -17,6 +17,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.Serializable
@@ -53,6 +55,9 @@ private class AndroidSubtitleFiles(private val context: Context) : CinemanaSubti
     private val resolver get() = context.contentResolver
     private val prefs = context.getSharedPreferences("cn_subtitle_folders", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
+    private val indexLock = Mutex()
+    private var indexKey: Pair<String, Int>? = null
+    private var indexedFiles: List<SubtitleFolderEntry> = emptyList()
 
     override fun chooseFile() = Unit
     override fun chooseFolder() = Unit
@@ -101,40 +106,21 @@ private class AndroidSubtitleFiles(private val context: Context) : CinemanaSubti
         copySubtitle(uri, filename, CN_IMPORTED_SUBTITLE)
     }
 
-    override suspend fun find(settings: FollowedSubtitleFolder, season: Int?, episode: Int): AddonSubtitle? =
+    override suspend fun find(settings: FollowedSubtitleFolder, season: Int?, episode: Int, revision: Int): AddonSubtitle? =
         withContext(Dispatchers.IO) {
             val tree = settings.tree?.let(Uri::parse) ?: return@withContext null
             try {
-                val root = DocumentsContract.getTreeDocumentId(tree)
-                val folders = ArrayDeque<Pair<String, List<String>>>()
-                val visited = mutableSetOf<String>()
-                val files = mutableListOf<SubtitleFolderEntry>()
-                folders.add(root to emptyList())
-                while (folders.isNotEmpty()) {
-                    ensureActive()
-                    val (id, path) = folders.removeFirst()
-                    if (!visited.add(id)) continue
-                    val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
-                    resolver.query(children, arrayOf(
-                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                        DocumentsContract.Document.COLUMN_MIME_TYPE,
-                    ), null, null, null)?.use { cursor ->
-                        while (cursor.moveToNext()) {
-                            val child = cursor.getString(0) ?: continue
-                            val filename = cursor.getString(1) ?: continue
-                            if (cursor.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
-                                folders.add(child to (path + filename))
-                            } else if (filename.substringAfterLast('.', "").lowercase() in supportedSubtitleFileExtensions) {
-                                files.add(SubtitleFolderEntry(child, filename, path))
-                            }
-                        }
+                val files = indexLock.withLock {
+                    val key = tree.toString() to revision
+                    if (key != indexKey) {
+                        indexedFiles = scanFolder(tree)
+                        indexKey = key
                     }
+                    indexedFiles
                 }
                 matchingSubtitleFiles(files, season, episode).firstNotNullOfOrNull { file ->
                     ensureActive()
-                    val uri = DocumentsContract.buildDocumentUriUsingTree(tree, file.documentId)
-                    copySubtitle(uri, file.filename, CN_FOLLOWED_SUBTITLE)
+                    copySubtitle(DocumentsContract.buildDocumentUriUsingTree(tree, file.documentId), file.filename, CN_FOLLOWED_SUBTITLE)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -142,6 +128,38 @@ private class AndroidSubtitleFiles(private val context: Context) : CinemanaSubti
                 null
             }
         }
+
+    private suspend fun scanFolder(tree: Uri): List<SubtitleFolderEntry> {
+        val folders = ArrayDeque<Pair<String, List<String>>>()
+        val visited = mutableSetOf<String>()
+        val files = mutableListOf<SubtitleFolderEntry>()
+        val root = DocumentsContract.getTreeDocumentId(tree)
+        folders.add(root to emptyList())
+        val coroutine = kotlinx.coroutines.currentCoroutineContext()
+        while (folders.isNotEmpty()) {
+            coroutine.ensureActive()
+            val (id, path) = folders.removeFirst()
+            if (!visited.add(id)) continue
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
+            resolver.query(children, arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+            ), null, null, null)?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    coroutine.ensureActive()
+                    val child = cursor.getString(0) ?: continue
+                    val filename = cursor.getString(1) ?: continue
+                    if (cursor.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        folders.add(child to (path + filename))
+                    } else if (filename.substringAfterLast('.', "").lowercase() in supportedSubtitleFileExtensions) {
+                        files.add(SubtitleFolderEntry(child, filename, path))
+                    }
+                }
+            }
+        }
+        return files
+    }
 
     override suspend fun readLocalSubtitle(url: String): String? = withContext(Dispatchers.IO) {
         runCatching {

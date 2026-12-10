@@ -26,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -396,7 +395,6 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     ) {
         val cn = playerSettingsUiState.cinemana
         val previous = previousEpisode()
-        var showSeekSettings by remember { mutableStateOf(false) }
         if (showSeekSettings) {
             DialogSurface(title = stringResource(Res.string.cn_seek_seconds), onDismissRequest = { showSeekSettings = false }) {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -430,6 +428,8 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             badges = playerBadges,
             hideDetails = activeSkipInterval != null && !skipIntervalDismissed,
             cnSettings = cn,
+            editingControls = showControlEditor,
+            onEditControls = { showControlEditor = it },
             onPreviousEpisodeClick = previous?.takeUnless { nextEpisodeAutoPlaySearching }?.let { episode ->
                 { if (!partyBlocksControl()) playPreviousEpisode(episode) }
             },

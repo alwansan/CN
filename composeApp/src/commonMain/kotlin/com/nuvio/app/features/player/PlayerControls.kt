@@ -112,6 +112,8 @@ internal fun PlayerControlsShell(
     cnSettings: CinemanaPlaybackSettings = CinemanaPlaybackSettings(),
     shortcuts: List<PlayerControlAction> = emptyList(),
     seekPreview: @Composable () -> Unit = {},
+    editingControls: Boolean,
+    onEditControls: (Boolean) -> Unit,
     onInteraction: () -> Unit = {},
     showPlaybackControls: Boolean = true,
     onLockToggle: () -> Unit,
@@ -145,14 +147,25 @@ internal fun PlayerControlsShell(
     gestureController: PlayerGestureController? = null,
     onWake: () -> Unit = {},
 ) {
-    var editingControls by remember { mutableStateOf(false) }
     val centerEpisodes = cnSettings.centerEpisodeButtons || useLegacyLayout
     val previous = onPreviousEpisodeClick?.takeIf { cnSettings.showPrevious && "previous" !in cnSettings.hiddenControls }
     val next = onNextEpisodeClick?.takeIf { cnSettings.showNext && "next" !in cnSettings.hiddenControls }
     val allActions = playerControlActions(
-        playbackSnapshot, resizeMode, onSubtitleClick, onAudioClick, onSourcesClick, onEpisodesClick,
-        onChaptersClick, onNextEpisodeClick, onSpeedClick, onResizeModeClick, onVideoSettingsClick,
-        onOpenInExternalPlayer, onStreamInfoClick, onSubmitIntroClick, onPreviousEpisodeClick,
+        playbackSnapshot = playbackSnapshot,
+        resizeMode = resizeMode,
+        onSubtitleClick = onSubtitleClick,
+        onAudioClick = onAudioClick,
+        onSourcesClick = onSourcesClick,
+        onEpisodesClick = onEpisodesClick,
+        onChaptersClick = onChaptersClick,
+        onNextEpisodeClick = onNextEpisodeClick,
+        onSpeedClick = onSpeedClick,
+        onResizeModeClick = onResizeModeClick,
+        onVideoSettingsClick = onVideoSettingsClick,
+        onOpenInExternalPlayer = onOpenInExternalPlayer,
+        onStreamInfoClick = onStreamInfoClick,
+        onSubmitIntroClick = onSubmitIntroClick,
+        onPreviousEpisodeClick = onPreviousEpisodeClick,
     ) + shortcuts
     val visibleActions = allActions
         .orderedBy(cnSettings.controlOrder)
@@ -165,10 +178,10 @@ internal fun PlayerControlsShell(
             }
         }
     val editAction = PlayerControlAction(
-        stringResource(Res.string.cn_edit_controls), { editingControls = true }, icon = Icons.Rounded.Edit,
+        stringResource(Res.string.cn_edit_controls), { onEditControls(true) }, icon = Icons.Rounded.Edit,
     )
     if (editingControls) {
-        PlayerControlEditor(cnSettings, allActions, onDismiss = { editingControls = false })
+        PlayerControlEditor(cnSettings, allActions, onDismiss = { onEditControls(false) })
     }
     if (foldLayout) {
         FoldControls(
