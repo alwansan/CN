@@ -244,6 +244,23 @@ jobs:
             adb -s 127.0.0.1:5555 logcat -d -b crash -t 80 || true
           fi
           sudo dmesg | grep -Ei 'binder|ashmem|memfd|redroid|init:|selinux' | tail -n 100 || true
+
+      - name: Capture the failed synthetic subtitle fixture
+        if: ${{ failure() && inputs.player_subtitle_refresh }}
+        run: |
+          mkdir -p cn-player-diagnostics
+          adb -s 127.0.0.1:5555 exec-out screencap -p > cn-player-diagnostics/screen.png || true
+          adb -s 127.0.0.1:5555 shell dumpsys window windows > cn-player-diagnostics/windows.txt || true
+          adb -s 127.0.0.1:5555 shell dumpsys media_session > cn-player-diagnostics/session.txt || true
+
+      - name: Upload synthetic player diagnostics
+        if: ${{ failure() && inputs.player_subtitle_refresh }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: cn-player-fixture-diagnostics
+          path: cn-player-diagnostics/
+          retention-days: 7
+
       - name: Stop disposable Android container
         if: always()
         run: |
