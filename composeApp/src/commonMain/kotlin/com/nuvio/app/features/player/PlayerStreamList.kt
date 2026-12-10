@@ -50,6 +50,7 @@ internal fun PlayerStreamList(
     ),
     currentStream: PlayerCurrentStream? = null,
     currentLabel: String? = null,
+    emptyLabel: String? = null,
 ) {
     val debridSettings by remember {
         DebridSettingsRepository.ensureLoaded()
@@ -99,7 +100,7 @@ internal fun PlayerStreamList(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
-                    text = error ?: stringResource(Res.string.compose_player_no_streams_found),
+                    text = error ?: emptyLabel ?: stringResource(Res.string.compose_player_no_streams_found),
                     color = Color.White.copy(alpha = if (error == null) 0.7f else 0.85f),
                     style = MaterialTheme.typography.bodyLarge,
                 )
@@ -141,6 +142,9 @@ internal fun PlayerStreamList(
                         isCurrent = index == currentStreamIndex,
                         currentLabel = currentLabel,
                         onClick = { onStreamSelected(stream) },
+                        trailing = if (stream.addonId == PLAYER_DOWNLOAD_ADDON) {
+                            { PlayerDownloadedIcon(Modifier.padding(start = 10.dp)) }
+                        } else null,
                     )
                 }
                 if (streamsUiState.isAnyLoading) {

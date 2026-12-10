@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.ui.graphics.Color
+
 import androidx.compose.foundation.basicMarquee
 
 import androidx.compose.foundation.BorderStroke
@@ -180,6 +182,11 @@ fun DialogOption(
     role: Role = Role.RadioButton,
     leading: (@Composable () -> Unit)? = null,
     marqueeDescription: Boolean = false,
+    textStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyLarge,
+    descriptionStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodySmall,
+    textColor: Color = Color.Unspecified,
+    descriptionColor: Color = Color.Unspecified,
+    backgroundOpacity: Float = 1f,
 ) {
     val tokens = MaterialTheme.nuvio
     Row(
@@ -188,9 +195,9 @@ fun DialogOption(
             .clip(tokens.shapes.compactCard)
             .background(
                 if (selected) {
-                    tokens.colors.accent.copy(alpha = tokens.opacity.selected)
+                    tokens.colors.accent.copy(alpha = tokens.opacity.selected * backgroundOpacity)
                 } else {
-                    tokens.colors.textPrimary.copy(alpha = tokens.opacity.subtle)
+                    tokens.colors.textPrimary.copy(alpha = tokens.opacity.subtle * backgroundOpacity)
                 },
             )
             .selectable(selected = selected, enabled = enabled, role = role, onClick = onClick)
@@ -205,17 +212,17 @@ fun DialogOption(
         ) {
             Text(
                 text = text,
-                style = MaterialTheme.typography.bodyLarge,
+                style = textStyle,
                 fontWeight = if (selected) FontWeight.SemiBold else null,
-                color = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled,
+                color = if (!enabled) tokens.colors.textDisabled else if (textColor == Color.Unspecified) tokens.colors.textPrimary else textColor,
             )
             if (description != null) {
                 Text(
                     text = description,
                     modifier = if (marqueeDescription) Modifier.basicMarquee() else Modifier,
                     maxLines = if (marqueeDescription) 1 else Int.MAX_VALUE,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.colors.textMuted,
+                    style = descriptionStyle,
+                    color = if (descriptionColor == Color.Unspecified) tokens.colors.textMuted else descriptionColor,
                 )
             }
         }

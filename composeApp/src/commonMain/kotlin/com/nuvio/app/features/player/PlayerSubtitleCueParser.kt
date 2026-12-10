@@ -4,6 +4,7 @@ import kotlin.math.max
 
 object PlayerSubtitleCueParser {
     private val timestampRegex = Regex("""(?:(\d+):)?(\d{1,2}):(\d{2})([.,](\d+))?""")
+    private val assOverrideBlock = Regex("""\{[^\}]*\}""")
 
     fun parse(text: String, sourceUrl: String? = null): List<SubtitleSyncCue> {
         val cleanedText = cleanText(text)
@@ -215,7 +216,7 @@ object PlayerSubtitleCueParser {
     }
 
     internal fun assDialogueText(text: String): String =
-        normalizeCueText(text.replace(Regex("""\{[^}]*}"""), "")
+        normalizeCueText(text.replace(assOverrideBlock, "")
             .replace("\\N", "\n").replace("\\n", "\n").replace("\\h", " "))
 
     private fun parseTtml(text: String): List<SubtitleSyncCue> =

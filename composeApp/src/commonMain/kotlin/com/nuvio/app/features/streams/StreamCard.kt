@@ -67,6 +67,7 @@ internal fun StreamCard(
     isCurrent: Boolean = false,
     currentLabel: String? = null,
     outlined: Boolean = false,
+    trailing: @Composable (() -> Unit)? = null,
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val cardShape = RoundedCornerShape(12.dp)
@@ -188,6 +189,7 @@ internal fun StreamCard(
                 )
             }
         }
+        trailing?.invoke()
     }
 }
 

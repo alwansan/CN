@@ -107,6 +107,7 @@ internal fun PlayerControlsShell(
     releaseInfo: String? = null,
     badges: List<StreamBadge> = emptyList(),
     hideDetails: Boolean = false,
+    hideUnavailableEpisodeActions: Boolean = false,
     onNextEpisodeClick: (() -> Unit)? = null,
     onPreviousEpisodeClick: (() -> Unit)? = null,
     isEpisode: Boolean,
@@ -189,8 +190,9 @@ internal fun PlayerControlsShell(
         .filter { action ->
             action.available && action.id !in cnSettings.hiddenControls && when (action.id) {
                 "audio" -> cnSettings.showAudio
-                "previous" -> cnSettings.showPrevious
-                "next" -> cnSettings.showNext
+                "previous" -> cnSettings.showPrevious && (!hideUnavailableEpisodeActions || action.enabled)
+                "next" -> cnSettings.showNext && (!hideUnavailableEpisodeActions || action.enabled)
+                "multiSkip" -> !cinemanaLayout || !cnSettings.pinMultiSkip
                 else -> true
             }
         }
@@ -365,7 +367,8 @@ internal fun PlayerControlsShell(
                 if (!hideDetails) {
                     Column(
                         Modifier.align(left).windowInsetsPadding(headerInsets)
-                            .padding(horizontal = metrics.horizontalPadding, vertical = 12.dp)
+                            .padding(horizontal = metrics.horizontalPadding)
+                            .padding(top = 3.dp)
                             .widthIn(max = (controlsWidth - actionsWidth - metrics.horizontalPadding * 2).coerceAtLeast(0.dp)),
                     ) {
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -379,7 +382,8 @@ internal fun PlayerControlsShell(
                     actions = bottomActions,
                     visibleCount = cnSettings.collapsedControlCount,
                     width = actionsWidth,
-                    overflowHeight = controlsHeight - maxOf(timelineHeight, 86.dp) - 72.dp,
+                    overflowHeight = controlsHeight - maxOf(timelineHeight, 86.dp) - 72.dp -
+                        if (cnSettings.showMultiSkip && cnSettings.pinMultiSkip) 56.dp else 0.dp,
                     onInteraction = onInteraction,
                     modifier = Modifier.align(right).windowInsetsPadding(headerInsets)
                         .padding(horizontal = metrics.horizontalPadding),
@@ -390,19 +394,38 @@ internal fun PlayerControlsShell(
                         .fillMaxWidth().windowInsetsPadding(playerTimelineBottomInsets(metrics))
                         .padding(horizontal = metrics.horizontalPadding),
                 ) {
-                    Text(
-                        text = formatPlaybackRuntime(displayedPositionMs, playbackSnapshot.durationMs, showRemainingTime),
-                        style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontSize = metrics.timeSize),
-                        color = Color.White.copy(alpha = 0.9f),
-                        modifier = Modifier.align(if (layoutLtr) Alignment.End else Alignment.Start)
-                            .clickable { onRuntimeClick(); onInteraction() },
-                    )
                     PlayerChapterTitle(chapters, displayedPositionMs)
                     seekPreview()
-                    PlayerTimeline(
-                        playbackSnapshot, displayedPositionMs, onScrubChange,
-                        onScrubFinished = { onInteraction(); onScrubFinished(it) }, chapters = chapters,
-                    )
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        val timeline: @Composable (Modifier) -> Unit = { modifier ->
+                            PlayerTimeline(
+                                playbackSnapshot, displayedPositionMs, onScrubChange,
+                                onScrubFinished = { onInteraction(); onScrubFinished(it) }, chapters = chapters,
+                                modifier = modifier,
+                            )
+                        }
+                        val toggleTime = { onRuntimeClick(); onInteraction() }
+                        if (cnSettings.splitCinemanaTime) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                CinemanaClock(formatPlaybackTime(displayedPositionMs), metrics, toggleTime)
+                                timeline(Modifier.weight(1f))
+                                CinemanaClock(
+                                    if (showRemainingTime) formatPlaybackRuntime(displayedPositionMs, playbackSnapshot.durationMs, true)
+                                    else formatPlaybackTime(playbackSnapshot.durationMs),
+                                    metrics, toggleTime,
+                                )
+                            }
+                        } else {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = if (cnSettings.combinedTimeOnLeft) Alignment.CenterStart else Alignment.CenterEnd) {
+                                CinemanaClock(formatPlaybackRuntime(displayedPositionMs, playbackSnapshot.durationMs, showRemainingTime), metrics, toggleTime)
+                            }
+                            timeline(Modifier.fillMaxWidth())
+                        }
+                    }
                 }
             }
             if (showPlaybackControls && !legacyLayout && !cinemanaLayout) {
@@ -452,6 +475,17 @@ internal fun PlayerControlsShell(
         }
     }
     if (editingControls) PlayerControlEditor(cnSettings, allActions, onDismiss = { onEditControls(false) })
+}
+
+@Composable
+private fun CinemanaClock(text: String, metrics: PlayerLayoutMetrics, onClick: () -> Unit) {
+    Text(
+        text = text,
+        style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontSize = metrics.timeSize),
+        color = Color.White.copy(alpha = 0.9f),
+        modifier = Modifier.clickable(onClick = onClick).padding(vertical = 3.dp),
+        maxLines = 1,
+    )
 }
 
 @Composable

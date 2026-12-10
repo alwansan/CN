@@ -33,6 +33,7 @@ data class CinemanaPlaybackSettings(
     val previousRewindSeconds: Int = 15,
     val immediateNext: Boolean = true,
     val showMultiSkip: Boolean = true,
+    val pinMultiSkip: Boolean = true,
     val multiSkipSeconds: Int = 85,
     val providerSkip: Boolean = true,
     val smartSubtitles: Boolean = true,
@@ -44,12 +45,17 @@ data class CinemanaPlaybackSettings(
     val subtitlePanelWidthPercent: Int = 52,
     val unrestrictedSubtitleValues: Boolean = false,
     val overrideAssDialogueStyle: Boolean = false,
-    val collapsedControlCount: Int = 5,
-    val cinemanaPlayerLayout: Boolean = false,
+    val collapsedControlCount: Int = 3,
+    val cinemanaPlayerLayout: Boolean = true,
+    val splitCinemanaTime: Boolean = true,
+    val combinedTimeOnLeft: Boolean = true,
+    val subtitlePreview: CinemanaPreviewAppearance = CinemanaPreviewAppearance(),
+    val downloadedEpisodesOnly: Boolean = true,
+    val downloadedQualitiesOnly: Boolean = true,
     val controlOrder: List<String> = defaultCinemanaControlOrder,
     // Legacy saved layouts used topControls for the buttons the owner now wants in the overflow.
     val topControls: Set<String> = emptySet(),
-    val hiddenControls: Set<String> = emptySet(),
+    val hiddenControls: Set<String> = defaultCinemanaHiddenControls,
 ) {
     internal val automaticHeight: Int
         get() = if (fixedQuality) fixedHeight else lastHeight
@@ -64,6 +70,7 @@ data class CinemanaPlaybackSettings(
         multiSkipSeconds = multiSkipSeconds.coerceIn(1, 300),
         subtitlePanelTransparency = subtitlePanelTransparency.coerceIn(0, 100),
         subtitlePanelWidthPercent = subtitlePanelWidthPercent.coerceIn(5, 100),
+        subtitlePreview = subtitlePreview.normalized(),
         collapsedControlCount = collapsedControlCount.coerceIn(0, 24),
         controlOrder = (controlOrder + defaultCinemanaControlOrder).distinct(),
         topControls = emptySet(),
@@ -82,10 +89,39 @@ data class CinemanaPlaybackSettings(
 }
 
 private val defaultCinemanaControlOrder = listOf(
-    "previous", "next", "srt", "episodes", "sources", "subtitlePreview", "speed",
+    "previous", "next", "srt", "episodes", "subtitlePreview", "sources", "speed",
     "seek", "multiSkip", "aspect", "external", "info", "audio", "subtitles",
-    "chapters", "video", "submit", "back", "lock", "party", "engine", "edit",
+    "back", "lock", "party", "engine", "edit", "chapters", "video", "submit",
 )
+
+private val defaultCinemanaHiddenControls = setOf("subtitles")
+
+@Serializable
+data class CinemanaPreviewText(
+    val sizeSp: Int,
+    val fontId: String = "default",
+    val color: Int? = null,
+) {
+    internal fun normalized() = copy(sizeSp = sizeSp.coerceIn(10, 48))
+}
+
+@Serializable
+data class CinemanaPreviewAppearance(
+    val transparency: Int = 0,
+    val widthPercent: Int = 70,
+    val background: Int? = null,
+    val title: CinemanaPreviewText = CinemanaPreviewText(22),
+    val dialogue: CinemanaPreviewText = CinemanaPreviewText(16),
+    val time: CinemanaPreviewText = CinemanaPreviewText(13),
+) {
+    internal fun normalized() = copy(
+        transparency = transparency.coerceIn(0, 100),
+        widthPercent = widthPercent.coerceIn(0, 100),
+        title = title.normalized(),
+        dialogue = dialogue.normalized(),
+        time = time.normalized(),
+    )
+}
 
 /** Prefer the highest available height at or below the target. If none are lower,
  * use the lowest available height; streams with no height are a last resort. */

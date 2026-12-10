@@ -20,6 +20,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.downloads.DownloadStatus
+import com.nuvio.app.features.downloads.DownloadsPlatformDownloader
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.p2p.P2pStreamRequest
 import com.nuvio.app.features.p2p.P2pStreamingEngine
@@ -44,9 +47,12 @@ import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.features.watching.application.WatchingState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
@@ -94,6 +100,22 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             MetaDetailsRepository.fetch(parentMetaType, parentMetaId)?.let { meta ->
                 playerMeta = meta
                 playerMetaVideos = meta.videos
+            }
+        }
+    }
+
+    LaunchedEffect(profileId, parentMetaId, parentMetaType) {
+        playerDownloads = emptyList()
+        DownloadsRepository.ensureLoaded()
+        DownloadsRepository.uiState.collectLatest { state ->
+            val items = state.items.filter {
+                it.parentMetaId == parentMetaId && it.parentMetaType == parentMetaType && it.status == DownloadStatus.Completed
+            }
+            playerDownloads = withContext(Dispatchers.Default) {
+                items.mapNotNull { item ->
+                    DownloadsPlatformDownloader.resolveLocalFileUri(item.localFileUri, item.fileName)
+                        ?.let { uri -> PlayerDownload(item, uri) }
+                }
             }
         }
     }
@@ -782,6 +804,8 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
 
     LaunchedEffect(
         playerMetaVideos,
+        playerDownloads,
+        playingLocalFile,
         shuffleSettings,
         profileId,
         parentMetaId,
@@ -790,13 +814,14 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         watchProgressUiState.entries,
         watchedUiState.watchedKeys,
     ) {
-        if (!isSeries || playerMetaVideos.isEmpty()) {
+        val videos = navigationEpisodes
+        if (!isSeries || videos.isEmpty()) {
             nextEpisodeInfo = null
             return@LaunchedEffect
         }
         val curSeason = activeSeasonNumber ?: return@LaunchedEffect
         val curEpisode = activeEpisodeNumber ?: return@LaunchedEffect
-        val nextVideo = if (shuffleSettings.enabled) {
+        val nextVideo = if (shuffleSettings.enabled && !playingLocalFile) {
             EpisodeShuffleRepository.shuffle.select(
                 profileId, parentMetaId, playerMetaVideos, shuffleSettings.includeWatched,
                 watchedShuffleEpisodes(parentMetaId, parentMetaType, playerMetaVideos, watchedUiState.watchedKeys),
@@ -806,7 +831,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         } else {
             EpisodeShuffleRepository.shuffle.clearSelection(profileId, parentMetaId, ShuffleSurface.PLAYBACK)
             PlayerNextEpisodeRules.resolveNextEpisode(
-                videos = playerMetaVideos,
+                videos = videos,
                 currentSeason = curSeason,
                 currentEpisode = curEpisode,
             )
@@ -814,6 +839,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         val nextSeason = nextVideo?.season
         val nextEpisode = nextVideo?.episode
         nextEpisodeInfo = if (nextVideo != null && nextSeason != null && nextEpisode != null) {
+            val hasAired = playingLocalFile || PlayerNextEpisodeRules.hasEpisodeAired(nextVideo.released)
             val playbackVideoId = buildPlaybackVideoId(
                 parentMetaId = parentMetaId,
                 seasonNumber = nextSeason,
@@ -839,9 +865,9 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 thumbnail = nextVideo.thumbnail,
                 overview = nextVideo.overview,
                 released = nextVideo.released,
-                hasAired = PlayerNextEpisodeRules.hasEpisodeAired(nextVideo.released),
+                hasAired = hasAired,
                 isWatched = isWatched,
-                unairedMessage = if (!PlayerNextEpisodeRules.hasEpisodeAired(nextVideo.released)) {
+                unairedMessage = if (!hasAired) {
                     "$airsPrefix ${nextVideo.released ?: tbaLabel}"
                 } else null,
             )

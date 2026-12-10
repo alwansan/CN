@@ -4,11 +4,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.DialogOption
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +50,9 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
     var followsSelection by remember { mutableStateOf(true) }
     var fixedKey by remember { mutableStateOf<String?>(null) }
     var chooseTrack by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    val appearance = playerSettingsUiState.cinemana.subtitlePreview
+    val colors = MaterialTheme.nuvio.colors
     val choice = if (followsSelection) selected else choices.firstOrNull { it.key == fixedKey }
     val external = choice?.external
     val embedded = choice?.internal
@@ -55,7 +64,6 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
     var browsedPosition by remember(activePlaybackKey, choice?.key) { mutableStateOf<Long?>(null) }
     val listPosition = browsedPosition ?: position
     val isActiveTrack = choice != null && choice.key == selected?.key
-    val liveText = if (isActiveTrack && scrubbingPositionMs == null) playerController?.currentSubtitleText().orEmpty() else ""
     // Keep one bounded seek window while scrubbing or locking to an online embedded track.
     val windowStart = if (embedded != null && !playingLocalFile) {
         (listPosition / 20_000L * 20_000L - 10_000L).coerceAtLeast(0L)
@@ -114,11 +122,42 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
             listState.scrollToItem((anchorIndex - 1).coerceAtLeast(0))
         }
     }
-    PlayerSidePanel(visible = true, onDismiss = { showSubtitlePreview = false }, width = 640.dp, physicalRight = true) {
-        Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            PlayerPanelHeader(stringResource(Res.string.cn_subtitle_preview))
-            Text("${choice?.displayName() ?: stringResource(Res.string.cn_subtitle_none)} · ${formatPlaybackTime(playbackPosition)}")
+    val previewTitle = stringResource(Res.string.cn_subtitle_preview)
+    val settingsTitle = stringResource(Res.string.cn_subtitle_preview_settings)
+    val timeStyle = appearance.time.previewStyle(MaterialTheme.typography.bodySmall)
+    val timeColor = opaquePreviewColor(appearance.time.color, colors.textSecondary)
+    val dialogueStyle = appearance.dialogue.previewStyle(MaterialTheme.typography.bodyLarge)
+    val dialogueColor = opaquePreviewColor(appearance.dialogue.color, colors.textPrimary)
+    PlayerSidePanel(
+        visible = true,
+        onDismiss = { showSubtitlePreview = false },
+        physicalRight = true,
+        widthFraction = appearance.widthPercent / 100f,
+        minimumWidth = 54.dp,
+        transparency = appearance.transparency / 100f,
+        background = opaquePreviewColor(appearance.background, colors.surfaceElevated),
+    ) {
+        if (appearance.widthPercent < 15) {
+            IconButton(onClick = { showSettings = true }) { Icon(Icons.Rounded.Settings, settingsTitle) }
+            return@PlayerSidePanel
+        }
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PlayerPanelHeader(
+                previewTitle,
+                titleStyle = appearance.title.previewStyle(MaterialTheme.typography.headlineSmall),
+                titleColor = opaquePreviewColor(appearance.title.color, colors.textPrimary),
+            ) {
+                IconButton(onClick = { showSettings = true }) { Icon(Icons.Rounded.Settings, settingsTitle) }
+            }
+            Text(
+                "${choice?.displayName() ?: stringResource(Res.string.cn_subtitle_none)} · ${formatPlaybackTime(playbackPosition)}",
+                style = timeStyle,
+                color = timeColor,
+            )
             if (lines.isEmpty()) {
+                val liveText = if (isActiveTrack && scrubbingPositionMs == null) {
+                    playerController?.currentSubtitleText().orEmpty()
+                } else ""
                 Text(
                     liveText.ifBlank { stringResource(
                         when {
@@ -128,7 +167,8 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
                         },
                     ) },
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = dialogueStyle,
+                    color = dialogueColor,
                 )
             } else {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -140,6 +180,11 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
                             text = cue.text,
                             description = formatPlaybackTime(target),
                             selected = position in cue.startTimeMs until cue.endTimeMs,
+                            textStyle = dialogueStyle,
+                            descriptionStyle = timeStyle,
+                            textColor = dialogueColor,
+                            descriptionColor = timeColor,
+                            backgroundOpacity = 1f - appearance.transparency / 100f,
                             onClick = {
                                 val allowed = if (isPartyControlLocked) ownSeekTarget(target) else target
                                 if (allowed != null) {
@@ -183,6 +228,7 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
             }
         }
     }
+    if (showSettings) CinemanaSubtitlePreviewSettings(appearance, onDismiss = { showSettings = false })
     if (chooseTrack) {
         CinemanaSubtitleTrackDialog(choices, choice?.key, { chooseTrack = false }) {
             fixedKey = it?.key

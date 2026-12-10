@@ -1692,7 +1692,8 @@ private class NuvioLibmpvView(
     override fun initOptions() {
         mpv.setOptionString("profile", "fast")
         // Keep ASS as an OSD layer rasterized at the output size instead of blending into video pixels.
-        mpv.setOptionString("blend-subtitles", "no")
+        mpv.setOptionString("blend-subtitles", "no").logIfMpvError("blend-subtitles")
+        mpv.setOptionString("sub-scale-by-window", "yes").logIfMpvError("sub-scale-by-window")
         mpv.setOptionString("sub-ass-use-video-data", "aspect-ratio").logIfMpvError("sub-ass-use-video-data")
         mpv.setOptionString("sub-auto", "no")
         mpv.setOptionString("hwdec", if (hardwareDecodingEnabled) "auto" else "no")
@@ -2477,6 +2478,7 @@ private fun PlayerView.syncLibassOverlay(
 
     overlayContainer.removeAssOverlayChildren()
     val assSubtitleView = AssSubtitleSurfaceView(overlayContainer.context, assHandler)
+    assSubtitleView.holder.setSizeFromLayout()
     // Wire video frame callback to drive subtitle rendering.
     // The primary path (VideoFrameMetadataListener) provides vsync-pinned timing.
     // When it doesn't fire (tunneled playback), AssPositionRenderer in the
@@ -2612,9 +2614,9 @@ private fun PlayerView.syncLibassOverlayGeometry(offset: Int? = null) {
     val overlayWidth = overlay?.width ?: 0
     val overlayHeight = overlay?.height ?: 0
     val frame = assOverlayView.holder.surfaceFrame
-    if (frame.width() > 0 && frame.height() > 0) {
-        assHandler.setOverlaySurfaceSize(frame.width(), frame.height())
-    }
+    val frameWidth = frame.width().takeIf { it > 0 } ?: assOverlayView.width
+    val frameHeight = frame.height().takeIf { it > 0 } ?: assOverlayView.height
+    if (frameWidth > 0 && frameHeight > 0) assHandler.setOverlaySurfaceSize(frameWidth, frameHeight)
     val videoBounds = transformedChildBoundsInParent(contentFrame) ?: return
     val margins = libassOverlayMargins(overlayWidth, overlayHeight, videoBounds) ?: return
     // libass also uses its storage dimensions for rasterization and scaling. Use the

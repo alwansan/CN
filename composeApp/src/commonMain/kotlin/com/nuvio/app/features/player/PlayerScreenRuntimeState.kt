@@ -211,6 +211,7 @@ internal class PlayerScreenRuntime(
     var parentalGuideHasShown by mutableStateOf(false)
     var playbackStartedForParentalGuide by mutableStateOf(false)
     var nextEpisodeInfo by mutableStateOf<NextEpisodeInfo?>(null)
+    var playerDownloads by mutableStateOf<List<PlayerDownload>>(emptyList())
     var cinemanaSkipIntervals by mutableStateOf<List<com.nuvio.app.features.player.skip.SkipInterval>>(emptyList())
     var rewindEpisodeId: String? = null
     var showNextEpisodeCard by mutableStateOf(false)
@@ -251,7 +252,8 @@ internal class PlayerScreenRuntime(
     var showPartyChat by mutableStateOf(false)
     val isPanelOpen: Boolean
         get() = showAudioModal || showSubtitleModal || showQuickSubtitles || showVideoSettingsModal || showStreamInfo ||
-            showPartyPanel || showSourcesPanel || showEpisodesPanel || showSubmitIntroModal
+            showPartyPanel || showSourcesPanel || showEpisodesPanel || showSubmitIntroModal || showSubtitlePreview ||
+            showControlEditor || showSeekSettings
     var partyBehind by mutableStateOf(false)
     var partyBehindMs by mutableStateOf<Long?>(null)
     var partyRateNudge: Float? = null

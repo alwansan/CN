@@ -9,6 +9,9 @@ import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.cn_player_downloaded
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun PlayerScreenModalHosts(
@@ -64,6 +67,9 @@ internal fun PlayerScreenModalHosts(
     contentTitle: String,
     activeEpisodeTitle: String?,
     currentStream: PlayerCurrentStream,
+    playerDownloads: List<PlayerDownload>,
+    onDownloadedEpisodeFilterChange: (Boolean) -> Unit,
+    onDownloadedQualityFilterChange: (Boolean) -> Unit,
     onSourceFilterSelected: (String?) -> Unit,
     onSourceStreamSelected: (StreamItem) -> Unit,
     onReloadSources: () -> Unit,
@@ -177,12 +183,18 @@ internal fun PlayerScreenModalHosts(
 
     PlayerSourcesPanel(
         visible = showSourcesPanel,
-        streamsUiState = sourceStreamsState,
+        streamsUiState = sourceStreamsState.withPlayerDownloads(
+            playerDownloads.filter { it.matches(activeVideoId, activeSeasonNumber, activeEpisodeNumber) },
+            playerSettings.cinemana.downloadedQualitiesOnly,
+            stringResource(Res.string.cn_player_downloaded),
+        ),
         contentTitle = contentTitle,
         currentSeason = activeSeasonNumber,
         currentEpisode = activeEpisodeNumber,
         currentEpisodeTitle = activeEpisodeTitle,
         currentStream = currentStream,
+        onlyDownloaded = playerSettings.cinemana.downloadedQualitiesOnly,
+        onDownloadedFilterChange = onDownloadedQualityFilterChange,
         onFilterSelected = onSourceFilterSelected,
         onStreamSelected = onSourceStreamSelected,
         onReload = onReloadSources,
@@ -197,6 +209,11 @@ internal fun PlayerScreenModalHosts(
             parentMetaId = parentMetaId,
             currentSeason = activeSeasonNumber,
             currentEpisode = activeEpisodeNumber,
+            downloads = playerDownloads,
+            onlyDownloadedEpisodes = playerSettings.cinemana.downloadedEpisodesOnly,
+            onlyDownloadedQualities = playerSettings.cinemana.downloadedQualitiesOnly,
+            onDownloadedEpisodeFilterChange = onDownloadedEpisodeFilterChange,
+            onDownloadedQualityFilterChange = onDownloadedQualityFilterChange,
             progressByVideoId = watchProgressByVideoId,
             watchedKeys = watchedKeys,
             blurUnwatchedEpisodes = blurUnwatchedEpisodes,

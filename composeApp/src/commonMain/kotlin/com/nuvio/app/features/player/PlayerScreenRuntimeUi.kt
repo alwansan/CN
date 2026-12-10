@@ -419,6 +419,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             releaseInfo = metaUiState.meta?.takeIf { it.id == parentMetaId }?.releaseInfo,
             badges = playerBadges,
             hideDetails = activeSkipInterval != null && !skipIntervalDismissed,
+            hideUnavailableEpisodeActions = playingLocalFile,
             cnSettings = cn,
             isEpisode = isEpisode || activeEpisodeNumber != null,
             editingControls = showControlEditor,
@@ -651,7 +652,7 @@ private fun BoxScope.RenderPlaybackOverlays(
         renderedGestureFeedback = renderedGestureFeedback,
         initialLoadCompleted = initialLoadCompleted,
         pausedOverlayVisible = pausedOverlayVisible,
-        activeSkipInterval = activeSkipInterval,
+        activeSkipInterval = activeSkipInterval.takeUnless { isPanelOpen },
         skipsToPostCredits = activeSkipInterval?.internalSkipAction(skipIntervals, playbackSnapshot.durationMs)?.skipsToPostCredits == true,
         skipIntervalDismissed = skipIntervalDismissed,
         controlsVisible = controlsVisible,
@@ -671,6 +672,12 @@ private fun BoxScope.RenderPlaybackOverlays(
         onDismissSkipInterval = { skipIntervalDismissed = true },
         sliderEdgePadding = sliderEdgePadding,
         overlayBottomPadding = overlayBottomPadding,
+        cinemanaLayout = playerSettingsUiState.cinemana.cinemanaPlayerLayout,
+        pinnedSkipSeconds = playerSettingsUiState.cinemana.run {
+            multiSkipSeconds.takeIf { cinemanaPlayerLayout && showMultiSkip && pinMultiSkip && !isPanelOpen }
+        },
+        onMultiSkip = { seekBy(playerSettingsUiState.cinemana.multiSkipSeconds * 1_000L) },
+        onMultiSkipSettings = { showSeekSettings = true },
         isSeries = isSeries,
         nextEpisodeInfo = nextEpisodeInfo,
         showNextEpisodeCard = showNextEpisodeCard,
@@ -783,6 +790,17 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         sourceStreamsState = sourceStreamsState,
         contentTitle = title,
         activeEpisodeTitle = activeEpisodeTitle,
+        playerDownloads = playerDownloads,
+        onDownloadedEpisodeFilterChange = { checked ->
+            PlayerSettingsRepository.updateCinemana { it.copy(downloadedEpisodesOnly = checked) }
+        },
+        onDownloadedQualityFilterChange = { checked ->
+            PlayerSettingsRepository.updateCinemana { it.copy(downloadedQualitiesOnly = checked) }
+            if (!checked) {
+                if (showSourcesPanel) loadCurrentPlayerSources()
+                else episodeStreamsPanelState.selectedEpisode?.let { loadEpisodeSources(it) }
+            }
+        },
         currentStream = PlayerCurrentStream(
             url = activeSourceUrl,
             name = activeStreamTitle,
@@ -793,19 +811,16 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             filename = activeSourceFilename,
         ),
         onSourceFilterSelected = PlayerStreamsRepository::selectSourceFilter,
-        onSourceStreamSelected = { stream -> switchToSource(stream) },
-        onReloadSources = {
-            val vid = activeVideoId
-            if (vid != null) {
-                PlayerStreamsRepository.loadSources(
-                    type = contentType ?: parentMetaType,
-                    videoId = vid,
-                    season = activeSeasonNumber,
-                    episode = activeEpisodeNumber,
-                    forceRefresh = true,
-                )
+        onSourceStreamSelected = { stream ->
+            if (stream.addonId == PLAYER_DOWNLOAD_ADDON) {
+                playerDownloads.firstOrNull { it.uri == stream.url }?.let { download ->
+                    switchToDownloadedEpisode(download.item, download.episode(), keepPlaybackPosition = true)
+                }
+            } else {
+                switchToSource(stream)
             }
         },
+        onReloadSources = { loadCurrentPlayerSources(forceRefresh = true) },
         onSourcesPanelDismissed = {
             showSourcesPanel = false
             PlayerStreamsRepository.stopSourcesLoading()
@@ -813,7 +828,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         },
         isSeries = isSeries,
         showEpisodesPanel = showEpisodesPanel,
-        allEpisodes = playerMetaVideos,
+        allEpisodes = episodesIncludingDownloads,
         parentMetaType = parentMetaType,
         parentMetaId = parentMetaId,
         activeSeasonNumber = activeSeasonNumber,
@@ -832,22 +847,21 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         },
         onEpisodeStreamsRequested = { episode -> playEpisodeFromPlayer(episode) },
         onEpisodeStreamFilterSelected = PlayerStreamsRepository::selectEpisodeStreamsFilter,
-        onEpisodeStreamSelected = { stream, episode -> switchToEpisodeStream(stream, episode) },
+        onEpisodeStreamSelected = { stream, episode ->
+            if (stream.addonId == PLAYER_DOWNLOAD_ADDON) {
+                playerDownloads.firstOrNull { it.uri == stream.url }?.let { download ->
+                    switchToDownloadedEpisode(download.item, episode)
+                }
+            } else {
+                switchToEpisodeStream(stream, episode)
+            }
+        },
         onBackToEpisodes = {
             episodeStreamsPanelState = EpisodeStreamsPanelState()
             PlayerStreamsRepository.clearEpisodeStreams()
         },
         onReloadEpisodeStreams = {
-            val episode = episodeStreamsPanelState.selectedEpisode
-            if (episode != null) {
-                PlayerStreamsRepository.loadEpisodeStreams(
-                    type = contentType ?: parentMetaType,
-                    videoId = episode.id,
-                    season = episode.season,
-                    episode = episode.episode,
-                    forceRefresh = true,
-                )
-            }
+            episodeStreamsPanelState.selectedEpisode?.let { loadEpisodeSources(it, forceRefresh = true) }
         },
         onEpisodesPanelDismissed = {
             showEpisodesPanel = false

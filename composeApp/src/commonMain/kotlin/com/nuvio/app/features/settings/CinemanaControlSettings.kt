@@ -95,7 +95,17 @@ internal fun CinemanaControlSettings(isTablet: Boolean, settings: CinemanaPlayba
                 onClick = {
                     PlayerSettingsRepository.updateCinemana {
                         val defaults = CinemanaPlaybackSettings()
-                        it.copy(controlOrder = defaults.controlOrder, hiddenControls = emptySet(), collapsedControlCount = defaults.collapsedControlCount)
+                        it.copy(
+                            controlOrder = defaults.controlOrder,
+                            hiddenControls = defaults.hiddenControls,
+                            collapsedControlCount = defaults.collapsedControlCount,
+                            showAudio = defaults.showAudio,
+                            showPrevious = defaults.showPrevious,
+                            showNext = defaults.showNext,
+                            showMultiSkip = defaults.showMultiSkip,
+                            centerEpisodeButtons = defaults.centerEpisodeButtons,
+                            pinMultiSkip = defaults.pinMultiSkip,
+                        )
                     }
                 },
             )
@@ -104,11 +114,12 @@ internal fun CinemanaControlSettings(isTablet: Boolean, settings: CinemanaPlayba
 }
 
 @Composable
-private fun CinemanaMultiSkipSettings(isTablet: Boolean, settings: CinemanaPlaybackSettings) {
+internal fun CinemanaMultiSkipSettings(isTablet: Boolean, settings: CinemanaPlaybackSettings) {
     CinemanaSwitch(Res.string.cn_multi_skip_show, settings.showMultiSkip, isTablet) { copy(showMultiSkip = it) }
     CinemanaSeconds(Res.string.cn_multi_skip, settings.multiSkipSeconds, 1..300, isTablet, settings.showMultiSkip) {
         copy(multiSkipSeconds = it)
     }
+    CinemanaSwitch(Res.string.cn_multi_skip_pin, settings.pinMultiSkip, isTablet, settings.showMultiSkip) { copy(pinMultiSkip = it) }
 }
 
 @Composable

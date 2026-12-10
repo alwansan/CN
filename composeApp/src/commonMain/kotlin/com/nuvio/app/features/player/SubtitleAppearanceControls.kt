@@ -172,7 +172,7 @@ private fun SubtitleToggleControl(title: String, checked: Boolean, onCheckedChan
 }
 
 @Composable
-private fun SubtitleColorControl(title: String, color: Color, onColorSelected: (Color) -> Unit) {
+internal fun SubtitleColorControl(title: String, color: Color, onColorSelected: (Color) -> Unit) {
     SubtitleStyleSection(title) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),

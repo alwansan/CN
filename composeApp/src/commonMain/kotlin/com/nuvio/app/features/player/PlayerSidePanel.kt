@@ -7,9 +7,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,9 +36,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -74,6 +78,8 @@ internal fun PlayerSidePanel(
     physicalRight: Boolean? = null,
     widthFraction: Float? = null,
     transparency: Float = 0f,
+    minimumWidth: Dp = 0.dp,
+    background: Color = Color.Unspecified,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -85,8 +91,10 @@ internal fun PlayerSidePanel(
 
     PlatformBackHandler(enabled = visible, onBack = onDismiss)
 
+    val visibility = remember { MutableTransitionState(false) }
+    visibility.targetState = visible
     AnimatedVisibility(
-        visible = visible,
+        visibleState = visibility,
         enter = fadeIn(tween(200)),
         exit = fadeOut(tween(160)),
         modifier = modifier,
@@ -109,7 +117,8 @@ internal fun PlayerSidePanel(
                 ),
         ) {
             val resizedWidth by animateDpAsState(maxWidth * (widthFraction ?: 1f), label = "playerPanelWidth")
-            val resolvedWidth = if (widthFraction == null) minOf(maxWidth, width) else resizedWidth.coerceAtMost(maxWidth)
+            val resolvedWidth = if (widthFraction == null) minOf(maxWidth, width)
+                else resizedWidth.coerceIn(minimumWidth.coerceAtMost(maxWidth), maxWidth)
             val shape = if (alignEnd) RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
                 else RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
 
@@ -123,15 +132,17 @@ internal fun PlayerSidePanel(
                     .width(resolvedWidth)
                     .fillMaxHeight()
                     .clip(shape)
-                    .background(tokens.colors.surfaceElevated.copy(alpha = 1f - transparency))
+                    .background((if (background == Color.Unspecified) tokens.colors.surfaceElevated else background)
+                        .copy(alpha = 1f - transparency))
                     .clickable(
                         interactionSource = panelInteraction,
                         indication = null,
                         onClick = {},
                     )
                     .windowInsetsPadding(WindowInsets.navigationBars.only(if (alignEnd) WindowInsetsSides.End else WindowInsetsSides.Start)),
-                content = content,
-            )
+            ) {
+                CompositionLocalProvider(LocalContentColor provides tokens.colors.textPrimary) { content() }
+            }
         }
     }
 }
@@ -140,10 +151,10 @@ internal fun PlayerSidePanel(
 internal fun PlayerPanelHeader(
     title: String,
     modifier: Modifier = Modifier,
+    titleStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.headlineSmall,
+    titleColor: Color = MaterialTheme.nuvio.colors.textPrimary,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    val tokens = MaterialTheme.nuvio
-
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -154,8 +165,8 @@ internal fun PlayerPanelHeader(
             modifier = Modifier
                 .weight(1f)
                 .padding(end = 12.dp),
-            color = tokens.colors.textPrimary,
-            style = MaterialTheme.typography.headlineSmall,
+            color = titleColor,
+            style = titleStyle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -172,6 +183,7 @@ internal fun PlayerDialogButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
 
@@ -180,7 +192,7 @@ internal fun PlayerDialogButton(
             .alpha(if (enabled) 1f else tokens.opacity.disabled)
             .clip(RoundedCornerShape(12.dp))
             .background(tokens.colors.surfaceCard)
-            .clickable(enabled = enabled, onClick = onClick)
+            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {

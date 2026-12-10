@@ -426,8 +426,18 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
     applyEpisodeStreamMetadata(stream, episode, resume)
 }
 
-internal fun PlayerScreenRuntime.switchToDownloadedEpisode(downloadItem: DownloadItem, episode: MetaVideo) {
+internal fun PlayerScreenRuntime.switchToDownloadedEpisode(
+    downloadItem: DownloadItem,
+    episode: MetaVideo,
+    keepPlaybackPosition: Boolean = false,
+) {
     val localFileUri = DownloadsRepository.playableLocalFileUri(downloadItem) ?: return
+    if (localFileUri == activeSourceUrl) {
+        showSourcesPanel = false
+        showEpisodesPanel = false
+        controlsVisible = true
+        return
+    }
     resetEpisodePanelAndNextEpisodeState()
     flushWatchProgress()
     stopActiveP2pStream()
@@ -438,8 +448,10 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(downloadItem: Downloa
         episodeNumber = episode.episode,
         fallbackVideoId = episode.id,
     )
-    val resolvedVideoId = episode.id.takeIf { it.isNotBlank() } ?: fallbackVideoId
-    val resume = resolveEpisodeResume(resolvedVideoId, episode)
+    val resolvedVideoId = activeVideoId?.takeIf { keepPlaybackPosition }
+        ?: episode.id.takeIf { it.isNotBlank() } ?: fallbackVideoId
+    val resume = if (keepPlaybackPosition) EpisodeResume(playbackSnapshot.positionMs, null)
+        else resolveEpisodeResume(resolvedVideoId, episode)
 
     externalSubtitles = DownloadSubtitles.localSubtitles(localFileUri)
     activeSourceUrl = localFileUri
@@ -463,13 +475,15 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(downloadItem: Downloa
     currentStreamInfoHash = null
     activeSeasonNumber = episode.season
     activeEpisodeNumber = episode.episode
-    activeEpisodeTitle = episode.title
-    activeEpisodeThumbnail = episode.thumbnail
-    activePauseDescription = episode.overview
+    if (!keepPlaybackPosition) {
+        activeEpisodeTitle = episode.title
+        activeEpisodeThumbnail = episode.thumbnail
+        activePauseDescription = episode.overview
+    }
     activeVideoId = resolvedVideoId
     activeInitialPositionMs = resume.positionMs
     activeInitialProgressFraction = resume.fraction
-    shouldPlay = true
+    if (!keepPlaybackPosition) shouldPlay = true
     controlsVisible = true
 }
 
@@ -481,10 +495,10 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
 internal fun PlayerScreenRuntime.previousEpisode(): MetaVideo? {
     val season = activeSeasonNumber ?: return null
     val number = activeEpisodeNumber ?: return null
-    return playerMetaVideos.asSequence()
-        .filter { it.available && it.season != null && it.episode != null }
+    return navigationEpisodes.asSequence()
+        .filter { (playingLocalFile || it.available) && it.season != null && it.episode != null }
         .filter { it.season!! < season || (it.season == season && it.episode!! < number) }
-        .filter { PlayerNextEpisodeRules.hasEpisodeAired(it.released) }
+        .filter { playingLocalFile || PlayerNextEpisodeRules.hasEpisodeAired(it.released) }
         .maxWithOrNull(compareBy<MetaVideo> { it.season }.thenBy { it.episode })
 }
 
@@ -520,13 +534,16 @@ internal fun PlayerScreenRuntime.playEpisodeFromPlayer(episode: MetaVideo, rewin
 }
 
 internal fun PlayerScreenRuntime.showEpisodeSources(episode: MetaVideo) {
-    PlayerStreamsRepository.loadEpisodeStreams(
-        type = contentType ?: parentMetaType,
-        videoId = episode.id,
-        season = episode.season,
-        episode = episode.episode,
-    )
+    PlayerStreamsRepository.clearEpisodeStreams()
+    if (!playerSettingsUiState.cinemana.downloadedQualitiesOnly) loadEpisodeSources(episode)
     episodeStreamsPanelState = EpisodeStreamsPanelState(showStreams = true, selectedEpisode = episode)
+}
+
+internal fun PlayerScreenRuntime.loadEpisodeSources(episode: MetaVideo, forceRefresh: Boolean = false) {
+    PlayerStreamsRepository.loadEpisodeStreams(
+        type = contentType ?: parentMetaType, videoId = episode.id, season = episode.season,
+        episode = episode.episode, forceRefresh = forceRefresh,
+    )
 }
 
 private fun PlayerScreenRuntime.playAdjacentEpisode(
@@ -546,12 +563,18 @@ private fun PlayerScreenRuntime.playAdjacentEpisode(
             ))
     if (!isCurrentRequest()) return
     rewindEpisodeId = target.videoId.takeIf { rewind }
+    if (!fromEpisodeList && playingLocalFile) {
+        val episode = navigationEpisodes.firstOrNull { it.id == target.videoId } ?: return
+        val download = playerDownloads.forEpisode(episode).maxByOrNull { it.height ?: 0 } ?: return
+        switchToDownloadedEpisode(download.item, episode)
+        return
+    }
     nextEpisodeAutoPlayAutomatic = automatic
 
     scope.launchPlayerNextEpisodeAutoPlay(
         previousJob = nextEpisodeAutoPlayJob,
         nextEpisodeInfo = target,
-        allEpisodes = playerMetaVideos,
+        allEpisodes = episodesIncludingDownloads,
         parentMetaId = parentMetaId,
         parentMetaType = parentMetaType,
         contentType = contentType,
@@ -595,17 +618,20 @@ private fun PlayerScreenRuntime.playAdjacentEpisode(
 }
 
 internal fun PlayerScreenRuntime.openSourcesPanel() {
-    val vid = activeVideoId ?: return
-    PlayerStreamsRepository.loadSources(
-        type = contentType ?: parentMetaType,
-        videoId = vid,
-        season = activeSeasonNumber,
-        episode = activeEpisodeNumber,
-    )
+    if (activeVideoId == null) return
+    if (!playerSettingsUiState.cinemana.downloadedQualitiesOnly) loadCurrentPlayerSources()
     showSourcesPanel = true
     showEpisodesPanel = false
     showChaptersPanel = false
     controlsVisible = false
+}
+
+internal fun PlayerScreenRuntime.loadCurrentPlayerSources(forceRefresh: Boolean = false) {
+    val videoId = activeVideoId ?: return
+    PlayerStreamsRepository.loadSources(
+        type = contentType ?: parentMetaType, videoId = videoId, season = activeSeasonNumber,
+        episode = activeEpisodeNumber, forceRefresh = forceRefresh,
+    )
 }
 
 internal fun PlayerScreenRuntime.openEpisodesPanel() {

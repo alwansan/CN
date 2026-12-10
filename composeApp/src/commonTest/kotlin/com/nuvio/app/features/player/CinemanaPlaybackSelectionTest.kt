@@ -1,13 +1,64 @@
 package com.nuvio.app.features.player
 
 import com.nuvio.app.features.cinemana.CINEMANA_STREAM_ADDON_ID
+import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.downloads.DownloadItem
+import com.nuvio.app.features.downloads.DownloadStatus
+import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
+import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamsUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class CinemanaPlaybackSelectionTest {
+    @Test
+    fun previewHandlesLiveAssTagsAndPreservesArabicDialogue() {
+        assertEquals("النص\nالتالي", PlayerSubtitleCueParser.assDialogueText("""{\an7\pos(32,28)}النص\N{\i1}التالي{\i0}"""))
+        assertEquals("Before {unterminated", PlayerSubtitleCueParser.assDialogueText("Before {unterminated"))
+    }
+
+    @Test
+    fun offlineNavigationCrossesGapsAndSeasonsWithoutInheritingQuality() {
+        val first = MetaVideo("e1", "First", season = 1, episode = 1)
+        val missed = MetaVideo("e2", "Not downloaded", season = 1, episode = 2)
+        val later = download("e9", 2, 3, 1080)
+        val downloads = listOf(download("e1", 1, 1, 240), later)
+        val episodes = episodesIncludingDownloads(listOf(first, missed), downloads)
+        val offline = downloadedNavigationEpisodes(episodes, downloads, 1, 1)
+        val next = PlayerNextEpisodeRules.resolveNextEpisode(offline, 1, 1)
+        assertEquals(later.episode(), next)
+        assertEquals(1080, offline.last().let { downloads.forEpisode(it).single().height })
+        assertEquals(240, downloads.forEpisode(offline.first()).single().height)
+    }
+
+    @Test
+    fun sourcesCanShowOnlyTheLocalQualityOrIncludeTheOtherOnlineQualities() {
+        val local = download("e1", 1, 1, 1080)
+        val state = StreamsUiState(groups = listOf(AddonStreamGroup(
+            "Cinemana", CINEMANA_STREAM_ADDON_ID, listOf(stream(240), stream(1080)),
+        )))
+        assertEquals(listOf(local.uri), state.withPlayerDownloads(listOf(local), true, "Downloaded").allStreams.map { it.url })
+        val all = state.withPlayerDownloads(listOf(local), false, "Downloaded").allStreams
+        assertEquals(listOf(1080, 240), all.map { it.cinemanaHeight })
+        assertEquals(listOf(PLAYER_DOWNLOAD_ADDON, CINEMANA_STREAM_ADDON_ID), all.map { it.addonId })
+    }
+
+    @Test
+    fun newLayoutDefaultsAndSavedPreviewChoicesAreIndependent() {
+        val defaults = CinemanaPlaybackSettings.decode(null)
+        assertTrue(defaults.cinemanaPlayerLayout && defaults.splitCinemanaTime && defaults.pinMultiSkip)
+        assertTrue(defaults.downloadedQualitiesOnly && defaults.downloadedEpisodesOnly)
+        val configured = defaults.copy(cinemanaPlayerLayout = false, subtitlePreview = CinemanaPreviewAppearance(
+            widthPercent = 100, transparency = 72,
+            time = CinemanaPreviewText(28, "mono", 0xff336699.toInt()),
+        ))
+        assertEquals(configured, CinemanaPlaybackSettings.decode(CinemanaPlaybackSettings.encode(configured)))
+    }
+
     @Test
     fun rememberedHeightIsIndependentOfTheQualityAvailableToThisEpisode() {
         val settings = CinemanaPlaybackSettings(lastHeight = 1080)
@@ -81,6 +132,16 @@ class CinemanaPlaybackSelectionTest {
     }
 
     private fun entry(name: String, dir: String? = null) = SubtitleFolderEntry(name, name, listOfNotNull(dir))
+
+    private fun download(id: String, season: Int, episode: Int, height: Int) = PlayerDownload(
+        DownloadItem(
+            id = id, videoId = id, contentType = "series", parentMetaId = "show", parentMetaType = "series",
+            title = "Show", seasonNumber = season, episodeNumber = episode,
+            streamTitle = "CN • ${height}p", providerName = "Cinemana", sourceUrl = "https://example.test/$id",
+            fileName = "$id.mkv", status = DownloadStatus.Completed, createdAtEpochMs = 0L, updatedAtEpochMs = 0L,
+        ),
+        "file:///$id.mkv",
+    )
 
     private fun stream(height: Int?, addonId: String = CINEMANA_STREAM_ADDON_ID) = StreamItem(
         url = "https://example.test/${height ?: "original"}.mp4",

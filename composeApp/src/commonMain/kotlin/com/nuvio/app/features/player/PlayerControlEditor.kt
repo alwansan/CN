@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.material3.MaterialTheme
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.settings.SettingsSliderRow
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -95,6 +96,7 @@ internal fun PlayerControlEditor(
         Text(
             text = stringResource(Res.string.cn_edit_controls_hint),
             style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.nuvio.colors.textSecondary,
             modifier = Modifier.padding(horizontal = 12.dp),
         )
         SettingsSliderRow(

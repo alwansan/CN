@@ -9,13 +9,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.p2p.P2pLoadingStatus
 import com.nuvio.app.features.player.skip.NextEpisodeCard
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.SkipIntroButton
 import com.nuvio.app.features.player.skip.SkipInterval
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.cn_multi_skip_action
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun BoxScope.PlayerPlaybackOverlays(
@@ -61,6 +66,10 @@ internal fun BoxScope.PlayerPlaybackOverlays(
     onDismissNextEpisode: () -> Unit,
     errorMessage: String?,
     onDismissError: () -> Unit,
+    cinemanaLayout: Boolean = false,
+    pinnedSkipSeconds: Int? = null,
+    onMultiSkip: () -> Unit = {},
+    onMultiSkipSettings: (() -> Unit)? = null,
 ) {
     AnimatedVisibility(
         visible = playerControlsLocked && lockedOverlayVisible,
@@ -114,6 +123,10 @@ internal fun BoxScope.PlayerPlaybackOverlays(
     )
 
     if (!playerControlsLocked) {
+        val atEnd = cinemanaLayout && LocalLayoutDirection.current == LayoutDirection.Ltr
+        val skipAlignment = if (atEnd) Alignment.BottomEnd else Alignment.BottomStart
+        val skipPadding = if (atEnd) Modifier.padding(end = sliderEdgePadding)
+            else Modifier.padding(start = sliderEdgePadding)
         SkipIntroButton(
             interval = if (!initialLoadCompleted || pausedOverlayVisible) null else activeSkipInterval,
             skipsToPostCredits = skipsToPostCredits,
@@ -123,10 +136,16 @@ internal fun BoxScope.PlayerPlaybackOverlays(
                 activeSkipInterval?.let(onSkipInterval)
             },
             onDismiss = onDismissSkipInterval,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = sliderEdgePadding, bottom = overlayBottomPadding),
+            modifier = Modifier.align(skipAlignment).then(skipPadding).padding(bottom = overlayBottomPadding),
         )
+        if (pinnedSkipSeconds != null && controlsVisible && initialLoadCompleted) {
+            PlayerDialogButton(
+                label = stringResource(Res.string.cn_multi_skip_action, pinnedSkipSeconds),
+                onClick = onMultiSkip,
+                onLongClick = onMultiSkipSettings,
+                modifier = Modifier.align(skipAlignment).then(skipPadding).padding(bottom = overlayBottomPadding + 55.dp),
+            )
+        }
     }
 
     if (isSeries && !playerControlsLocked) {

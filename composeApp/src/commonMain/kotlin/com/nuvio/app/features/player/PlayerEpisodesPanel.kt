@@ -61,17 +61,26 @@ import nuvio.composeapp.generated.resources.compose_player_panel_streams
 import nuvio.composeapp.generated.resources.compose_player_playing
 import nuvio.composeapp.generated.resources.episodes_season
 import nuvio.composeapp.generated.resources.episodes_specials
+import nuvio.composeapp.generated.resources.cn_only_downloaded_episodes
+import nuvio.composeapp.generated.resources.cn_only_downloaded_qualities
+import nuvio.composeapp.generated.resources.cn_no_downloaded_qualities
+import nuvio.composeapp.generated.resources.cn_player_downloaded
 import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
 
 @Composable
-fun PlayerEpisodesPanel(
+internal fun PlayerEpisodesPanel(
     visible: Boolean,
     episodes: List<MetaVideo>,
     parentMetaType: String,
     parentMetaId: String,
     currentSeason: Int?,
     currentEpisode: Int?,
+    downloads: List<PlayerDownload>,
+    onlyDownloadedEpisodes: Boolean,
+    onlyDownloadedQualities: Boolean,
+    onDownloadedEpisodeFilterChange: (Boolean) -> Unit,
+    onDownloadedQualityFilterChange: (Boolean) -> Unit,
     progressByVideoId: Map<String, WatchProgressEntry>,
     watchedKeys: Set<String>,
     blurUnwatchedEpisodes: Boolean,
@@ -113,6 +122,9 @@ fun PlayerEpisodesPanel(
             if (episodeStreamsState.showStreams) {
                 EpisodeStreamsPanelContent(
                     state = episodeStreamsState,
+                    downloads = downloads.forEpisode(episodeStreamsState.selectedEpisode ?: return@Column),
+                    onlyDownloaded = onlyDownloadedQualities,
+                    onDownloadedFilterChange = onDownloadedQualityFilterChange,
                     onFilterSelected = onEpisodeStreamFilterSelected,
                     onStreamSelected = onEpisodeStreamSelected,
                     onBack = onBackToEpisodes,
@@ -120,8 +132,14 @@ fun PlayerEpisodesPanel(
                     modifier = Modifier.weight(1f),
                 )
             } else {
+                PlayerDownloadFilter(
+                    stringResource(Res.string.cn_only_downloaded_episodes), onlyDownloadedEpisodes, onDownloadedEpisodeFilterChange,
+                )
+                Spacer(Modifier.height(8.dp))
                 EpisodesListPanelContent(
                     episodes = episodes,
+                    downloads = downloads,
+                    onlyDownloaded = onlyDownloadedEpisodes,
                     parentMetaType = parentMetaType,
                     parentMetaId = parentMetaId,
                     currentSeason = currentSeason,
@@ -147,6 +165,8 @@ data class EpisodeStreamsPanelState(
 @Composable
 private fun EpisodesListPanelContent(
     episodes: List<MetaVideo>,
+    downloads: List<PlayerDownload>,
+    onlyDownloaded: Boolean,
     parentMetaType: String,
     parentMetaId: String,
     currentSeason: Int?,
@@ -159,8 +179,12 @@ private fun EpisodesListPanelContent(
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
-    val groupedEpisodes = remember(episodes) {
+    val downloadedEpisodes = remember(episodes, downloads) {
+        episodes.filter { episode -> downloads.any { it.matches(episode.id, episode.season, episode.episode) } }.toSet()
+    }
+    val groupedEpisodes = remember(episodes, downloadedEpisodes, onlyDownloaded) {
         episodes
+            .filter { !onlyDownloaded || it in downloadedEpisodes }
             .filter { it.season != null || it.episode != null }
             .groupBy { it.season?.coerceAtLeast(0) ?: 0 }
     }
@@ -276,6 +300,7 @@ private fun EpisodesListPanelContent(
                         )
                     EpisodeRow(
                         episode = episode,
+                        downloaded = episode in downloadedEpisodes,
                         isCurrent = isCurrent,
                         isWatched = isWatched,
                         blurUnwatchedEpisodes = blurUnwatchedEpisodes,
@@ -319,6 +344,7 @@ private fun EpisodeSeasonChip(
 @Composable
 private fun EpisodeRow(
     episode: MetaVideo,
+    downloaded: Boolean,
     isCurrent: Boolean,
     isWatched: Boolean,
     blurUnwatchedEpisodes: Boolean,
@@ -403,13 +429,17 @@ private fun EpisodeRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                text = localizedEpisodeTitle(episode.title, episode.episode) ?: episode.title,
-                color = tokens.colors.textPrimary,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = localizedEpisodeTitle(episode.title, episode.episode) ?: episode.title,
+                    color = tokens.colors.textPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (downloaded) PlayerDownloadedIcon()
+            }
             episode.released?.takeIf { it.isNotBlank() }?.let { released ->
                 Text(
                     text = formatReleaseDateForDisplay(released),
@@ -433,6 +463,9 @@ private fun EpisodeRow(
 @Composable
 private fun EpisodeStreamsPanelContent(
     state: EpisodeStreamsPanelState,
+    downloads: List<PlayerDownload>,
+    onlyDownloaded: Boolean,
+    onDownloadedFilterChange: (Boolean) -> Unit,
     onFilterSelected: (String?) -> Unit,
     onStreamSelected: (StreamItem, MetaVideo) -> Unit,
     onBack: () -> Unit,
@@ -441,7 +474,9 @@ private fun EpisodeStreamsPanelContent(
 ) {
     val tokens = MaterialTheme.nuvio
     val episode = state.selectedEpisode ?: return
-    val streamsUiState = state.streamsUiState
+    val streamsUiState = state.streamsUiState.withPlayerDownloads(
+        downloads, onlyDownloaded, stringResource(Res.string.cn_player_downloaded),
+    )
 
     Column(modifier = modifier) {
         Row(
@@ -479,11 +514,17 @@ private fun EpisodeStreamsPanelContent(
 
         Spacer(Modifier.height(16.dp))
 
-        PlayerProviderFilterRow(
-            streamsUiState = streamsUiState,
-            onFilterSelected = onFilterSelected,
-            onRefresh = onReload,
+        PlayerDownloadFilter(
+            stringResource(Res.string.cn_only_downloaded_qualities), onlyDownloaded, onDownloadedFilterChange,
         )
+        if (!onlyDownloaded) {
+            Spacer(Modifier.height(8.dp))
+            PlayerProviderFilterRow(
+                streamsUiState = streamsUiState,
+                onFilterSelected = onFilterSelected,
+                onRefresh = onReload,
+            )
+        }
 
         Spacer(Modifier.height(16.dp))
 
@@ -492,6 +533,7 @@ private fun EpisodeStreamsPanelContent(
             onStreamSelected = { stream -> onStreamSelected(stream, episode) },
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp),
+            emptyLabel = if (onlyDownloaded) stringResource(Res.string.cn_no_downloaded_qualities) else null,
         )
     }
 }

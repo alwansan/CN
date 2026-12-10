@@ -19,10 +19,12 @@ import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.compose_player_episode_code_full
 import nuvio.composeapp.generated.resources.compose_player_panel_sources
 import nuvio.composeapp.generated.resources.compose_player_playing
+import nuvio.composeapp.generated.resources.cn_only_downloaded_qualities
+import nuvio.composeapp.generated.resources.cn_no_downloaded_qualities
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun PlayerSourcesPanel(
+internal fun PlayerSourcesPanel(
     visible: Boolean,
     streamsUiState: StreamsUiState,
     contentTitle: String,
@@ -30,6 +32,8 @@ fun PlayerSourcesPanel(
     currentEpisode: Int?,
     currentEpisodeTitle: String?,
     currentStream: PlayerCurrentStream?,
+    onlyDownloaded: Boolean,
+    onDownloadedFilterChange: (Boolean) -> Unit,
     onFilterSelected: (String?) -> Unit,
     onStreamSelected: (StreamItem) -> Unit,
     onReload: () -> Unit,
@@ -80,11 +84,17 @@ fun PlayerSourcesPanel(
 
             Spacer(Modifier.height(16.dp))
 
-            PlayerProviderFilterRow(
-                streamsUiState = streamsUiState,
-                onFilterSelected = onFilterSelected,
-                onRefresh = onReload,
+            PlayerDownloadFilter(
+                stringResource(Res.string.cn_only_downloaded_qualities), onlyDownloaded, onDownloadedFilterChange,
             )
+            if (!onlyDownloaded) {
+                Spacer(Modifier.height(8.dp))
+                PlayerProviderFilterRow(
+                    streamsUiState = streamsUiState,
+                    onFilterSelected = onFilterSelected,
+                    onRefresh = onReload,
+                )
+            }
 
             Spacer(Modifier.height(16.dp))
 
@@ -94,6 +104,7 @@ fun PlayerSourcesPanel(
                 modifier = Modifier.weight(1f),
                 currentStream = currentStream,
                 currentLabel = stringResource(Res.string.compose_player_playing),
+                emptyLabel = if (onlyDownloaded) stringResource(Res.string.cn_no_downloaded_qualities) else null,
             )
         }
     }

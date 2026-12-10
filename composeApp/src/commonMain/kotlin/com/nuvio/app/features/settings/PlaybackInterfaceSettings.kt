@@ -36,6 +36,16 @@ internal fun PlaybackInterfaceSettings(
                 CinemanaSwitch(Res.string.cn_player_layout, settings.cinemana.cinemanaPlayerLayout, isTablet, divider = false) {
                     copy(cinemanaPlayerLayout = it)
                 }
+                if (settings.cinemana.cinemanaPlayerLayout) {
+                    CinemanaSwitch(Res.string.cn_player_split_time, settings.cinemana.splitCinemanaTime, isTablet) {
+                        copy(splitCinemanaTime = it)
+                    }
+                    if (!settings.cinemana.splitCinemanaTime) {
+                        CinemanaSwitch(Res.string.cn_player_combined_time_left, settings.cinemana.combinedTimeOnLeft, isTablet) {
+                            copy(combinedTimeOnLeft = it)
+                        }
+                    }
+                }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_legacy_layout),

@@ -53,12 +53,12 @@ internal object CinemanaAssStyle {
 
     fun currentText(handler: AssHandler, positionMs: Long, sidecarTrack: AssTrack? = null): String {
         if (!available || handler.render?.hasTrack != true) return ""
-        return handler.ass.lock.withLock {
-            val track = (sidecarTrack ?: handler.track)?.takeUnless { it.released } ?: return@withLock ""
-            currentTextNative(track.nativeAssTrack, positionMs)?.decodeToString().orEmpty()
-                .lineSequence().map(PlayerSubtitleCueParser::assDialogueText)
-                .filter(String::isNotBlank).distinct().joinToString("\n")
-        }
+        val bytes = handler.ass.lock.withLock {
+            val track = (sidecarTrack ?: handler.track)?.takeUnless { it.released } ?: return@withLock null
+            currentTextNative(track.nativeAssTrack, positionMs)
+        } ?: return ""
+        return bytes.decodeToString().lineSequence().map(PlayerSubtitleCueParser::assDialogueText)
+            .filter(String::isNotBlank).distinct().joinToString("\n")
     }
 
     private external fun currentTextNative(track: Long, positionMs: Long): ByteArray?
