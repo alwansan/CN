@@ -1894,10 +1894,8 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
                 shell("input keyevent KEYCODE_BACK")  # Sources
                 shell("input keyevent KEYCODE_BACK")  # Player
                 open_downloads()
-                tap_node("Groups", "المجموعات")
+                tap_node("Items", "العناصر")
                 tap_node("CP film fixture")
-                tap_node("Download actions", "خيارات العنصر")
-                tap_node("Play", "تشغيل")
                 wait_for("the downloaded film starts playing", lambda: (
                     "description=CP film fixture" in shell("dumpsys media_session")
                     and playback_position() is not None
