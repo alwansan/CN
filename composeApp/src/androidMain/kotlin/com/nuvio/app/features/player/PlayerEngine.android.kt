@@ -253,7 +253,7 @@ private fun ExoPlayerSurface(
     val normalizedStreamType = remember(streamType) {
         normalizeStreamType(streamType)
     }
-    val useLibass = playerSettings.useLibass
+    val useLibass = playerSettings.useLibass || playerSettings.cinemana.smartSubtitles
     val libassRenderMode = playerSettings.libassRenderMode
     val playerSourceKey = listOf(
         sourceUrl,
@@ -288,7 +288,10 @@ private fun ExoPlayerSurface(
     var videoAspectRatio by remember(playerSourceKey) { mutableStateOf(0f) }
     val latestVideoAspectRatio = rememberUpdatedState(videoAspectRatio)
     var currentSubtitleStyle by remember { mutableStateOf(SubtitleStyleState.DEFAULT) }
-    val subtitlePresenter = remember(playerSourceKey) { SubtitleCuePresenter { currentSubtitleStyle } }
+    val smartSubtitles by rememberUpdatedState(playerSettings.cinemana.smartSubtitles)
+    val subtitlePresenter = remember(playerSourceKey) {
+        SubtitleCuePresenter(smartSubtitles = { smartSubtitles }) { currentSubtitleStyle }
+    }
     var sidecarControllerRef by remember { mutableStateOf<SidecarSubtitleController?>(null) }
     val subtitleStyleGuard = remember { SubtitleStyleGuard() }
     var decoderPriorityOverride by remember(playerSourceKey) { mutableStateOf<Int?>(null) }
@@ -427,6 +430,7 @@ private fun ExoPlayerSurface(
         playerSettings.backBufferDurationMs,
         playerSettings.targetBufferSizeMb,
         videoEffectsNeeded,
+        useLibass,
     ) {
         applyExoPlayerNativeMemory(playerSettings.exoNativeMemoryEnabled)
         // Bluetooth headphones and speakers are stereo: decode audio with FFmpeg and mix surround
@@ -1078,6 +1082,8 @@ private fun ExoPlayerSurface(
                     return tracks
                 }
 
+                override fun currentSubtitleText(): String = subtitlePresenter.currentText
+
                 override fun selectAudioTrack(index: Int) {
                     exoPlayer.selectTrackByIndex(C.TRACK_TYPE_AUDIO, index)
                 }
@@ -1120,6 +1126,14 @@ private fun ExoPlayerSurface(
                             url = url,
                             headers = headers,
                             useLibass = useLibass,
+                            rawBodyLoader = if (url.startsWith("file:") || url.startsWith("content:")) {
+                                {
+                                    withContext(Dispatchers.IO) {
+                                        context.contentResolver.openInputStream(Uri.parse(url))?.bufferedReader()?.use { it.readText() }
+                                            ?: error("Subtitle file is unavailable")
+                                    }
+                                }
+                            } else null,
                         )
                         if (attached) {
                             attachedAddonSubtitleConfig = null
@@ -1221,8 +1235,10 @@ private fun ExoPlayerSurface(
 
                 override fun applySubtitleStyle(style: SubtitleStyleState) {
                     currentSubtitleStyle = style
+                    exoPlayer.getAssHandlerCompat()?.render?.setFontScale(style.fontSizeSp / SubtitleStyleState.DEFAULT.fontSizeSp.toFloat())
                     playerViewRef?.subtitleView?.setCues(subtitlePresenter.refresh())
                     playerViewRef?.applySubtitleStyle(style, pipVideoHeightPx)
+                    playerViewRef?.syncLibassOverlayGeometry(style.bottomOffset)
                 }
 
                 override fun applySubtitlePreferences(
@@ -1734,6 +1750,7 @@ private class NuvioLibmpvView(
         private set
     var subtitleStyle by mutableStateOf(SubtitleStyleState.DEFAULT)
         private set
+    private var nativeSubtitleText = ""
     private var appliedSubtitleStyle = SubtitleStyleState.DEFAULT
     private var styledSubtitleVisible = false
 
@@ -1746,11 +1763,12 @@ private class NuvioLibmpvView(
                 mpv.setPropertyBoolean("sub-visibility", !styled)
                 styledSubtitleVisible = styled
             }
-            val text = if (styled) mpv.getPropertyString("sub-text").orEmpty() else ""
+            val text = mpv.getPropertyString("sub-text").orEmpty()
             val style = appliedSubtitleStyle
             post {
                 if (!released.get()) {
-                    subtitleText = text
+                    nativeSubtitleText = text
+                    subtitleText = if (styled) text else ""
                     subtitleStyle = style
                 }
             }
@@ -2079,8 +2097,10 @@ private class NuvioLibmpvView(
                 }
             }
 
+            override fun currentSubtitleText(): String = nativeSubtitleText
+
             override fun setSubtitleUri(url: String) {
-                executeMpv { mpv.command("sub-add", url, "select") }
+                executeMpv { mpv.command("sub-add", url.toMpvSource(), "select") }
             }
 
             override fun clearExternalSubtitle() {
@@ -2126,7 +2146,8 @@ private class NuvioLibmpvView(
             override fun applySubtitleStyle(style: SubtitleStyleState) {
                 executeMpv {
                     appliedSubtitleStyle = style
-                    mpv.setPropertyString("sub-ass-override", "no")
+                    mpv.setPropertyString("sub-ass-override", "scale")
+                    mpv.setPropertyDouble("sub-scale", style.fontSizeSp / SubtitleStyleState.DEFAULT.fontSizeSp.toDouble())
                     mpv.setPropertyString("sub-color", style.textColor.toMpvColor())
                     mpv.setPropertyString("sub-back-color", style.backgroundColor.toMpvColor())
                     mpv.setPropertyString("sub-outline-color", style.outlineColor.toMpvColor())
@@ -2596,7 +2617,8 @@ private fun libassOverlayMargins(
  * using the actual transformed bounds of exo_content_frame, then applies them to
  * AssHandler. Only runs when the overlay SurfaceView exists (OVERLAY render mode).
  */
-private fun PlayerView.syncLibassOverlayGeometry() {
+private fun PlayerView.syncLibassOverlayGeometry(offset: Int? = null) {
+    if (offset != null) setTag(R.id.cn_subtitle_vertical_offset, offset)
     val overlay = findViewById<android.widget.FrameLayout>(R.id.libass_overlay_container_gl)
     val assOverlayView = overlay?.findAssOverlayChild()
     val contentFrame = findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame)
@@ -2610,7 +2632,12 @@ private fun PlayerView.syncLibassOverlayGeometry() {
     val videoBounds = transformedChildBoundsInParent(contentFrame) ?: return
     val margins = libassOverlayMargins(overlayWidth, overlayHeight, videoBounds) ?: return
 
-    assHandler.setMargins(margins.top, margins.bottom, margins.left, margins.right)
+    val offsetPx = ((getTag(R.id.cn_subtitle_vertical_offset) as? Int ?: SubtitleStyleState.DEFAULT.bottomOffset) -
+        SubtitleStyleState.DEFAULT.bottomOffset) * overlayHeight / 1000
+    assHandler.setMargins(
+        (margins.top - offsetPx).coerceAtLeast(0), (margins.bottom + offsetPx).coerceAtLeast(0),
+        margins.left, margins.right,
+    )
     assHandler.setUseMargins(false)
     assOverlayView.invalidateSubtitles()
 }
@@ -2632,7 +2659,7 @@ private fun android.widget.FrameLayout.findAssOverlayChild(): AssSubtitleSurface
 private fun PlayerView.applySubtitleStyle(style: SubtitleStyleState, pipVideoHeightPx: Float? = null) {
     subtitleView?.apply {
         val baseBottomPaddingFraction = SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
-        val offsetFraction = (style.bottomOffset / 1000f).coerceIn(0f, 0.2f)
+        val offsetFraction = (style.bottomOffset / 1000f).coerceIn(-0.1f, 0.2f)
         val bottomPaddingFraction = (baseBottomPaddingFraction + offsetFraction).coerceIn(0f, 0.4f)
 
         setApplyEmbeddedStyles(false)

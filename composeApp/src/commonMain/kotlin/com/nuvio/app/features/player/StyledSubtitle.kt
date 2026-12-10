@@ -40,7 +40,7 @@ internal fun StyledSubtitleOverlay(text: String, style: SubtitleStyleState, modi
         Box(
             Modifier.fillMaxSize().padding(
                 horizontal = 16.dp * scale,
-                vertical = maxHeight * (0.0533f + style.bottomOffset.coerceIn(0, 200) / 1000f),
+                vertical = maxHeight * (0.0533f + style.bottomOffset.coerceIn(-100, 200) / 1000f).coerceAtLeast(0f),
             ),
             contentAlignment = Alignment.BottomCenter,
         ) {

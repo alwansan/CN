@@ -28,8 +28,9 @@ internal val PlayerScreenRuntime.visibleAddonSubtitles: List<AddonSubtitle>
 internal val PlayerScreenRuntime.selectedAddonSubtitle: AddonSubtitle?
     get() {
         val selectedId = selectedAddonSubtitleId ?: return null
-        return addonSubtitles.findSelectedAddon(selectedId)
-            ?: visibleAddonSubtitles.findSelectedAddon(selectedId)
+        return cinemanaSubtitleChoices().firstNotNullOfOrNull { choice ->
+            choice.external?.takeIf { it.matchesSelection(selectedId) }
+        }
     }
 
 internal fun PlayerScreenRuntime.updateTrackPreference(
@@ -99,7 +100,7 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
 
     restorePersistedAudioPreference(preference)
 
-    when (preference.subtitleType) {
+    if (!playerSettingsUiState.cinemana.autoSubtitles) when (preference.subtitleType) {
         PersistedSubtitleSelectionType.DISABLED -> {
             playerController?.selectSubtitleTrack(-1)
             selectedSubtitleIndex = -1
@@ -194,6 +195,29 @@ private fun PlayerScreenRuntime.tryAutoSelectPreferredSubtitleFromAvailableTrack
     preferredAudioTargets: List<String>,
 ) {
     if (isUserExplicitSubtitleSelection) return
+    val settings = playerSettingsUiState.cinemana
+    if (settings.autoSubtitles && !subtitleStyle.useForcedSubtitles) {
+        if (playbackSnapshot.isLoading || !hasScannedTextTracksOnce || isLoadingAddonSubtitles) return
+        val choices = cinemanaSubtitleChoices().filterNot { it.isUserFile }
+        val remembered = settings.rememberedSubtitle.takeIf { settings.rememberSubtitles }
+        val preferred = preferredSubtitleTargetsForSettings(playerSettingsUiState).ifEmpty { listOf("ar") }
+        if (remembered == CN_SUBTITLE_OFF) {
+            if (!preferredSubtitleSelectionApplied) selectCinemanaSubtitle(null, manual = false)
+            return
+        }
+        val selected = remembered?.let { id -> choices.firstOrNull { it.identity == id } }
+            ?: preferred.firstNotNullOfOrNull { language -> choices.firstOrNull { it.matchesLanguage(language) } }
+            ?: choices.firstOrNull()
+        if (selected == null) {
+            if (!preferredSubtitleSelectionApplied) disableAutomaticSubtitleSelection()
+        } else if (!preferredSubtitleSelectionApplied ||
+            selected.external?.selectionKey?.let { it != selectedAddonSubtitleId } == true ||
+            selected.internal?.index?.let { it != selectedSubtitleIndex } == true
+        ) {
+            selectCinemanaSubtitle(selected, manual = false)
+        }
+        return
+    }
 
     val preferredSubtitleLanguage = normalizeLanguageCode(
         playerSettingsUiState.preferredSubtitleLanguage,

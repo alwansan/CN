@@ -35,4 +35,26 @@
     <string name="cn_control_top">نقل إلى الشريط العلوي</string>
     <string name="cn_control_bottom">نقل إلى الشريط السفلي</string>
     <string name="cn_provider_skip">استخدام مقاطع التخطي من سينمانا</string>
+    <string name="cn_subtitle_quick">SRT · إعدادات الترجمة السريعة</string>
+    <string name="cn_subtitle_none">بلا ترجمة</string>
+    <string name="cn_subtitle_import">استيراد ترجمة</string>
+    <string name="cn_subtitle_import_error">تعذّر فتح ملف الترجمة.</string>
+    <string name="cn_subtitle_follow">متابعة ترجمات هذا العمل</string>
+    <string name="cn_subtitle_folder">اختيار مجلد الترجمة</string>
+    <string name="cn_subtitle_rescan">إعادة فحص المجلد</string>
+    <string name="cn_subtitle_scanning">تجري قراءة الترجمات…</string>
+    <string name="cn_subtitle_no_match">لم نجد ترجمة مطابقة لهذه الحلقة.</string>
+    <string name="cn_subtitle_matched">تم العثور على ترجمة الحلقة</string>
+    <string name="cn_subtitle_forget">مسح إعدادات هذا العمل</string>
+    <string name="cn_subtitle_offset">الإزاحة العمودية للترجمة</string>
+    <string name="cn_subtitle_special">الترجمة المميزة</string>
+    <string name="cn_subtitle_preview">معاينة الترجمة</string>
+    <string name="cn_subtitle_preview_follow">متابعة المسار المختار</string>
+    <string name="cn_subtitle_preview_lock">قفل مسار المعاينة</string>
+    <string name="cn_subtitle_preview_empty">لا توجد ترجمة في هذا الموضع.</string>
+    <string name="cn_subtitle_preview_unavailable">المعاينة غير متاحة لهذا المسار.</string>
+    <string name="cn_subtitle_auto">اختيار الترجمة تلقائيًا</string>
+    <string name="cn_subtitle_remember">تذكّر آخر ترجمة اختيرت يدويًا</string>
+    <string name="cn_subtitle_smart">التعامل الذكي مع الترجمات</string>
+    <string name="cn_subtitle_quick_right">فتح لوحة SRT من جهة اليمين</string>
 </resources>

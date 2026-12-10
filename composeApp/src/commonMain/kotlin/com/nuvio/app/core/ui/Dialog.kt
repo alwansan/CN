@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.foundation.basicMarquee
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -177,6 +179,7 @@ fun DialogOption(
     enabled: Boolean = true,
     role: Role = Role.RadioButton,
     leading: (@Composable () -> Unit)? = null,
+    marqueeDescription: Boolean = false,
 ) {
     val tokens = MaterialTheme.nuvio
     Row(
@@ -209,6 +212,8 @@ fun DialogOption(
             if (description != null) {
                 Text(
                     text = description,
+                    modifier = if (marqueeDescription) Modifier.basicMarquee() else Modifier,
+                    maxLines = if (marqueeDescription) 1 else Int.MAX_VALUE,
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.colors.textMuted,
                 )

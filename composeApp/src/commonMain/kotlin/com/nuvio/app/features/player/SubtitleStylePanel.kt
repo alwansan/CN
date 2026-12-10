@@ -160,6 +160,7 @@ internal fun SubtitleStyleStepper(
     enabled: Boolean = true,
     onDecreaseHold: ((heldMs: Long) -> Unit)? = null,
     onIncreaseHold: ((heldMs: Long) -> Unit)? = null,
+    onValueClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier.alpha(if (enabled) 1f else 0.42f),
@@ -177,6 +178,7 @@ internal fun SubtitleStyleStepper(
                 .widthIn(min = valueWidth)
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color.White.copy(alpha = 0.06f))
+                .then(if (onValueClick != null) Modifier.clickable(enabled = enabled, onClick = onValueClick) else Modifier)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -364,7 +366,7 @@ private fun SubtitleHelperText(text: String) {
     )
 }
 
-private fun formatSubtitleDelay(delayMs: Int): String {
+internal fun formatSubtitleDelay(delayMs: Int): String {
     val sign = if (delayMs >= 0) "+" else "-"
     val absoluteMs = abs(delayMs)
     val seconds = absoluteMs / 1000

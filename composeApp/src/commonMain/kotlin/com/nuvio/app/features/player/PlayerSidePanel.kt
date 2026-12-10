@@ -69,12 +69,16 @@ internal fun PlayerSidePanel(
     width: Dp = 520.dp,
     modal: Boolean = true,
     modifier: Modifier = Modifier,
+    physicalRight: Boolean? = null,
+    halfWidth: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     val backgroundInteraction = remember { MutableInteractionSource() }
     val panelInteraction = remember { MutableInteractionSource() }
-    val slideDirection = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+    val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val alignEnd = physicalRight?.let { it == isLtr } ?: true
+    val slideDirection = if (physicalRight ?: isLtr) 1 else -1
 
     PlatformBackHandler(enabled = visible, onBack = onDismiss)
 
@@ -101,12 +105,14 @@ internal fun PlayerSidePanel(
                     },
                 ),
         ) {
-            val resolvedWidth = minOf(maxWidth, width)
-            val shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
+            val preferred = if (halfWidth) minOf(width, maxOf(290.dp, maxWidth * 0.52f)) else width
+            val resolvedWidth = minOf(maxWidth, preferred)
+            val shape = if (alignEnd) RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
+                else RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
 
             Column(
                 modifier = Modifier
-                    .align(Alignment.CenterEnd)
+                    .align(if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart)
                     .animateEnterExit(
                         enter = slideInHorizontally(tween(250)) { it * slideDirection },
                         exit = slideOutHorizontally(tween(200)) { it * slideDirection },
@@ -120,7 +126,7 @@ internal fun PlayerSidePanel(
                         indication = null,
                         onClick = {},
                     )
-                    .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.End)),
+                    .windowInsetsPadding(WindowInsets.navigationBars.only(if (alignEnd) WindowInsetsSides.End else WindowInsetsSides.Start)),
                 content = content,
             )
         }

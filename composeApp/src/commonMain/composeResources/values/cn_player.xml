@@ -35,4 +35,26 @@
     <string name="cn_control_top">Move to top bar</string>
     <string name="cn_control_bottom">Move to bottom bar</string>
     <string name="cn_provider_skip">Use Cinemana skip markers</string>
+    <string name="cn_subtitle_quick">SRT · Quick subtitles</string>
+    <string name="cn_subtitle_none">No subtitles</string>
+    <string name="cn_subtitle_import">Import subtitle</string>
+    <string name="cn_subtitle_import_error">Could not open the subtitle file.</string>
+    <string name="cn_subtitle_follow">Follow subtitles for this series</string>
+    <string name="cn_subtitle_folder">Choose subtitle folder</string>
+    <string name="cn_subtitle_rescan">Rescan folder</string>
+    <string name="cn_subtitle_scanning">Reading subtitles…</string>
+    <string name="cn_subtitle_no_match">No subtitle matched this episode.</string>
+    <string name="cn_subtitle_matched">Episode subtitle found</string>
+    <string name="cn_subtitle_forget">Clear settings for this series</string>
+    <string name="cn_subtitle_offset">Vertical subtitle offset</string>
+    <string name="cn_subtitle_special">Special subtitles</string>
+    <string name="cn_subtitle_preview">Subtitle preview</string>
+    <string name="cn_subtitle_preview_follow">Follow selected track</string>
+    <string name="cn_subtitle_preview_lock">Lock preview track</string>
+    <string name="cn_subtitle_preview_empty">No subtitle at this time.</string>
+    <string name="cn_subtitle_preview_unavailable">Preview unavailable for this track.</string>
+    <string name="cn_subtitle_auto">Choose subtitles automatically</string>
+    <string name="cn_subtitle_remember">Remember last manually selected subtitle</string>
+    <string name="cn_subtitle_smart">Smart subtitle rendering</string>
+    <string name="cn_subtitle_quick_right">Open SRT panel from the right</string>
 </resources>

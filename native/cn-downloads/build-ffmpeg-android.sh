@@ -25,7 +25,7 @@ cd "$source_dir"
   --disable-autodetect --disable-network --disable-everything \
   --disable-doc --disable-debug --disable-ffplay --disable-avdevice --enable-small \
   --enable-protocol=file --enable-demuxer=mov,matroska,srt,ass,webvtt \
-  --enable-muxer=matroska --enable-encoder=srt \
+  --enable-muxer=matroska,srt --enable-encoder=srt \
   --enable-parser=h264,hevc,av1,vp8,vp9,aac,aac_latm,ac3,dca,flac,mpegaudio,mpeg4video,opus,vorbis \
   --enable-decoder=h264,hevc,av1,vp8,vp9,aac,aac_latm,ac3,eac3,dca,flac,mp3,opus,vorbis,alac,mpeg4,mov_text,subrip,ass,webvtt,dvbsub,dvdsub,pgssub \
   --enable-bsf=aac_adtstoasc,extract_extradata,h264_mp4toannexb,hevc_mp4toannexb

@@ -17,6 +17,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -342,6 +344,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             panelVisible = showPartyPanel && !isInPip,
         )
         RenderPlayerModals(displayedPositionMs = displayedPositionMs)
+        if (!isInPip) RenderCinemanaSubtitleTools()
     }
 }
 
@@ -438,6 +441,21 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 PlayerControlAction(
                     stringResource(Res.string.cn_multi_skip), { seekBy(cn.multiSkipSeconds * 1000L) },
                     icon = Icons.Rounded.FastForward, id = "multiSkip", available = cn.showMultiSkip,
+                ),
+                PlayerControlAction(
+                    stringResource(Res.string.cn_subtitle_quick), {
+                        refreshTracks()
+                        showQuickSubtitles = true
+                        fetchAddonSubtitlesForActiveItem()
+                    },
+                    icon = Icons.Rounded.Subtitles, id = "srt",
+                ),
+                PlayerControlAction(
+                    stringResource(Res.string.cn_subtitle_preview), {
+                        refreshTracks()
+                        showSubtitlePreview = !showSubtitlePreview
+                    },
+                    icon = Icons.Rounded.Visibility, id = "subtitlePreview",
                 ),
             ),
             seekPreview = {
@@ -737,34 +755,10 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         selectedAddonSubtitle = selectedAddonSubtitle,
         subtitleAutoSyncState = subtitleAutoSyncState,
         onBuiltInSubtitleTrackSelected = { index ->
-            if (serverSubtitleTracks.isNotEmpty() && index >= 0) {
-                selectServerSubtitleTrack(index)
-            } else {
-                val wasCustom = useCustomSubtitles
-                isUserExplicitSubtitleSelection = true
-                preferredSubtitleSelectionApplied = true
-                selectedSubtitleIndex = index
-                selectedAddonSubtitleId = null
-                useCustomSubtitles = false
-                persistInternalSubtitlePreference(subtitleTracks.firstOrNull { it.index == index })
-                if (wasCustom) {
-                    playerController?.clearExternalSubtitleAndSelect(index)
-                } else {
-                    playerController?.selectSubtitleTrack(index)
-                }
-                if (hasBurnedInServerSubtitle) clearServerSubtitleTrack()
-            }
+            val track = serverSubtitleTracks.ifEmpty { subtitleTracks }.firstOrNull { it.index == index }
+            selectCinemanaSubtitle(track?.let { CinemanaSubtitleChoice(internal = it) }, manual = true)
         },
-        onAddonSubtitleSelected = { addon ->
-            isUserExplicitSubtitleSelection = true
-            selectedAddonSubtitleId = addon.selectionKey
-            selectedSubtitleIndex = -1
-            useCustomSubtitles = true
-            preferredSubtitleSelectionApplied = true
-            persistAddonSubtitlePreference(addon)
-            attachSelectedAddonSubtitleWithAutoSync(addon.url) // AutoSync hook
-            if (hasBurnedInServerSubtitle) clearServerSubtitleTrack()
-        },
+        onAddonSubtitleSelected = { selectCinemanaSubtitle(CinemanaSubtitleChoice(external = it), manual = true) },
         onFetchAddonSubtitles = { fetchAddonSubtitlesForActiveItem() },
         onSubtitleStyleChanged = PlayerSettingsRepository::setSubtitleStyle,
         onSubtitleDelayChanged = { delayMs -> setSubtitleDelay(delayMs) },

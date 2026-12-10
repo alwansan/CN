@@ -52,11 +52,13 @@ private class AndroidSeekThumbnailReader(
         }
     }
 
-    override suspend fun close() = withContext(NonCancellable + Dispatchers.IO) {
-        try {
-            retriever?.release()
-        } finally {
-            retriever = null
+    override suspend fun close() {
+        withContext(NonCancellable + Dispatchers.IO) {
+            try {
+                retriever?.release()
+            } finally {
+                retriever = null
+            }
         }
     }
 }

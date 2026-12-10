@@ -50,7 +50,8 @@ internal fun PlaybackSubtitleSettings(
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_playback_preferred_subtitle_language),
                     description = when (settings.preferredSubtitleLanguage) {
-                        SubtitleLanguageOption.NONE -> stringResource(Res.string.settings_playback_option_none)
+                        SubtitleLanguageOption.NONE -> if (settings.cinemana.autoSubtitles) languageLabelForCode("ar")
+                            else stringResource(Res.string.settings_playback_option_none)
                         SubtitleLanguageOption.DEVICE -> stringResource(Res.string.settings_playback_option_device_language)
                         SubtitleLanguageOption.FORCED -> stringResource(Res.string.settings_playback_option_forced)
                         else -> languageLabelForCode(settings.preferredSubtitleLanguage)
@@ -67,6 +68,8 @@ internal fun PlaybackSubtitleSettings(
                     isTablet = isTablet,
                     onClick = { showSecondarySubtitleDialog = true },
                 )
+                CinemanaSwitch(Res.string.cn_subtitle_auto, settings.cinemana.autoSubtitles, isTablet) { copy(autoSubtitles = it) }
+                CinemanaSwitch(Res.string.cn_subtitle_remember, settings.cinemana.rememberSubtitles, isTablet) { copy(rememberSubtitles = it) }
                 SettingsGroupDivider(isTablet = isTablet)
                 AutoSyncPlaybackSettingsRows(
                     isTablet = isTablet,
@@ -160,6 +163,12 @@ internal fun PlaybackSubtitleSettings(
                             isTablet = isTablet,
                             onClick = { showLibassRenderScaleDialog = true },
                         )
+                    }
+                    CinemanaSwitch(Res.string.cn_subtitle_smart, settings.cinemana.smartSubtitles, isTablet, subtitleRenderingEnabled) {
+                        copy(smartSubtitles = it)
+                    }
+                    CinemanaSwitch(Res.string.cn_subtitle_quick_right, settings.cinemana.subtitlePanelOnRight, isTablet, subtitleRenderingEnabled) {
+                        copy(subtitlePanelOnRight = it)
                     }
                 }
             }

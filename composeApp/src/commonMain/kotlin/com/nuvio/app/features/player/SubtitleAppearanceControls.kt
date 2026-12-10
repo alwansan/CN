@@ -46,6 +46,7 @@ internal fun SubtitleAppearanceControls(
     style: SubtitleStyleState,
     spacing: Dp,
     onStyleChanged: (SubtitleStyleState) -> Unit,
+    quickControls: Boolean = false,
 ) {
     var showFonts by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
@@ -64,10 +65,13 @@ internal fun SubtitleAppearanceControls(
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.7f))
             }
         }
-        SubtitleValueControl(
-            stringResource(Res.string.compose_player_font_size), style.fontSizeSp, subtitleFontSizeRangeSp, 2,
-            display = stringResource(Res.string.compose_player_font_size_value, style.fontSizeSp),
-        ) { onStyleChanged(style.copy(fontSizeSp = it)) }
+        if (!quickControls) {
+            SubtitleValueControl(
+                stringResource(Res.string.compose_player_font_size), style.fontSizeSp, subtitleFontSizeRangeSp, 2,
+                display = stringResource(Res.string.compose_player_font_size_value, style.fontSizeSp),
+            ) { onStyleChanged(style.copy(fontSizeSp = it)) }
+        }
+        if (quickControls) SubtitleOutlineControls(style, onStyleChanged)
         SubtitleToggleControl(stringResource(Res.string.compose_player_bold), style.bold) {
             onStyleChanged(style.copy(bold = it))
         }
@@ -89,14 +93,7 @@ internal fun SubtitleAppearanceControls(
             stringResource(Res.string.subtitle_background_roundness), style.appearance.backgroundRadius, 0..24, 2,
             enabled = backgroundOpacity > 0,
         ) { onStyleChanged(style.copy(appearance = style.appearance.copy(backgroundRadius = it))) }
-        SubtitleToggleControl(stringResource(Res.string.compose_player_outline), style.outlineEnabled) {
-            onStyleChanged(style.copy(outlineEnabled = it))
-        }
-        if (style.outlineEnabled) {
-            SubtitleColorControl(stringResource(Res.string.compose_player_outline_color), style.outlineColor) {
-                onStyleChanged(style.copy(outlineColor = it))
-            }
-        }
+        if (!quickControls) SubtitleOutlineControls(style, onStyleChanged)
         SubtitleToggleControl(stringResource(Res.string.subtitle_shadow), style.appearance.shadowEnabled) {
             onStyleChanged(style.copy(appearance = style.appearance.copy(shadowEnabled = it)))
         }
@@ -109,8 +106,10 @@ internal fun SubtitleAppearanceControls(
                 onStyleChanged(style.copy(appearance = style.appearance.copy(shadowSize = it)))
             }
         }
-        SubtitleValueControl(stringResource(Res.string.compose_player_bottom_offset), style.bottomOffset, 0..200, 5) {
-            onStyleChanged(style.copy(bottomOffset = it))
+        if (!quickControls) {
+            SubtitleValueControl(stringResource(Res.string.compose_player_bottom_offset), style.bottomOffset, -100..200, 5) {
+                onStyleChanged(style.copy(bottomOffset = it))
+            }
         }
     }
     if (showFonts) {
@@ -122,6 +121,17 @@ internal fun SubtitleAppearanceControls(
     }
 }
 
+@Composable
+private fun SubtitleOutlineControls(style: SubtitleStyleState, onStyleChanged: (SubtitleStyleState) -> Unit) {
+    SubtitleToggleControl(stringResource(Res.string.compose_player_outline), style.outlineEnabled) {
+        onStyleChanged(style.copy(outlineEnabled = it))
+    }
+    if (style.outlineEnabled) {
+        SubtitleColorControl(stringResource(Res.string.compose_player_outline_color), style.outlineColor) {
+            onStyleChanged(style.copy(outlineColor = it))
+        }
+    }
+}
 @Composable
 private fun SubtitleValueControl(
     title: String,

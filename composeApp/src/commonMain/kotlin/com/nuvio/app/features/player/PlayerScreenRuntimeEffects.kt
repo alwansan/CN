@@ -243,8 +243,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         subtitleAutoSyncState = SubtitleAutoSyncUiState()
     }
 
-    LaunchedEffect(playerController, subtitleDelayMs) {
-        playerController?.setSubtitleDelayMs(subtitleDelayMs)
+    LaunchedEffect(playerController, subtitleDelayMs, followedSubtitleDelayMs, selectedAddonSubtitleId) {
+        applyCinemanaSubtitleDelay()
     }
 
     BindAudioDelayEffects()
