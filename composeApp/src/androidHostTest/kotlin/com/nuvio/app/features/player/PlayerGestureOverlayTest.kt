@@ -220,13 +220,13 @@ class PlayerGestureOverlayTest {
     fun doubleTapSeekAmountIsShown() {
         setPlayerContent()
         compose.runOnIdle { runtime.handleDoubleTapSeek(PlayerSeekDirection.Forward) }
-        compose.onNodeWithText("+10s").assertIsDisplayed()
+        compose.onNodeWithText("+5s").assertIsDisplayed()
 
         compose.runOnIdle { runtime.handleDoubleTapSeek(PlayerSeekDirection.Forward) }
-        compose.onNodeWithText("+20s").assertIsDisplayed()
+        compose.onNodeWithText("+10s").assertIsDisplayed()
 
         compose.runOnIdle { runtime.handleDoubleTapSeek(PlayerSeekDirection.Backward) }
-        compose.onNodeWithText("-10s").assertIsDisplayed()
+        compose.onNodeWithText("-5s").assertIsDisplayed()
     }
 
     @Test

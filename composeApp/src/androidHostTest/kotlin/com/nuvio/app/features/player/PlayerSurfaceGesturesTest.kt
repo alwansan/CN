@@ -76,7 +76,11 @@ class PlayerSurfaceGesturesTest {
                         sideGestureSystemEdgeExclusionPx = 0f,
                         horizontalSeekSystemEdgeExclusionPx = backGestureEdgePx,
                         playerControlsLockedState = locked,
-                        dragSettings = rememberUpdatedState(PlayerSettingsUiState()),
+                        dragSettings = rememberUpdatedState(
+                            PlayerSettingsUiState(
+                                cinemana = CinemanaPlaybackSettings(volumeGesture = true, brightnessGesture = true),
+                            ),
+                        ),
                         isHoldToSpeedGestureActiveState = rememberUpdatedState(false),
                         currentPositionMsState = rememberUpdatedState(30_000L),
                         currentDurationMsState = rememberUpdatedState(120_000L),
