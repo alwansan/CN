@@ -62,3 +62,6 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+-keepclassmembers class com.nuvio.tv.libass.AssRender {
+    long nativeRender;
+}

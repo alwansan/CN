@@ -97,7 +97,9 @@ jobs:
       - name: Build FFmpeg and ffprobe for Cinemana remuxing
         env:
           CN_NDK_VERSION: '29.0.14206865'
-        run: bash native/cn-downloads/build-ffmpeg-android.sh "$ANDROID_HOME/ndk/$CN_NDK_VERSION" "$RUNNER_TEMP/cn-rust-jni/arm64-v8a"
+        run: |
+          bash native/cn-downloads/build-ffmpeg-android.sh "$ANDROID_HOME/ndk/$CN_NDK_VERSION" "$RUNNER_TEMP/cn-rust-jni/arm64-v8a"
+          bash native/cn-player/build-ass-style-android.sh "$ANDROID_HOME/ndk/$CN_NDK_VERSION" "$RUNNER_TEMP/cn-rust-jni/arm64-v8a"
 
       - name: Build Release APK for ARM64
         env:
@@ -137,6 +139,7 @@ jobs:
               assert 'lib/arm64-v8a/libcn_downloads.so' in names
               assert 'lib/arm64-v8a/libcn_ffmpeg.so' in names
               assert 'lib/arm64-v8a/libcn_ffprobe.so' in names
+              assert 'lib/arm64-v8a/libcn_ass_style.so' in names
               assert 'assets/cn-ffmpeg/NOTICE.txt' in names
               assert 'assets/cn-ffmpeg/COPYING.LGPLv2.1' in names
               assert 'assets/cinemana/bundle.js' in names

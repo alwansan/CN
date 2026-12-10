@@ -14,22 +14,23 @@ data class CinemanaPlaybackSettings(
     val lastHeight: Int = CINEMANA_DEFAULT_HEIGHT,
     val fixedQuality: Boolean = false,
     val fixedHeight: Int = CINEMANA_DEFAULT_HEIGHT,
-    val customizeGestures: Boolean = false,
-    val volumeGesture: Boolean = true,
-    val brightnessGesture: Boolean = true,
+    val customizeGestures: Boolean = true,
+    val volumeGesture: Boolean = false,
+    val brightnessGesture: Boolean = false,
     val sideDoubleTap: Boolean = true,
     val centerDoubleTap: Boolean = true,
     val hideControlsOnDoubleTap: Boolean = true,
-    val seekSeconds: Int = 10,
+    val seekSeconds: Int = 5,
     val horizontalSeek: Boolean = true,
-    val horizontalSeekSeconds: Int? = null,
+    val horizontalSeekSeconds: Int? = 60,
     val seekThumbnails: Boolean = true,
+    val seekThumbnailSizePercent: Int = 100,
     val fastSeek: Boolean = false,
     val showAudio: Boolean = false,
     val showPrevious: Boolean = true,
     val showNext: Boolean = true,
-    val centerEpisodeButtons: Boolean = false,
-    val previousRewindSeconds: Int = 10,
+    val centerEpisodeButtons: Boolean = true,
+    val previousRewindSeconds: Int = 15,
     val immediateNext: Boolean = true,
     val showMultiSkip: Boolean = true,
     val multiSkipSeconds: Int = 85,
@@ -39,7 +40,13 @@ data class CinemanaPlaybackSettings(
     val rememberSubtitles: Boolean = true,
     val rememberedSubtitle: String? = null,
     val subtitlePanelOnRight: Boolean = true,
-    val controlOrder: List<String> = emptyList(),
+    val subtitlePanelTransparency: Int = 30,
+    val subtitlePanelWidthPercent: Int = 52,
+    val unrestrictedSubtitleValues: Boolean = false,
+    val overrideAssDialogueStyle: Boolean = false,
+    val collapsedControlCount: Int = 5,
+    val controlOrder: List<String> = defaultCinemanaControlOrder,
+    // Legacy saved layouts used topControls for the buttons the owner now wants in the overflow.
     val topControls: Set<String> = emptySet(),
     val hiddenControls: Set<String> = emptySet(),
 ) {
@@ -51,12 +58,19 @@ data class CinemanaPlaybackSettings(
         fixedHeight = fixedHeight.takeIf { it in CINEMANA_QUALITY_HEIGHTS } ?: CINEMANA_DEFAULT_HEIGHT,
         seekSeconds = seekSeconds.coerceIn(2, 120),
         horizontalSeekSeconds = horizontalSeekSeconds?.coerceIn(10, 240),
+        seekThumbnailSizePercent = seekThumbnailSizePercent.coerceIn(50, 200),
         previousRewindSeconds = previousRewindSeconds.coerceIn(0, 120),
         multiSkipSeconds = multiSkipSeconds.coerceIn(1, 300),
+        subtitlePanelTransparency = subtitlePanelTransparency.coerceIn(0, 100),
+        subtitlePanelWidthPercent = subtitlePanelWidthPercent.coerceIn(5, 100),
+        collapsedControlCount = collapsedControlCount.coerceIn(0, 24),
+        controlOrder = (controlOrder + defaultCinemanaControlOrder).distinct(),
+        topControls = emptySet(),
     )
 
     internal companion object {
-        private val json = Json { ignoreUnknownKeys = true }
+        // Keep saved settings explicit so a future default change does not replace a user's choice.
+        private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
         fun decode(raw: String?): CinemanaPlaybackSettings =
             raw?.let { runCatching { json.decodeFromString<CinemanaPlaybackSettings>(it).normalized() }.getOrNull() }
@@ -65,6 +79,12 @@ data class CinemanaPlaybackSettings(
         fun encode(settings: CinemanaPlaybackSettings): String = json.encodeToString(settings)
     }
 }
+
+private val defaultCinemanaControlOrder = listOf(
+    "previous", "next", "srt", "episodes", "sources", "subtitlePreview", "speed",
+    "seek", "multiSkip", "aspect", "external", "info", "audio", "subtitles",
+    "chapters", "video", "submit", "back", "lock", "party", "engine", "edit",
+)
 
 /** Prefer the highest available height at or below the target. If none are lower,
  * use the lowest available height; streams with no height are a last resort. */

@@ -27,10 +27,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -106,6 +108,7 @@ internal fun PlayerControlsShell(
     hideDetails: Boolean = false,
     onNextEpisodeClick: (() -> Unit)? = null,
     onPreviousEpisodeClick: (() -> Unit)? = null,
+    isEpisode: Boolean,
     cnSettings: CinemanaPlaybackSettings = CinemanaPlaybackSettings(),
     shortcuts: List<PlayerControlAction> = emptyList(),
     seekPreview: @Composable () -> Unit = {},
@@ -145,8 +148,9 @@ internal fun PlayerControlsShell(
     onWake: () -> Unit = {},
 ) {
     val centerEpisodes = cnSettings.centerEpisodeButtons
-    val previous = onPreviousEpisodeClick?.takeIf { cnSettings.showPrevious && "previous" !in cnSettings.hiddenControls }
-    val next = onNextEpisodeClick?.takeIf { cnSettings.showNext && "next" !in cnSettings.hiddenControls }
+    val editAction = PlayerControlAction(
+        stringResource(Res.string.cn_edit_controls), { onEditControls(true) }, icon = Icons.Rounded.Edit, id = "edit",
+    )
     val allActions = playerControlActions(
         playbackSnapshot = playbackSnapshot,
         resizeMode = resizeMode,
@@ -163,27 +167,35 @@ internal fun PlayerControlsShell(
         onStreamInfoClick = onStreamInfoClick,
         onSubmitIntroClick = onSubmitIntroClick,
         onPreviousEpisodeClick = onPreviousEpisodeClick,
-    ) + shortcuts
-    val defaultOrder = if (useLegacyLayout) {
-        listOf("previous", "next", "aspect", "speed", "subtitles", "audio", "chapters", "sources", "episodes")
-    } else emptyList()
+        isEpisode = isEpisode,
+    ) + shortcuts + listOf(
+        PlayerControlAction(stringResource(Res.string.compose_player_close), onBack, icon = Icons.AutoMirrored.Rounded.ArrowBack, id = "back"),
+        PlayerControlAction(stringResource(Res.string.compose_player_lock_controls), onLockToggle, icon = Icons.Rounded.Lock, id = "lock"),
+        PlayerControlAction(
+            stringResource(Res.string.party_title), onPartyClick ?: {}, icon = Icons.Rounded.Groups,
+            id = "party", available = onPartyClick != null, highlighted = partyActive,
+        ),
+        PlayerControlAction(
+            stringResource(Res.string.cd_switch_player_engine), onSwitchEngineClick ?: {}, icon = Icons.Rounded.SwapHoriz,
+            id = "engine", available = onSwitchEngineClick != null,
+        ),
+        editAction,
+    )
     val visibleActions = allActions
-        .orderedBy(cnSettings.controlOrder.ifEmpty { defaultOrder })
+        .orderedBy(cnSettings.controlOrder)
         .filter { action ->
             action.available && action.id !in cnSettings.hiddenControls && when (action.id) {
                 "audio" -> cnSettings.showAudio
-                "previous" -> !centerEpisodes && previous != null
-                "next" -> !centerEpisodes && next != null
+                "previous" -> cnSettings.showPrevious
+                "next" -> cnSettings.showNext
                 else -> true
             }
         }
-    val editAction = PlayerControlAction(
-        stringResource(Res.string.cn_edit_controls), { onEditControls(true) }, icon = Icons.Rounded.Edit,
-    )
-    val topActions = listOf(editAction) + visibleActions.filter { it.id in cnSettings.topControls }
-    val bottomActions = visibleActions.filterNot { it.id in cnSettings.topControls }
+    val previous = visibleActions.firstOrNull { it.id == "previous" }.takeIf { centerEpisodes }
+    val next = visibleActions.firstOrNull { it.id == "next" }.takeIf { centerEpisodes }
+    val bottomActions = visibleActions.filterNot { it === previous || it === next }
     if (editingControls) {
-        PlayerControlEditor(cnSettings, allActions.orderedBy(defaultOrder), onDismiss = { onEditControls(false) })
+        PlayerControlEditor(cnSettings, allActions, onDismiss = { onEditControls(false) })
     }
     if (foldLayout) {
         FoldControls(
@@ -197,12 +209,8 @@ internal fun PlayerControlsShell(
             showRemainingTime = showRemainingTime,
             onRuntimeClick = onRuntimeClick,
             onInteraction = onInteraction,
-            onBack = onBack,
-            onLockToggle = onLockToggle,
-            onPartyClick = onPartyClick,
-            partyActive = partyActive,
-            onNextEpisodeClick = next.takeIf { centerEpisodes },
-            onPreviousEpisodeClick = previous.takeIf { centerEpisodes },
+            nextEpisodeAction = next,
+            previousEpisodeAction = previous,
             onTogglePlayback = onTogglePlayback,
             seekSeconds = cnSettings.seekSeconds,
             onSeekBack = onSeekBack,
@@ -210,10 +218,9 @@ internal fun PlayerControlsShell(
             onScrubChange = onScrubChange,
             onScrubFinished = onScrubFinished,
             chapters = chapters,
-            onSwitchEngineClick = onSwitchEngineClick,
             gestureController = gestureController,
-            topActions = topActions,
             bottomActions = bottomActions,
+            collapsedCount = cnSettings.collapsedControlCount,
             seekPreview = seekPreview,
             dimmed = !showPlaybackControls,
             onWake = onWake,
@@ -274,17 +281,10 @@ internal fun PlayerControlsShell(
                     episodeNumber = episodeNumber,
                     episodeTitle = episodeTitle,
                     metrics = metrics,
-                    isLocked = isLocked,
                     showActions = showPlaybackControls,
-                    actions = topActions,
-                    onInteraction = onInteraction,
                     parentalWarnings = parentalWarnings,
                     showParentalGuide = showParentalGuide,
                     onParentalGuideAnimationComplete = onParentalGuideAnimationComplete,
-                    onLockToggle = onLockToggle,
-                    onPartyClick = onPartyClick,
-                    partyActive = partyActive,
-                    onBack = onBack,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .fillMaxWidth()
@@ -296,21 +296,6 @@ internal fun PlayerControlsShell(
                         ),
                 )
             } else {
-                if (showPlaybackControls) {
-                    PlayerToolbar(
-                        isLocked = isLocked,
-                        onLockToggle = onLockToggle,
-                        onBack = onBack,
-                        onPartyClick = onPartyClick,
-                        partyActive = partyActive,
-                        onSwitchEngineClick = onSwitchEngineClick,
-                        customActions = topActions,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
-                            .padding(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding / 4),
-                    )
-                }
                 ParentalGuideOverlay(
                     warnings = parentalWarnings,
                     isVisible = showParentalGuide,
@@ -328,8 +313,8 @@ internal fun PlayerControlsShell(
                         snapshot = playbackSnapshot,
                         metrics = metrics,
                         seekSeconds = cnSettings.seekSeconds,
-                        onPreviousEpisode = previous.takeIf { centerEpisodes },
-                        onNextEpisode = next.takeIf { centerEpisodes },
+                        previousEpisode = previous,
+                        nextEpisode = next,
                         onSeekBack = {
                             if (!useLegacyLayout) onInteraction()
                             onSeekBack()
@@ -358,6 +343,7 @@ internal fun PlayerControlsShell(
                     onScrubFinished = onScrubFinished,
                     chapters = chapters,
                     actions = bottomActions,
+                    collapsedCount = cnSettings.collapsedControlCount,
                     onInteraction = onInteraction,
                     seekPreview = seekPreview,
                     modifier = Modifier
@@ -387,8 +373,8 @@ internal fun PlayerControlsShell(
                             badges = badges,
                         )
                     }
-                    seekPreview()
                     PlayerChapterTitle(chapters = chapters, positionMs = displayedPositionMs)
+                    seekPreview()
                     PlayerTimeline(
                         snapshot = playbackSnapshot,
                         displayedPositionMs = displayedPositionMs,
@@ -406,6 +392,7 @@ internal fun PlayerControlsShell(
                         onRuntimeClick = onRuntimeClick,
                         metrics = metrics,
                         actions = bottomActions,
+                        collapsedCount = cnSettings.collapsedControlCount,
                         onInteraction = onInteraction,
                     )
                 }
@@ -423,17 +410,10 @@ private fun PlayerHeader(
     episodeNumber: Int?,
     episodeTitle: String?,
     metrics: PlayerLayoutMetrics,
-    isLocked: Boolean,
     showActions: Boolean,
-    actions: List<PlayerControlAction>,
-    onInteraction: () -> Unit,
     parentalWarnings: List<ParentalWarning>,
     showParentalGuide: Boolean,
     onParentalGuideAnimationComplete: () -> Unit,
-    onLockToggle: () -> Unit,
-    onPartyClick: (() -> Unit)?,
-    partyActive: Boolean,
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val typeScale = MaterialTheme.nuvioTypeScale
@@ -519,52 +499,6 @@ private fun PlayerHeader(
                 )
             }
 
-            if (showActions) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (onPartyClick != null) {
-                        PlayerHeaderIconButton(
-                            icon = Icons.Rounded.Groups,
-                            contentDescription = stringResource(Res.string.party_title),
-                            buttonSize = metrics.headerIconSize + 16.dp,
-                            iconSize = metrics.headerIconSize,
-                            onClick = onPartyClick,
-                            tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White,
-                        )
-                    }
-                    PlayerHeaderIconButton(
-                        icon = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-                        contentDescription = if (isLocked) {
-                            stringResource(Res.string.compose_player_unlock_controls)
-                        } else {
-                            stringResource(Res.string.compose_player_lock_controls)
-                        },
-                        buttonSize = metrics.headerIconSize + 16.dp,
-                        iconSize = metrics.headerIconSize,
-                        onClick = onLockToggle,
-                    )
-                    NuvioBackButton(
-                        onClick = onBack,
-                        containerColor = Color.Black.copy(alpha = 0.35f),
-                        contentColor = Color.White,
-                        buttonSize = metrics.headerIconSize + 16.dp,
-                        iconSize = metrics.headerIconSize,
-                        contentDescription = stringResource(Res.string.compose_player_close),
-                    )
-                }
-            }
-        }
-        if (showActions) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                actions.forEach { action ->
-                    PlayerActionPillButton(action.description, {
-                        onInteraction()
-                        action.onClick()
-                    }, action.icon, action.painter)
-                }
-            }
         }
     }
 }
@@ -600,8 +534,8 @@ private fun CenterControls(
     snapshot: PlayerPlaybackSnapshot,
     metrics: PlayerLayoutMetrics,
     seekSeconds: Int,
-    onPreviousEpisode: (() -> Unit)?,
-    onNextEpisode: (() -> Unit)?,
+    previousEpisode: PlayerControlAction?,
+    nextEpisode: PlayerControlAction?,
     onSeekBack: () -> Unit,
     onSeekForward: () -> Unit,
     onTogglePlayback: () -> Unit,
@@ -610,12 +544,12 @@ private fun CenterControls(
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(
-            if (onPreviousEpisode != null || onNextEpisode != null) minOf(metrics.centerGap, 12.dp) else metrics.centerGap,
+            if (previousEpisode != null || nextEpisode != null) minOf(metrics.centerGap, 12.dp) else metrics.centerGap,
         ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        onPreviousEpisode?.let {
-            SideControlButton(Icons.Rounded.SkipPrevious, stringResource(Res.string.cn_previous_episode), metrics, it)
+        previousEpisode?.let {
+            SideControlButton(Icons.Rounded.SkipPrevious, it.description, metrics, it.onClick, it.enabled)
         }
         SideControlButton(
             icon = if (seekSeconds == 10) Icons.Rounded.Replay10 else Icons.Rounded.FastRewind,
@@ -635,8 +569,8 @@ private fun CenterControls(
             metrics = metrics,
             onClick = onSeekForward,
         )
-        onNextEpisode?.let {
-            SideControlButton(Icons.Rounded.SkipNext, stringResource(Res.string.player_next_episode), metrics, it)
+        nextEpisode?.let {
+            SideControlButton(Icons.Rounded.SkipNext, it.description, metrics, it.onClick, it.enabled)
         }
     }
 }
@@ -647,18 +581,19 @@ private fun SideControlButton(
     contentDescription: String,
     metrics: PlayerLayoutMetrics,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
     Box(
         modifier = Modifier
             .clip(CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(metrics.sideButtonPadding),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color.White,
+            tint = Color.White.copy(alpha = if (enabled) 1f else 0.38f),
             modifier = Modifier.size(metrics.playIconSize),
         )
     }
@@ -710,17 +645,18 @@ private fun ProgressControls(
     onScrubFinished: (Long) -> Unit,
     chapters: List<PlayerChapter>,
     actions: List<PlayerControlAction>,
+    collapsedCount: Int,
     onInteraction: () -> Unit,
     seekPreview: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        seekPreview()
         PlayerChapterTitle(
             chapters = chapters,
             positionMs = displayedPositionMs,
             modifier = Modifier.padding(horizontal = 14.dp),
         )
+        seekPreview()
         PlayerSeekBar(
             durationMs = playbackSnapshot.durationMs,
             displayedPositionMs = displayedPositionMs,
@@ -742,18 +678,7 @@ private fun ProgressControls(
                     shape = RoundedCornerShape(24.dp),
                 ),
             ) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    actions.forEach { action ->
-                        PlayerActionPillButton(action.description, {
-                            onInteraction()
-                            action.onClick()
-                        }, action.icon, action.painter)
-                    }
-                }
+                PlayerControlStrip(actions, collapsedCount, onInteraction, Modifier.padding(horizontal = 4.dp))
             }
         }
     }

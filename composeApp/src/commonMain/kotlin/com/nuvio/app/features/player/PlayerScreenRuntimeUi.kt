@@ -44,7 +44,6 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.core.ui.LocalFold
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.features.settings.CinemanaSeekSettings
-import com.nuvio.app.features.settings.CinemanaSeconds
 import com.nuvio.app.features.settings.SettingsGroup
 import com.nuvio.app.features.p2p.P2pStreamingState
 import com.nuvio.app.features.party.PartyRepository
@@ -381,6 +380,12 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     val partyState by PartyRepository.state.collectAsStateWithLifecycle()
     val partyActive = partyState.party != null
     val playerBadges = rememberPlayerBadges()
+    val cn = playerSettingsUiState.cinemana
+    val previewPosition = scrubbingPositionMs.takeIf { isScrubbingTimeline }
+    val previewDuration = playbackSnapshot.durationMs
+    val previewFrame = if (cn.seekThumbnails && !isInPip) key(activePlaybackKey) {
+        rememberPlayerSeekFrame(activeSourceUrl, activeSourceHeaders, previewPosition, previewDuration)
+    } else null
     LaunchedEffect(folded) {
         if (folded) {
             controlsVisible = true
@@ -393,18 +398,12 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         enter = fadeIn(),
         exit = fadeOut(),
     ) {
-        val cn = playerSettingsUiState.cinemana
         val previous = previousEpisode()
         if (showSeekSettings) {
             DialogSurface(title = stringResource(Res.string.cn_seek_seconds), onDismissRequest = { showSeekSettings = false }) {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     SettingsGroup(isTablet = false) {
-                        CinemanaSeekSettings(false, cn)
-                        if (cn.showMultiSkip) {
-                            CinemanaSeconds(Res.string.cn_multi_skip, cn.multiSkipSeconds, 1..300, false) {
-                                copy(multiSkipSeconds = it)
-                            }
-                        }
+                        CinemanaSeekSettings(false, cn, includeMultiSkip = true)
                     }
                 }
             }
@@ -428,6 +427,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             badges = playerBadges,
             hideDetails = activeSkipInterval != null && !skipIntervalDismissed,
             cnSettings = cn,
+            isEpisode = isEpisode || activeEpisodeNumber != null,
             editingControls = showControlEditor,
             onEditControls = { showControlEditor = it },
             onPreviousEpisodeClick = previous?.takeUnless { nextEpisodeAutoPlaySearching }?.let { episode ->
@@ -459,9 +459,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 ),
             ),
             seekPreview = {
-                if (cn.seekThumbnails) {
-                    PlayerSeekThumbnail(activeSourceUrl, activeSourceHeaders, scrubbingPositionMs.takeIf { isScrubbingTimeline })
-                }
+                PlayerSeekThumbnail(previewFrame, previewPosition, previewDuration, cn.seekThumbnailSizePercent)
             },
             onNextEpisodeClick = if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null) {
                 {

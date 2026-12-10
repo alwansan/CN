@@ -58,4 +58,14 @@
     <string name="cn_subtitle_remember">Remember last manually selected subtitle</string>
     <string name="cn_subtitle_smart">Smart subtitle rendering</string>
     <string name="cn_subtitle_quick_right">Open SRT panel from the right</string>
+    <string name="cn_subtitle_panel_transparency">Panel transparency</string>
+    <string name="cn_subtitle_panel_width">Panel width</string>
+    <string name="cn_subtitle_unrestricted">Allow values outside slider limits</string>
+    <string name="cn_subtitle_override_ass">Apply my style to ASS dialogue</string>
+    <string name="cn_seek_thumbnail_size">Frame preview size</string>
+    <string name="cn_controls_visible_count">Number of visible buttons</string>
+    <string name="cn_controls_all">All</string>
+    <string name="cn_controls_reset_layout">Restore default button layout</string>
+    <string name="cn_control_move_later">Move down</string>
+    <string name="cn_preview_nearest">Nearest subtitle · %1$s</string>
 </resources>

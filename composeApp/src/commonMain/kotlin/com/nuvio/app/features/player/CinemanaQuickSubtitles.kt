@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +20,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
@@ -26,6 +33,8 @@ import com.nuvio.app.core.ui.DialogOption
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.Slider
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.features.settings.CinemanaSwitch
+import com.nuvio.app.features.settings.SettingsGroup
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -39,6 +48,7 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
     var reload by remember(profileId, workId) { mutableIntStateOf(0) }
     var showFolderSettings by remember { mutableStateOf(false) }
     var showTracks by remember { mutableStateOf(false) }
+    var showCompactSettings by remember { mutableStateOf(false) }
     var loadedFolder by remember(profileId, workId) { mutableStateOf(false) }
     var lookingForSubtitle by remember { mutableStateOf(false) }
     var requestedImportVideoId by remember(profileId, workId) { mutableStateOf<String?>(null) }
@@ -103,24 +113,17 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
 
     val choices = cinemanaSubtitleChoices()
     val selected = choices.firstOrNull { choice -> isSubtitleChoiceSelected(choice) }
+    val settings = playerSettingsUiState.cinemana
     if (showSubtitlePreview) {
         CinemanaSubtitlePreview(choices, selected, files)
     }
     if (showQuickSubtitles) {
-        PlayerSidePanel(
-            visible = true,
-            onDismiss = { showQuickSubtitles = false },
-            physicalRight = playerSettingsUiState.cinemana.subtitlePanelOnRight,
-            halfWidth = true,
-        ) {
-            PlayerPanelHeader(stringResource(Res.string.cn_subtitle_quick))
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+        val panelTitle = stringResource(Res.string.cn_subtitle_quick)
+        val controls: @Composable () -> Unit = {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SubtitleToolRow(
                     stringResource(Res.string.compose_player_subtitles),
-                    selected?.name ?: stringResource(Res.string.cn_subtitle_none),
+                    selected?.displayName() ?: stringResource(Res.string.cn_subtitle_none),
                 ) { showTracks = true }
                 if (files != null) {
                     SubtitleToolRow(stringResource(Res.string.cn_subtitle_import), importedSubtitles[videoId]?.display) {
@@ -137,16 +140,65 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
                 SubtitleQuickValue(
                     stringResource(Res.string.compose_player_font_size), subtitleStyle.fontSizeSp,
                     subtitleFontSizeRangeSp, 1, stringResource(Res.string.compose_player_font_size_value, subtitleStyle.fontSizeSp),
+                    unrestricted = settings.unrestrictedSubtitleValues, minimum = 1,
                 ) { PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(fontSizeSp = it)) }
                 SubtitleQuickValue(
                     stringResource(Res.string.cn_subtitle_offset), subtitleStyle.bottomOffset, -100..200, 5,
-                    subtitleStyle.bottomOffset.toString(),
+                    subtitleStyle.bottomOffset.toString(), unrestricted = settings.unrestrictedSubtitleValues,
                 ) { PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(bottomOffset = it)) }
-                SubtitleQuickDelay(subtitleDelayMs, ::setSubtitleDelay)
+                SubtitleQuickDelay(subtitleDelayMs, settings.unrestrictedSubtitleValues, ::setSubtitleDelay)
+                SettingsGroup(isTablet = false) {
+                    CinemanaSwitch(
+                        Res.string.cn_subtitle_unrestricted, settings.unrestrictedSubtitleValues, false, divider = false,
+                    ) { copy(unrestrictedSubtitleValues = it) }
+                    CinemanaSwitch(Res.string.cn_subtitle_override_ass, settings.overrideAssDialogueStyle, false) {
+                        copy(overrideAssDialogueStyle = it)
+                    }
+                }
                 SubtitleAppearanceControls(subtitleStyle, 12.dp, PlayerSettingsRepository::setSubtitleStyle, quickControls = true)
                 SubtitleTextAction(stringResource(Res.string.subtitle_reset_appearance), onClick = {
                     PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.resetAppearance())
                 })
+                SubtitleQuickValue(
+                    stringResource(Res.string.cn_subtitle_panel_transparency), settings.subtitlePanelTransparency,
+                    0..100, 1, "${settings.subtitlePanelTransparency}%",
+                ) { value -> PlayerSettingsRepository.updateCinemana { it.copy(subtitlePanelTransparency = value) } }
+                SubtitleQuickValue(
+                    stringResource(Res.string.cn_subtitle_panel_width), settings.subtitlePanelWidthPercent,
+                    5..100, 1, "${settings.subtitlePanelWidthPercent}%",
+                ) { value -> PlayerSettingsRepository.updateCinemana { it.copy(subtitlePanelWidthPercent = value) } }
+            }
+        }
+        PlayerSidePanel(
+            visible = true,
+            onDismiss = { showCompactSettings = false; showQuickSubtitles = false },
+            physicalRight = settings.subtitlePanelOnRight,
+            widthFraction = settings.subtitlePanelWidthPercent / 100f,
+            transparency = settings.subtitlePanelTransparency / 100f,
+        ) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                if (maxWidth < 150.dp) {
+                    Box(
+                        Modifier.fillMaxSize().semantics { contentDescription = panelTitle }
+                            .clickable(role = Role.Button) { showCompactSettings = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(if (maxWidth < 44.dp) "⋮" else "SRT", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                } else {
+                    Column(Modifier.fillMaxSize()) {
+                        PlayerPanelHeader(panelTitle, Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp))
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { controls() }
+                    }
+                }
+            }
+        }
+        if (showCompactSettings) {
+            DialogSurface(onDismissRequest = { showCompactSettings = false }, title = panelTitle) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { controls() }
+                DialogButtons {
+                    DialogButton(text = stringResource(Res.string.action_done), onClick = { showCompactSettings = false })
+                }
             }
         }
     }
@@ -166,7 +218,10 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
             title = stringResource(Res.string.cn_subtitle_follow),
             onDismissRequest = { showFolderSettings = false },
         ) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 DialogOption(
                     text = stringResource(Res.string.cn_subtitle_follow),
                     selected = folder.enabled,
@@ -175,7 +230,7 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
                     },
                 )
                 SubtitleToolRow(stringResource(Res.string.cn_subtitle_folder), folder.name, files::chooseFolder)
-                SubtitleQuickDelay(folder.delayMs) { folder = folder.copy(delayMs = it) }
+                SubtitleQuickDelay(folder.delayMs, settings.unrestrictedSubtitleValues) { folder = folder.copy(delayMs = it) }
                 SubtitleTextAction(stringResource(Res.string.cn_subtitle_rescan), onClick = { reload++ })
                 Text(stringResource(when {
                     lookingForSubtitle -> Res.string.cn_subtitle_scanning
@@ -204,7 +259,8 @@ private fun PlayerScreenRuntime.clearFollowedSubtitleSelection() {
 }
 
 private fun PlayerScreenRuntime.isSubtitleChoiceSelected(choice: CinemanaSubtitleChoice): Boolean =
-    choice.external?.matchesSelection(selectedAddonSubtitleId) ?: (choice.internal?.index == selectedSubtitleIndex)
+    choice.external?.matchesSelection(selectedAddonSubtitleId)
+        ?: (selectedAddonSubtitleId == null && choice.internal?.index == selectedSubtitleIndex)
 
 @Composable
 private fun SubtitleToolRow(title: String, value: String?, onClick: () -> Unit) {
@@ -225,12 +281,14 @@ internal fun CinemanaSubtitleTrackDialog(
     onSelect: (CinemanaSubtitleChoice?) -> Unit,
 ) {
     DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.compose_player_subtitles)) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             DialogOption(text = stringResource(Res.string.cn_subtitle_none), selected = selectedKey == null, onClick = { onSelect(null) })
             choices.forEach { choice ->
-                val special = choice.identity.endsWith("|special") && !choice.isUserFile
                 DialogOption(
-                    text = if (special) stringResource(Res.string.cn_subtitle_special) else choice.name,
+                    text = choice.displayName(),
                     selected = selectedKey == choice.key,
                     onClick = { onSelect(choice) },
                 )
@@ -240,11 +298,21 @@ internal fun CinemanaSubtitleTrackDialog(
 }
 
 @Composable
-private fun SubtitleQuickDelay(value: Int, onChange: (Int) -> Unit) {
+internal fun CinemanaSubtitleChoice.displayName(): String = when {
+    isUserFile -> name
+    identity.endsWith("|special") -> stringResource(Res.string.cn_subtitle_special)
+    name.isBlank() || name.equals(language, ignoreCase = true) ||
+        name.lowercase() in setOf("arabic", "english", "und", "unknown") -> languageLabelForCode(identity.substringBefore('|').ifBlank { "und" })
+    else -> name
+}
+
+@Composable
+private fun SubtitleQuickDelay(value: Int, unrestricted: Boolean, onChange: (Int) -> Unit) {
     SubtitleQuickValue(
         stringResource(Res.string.compose_player_subtitle_delay), value,
         SUBTITLE_DELAY_MIN_MS..SUBTITLE_DELAY_MAX_MS, SUBTITLE_DELAY_STEP_MS, formatSubtitleDelay(value),
         inputScale = 1000,
+        unrestricted = unrestricted,
         onChange = onChange,
     )
     SubtitleTextAction(stringResource(Res.string.compose_player_reset), onClick = { onChange(0) })
@@ -258,16 +326,19 @@ private fun SubtitleQuickValue(
     step: Int,
     display: String,
     inputScale: Int = 1,
+    unrestricted: Boolean = false,
+    minimum: Int = Int.MIN_VALUE,
     onChange: (Int) -> Unit,
 ) {
     var edit by remember { mutableStateOf(false) }
-    val update = { next: Int -> onChange(next.coerceIn(range)) }
+    val bounds = if (unrestricted) minimum..Int.MAX_VALUE else range
+    val update = { next: Long -> onChange(next.coerceIn(bounds.first.toLong(), bounds.last.toLong()).toInt()) }
     SubtitleStyleSection(title) {
         BoxWithConstraints {
             val slider: @Composable (Modifier) -> Unit = { modifier ->
                 Slider(
                     value = value.toFloat().coerceIn(range.first.toFloat(), range.last.toFloat()),
-                    onValueChange = { update((it / step).roundToInt() * step) },
+                    onValueChange = { update(((it / step).roundToInt() * step).toLong()) },
                     valueRange = range.first.toFloat()..range.last.toFloat(),
                     modifier = modifier,
                 )
@@ -276,8 +347,8 @@ private fun SubtitleQuickValue(
                 SubtitleStyleStepper(
                     value = display,
                     valueWidth = 59.dp,
-                    onDecrease = { update(value - step) },
-                    onIncrease = { update(value + step) },
+                    onDecrease = { update(value.toLong() - step) },
+                    onIncrease = { update(value.toLong() + step) },
                     onValueClick = { edit = true },
                 )
             }
@@ -294,12 +365,14 @@ private fun SubtitleQuickValue(
     }
     if (edit) {
         var input by remember { mutableStateOf(if (inputScale == 1) "$value" else "${value.toDouble() / inputScale}") }
-        val number = input.trim().replace(',', '.').toDoubleOrNull()?.takeIf(Double::isFinite)
+        val number = input.trim().map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("")
+            .replace(',', '.').replace('٫', '.').replace('−', '-').toDoubleOrNull()
+            ?.times(inputScale)?.takeIf { it.isFinite() && it >= Int.MIN_VALUE && it <= Int.MAX_VALUE }
         DialogSurface(onDismissRequest = { edit = false }, title = title) {
             OutlinedTextField(value = input, onValueChange = { input = it }, singleLine = true)
             DialogButtons {
                 DialogButton(text = stringResource(Res.string.action_done), enabled = number != null, onClick = {
-                    number?.let { update((it * inputScale).coerceIn(range.first.toDouble(), range.last.toDouble()).roundToInt()) }
+                    number?.let { update(it.roundToInt().toLong()) }
                     edit = false
                 })
             }

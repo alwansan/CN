@@ -281,7 +281,7 @@ actual fun PlatformPlayerSurface(
             }
 
             override fun setSubtitleDelayMs(delayMs: Int) {
-                bridge.setSubtitleDelayMs(delayMs.coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS))
+                bridge.setSubtitleDelayMs(delayMs)
             }
 
             override fun applySubtitleStyle(style: SubtitleStyleState) {

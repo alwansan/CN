@@ -210,15 +210,13 @@ object PlayerSubtitleCueParser {
         val start = parseTimestampMs(parts[startIndex]) ?: return null
         val end = parts.getOrNull(endIndex)?.let { parseTimestampMs(it) } ?: (start + 3000L)
         if (end - start <= 0) return null
-        val body = normalizeCueText(
-            parts[textIndex]
-                .replace(Regex("""\{[^}]*}"""), "")
-                .replace("\\N", "\n")
-                .replace("\\n", "\n")
-                .replace("\\h", " ")
-        )
+        val body = assDialogueText(parts[textIndex])
         return if (body.isBlank()) null else SubtitleSyncCue(startTimeMs = start, endTimeMs = end, text = body)
     }
+
+    internal fun assDialogueText(text: String): String =
+        normalizeCueText(text.replace(Regex("""\{[^}]*}"""), "")
+            .replace("\\N", "\n").replace("\\n", "\n").replace("\\h", " "))
 
     private fun parseTtml(text: String): List<SubtitleSyncCue> =
         Regex("""(?is)<p\b([^>]*)>(.*?)</p>""")

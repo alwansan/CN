@@ -25,7 +25,12 @@ internal fun CinemanaGestureSettings(isTablet: Boolean, settings: CinemanaPlayba
 }
 
 @Composable
-internal fun CinemanaSeekSettings(isTablet: Boolean, settings: CinemanaPlaybackSettings, enabled: Boolean = true) {
+internal fun CinemanaSeekSettings(
+    isTablet: Boolean,
+    settings: CinemanaPlaybackSettings,
+    enabled: Boolean = true,
+    includeMultiSkip: Boolean = false,
+) {
     CinemanaSeconds(Res.string.cn_seek_seconds, settings.seekSeconds, 2..120, isTablet, enabled) { copy(seekSeconds = it) }
     CinemanaSwitch(Res.string.cn_seek_horizontal, settings.horizontalSeek, isTablet, enabled) { copy(horizontalSeek = it) }
     if (settings.horizontalSeek) {
@@ -44,7 +49,19 @@ internal fun CinemanaSeekSettings(isTablet: Boolean, settings: CinemanaPlaybackS
         }
     }
     CinemanaSwitch(Res.string.cn_seek_thumbnails, settings.seekThumbnails, isTablet, enabled) { copy(seekThumbnails = it) }
+    SettingsGroupDivider(isTablet)
+    SettingsSliderRow(
+        title = stringResource(Res.string.cn_seek_thumbnail_size),
+        value = settings.seekThumbnailSizePercent,
+        valueText = { "$it%" },
+        valueRange = 50..200,
+        step = 5,
+        isTablet = isTablet,
+        enabled = enabled && settings.seekThumbnails,
+        onValueChange = { size -> PlayerSettingsRepository.updateCinemana { it.copy(seekThumbnailSizePercent = size) } },
+    )
     CinemanaSwitch(Res.string.cn_seek_fast, settings.fastSeek, isTablet, enabled) { copy(fastSeek = it) }
+    if (includeMultiSkip) CinemanaMultiSkipSettings(isTablet, settings)
 }
 
 @Composable
@@ -59,11 +76,38 @@ internal fun CinemanaControlSettings(isTablet: Boolean, settings: CinemanaPlayba
                 copy(previousRewindSeconds = it)
             }
             CinemanaSwitch(Res.string.cn_next_immediate, settings.immediateNext, isTablet) { copy(immediateNext = it) }
-            CinemanaSwitch(Res.string.cn_multi_skip_show, settings.showMultiSkip, isTablet) { copy(showMultiSkip = it) }
-            if (settings.showMultiSkip) {
-                CinemanaSeconds(Res.string.cn_multi_skip, settings.multiSkipSeconds, 1..300, isTablet) { copy(multiSkipSeconds = it) }
-            }
+            CinemanaMultiSkipSettings(isTablet, settings)
+            SettingsGroupDivider(isTablet)
+            SettingsSliderRow(
+                title = stringResource(Res.string.cn_controls_visible_count),
+                value = settings.collapsedControlCount,
+                valueText = { if (it == 24) stringResource(Res.string.cn_controls_all) else "$it" },
+                valueRange = 0..24,
+                step = 1,
+                isTablet = isTablet,
+                onValueChange = { count -> PlayerSettingsRepository.updateCinemana { it.copy(collapsedControlCount = count) } },
+            )
+            SettingsGroupDivider(isTablet)
+            SettingsNavigationRow(
+                title = stringResource(Res.string.cn_controls_reset_layout),
+                description = null,
+                isTablet = isTablet,
+                onClick = {
+                    PlayerSettingsRepository.updateCinemana {
+                        val defaults = CinemanaPlaybackSettings()
+                        it.copy(controlOrder = defaults.controlOrder, hiddenControls = emptySet(), collapsedControlCount = defaults.collapsedControlCount)
+                    }
+                },
+            )
         }
+    }
+}
+
+@Composable
+private fun CinemanaMultiSkipSettings(isTablet: Boolean, settings: CinemanaPlaybackSettings) {
+    CinemanaSwitch(Res.string.cn_multi_skip_show, settings.showMultiSkip, isTablet) { copy(showMultiSkip = it) }
+    CinemanaSeconds(Res.string.cn_multi_skip, settings.multiSkipSeconds, 1..300, isTablet, settings.showMultiSkip) {
+        copy(multiSkipSeconds = it)
     }
 }
 

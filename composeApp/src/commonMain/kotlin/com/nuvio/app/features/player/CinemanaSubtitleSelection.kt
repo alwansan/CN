@@ -92,8 +92,9 @@ internal fun PlayerScreenRuntime.selectCinemanaSubtitle(choice: CinemanaSubtitle
 }
 
 internal fun PlayerScreenRuntime.applyCinemanaSubtitleDelay() {
-    val effectiveDelay = if (attachedFollowedSubtitleUrl != null && selectedAddonSubtitleId == attachedFollowedSubtitleUrl) {
-        subtitleDelayMs + followedSubtitleDelayMs
-    } else subtitleDelayMs
-    playerController?.setSubtitleDelayMs(effectiveDelay.coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS))
+    val effectiveDelay = subtitleDelayMs.toLong() +
+        (if (attachedFollowedSubtitleUrl != null && selectedAddonSubtitleId == attachedFollowedSubtitleUrl) followedSubtitleDelayMs else 0)
+    val limits = if (playerSettingsUiState.cinemana.unrestrictedSubtitleValues) Int.MIN_VALUE..Int.MAX_VALUE
+        else SUBTITLE_DELAY_MIN_MS..SUBTITLE_DELAY_MAX_MS
+    playerController?.setSubtitleDelayMs(effectiveDelay.coerceIn(limits.first.toLong(), limits.last.toLong()).toInt())
 }

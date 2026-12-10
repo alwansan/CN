@@ -368,7 +368,7 @@ private fun SubtitleHelperText(text: String) {
 
 internal fun formatSubtitleDelay(delayMs: Int): String {
     val sign = if (delayMs >= 0) "+" else "-"
-    val absoluteMs = abs(delayMs)
+    val absoluteMs = abs(delayMs.toLong())
     val seconds = absoluteMs / 1000
     val millis = absoluteMs % 1000
     return "$sign$seconds.${millis.toString().padStart(3, '0')}s"

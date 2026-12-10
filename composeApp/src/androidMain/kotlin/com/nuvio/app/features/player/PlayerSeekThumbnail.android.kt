@@ -44,7 +44,7 @@ private class AndroidSeekThumbnailReader(
                     it.setDataSource(url, headers)
                 }
             }
-            source.getScaledFrameAtTime(positionMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 180)
+            source.getScaledFrameAtTime(positionMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST, 384, 216)
                 ?.asImageBitmap()
         } catch (_: RuntimeException) {
             failed = true

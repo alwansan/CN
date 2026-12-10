@@ -125,6 +125,9 @@ class PlayerGestureOverlayTest {
     @Test
     fun longTitlesShowHoursAndSeekFurtherPerSwipe() {
         // Titles of an hour or more span 120 s across the width.
+        runtime.playerSettingsUiState = runtime.playerSettingsUiState.copy(
+            cinemana = runtime.playerSettingsUiState.cinemana.copy(horizontalSeekSeconds = null),
+        )
         runtime.playbackSnapshot = runtime.playbackSnapshot.copy(positionMs = 3_600_000L, durationMs = 7_200_000L)
         setPlayerContent()
         compose.onNodeWithTag("surface").performTouchInput {

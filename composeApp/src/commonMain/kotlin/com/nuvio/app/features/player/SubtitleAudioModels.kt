@@ -87,6 +87,12 @@ internal fun audioAmplificationGain(db: Int): Double =
 internal val subtitleFontSizeRangeSp: IntRange
     get() = if (isIos) 6..40 else 12..40
 
+internal fun SubtitleStyleState.withValueLimits(settings: CinemanaPlaybackSettings) = copy(
+    fontSizeSp = if (settings.unrestrictedSubtitleValues) fontSizeSp.coerceAtLeast(1)
+        else fontSizeSp.coerceIn(subtitleFontSizeRangeSp),
+    bottomOffset = if (settings.unrestrictedSubtitleValues) bottomOffset else bottomOffset.coerceIn(-100, 200),
+)
+
 data class SubtitleStyleState(
     val textColor: Color = Color.White,
     val backgroundColor: Color = Color.Transparent,

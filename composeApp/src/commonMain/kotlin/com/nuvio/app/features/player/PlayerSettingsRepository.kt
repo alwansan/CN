@@ -97,12 +97,12 @@ data class PlayerSettingsUiState(
     val animeSkipClientId: String = "",
     val introDbApiKey: String = "",
     val introSubmitEnabled: Boolean = false,
-    val streamAutoPlayNextEpisodeEnabled: Boolean = false,
-    val streamAutoPlayNextEpisodeFallbackEnabled: Boolean = true,
-    val streamAutoPlayPreferBingeGroup: Boolean = true,
+    val streamAutoPlayNextEpisodeEnabled: Boolean = true,
+    val streamAutoPlayNextEpisodeFallbackEnabled: Boolean = false,
+    val streamAutoPlayPreferBingeGroup: Boolean = false,
     val streamAutoPlayReuseBingeGroup: Boolean = false,
     val nextEpisodeThresholdMode: NextEpisodeThresholdMode = NextEpisodeThresholdMode.PERCENTAGE,
-    val nextEpisodeThresholdPercent: Float = 99f,
+    val nextEpisodeThresholdPercent: Float = 100f,
     val nextEpisodeThresholdMinutesBeforeEnd: Float = 2f,
     val preloadNextEpisodeSources: Boolean = false,
     val useLibass: Boolean = false,
@@ -213,12 +213,12 @@ object PlayerSettingsRepository {
     private var animeSkipClientId = ""
     private var introDbApiKey = ""
     private var introSubmitEnabled = false
-    private var streamAutoPlayNextEpisodeEnabled = false
-    private var streamAutoPlayNextEpisodeFallbackEnabled = true
-    private var streamAutoPlayPreferBingeGroup = true
+    private var streamAutoPlayNextEpisodeEnabled = true
+    private var streamAutoPlayNextEpisodeFallbackEnabled = false
+    private var streamAutoPlayPreferBingeGroup = false
     private var streamAutoPlayReuseBingeGroup = false
     private var nextEpisodeThresholdMode = NextEpisodeThresholdMode.PERCENTAGE
-    private var nextEpisodeThresholdPercent = 99f
+    private var nextEpisodeThresholdPercent = 100f
     private var nextEpisodeThresholdMinutesBeforeEnd = 2f
     private var preloadNextEpisodeSources = false
     private var useLibass = false
@@ -256,7 +256,11 @@ object PlayerSettingsRepository {
         if (cinemana == updated) return
         cinemana = updated
         PlayerSettingsStorage.saveCinemanaPlayback(CinemanaPlaybackSettings.encode(updated))
-        publish()
+        if (!updated.unrestrictedSubtitleValues && subtitleStyle != subtitleStyle.withValueLimits(updated)) {
+            setSubtitleStyle(subtitleStyle)
+        } else {
+            publish()
+        }
     }
 
     fun clearLocalState() {
@@ -326,12 +330,12 @@ object PlayerSettingsRepository {
         animeSkipClientId = ""
         introDbApiKey = ""
         introSubmitEnabled = false
-        streamAutoPlayNextEpisodeEnabled = false
-        streamAutoPlayNextEpisodeFallbackEnabled = true
-        streamAutoPlayPreferBingeGroup = true
+        streamAutoPlayNextEpisodeEnabled = true
+        streamAutoPlayNextEpisodeFallbackEnabled = false
+        streamAutoPlayPreferBingeGroup = false
         streamAutoPlayReuseBingeGroup = false
         nextEpisodeThresholdMode = NextEpisodeThresholdMode.PERCENTAGE
-        nextEpisodeThresholdPercent = 99f
+        nextEpisodeThresholdPercent = 100f
         nextEpisodeThresholdMinutesBeforeEnd = 2f
         preloadNextEpisodeSources = false
         useLibass = false
@@ -398,8 +402,7 @@ object PlayerSettingsRepository {
                 ?: SubtitleStyleState.DEFAULT.outlineWidth,
             bold = PlayerSettingsStorage.loadSubtitleBold()
                 ?: SubtitleStyleState.DEFAULT.bold,
-            fontSizeSp = (PlayerSettingsStorage.loadSubtitleFontSizeSp()
-                ?: SubtitleStyleState.DEFAULT.fontSizeSp).coerceIn(subtitleFontSizeRangeSp),
+            fontSizeSp = PlayerSettingsStorage.loadSubtitleFontSizeSp() ?: SubtitleStyleState.DEFAULT.fontSizeSp,
             bottomOffset = PlayerSettingsStorage.loadSubtitleBottomOffset()
                 ?: SubtitleStyleState.DEFAULT.bottomOffset,
             stripSdh = PlayerSettingsStorage.loadSubtitleStripSdh()
@@ -409,7 +412,7 @@ object PlayerSettingsRepository {
             showOnlyPreferredLanguages = PlayerSettingsStorage.loadSubtitleShowOnlyPreferredLanguages()
                 ?: SubtitleStyleState.DEFAULT.showOnlyPreferredLanguages,
             appearance = decodeSubtitleAppearance(PlayerSettingsStorage.loadSubtitleAppearance()),
-        )
+        ).withValueLimits(cinemana)
         streamReuseLastLinkEnabled = PlayerSettingsStorage.loadStreamReuseLastLinkEnabled() ?: false
         streamReuseLastLinkCacheHours = PlayerSettingsStorage.loadStreamReuseLastLinkCacheHours() ?: 24
         androidPlaybackEngine = PlayerSettingsStorage.loadAndroidPlaybackEngine()
@@ -501,14 +504,14 @@ object PlayerSettingsRepository {
         animeSkipClientId = PlayerSettingsStorage.loadAnimeSkipClientId() ?: ""
         introDbApiKey = PlayerSettingsStorage.loadIntroDbApiKey() ?: ""
         introSubmitEnabled = PlayerSettingsStorage.loadIntroSubmitEnabled() ?: false
-        streamAutoPlayNextEpisodeEnabled = PlayerSettingsStorage.loadStreamAutoPlayNextEpisodeEnabled() ?: false
-        streamAutoPlayNextEpisodeFallbackEnabled = PlayerSettingsStorage.loadStreamAutoPlayNextEpisodeFallbackEnabled() ?: true
-        streamAutoPlayPreferBingeGroup = PlayerSettingsStorage.loadStreamAutoPlayPreferBingeGroup() ?: true
+        streamAutoPlayNextEpisodeEnabled = PlayerSettingsStorage.loadStreamAutoPlayNextEpisodeEnabled() ?: true
+        streamAutoPlayNextEpisodeFallbackEnabled = PlayerSettingsStorage.loadStreamAutoPlayNextEpisodeFallbackEnabled() ?: false
+        streamAutoPlayPreferBingeGroup = PlayerSettingsStorage.loadStreamAutoPlayPreferBingeGroup() ?: false
         streamAutoPlayReuseBingeGroup = PlayerSettingsStorage.loadStreamAutoPlayReuseBingeGroup() ?: false
         nextEpisodeThresholdMode = PlayerSettingsStorage.loadNextEpisodeThresholdMode()
             ?.let { runCatching { NextEpisodeThresholdMode.valueOf(it) }.getOrNull() }
             ?: NextEpisodeThresholdMode.PERCENTAGE
-        nextEpisodeThresholdPercent = PlayerSettingsStorage.loadNextEpisodeThresholdPercent() ?: 99f
+        nextEpisodeThresholdPercent = PlayerSettingsStorage.loadNextEpisodeThresholdPercent() ?: 100f
         nextEpisodeThresholdMinutesBeforeEnd = PlayerSettingsStorage.loadNextEpisodeThresholdMinutesBeforeEnd() ?: 2f
         preloadNextEpisodeSources = PlayerSettingsStorage.loadPreloadNextEpisodeSources() ?: false
         useLibass = PlayerSettingsStorage.loadUseLibass() ?: false
@@ -695,9 +698,7 @@ object PlayerSettingsRepository {
 
     fun setSubtitleStyle(style: SubtitleStyleState) {
         ensureLoaded()
-        val normalized = style.copy(
-            fontSizeSp = style.fontSizeSp.coerceIn(subtitleFontSizeRangeSp),
-            bottomOffset = style.bottomOffset.coerceIn(-100, 200),
+        val normalized = style.withValueLimits(cinemana).copy(
             appearance = style.appearance.normalized(),
         )
         if (subtitleStyle == normalized) return

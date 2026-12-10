@@ -40,7 +40,7 @@ internal fun StyledSubtitleOverlay(text: String, style: SubtitleStyleState, modi
         Box(
             Modifier.fillMaxSize().padding(
                 horizontal = 16.dp * scale,
-                vertical = maxHeight * (0.0533f + style.bottomOffset.coerceIn(-100, 200) / 1000f).coerceAtLeast(0f),
+                vertical = maxHeight * (0.0533f + style.bottomOffset / 1000f).coerceIn(0f, 0.49f),
             ),
             contentAlignment = Alignment.BottomCenter,
         ) {
@@ -67,7 +67,7 @@ internal fun StyledSubtitleText(
             text = AnnotatedString(text),
             style = TextStyle(
                 fontFamily = fontFamily,
-                fontSize = (style.fontSizeSp * scale).sp,
+                fontSize = (style.fontSizeSp.coerceAtMost(2_000) * scale).sp,
                 fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Normal,
                 textAlign = TextAlign.Center,
                 textDirection = TextDirection.ContentOrLtr,

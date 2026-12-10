@@ -32,6 +32,9 @@ internal fun markedSubtitleUri(url: String): Uri {
 internal fun addonSubtitleTrackId(url: String): String =
     "nuvio_addon_subtitle:${url.hashCode().toUInt().toString(16)}"
 
+internal fun isPlayerSideloadedSubtitleId(id: String?): Boolean =
+    id?.contains("nuvio_addon_subtitle:") == true
+
 /** The original URL of a marked subtitle URI, keeping its query encoding; null when not marked. */
 internal fun Uri.withoutSubtitleMarker(): Uri? {
     val parts = encodedQuery?.split('&') ?: return null

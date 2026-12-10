@@ -2,6 +2,7 @@ package com.nuvio.app.features.player
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -36,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +72,8 @@ internal fun PlayerSidePanel(
     modal: Boolean = true,
     modifier: Modifier = Modifier,
     physicalRight: Boolean? = null,
-    halfWidth: Boolean = false,
+    widthFraction: Float? = null,
+    transparency: Float = 0f,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -94,7 +97,7 @@ internal fun PlayerSidePanel(
                 .then(
                     if (modal) {
                         Modifier
-                            .background(Color.Black.copy(alpha = 0.34f))
+                            .background(Color.Black.copy(alpha = 0.34f * (1f - transparency)))
                             .clickable(
                                 interactionSource = backgroundInteraction,
                                 indication = null,
@@ -105,8 +108,8 @@ internal fun PlayerSidePanel(
                     },
                 ),
         ) {
-            val preferred = if (halfWidth) minOf(width, maxOf(290.dp, maxWidth * 0.52f)) else width
-            val resolvedWidth = minOf(maxWidth, preferred)
+            val resizedWidth by animateDpAsState(maxWidth * (widthFraction ?: 1f), label = "playerPanelWidth")
+            val resolvedWidth = if (widthFraction == null) minOf(maxWidth, width) else resizedWidth.coerceAtMost(maxWidth)
             val shape = if (alignEnd) RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
                 else RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
 
@@ -120,7 +123,7 @@ internal fun PlayerSidePanel(
                     .width(resolvedWidth)
                     .fillMaxHeight()
                     .clip(shape)
-                    .background(tokens.colors.surfaceElevated)
+                    .background(tokens.colors.surfaceElevated.copy(alpha = 1f - transparency))
                     .clickable(
                         interactionSource = panelInteraction,
                         indication = null,

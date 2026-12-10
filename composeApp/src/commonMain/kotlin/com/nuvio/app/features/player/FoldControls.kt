@@ -112,12 +112,8 @@ internal fun FoldControls(
     showRemainingTime: Boolean,
     onRuntimeClick: () -> Unit,
     onInteraction: () -> Unit,
-    onBack: () -> Unit,
-    onLockToggle: () -> Unit,
-    onPartyClick: (() -> Unit)?,
-    partyActive: Boolean,
-    onNextEpisodeClick: (() -> Unit)?,
-    onPreviousEpisodeClick: (() -> Unit)?,
+    nextEpisodeAction: PlayerControlAction?,
+    previousEpisodeAction: PlayerControlAction?,
     onTogglePlayback: () -> Unit,
     seekSeconds: Int,
     onSeekBack: () -> Unit,
@@ -125,9 +121,8 @@ internal fun FoldControls(
     onScrubChange: (Long) -> Unit,
     onScrubFinished: (Long) -> Unit,
     chapters: List<PlayerChapter>,
-    onSwitchEngineClick: (() -> Unit)?,
-    topActions: List<PlayerControlAction>,
     bottomActions: List<PlayerControlAction>,
+    collapsedCount: Int,
     seekPreview: @Composable () -> Unit,
     gestureController: PlayerGestureController?,
     dimmed: Boolean,
@@ -174,11 +169,6 @@ internal fun FoldControls(
             modifier = Modifier.fillMaxWidth().height(RowHeight),
             horizontalArrangement = Arrangement.spacedBy(TileGap),
         ) {
-            IconTile(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                description = stringResource(Res.string.compose_player_close),
-                onClick = onBack,
-            )
             NowPlayingTile(
                 title = title,
                 seasonNumber = seasonNumber,
@@ -186,36 +176,6 @@ internal fun FoldControls(
                 episodeTitle = episodeTitle,
                 modifier = Modifier.weight(1f),
             )
-            Row(
-                modifier = Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(TileGap),
-            ) {
-                topActions.forEach { action ->
-                    Tile(onClick = interact(action.onClick), modifier = Modifier.size(RowHeight)) {
-                        val painter = action.painter
-                        if (painter != null) {
-                            Icon(painter, action.description, tint = Color.White, modifier = Modifier.size(NuvioTokens.Icon.lg))
-                        } else {
-                            action.icon?.let { icon ->
-                                Icon(icon, action.description, tint = Color.White, modifier = Modifier.size(NuvioTokens.Icon.lg))
-                            }
-                        }
-                    }
-                }
-            }
-            IconTile(
-                icon = Icons.Rounded.Lock,
-                description = stringResource(Res.string.compose_player_lock_controls),
-                onClick = onLockToggle,
-            )
-            if (onPartyClick != null) {
-                IconTile(
-                    icon = Icons.Rounded.Groups,
-                    description = stringResource(Res.string.party_title),
-                    onClick = interact(onPartyClick),
-                    tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White,
-                )
-            }
         }
 
         Row(
@@ -231,8 +191,8 @@ internal fun FoldControls(
                     modifier = Modifier.width(SideTileWidth),
                 )
             }
-            onPreviousEpisodeClick?.let {
-                IconTile(Icons.Rounded.SkipPrevious, stringResource(Res.string.cn_previous_episode), interact(it))
+            previousEpisodeAction?.let {
+                IconTile(Icons.Rounded.SkipPrevious, it.description, interact(it.onClick), enabled = it.enabled)
             }
             Tile(onClick = interact(onSeekBack), modifier = Modifier.weight(1f).fillMaxHeight()) {
                 Icon(
@@ -270,8 +230,8 @@ internal fun FoldControls(
                     modifier = Modifier.size(NuvioTokens.Icon.xl),
                 )
             }
-            onNextEpisodeClick?.let {
-                IconTile(Icons.Rounded.SkipNext, stringResource(Res.string.player_next_episode), interact(it))
+            nextEpisodeAction?.let {
+                IconTile(Icons.Rounded.SkipNext, it.description, interact(it.onClick), enabled = it.enabled)
             }
             if (gestureController != null) {
                 LevelTile(
@@ -289,8 +249,8 @@ internal fun FoldControls(
                 if (badges.isNotEmpty()) {
                     PlayerBadges(badges = badges, modifier = Modifier.padding(bottom = 10.dp))
                 }
-                seekPreview()
                 PlayerChapterTitle(chapters = chapters, positionMs = displayedPositionMs)
+                seekPreview()
                 TimelineRow(
                     chapters = chapters,
                     playbackSnapshot = playbackSnapshot,
@@ -306,20 +266,7 @@ internal fun FoldControls(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(TileGap),
-        ) {
-            bottomActions.forEach { action ->
-                ActionTile(action = action, onClick = interact(action.onClick))
-            }
-            onSwitchEngineClick?.let {
-                val action = PlayerControlAction(
-                    stringResource(Res.string.cd_switch_player_engine), it, icon = Icons.Rounded.SwapHoriz,
-                )
-                ActionTile(action = action, onClick = interact(it))
-            }
-        }
+        PlayerControlStrip(bottomActions, collapsedCount, onInteraction, Modifier.fillMaxWidth())
     }
 }
 
@@ -347,9 +294,10 @@ private fun IconTile(
     description: String,
     onClick: () -> Unit,
     tint: Color = Color.White,
+    enabled: Boolean = true,
 ) {
-    Tile(onClick = onClick, modifier = Modifier.size(RowHeight)) {
-        Icon(icon, description, tint = tint, modifier = Modifier.size(NuvioTokens.Icon.lg))
+    Tile(onClick = onClick.takeIf { enabled }, modifier = Modifier.size(RowHeight)) {
+        Icon(icon, description, tint = if (enabled) tint else tint.copy(alpha = 0.38f), modifier = Modifier.size(NuvioTokens.Icon.lg))
     }
 }
 

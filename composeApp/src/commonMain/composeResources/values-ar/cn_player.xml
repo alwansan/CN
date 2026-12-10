@@ -58,4 +58,14 @@
     <string name="cn_subtitle_remember">تذكّر آخر ترجمة اختيرت يدويًا</string>
     <string name="cn_subtitle_smart">التعامل الذكي مع الترجمات</string>
     <string name="cn_subtitle_quick_right">فتح لوحة SRT من جهة اليمين</string>
+    <string name="cn_subtitle_panel_transparency">شفافية لوحة SRT</string>
+    <string name="cn_subtitle_panel_width">عرض لوحة SRT</string>
+    <string name="cn_subtitle_unrestricted">السماح بإدخال قيم خارج حدود الأشرطة</string>
+    <string name="cn_subtitle_override_ass">تطبيق نمطي على حوار ASS</string>
+    <string name="cn_seek_thumbnail_size">حجم معاينة اللقطة</string>
+    <string name="cn_controls_visible_count">عدد الأزرار المعروضة</string>
+    <string name="cn_controls_all">الكل</string>
+    <string name="cn_controls_reset_layout">استعادة ترتيب الأزرار الافتراضي</string>
+    <string name="cn_control_move_later">نقل للأسفل</string>
+    <string name="cn_preview_nearest">أقرب سطر · %1$s</string>
 </resources>

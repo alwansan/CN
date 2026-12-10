@@ -117,49 +117,15 @@ internal fun PlayerControlActions(
     metrics: PlayerLayoutMetrics,
     actions: List<PlayerControlAction>,
     onInteraction: () -> Unit,
+    collapsedCount: Int,
 ) {
-    val hasOverflow = actions.size > 5
-    var expanded by remember(hasOverflow) { mutableStateOf(false) }
-    val scrollState = rememberScrollState()
-    val startOffset = if (actions.firstOrNull()?.id == "next") (-13).dp else (-12).dp
-    LaunchedEffect(expanded, scrollState.maxValue) {
-        if (expanded) scrollState.animateScrollTo(scrollState.maxValue) else scrollState.scrollTo(0)
-    }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = PlayerTimelineContentInset),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.weight(1f).offset(x = startOffset).horizontalScroll(scrollState),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                actions.take(if (expanded) actions.size else 5).forEach { action ->
-                    PlayerAction(
-                        description = action.description,
-                        onClick = {
-                            onInteraction()
-                            action.onClick()
-                        },
-                        icon = action.icon,
-                        painter = action.painter,
-                        iconSize = action.iconSize,
-                    )
-                }
-                if (hasOverflow) {
-                    PlayerAction(
-                        description = stringResource(
-                            if (expanded) Res.string.compose_player_fewer_actions else Res.string.compose_player_more_actions,
-                        ),
-                        onClick = {
-                            expanded = !expanded
-                            onInteraction()
-                        },
-                        icon = if (expanded) Icons.AutoMirrored.Rounded.KeyboardArrowLeft else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    )
-                }
-            }
+            PlayerControlStrip(actions, collapsedCount, onInteraction, Modifier.weight(1f))
             Box(
                 modifier = Modifier.height(48.dp).widthIn(min = 48.dp).clickable(
                     role = Role.Button,
@@ -185,6 +151,45 @@ internal fun PlayerControlActions(
 }
 
 @Composable
+internal fun PlayerControlStrip(
+    actions: List<PlayerControlAction>,
+    collapsedCount: Int,
+    onInteraction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hasOverflow = actions.size > collapsedCount
+    var expanded by remember(hasOverflow) { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    LaunchedEffect(expanded) { if (!expanded) scroll.scrollTo(0) }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f, fill = false).horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
+                actions.take(if (expanded) actions.size else collapsedCount).forEach { action ->
+                    PlayerAction(
+                        description = action.description,
+                        onClick = { onInteraction(); action.onClick() },
+                        icon = action.icon,
+                        painter = action.painter,
+                        iconSize = action.iconSize,
+                        tint = if (action.highlighted) MaterialTheme.colorScheme.primary else Color.White,
+                        enabled = action.enabled,
+                    )
+                }
+            }
+            if (hasOverflow) {
+                PlayerAction(
+                    description = stringResource(
+                        if (expanded) Res.string.compose_player_fewer_actions else Res.string.compose_player_more_actions,
+                    ),
+                    onClick = { expanded = !expanded; onInteraction() },
+                    icon = if (expanded) Icons.AutoMirrored.Rounded.KeyboardArrowLeft else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun PlayerAction(
     description: String,
     onClick: () -> Unit,
@@ -192,12 +197,14 @@ private fun PlayerAction(
     painter: Painter? = null,
     iconSize: Dp = 24.dp,
     tint: Color = Color.White,
+    enabled: Boolean = true,
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+    val color = if (enabled) tint else tint.copy(alpha = 0.38f)
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp), enabled = enabled) {
         if (painter != null) {
-            Icon(painter, description, tint = tint, modifier = Modifier.size(iconSize))
+            Icon(painter, description, tint = color, modifier = Modifier.size(iconSize))
         } else if (icon != null) {
-            Icon(icon, description, tint = tint, modifier = Modifier.size(iconSize))
+            Icon(icon, description, tint = color, modifier = Modifier.size(iconSize))
         }
     }
 }
@@ -219,18 +226,19 @@ internal fun playerControlActions(
     onStreamInfoClick: () -> Unit,
     onSubmitIntroClick: (() -> Unit)?,
     onPreviousEpisodeClick: (() -> Unit)? = null,
+    isEpisode: Boolean,
 ): List<PlayerControlAction> =
     listOfNotNull(
         PlayerControlAction(
             stringResource(Res.string.cn_previous_episode), onPreviousEpisodeClick ?: {},
-            icon = Icons.Rounded.SkipPrevious, iconSize = 40.dp, id = "previous", available = onPreviousEpisodeClick != null,
+            icon = Icons.Rounded.SkipPrevious, iconSize = 40.dp, id = "previous",
+            available = isEpisode, enabled = onPreviousEpisodeClick != null,
         ),
-        onNextEpisodeClick?.let {
-            PlayerControlAction(
-                stringResource(Res.string.player_next_episode), it,
-                icon = Icons.Rounded.SkipNext, iconSize = 40.dp, id = "next",
-            )
-        },
+        PlayerControlAction(
+            stringResource(Res.string.player_next_episode), onNextEpisodeClick ?: {},
+            icon = Icons.Rounded.SkipNext, iconSize = 40.dp, id = "next",
+            available = isEpisode, enabled = onNextEpisodeClick != null,
+        ),
         PlayerControlAction(
             stringResource(Res.string.compose_player_subtitles), onSubtitleClick,
             painter = appIconPainter(AppIconResource.PlayerSubtitles), id = "subtitles",
@@ -297,4 +305,6 @@ internal data class PlayerControlAction(
     val iconSize: Dp = 24.dp,
     val id: String = "",
     val available: Boolean = true,
+    val enabled: Boolean = true,
+    val highlighted: Boolean = false,
 )
