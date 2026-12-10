@@ -3,6 +3,8 @@ package com.nuvio.app.features.player
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -13,6 +15,8 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -33,6 +37,30 @@ import kotlin.test.assertTrue
 class PlayerGestureOverlayTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun cinemanaOverflowWrapsLeftBeforeItReachesTheTimeline() {
+        compose.setContent {
+            NuvioTheme {
+                CinemanaPlayerActions(
+                    actions = List(11) { PlayerControlAction("Control $it", {}, icon = Icons.Rounded.Visibility) },
+                    visibleCount = 5,
+                    width = 320.dp,
+                    overflowHeight = 144.dp,
+                    onInteraction = {},
+                )
+            }
+        }
+        fun bounds(id: Int) = compose.onNodeWithContentDescription("Control $id").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val first = bounds(0)
+        assertEquals(first.top, bounds(4).top)
+        compose.onNodeWithContentDescription("More controls").performClick()
+        val firstExtra = bounds(5)
+        assertTrue(bounds(6).top > firstExtra.top)
+        assertTrue(bounds(8).left < firstExtra.left)
+        assertEquals(firstExtra.top, bounds(8).top)
+        assertTrue(bounds(4).bottom <= firstExtra.top)
+    }
 
     private val seeks = mutableListOf<Long>()
     private val runtime = PlayerScreenRuntime(testPlayerScreenArgs()).apply {

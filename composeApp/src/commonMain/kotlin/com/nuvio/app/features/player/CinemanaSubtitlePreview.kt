@@ -1,12 +1,13 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -98,10 +99,13 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
     val lines = cues.orEmpty()
     val activeIndex = lines.indexOfFirst { position in it.startTimeMs until it.endTimeMs }
     val listState = rememberLazyListState()
+    val dragged by listState.interactionSource.collectIsDraggedAsState()
+    var manuallyScrolled by remember(cacheKey) { mutableStateOf(false) }
+    LaunchedEffect(dragged) { if (dragged) manuallyScrolled = true }
     val anchorIndex = if (browsedPosition == null && activeIndex >= 0) activeIndex else
         lines.indexOfFirst { it.startTimeMs >= listPosition }.takeIf { it >= 0 } ?: lines.lastIndex
-    LaunchedEffect(cacheKey, lines, anchorIndex) {
-        if (anchorIndex >= 0 && anchorIndex !in listState.layoutInfo.visibleItemsInfo.map { it.index }) {
+    LaunchedEffect(cacheKey, lines, anchorIndex, manuallyScrolled) {
+        if (!manuallyScrolled && anchorIndex >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.index == anchorIndex }) {
             listState.scrollToItem((anchorIndex - 1).coerceAtLeast(0))
         }
     }
@@ -123,7 +127,7 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
                 )
             } else {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    itemsIndexed(lines) { _, cue ->
+                    items(lines) { cue ->
                         val target = (cue.startTimeMs + timingOffset).coerceAtLeast(0L)
                         DialogOption(
                             text = cue.text,
@@ -151,10 +155,13 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
                             (playbackSnapshot.durationMs - timingOffset).coerceAtLeast(0L),
                         )
                     })
-                    if (browsedPosition != null) SubtitleTextAction(
-                        stringResource(Res.string.cn_preview_current), onClick = { browsedPosition = null },
-                    )
                 }
+                if (browsedPosition != null || manuallyScrolled) SubtitleTextAction(
+                    stringResource(Res.string.cn_preview_current), onClick = {
+                        browsedPosition = null
+                        manuallyScrolled = false
+                    },
+                )
                 SubtitleTextAction(
                     stringResource(if (followsSelection) Res.string.cn_subtitle_preview_lock else Res.string.cn_subtitle_preview_follow),
                     onClick = {

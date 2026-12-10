@@ -851,6 +851,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         },
         onEpisodesPanelDismissed = {
             showEpisodesPanel = false
+            if (!nextEpisodeAutoPlayAutomatic) cancelNextEpisodeAutoPlay()
             episodeStreamsPanelState = EpisodeStreamsPanelState()
             PlayerStreamsRepository.clearEpisodeStreams()
             controlsVisible = true

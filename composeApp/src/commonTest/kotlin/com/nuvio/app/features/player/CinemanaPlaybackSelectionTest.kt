@@ -58,6 +58,28 @@ class CinemanaPlaybackSelectionTest {
         assertEquals(listOf(908_040L, 910_000L), cues.map { it.endTimeMs })
     }
 
+    @Test
+    fun enhancedEmbeddedChoiceSurvivesDifferentQualityAndTrackOrder() {
+        val old = CinemanaSubtitleChoice(internal = SubtitleTrack(0, "2", "عربية محسّنة", "ara", true))
+        val regular = CinemanaSubtitleChoice(internal = SubtitleTrack(0, "2", "عربي", "ara", false))
+        val enhanced = CinemanaSubtitleChoice(internal = SubtitleTrack(1, "3", "عربية محسّنة", "ara", false))
+        assertEquals(enhanced, findCinemanaSubtitleAfterSourceChange(old, listOf(regular, enhanced)))
+        assertNull(findCinemanaSubtitleAfterSourceChange(old, listOf(regular)))
+    }
+
+    @Test
+    fun qualitySwitchUsesTheFreshAddonUrlAndNeverSubstitutesAUserFile() {
+        val original = AddonSubtitle("enhanced", "https://example.test/old.ass", "ara", "عربية محسنة")
+        val refreshed = CinemanaSubtitleChoice(external = original.copy(url = "https://example.test/new.ass"))
+        assertEquals(refreshed, findCinemanaSubtitleAfterSourceChange(
+            CinemanaSubtitleChoice(external = original), listOf(refreshed),
+        ))
+        val imported = CinemanaSubtitleChoice(external = original.copy(id = "${CN_IMPORTED_SUBTITLE}one", url = "file:///one.ass"))
+        val similar = imported.copy(external = imported.external?.copy(id = "${CN_IMPORTED_SUBTITLE}two", url = "file:///two.ass"))
+        assertNull(findCinemanaSubtitleAfterSourceChange(imported, listOf(similar, refreshed)))
+        assertEquals(imported, findCinemanaSubtitleAfterSourceChange(imported, listOf(similar, imported)))
+    }
+
     private fun entry(name: String, dir: String? = null) = SubtitleFolderEntry(name, name, listOfNotNull(dir))
 
     private fun stream(height: Int?, addonId: String = CINEMANA_STREAM_ADDON_ID) = StreamItem(

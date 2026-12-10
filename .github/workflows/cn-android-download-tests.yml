@@ -66,6 +66,7 @@ jobs:
             --tests com.nuvio.app.features.player.NextEpisodeCardTest \
             --tests com.nuvio.app.features.player.PlayerGestureOverlayTest \
             --tests com.nuvio.app.features.player.PlayerSurfaceGesturesTest \
+            --tests com.nuvio.app.features.player.PlayerSubtitleRefreshTest \
             --tests com.nuvio.app.features.addons.AddonModelsTest \
             --tests com.nuvio.app.features.home.CinemanaHomeFeedTest \
             --tests com.nuvio.app.features.home.CinemanaHomeHeroTest \

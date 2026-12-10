@@ -32,7 +32,7 @@
     <string name="cn_multi_skip_show">Show multi-skip</string>
     <string name="cn_multi_skip">Multi-skip interval</string>
     <string name="cn_edit_controls">Edit player buttons</string>
-    <string name="cn_edit_controls_hint">Hold a handle to reorder, use the arrow to move between bars, and toggle visibility.</string>
+    <string name="cn_edit_controls_hint">Drag the handle or use the arrow to reorder. Use the switch to show or hide a button.</string>
     <string name="cn_control_move_earlier">Move earlier</string>
     <string name="cn_control_top">Move to top bar</string>
     <string name="cn_control_bottom">Move to bottom bar</string>

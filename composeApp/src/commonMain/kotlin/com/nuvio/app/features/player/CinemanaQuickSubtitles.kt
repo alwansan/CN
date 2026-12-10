@@ -103,11 +103,19 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
             lookingForSubtitle = false
         }
     }
-    LaunchedEffect(followedSubtitle, importedSubtitles[videoId], playerController, playbackSnapshot.isLoading, videoId) {
+    var appliedFile by remember(playerController, videoId) { mutableStateOf<Pair<String, Int>?>(null) }
+    LaunchedEffect(followedSubtitle, importedSubtitles[videoId], playerController, playbackSnapshot.isLoading, videoId, reload) {
         val candidate = importedSubtitles[videoId] ?: followedSubtitle ?: return@LaunchedEffect
         if (playerController == null || playbackSnapshot.isLoading) return@LaunchedEffect
-        if (!isUserExplicitSubtitleSelection || attachedFollowedSubtitleUrl != null && selectedAddonSubtitleId == attachedFollowedSubtitleUrl) {
+        val request = candidate.selectionKey to reload
+        if (request == appliedFile) return@LaunchedEffect
+        if (candidate.matchesSelection(selectedAddonSubtitleId) && appliedFile == null) {
+            appliedFile = request
+        } else if (!isUserExplicitSubtitleSelection ||
+            attachedFollowedSubtitleUrl != null && selectedAddonSubtitleId == attachedFollowedSubtitleUrl
+        ) {
             selectCinemanaSubtitle(CinemanaSubtitleChoice(external = candidate), manual = true)
+            appliedFile = request
         }
     }
 

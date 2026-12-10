@@ -32,7 +32,7 @@
     <string name="cn_multi_skip_show">إظهار التخطي المتعدد</string>
     <string name="cn_multi_skip">مدة التخطي المتعدد</string>
     <string name="cn_edit_controls">ترتيب أزرار المشغّل</string>
-    <string name="cn_edit_controls_hint">اضغط مطولًا على المقبض للترتيب، واستخدم السهم للنقل بين الشريطين والمفتاح للإظهار والإخفاء.</string>
+    <string name="cn_edit_controls_hint">اسحب المقبض أو استخدم السهم لتغيير الترتيب، واستعمل المفتاح لإظهار الزر أو إخفائه.</string>
     <string name="cn_control_move_earlier">تقديم في الترتيب</string>
     <string name="cn_control_top">نقل إلى الشريط العلوي</string>
     <string name="cn_control_bottom">نقل إلى الشريط السفلي</string>

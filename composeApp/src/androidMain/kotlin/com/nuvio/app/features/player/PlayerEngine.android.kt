@@ -78,7 +78,6 @@ import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.CaptionStyleCompat
 import com.nuvio.app.features.autosync.AutoSyncExtractorsFactory
 import com.nuvio.app.features.autosync.AutoSyncPreferencesRepository
-import com.nuvio.app.features.autosync.LIBMPV_AUTOSYNC_FILE_PREFIX
 import com.nuvio.app.features.autosync.rememberAutoSyncCoordinator
 import com.nuvio.app.features.autosync.rememberLibmpvAutoSyncCoordinator
 import com.nuvio.app.R
@@ -91,6 +90,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
+import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -631,10 +633,18 @@ private fun ExoPlayerSurface(
             getSubtitleDelayMs = { latestSubtitleDelayMs.value },
             getAudioDelayUs = audioDelayUs::get,
             presentCues = { cues -> subtitlePresenter.present(cues, sidecarControllerRef?.subtitleMimeType != MimeTypes.TEXT_SSA) },
-            installAss = assHandler?.let { handler -> { data -> handler.replaceTrack(assSidecarFormat, data) } },
+            installAss = assHandler?.let { handler ->
+                { data -> handler.ass.createTrack().apply { readBuffer(data) } }
+            },
             updateAss = { track ->
-                assHandler?.render?.setTrack(track)
-                playerViewRef?.syncLibassOverlayGeometry()
+                if (assHandler != null) {
+                    if (track != null && assHandler.render == null) assHandler.createTrack(assSidecarFormat)
+                    assHandler.render?.setTrack(track)
+                    playerViewRef?.syncLibassOverlayGeometry()
+                    if (track != null && !exoPlayer.isPlaying) {
+                        playerViewRef?.requestAssFrame(exoPlayer.currentPosition * 1_000L - assHandler.subtitleDelayUs + assHandler.audioDelayUs)
+                    }
+                }
             },
         ).also { sidecarControllerRef = it }
     }
@@ -858,6 +868,9 @@ private fun ExoPlayerSurface(
                 } else if (selectedText?.isAssSubtitleFormat() == true) {
                     clearSubtitleSurfaces(detachAss = false)
                     refreshAssStyle()
+                    if (!exoPlayer.isPlaying && assHandler != null) {
+                        playerViewRef?.requestAssFrame(exoPlayer.currentPosition * 1_000L - assHandler.subtitleDelayUs + assHandler.audioDelayUs)
+                    }
                 } else if (selectedText == null && !sidecarController.isSidecarActive()) {
                     clearSubtitleSurfaces(detachAss = false)
                 }
@@ -1066,13 +1079,17 @@ private fun ExoPlayerSurface(
                     }
                     if (index < 0) {
                         Log.d(TAG, "selectSubtitleTrack: disabling text tracks")
+                        assHandler?.render?.setTrack(null)
+                        playerViewRef?.invalidateAssSubtitles()
                         exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
                             .buildUpon()
                             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                             .build()
                         return
                     }
-                    exoPlayer.selectTrackByIndex(C.TRACK_TYPE_TEXT, index)
+                    if (exoPlayer.selectTrackByIndex(C.TRACK_TYPE_TEXT, index)) {
+                        playerViewRef?.invalidateAssSubtitles()
+                    }
                     Log.d(TAG, "selectSubtitleTrack: after selection, textDisabled=${exoPlayer.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)}")
                     exoPlayer.logCurrentTracks("after selectSubtitleTrack")
                 }
@@ -1136,6 +1153,9 @@ private fun ExoPlayerSurface(
                     subtitleDelayMs = delayMs
                     exoPlayer.getAssHandlerCompat()?.let {
                         it.subtitleDelayUs = subtitleDelayMs.toLong() * 1000L
+                        if (!exoPlayer.isPlaying) playerViewRef?.requestAssFrame(
+                            exoPlayer.currentPosition * 1_000L - it.subtitleDelayUs + it.audioDelayUs,
+                        )
                     }
                 }
 
@@ -1539,7 +1559,7 @@ private fun LibmpvPlayerSurface(
         val view = playerViewRef ?: return@LaunchedEffect
         onControllerReady(
             autoSyncCoordinator.wrap( // AutoSync hook
-                view.controller(context, nowPlayingController),
+                view.controller(context, nowPlayingController, externalSubtitles),
                 view::replaceExternalSubtitle,
             ),
         )
@@ -1565,6 +1585,7 @@ private fun LibmpvPlayerSurface(
                     videoOutput = videoOutput,
                     hardwareDecodingEnabled = hardwareDecodingEnabled,
                     yuv420pEnabled = yuv420pEnabled,
+                    subtitleScope = coroutineScope,
                 ).apply {
                     layoutParams = android.view.ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
                     keepScreenOn = false
@@ -1584,6 +1605,7 @@ private fun LibmpvPlayerSurface(
             },
             onRelease = { view ->
                 if (playerViewRef === view) playerViewRef = null
+                view.disposeSubtitles()
                 view.releaseMpv()
             },
         )
@@ -1603,6 +1625,7 @@ private class NuvioLibmpvView(
     videoOutput: AndroidLibmpvVideoOutput,
     private val hardwareDecodingEnabled: Boolean,
     private val yuv420pEnabled: Boolean,
+    private val subtitleScope: CoroutineScope,
 ) : MpvSurfaceView(context, videoOutput.mpvValue) {
     private var currentSourceUrl: String? = null
     private var currentSourceAudioUrl: String? = null
@@ -1624,6 +1647,11 @@ private class NuvioLibmpvView(
     private var nativeSubtitleText = ""
     private var appliedSubtitleStyle = SubtitleStyleState.DEFAULT
     private var styledSubtitleVisible = false
+    private var subtitleLoadJob: Job? = null
+    private val subtitleGeneration = AtomicLong(0)
+    private var requestedSubtitleUrl: String? = null
+    private var downloadedSubtitle: File? = null
+    private var pendingSubtitlePath: Pair<Long, String>? = null
 
     fun setAssDialogueOverride(enabled: Boolean) {
         executeMpv {
@@ -1658,6 +1686,7 @@ private class NuvioLibmpvView(
         mpv.setOptionString("profile", "fast")
         // Keep ASS as an OSD layer rasterized at the output size instead of blending into video pixels.
         mpv.setOptionString("blend-subtitles", "no")
+        mpv.setOptionString("sub-auto", "no")
         mpv.setOptionString("hwdec", if (hardwareDecodingEnabled) "auto" else "no")
         if (yuv420pEnabled) {
             mpv.setOptionString("vf", "format=yuv420p")
@@ -1741,6 +1770,11 @@ private class NuvioLibmpvView(
 
     fun onFileLoaded() {
         fileLoaded = true
+        executeMpv {
+            pendingSubtitlePath?.let { (generation, path) ->
+                if (generation == subtitleGeneration.get()) selectMpvSubtitleFile(path)
+            }
+        }
     }
 
     private fun String.toMpvSource(): String =
@@ -1873,6 +1907,7 @@ private class NuvioLibmpvView(
     fun controller(
         context: Context,
         nowPlayingController: AndroidPlayerNowPlayingController?,
+        externalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle>,
     ): PlayerEngineController =
         object : PlayerEngineController {
             override val playbackEngine = AndroidPlaybackEngine.Libmpv
@@ -1958,7 +1993,10 @@ private class NuvioLibmpvView(
 
             override fun selectSubtitleTrack(index: Int) {
                 val id = latestSubtitleTracks.getOrNull(index)?.id
+                val generation = cancelSubtitleLoad()
                 executeMpv {
+                    if (generation != subtitleGeneration.get()) return@executeMpv
+                    pendingSubtitlePath = null
                     removeMpvSidecars()
                     if (id == null) mpv.setPropertyString("sid", "no") else mpv.setPropertyInt("sid", id)
                     updateStyledSubtitle()
@@ -1968,12 +2006,9 @@ private class NuvioLibmpvView(
             override fun currentSubtitleText(): String = nativeSubtitleText
 
             override fun setSubtitleUri(url: String) {
-                executeMpv {
-                    mpv.setPropertyString("sid", "no")
-                    removeMpvSidecars()
-                    mpv.command("sub-add", url.toMpvSource(), "select")
-                    updateStyledSubtitle()
-                }
+                loadMpvSubtitle(
+                    url, externalSubtitles.firstOrNull { it.url == url }?.headers.orEmpty(),
+                )
             }
 
             override fun clearExternalSubtitle() = selectSubtitleTrack(-1)
@@ -2075,6 +2110,73 @@ private class NuvioLibmpvView(
             }
         }
 
+    private fun cancelSubtitleLoad(): Long {
+        subtitleLoadJob?.cancel()
+        subtitleLoadJob = null
+        requestedSubtitleUrl = null
+        return subtitleGeneration.incrementAndGet()
+    }
+
+    fun disposeSubtitles() {
+        cancelSubtitleLoad()
+        downloadedSubtitle?.delete()
+    }
+
+    private fun loadMpvSubtitle(url: String, headers: Map<String, String>) {
+        val generation = cancelSubtitleLoad()
+        requestedSubtitleUrl = url
+        executeMpv {
+            if (generation != subtitleGeneration.get()) return@executeMpv
+            pendingSubtitlePath = null
+            mpv.setPropertyString("sid", "no")
+            removeMpvSidecars()
+            updateStyledSubtitle()
+        }
+        if (url.startsWith("file:", ignoreCase = true)) {
+            executeMpv {
+                if (generation == subtitleGeneration.get()) selectMpvSubtitleFile(url.toMpvSource())
+            }
+            return
+        }
+        subtitleLoadJob = subtitleScope.launch {
+            var temporary: File? = null
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    val body = if (url.isLocalSubtitleUri()) {
+                        context.contentResolver.openInputStream(Uri.parse(url))?.bufferedReader()?.use { it.readText() }
+                            ?: return@withContext null
+                    } else httpGetTextWithHeaders(url, headers)
+                    File.createTempFile("cn-mpv-sub-", ".${PlayerSubtitleCueParser.fileExtension(body, url)}", context.cacheDir)
+                        .also { temporary = it; it.writeText(body) }
+                } ?: return@launch
+                if (generation != subtitleGeneration.get()) return@launch
+                downloadedSubtitle?.delete()
+                downloadedSubtitle = file
+                temporary = null
+                executeMpv {
+                    if (generation == subtitleGeneration.get()) selectMpvSubtitleFile(file.absolutePath)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "mpv subtitle load failed: ${error.javaClass.simpleName}")
+            } finally {
+                temporary?.delete()
+            }
+        }
+    }
+
+    private fun selectMpvSubtitleFile(path: String) {
+        if (!fileLoaded) {
+            pendingSubtitlePath = subtitleGeneration.get() to path
+            return
+        }
+        pendingSubtitlePath = null
+        removeMpvSidecars()
+        mpv.command("sub-add", path, "select")
+        updateStyledSubtitle()
+    }
+
     private fun removeMpvSidecars() {
         mpv.getPropertyNode("track-list")?.asArray()?.forEach { track ->
             if (track.nodeString("type") == "sub" && track.nodeBoolean("external") == true) {
@@ -2088,31 +2190,11 @@ private class NuvioLibmpvView(
      * [replacedUrl], under that track's label and language. Earlier AutoSync copies are dropped too.
      */
     fun replaceExternalSubtitle(replacedUrl: String, path: String) {
+        if (requestedSubtitleUrl != replacedUrl) return
+        val generation = cancelSubtitleLoad()
+        requestedSubtitleUrl = replacedUrl
         executeMpv {
-            fun externalSubtitleTracks() = mpv.getPropertyNode("track-list")?.asArray()?.toList().orEmpty()
-                .filter { node -> node.nodeString("type") == "sub" && node.nodeBoolean("external") == true }
-
-            val replacedSource = replacedUrl.toMpvSource()
-            val earlierCopyPrefix = "${path.substringBeforeLast('/')}/$LIBMPV_AUTOSYNC_FILE_PREFIX"
-            val replaced = externalSubtitleTracks()
-                .lastOrNull { node -> node.nodeString("external-filename") == replacedSource }
-            val title = replaced?.let { node ->
-                node.nodeString("title") ?: node.nodeString("external-filename")?.substringAfterLast('/')
-            }
-            val language = replaced?.nodeString("lang")
-            when {
-                title != null && language != null -> mpv.command("sub-add", path, "cached", title, language)
-                title != null -> mpv.command("sub-add", path, "cached", title)
-                else -> mpv.command("sub-add", path, "cached")
-            }
-            externalSubtitleTracks()
-                .filter { node ->
-                    val filename = node.nodeString("external-filename") ?: return@filter false
-                    filename != path &&
-                        (filename == replacedSource || filename.startsWith(earlierCopyPrefix))
-                }
-                .mapNotNull { node -> node.nodeInt("id") }
-                .forEach { id -> mpv.command("sub-remove", id.toString()) }
+            if (generation == subtitleGeneration.get()) selectMpvSubtitleFile(path)
         }
     }
 
@@ -2421,6 +2503,11 @@ private fun android.widget.FrameLayout.removeAssOverlayChildren() {
 private fun PlayerView.invalidateAssSubtitles() {
     findViewById<android.widget.FrameLayout>(R.id.libass_overlay_container_gl)
         ?.findAssOverlayChild()?.invalidateSubtitles()
+}
+
+private fun PlayerView.requestAssFrame(positionUs: Long) {
+    findViewById<android.widget.FrameLayout>(R.id.libass_overlay_container_gl)
+        ?.findAssOverlayChild()?.requestRender(positionUs, C.TIME_UNSET)
 }
 
 private fun PlayerView.releaseLibassOverlay() {

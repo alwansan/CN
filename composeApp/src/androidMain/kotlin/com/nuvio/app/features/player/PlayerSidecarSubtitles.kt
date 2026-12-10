@@ -54,7 +54,6 @@ internal class SidecarSubtitleController(
         private set
     var assTrack: AssTrack? = null
         private set
-    private var assBody: String? = null
     private var lastSidecarCueSignature: Long? = null
     private var exoSubtitleViewRef: WeakReference<SubtitleView>? = null
 
@@ -97,10 +96,11 @@ internal class SidecarSubtitleController(
         sidecarSubtitleJob = null
         activeSidecarSubtitleKey = null
         subtitleMimeType = null
-        assBody = null
-        if (assTrack != null) {
+        val oldAss = assTrack
+        if (oldAss != null) {
             assTrack = null
             updateAss(null)
+            oldAss.release()
         }
         activeSidecarGeneration = 0L
         AutoSyncSyncedSubtitle.clear() // AutoSync hook
@@ -150,7 +150,7 @@ internal class SidecarSubtitleController(
 
                 val resolvedMime = PlayerSubtitleUtils.sniffSubtitleMimeType(rawBody, url)
                 if (resolvedMime == MimeTypes.TEXT_SSA && installAss != null) {
-                    replaceAssSubtitle(url, rawBody)
+                    replaceAssSubtitle(url, rawBody, cancelPendingLoad = false)
                     return@launch
                 }
                 val parseResult = withContext(Dispatchers.Default) {
@@ -205,27 +205,36 @@ internal class SidecarSubtitleController(
     }
 
     /** Install a whole ASS file (original or retimed) without changing the video source. */
-    internal fun replaceAssSubtitle(url: String, body: String): Boolean {
+    internal suspend fun replaceAssSubtitle(url: String, body: String, cancelPendingLoad: Boolean = true): Boolean {
         val install = installAss ?: return false
-        val track = install(body.encodeToByteArray())
-        sidecarSubtitleJob?.cancel()
-        sidecarSubtitleJob = null
-        activeSidecarSubtitleKey = url
-        activeSidecarGeneration = ++sidecarGenerationCounter
-        subtitleMimeType = MimeTypes.TEXT_SSA
-        sidecarTimedCues = emptyList()
-        resetSidecarCursor()
-        assTrack = track
-        assBody = body
-        updateAss(track)
-        return true
+        val generation = activeSidecarGeneration
+        var prepared: AssTrack? = null
+        try {
+            val track = withContext(Dispatchers.Default) {
+                install(body.encodeToByteArray()).also { prepared = it }
+            }
+            if (generation != activeSidecarGeneration) return false
+            if (cancelPendingLoad) {
+                sidecarSubtitleJob?.cancel()
+                sidecarSubtitleJob = null
+            }
+            activeSidecarSubtitleKey = url
+            if (cancelPendingLoad) activeSidecarGeneration = ++sidecarGenerationCounter
+            subtitleMimeType = MimeTypes.TEXT_SSA
+            sidecarTimedCues = emptyList()
+            resetSidecarCursor()
+            val oldAss = assTrack
+            assTrack = track
+            updateAss(track)
+            oldAss?.release()
+            return true
+        } finally {
+            prepared?.takeUnless { it === assTrack }?.release()
+        }
     }
 
     fun restoreAssAfterTrackChange() {
-        val url = activeSidecarSubtitleKey ?: return
-        val body = assBody
-        if (body != null && assTrack?.released == true) replaceAssSubtitle(url, body)
-        else updateAss(assTrack)
+        if (isSidecarActive()) updateAss(assTrack)
     }
 
     fun renderSidecarCuesAtCurrentPosition() {

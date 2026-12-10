@@ -531,9 +531,12 @@ internal fun PlayerScreenRuntime.showEpisodeSources(episode: MetaVideo) {
 private fun PlayerScreenRuntime.playAdjacentEpisode(
     target: NextEpisodeInfo, automatic: Boolean, rewind: Boolean, fromEpisodeList: Boolean = false,
 ) {
-    if (fromEpisodeList) cancelNextEpisodeAutoPlay()
+    if (fromEpisodeList) {
+        cancelNextEpisodeAutoPlay()
+        nextEpisodePreloadJob?.cancel()
+    }
     else if (nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null) return
-    nextEpisodePreloadTriggered = false
+    nextEpisodePreloadTriggered = fromEpisodeList
     val playbackKey = activePlaybackKey
     fun isCurrentRequest(): Boolean = playbackKey == activePlaybackKey &&
         (rewind || fromEpisodeList || nextEpisodeInfo?.videoId == target.videoId) &&
