@@ -1752,6 +1752,7 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
     shell("svc power stayon true")
     shell("input keyevent KEYCODE_WAKEUP")
     shell("wm dismiss-keyguard")
+    shell("settings put secure immersive_mode_confirmations confirmed")
     with ExitStack() as cleanup:
         directory = pathlib.Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix="cn-player-")))
         output = directory / "cp-playback.mkv"
@@ -1810,15 +1811,16 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             wait_for("HTTP fixture details", lambda: any(
                 n.get("text") == PLAYER_FIXTURE_TITLE for n in hierarchy().iter("node")
             ), seconds=25)
+            play_labels = ("Play", "تشغيل", "Watch now", "شاهد الآن")
             width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
             for _ in range(4):
                 if any(
-                    n.get(attr) in {"Play", "تشغيل"}
+                    n.get(attr) in play_labels
                     for n in hierarchy().iter("node") for attr in ("text", "content-desc")
                 ):
                     break
                 shell(f"input swipe {width // 2} {height * 3 // 4} {width // 2} {height // 3} 300")
-            tap_node("Play", "تشغيل", seconds=12)
+            tap_node(*play_labels, seconds=12)
             tap_node("HTTP subtitle fixture", seconds=25)
         else:
             write_cp_fixture(directory, output, SHARED)
