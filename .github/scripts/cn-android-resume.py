@@ -1829,14 +1829,16 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
                 n.get("text") == PLAYER_FIXTURE_TITLE for n in hierarchy().iter("node")
             ), seconds=25)
             play_labels = ("Play S1 E1", "تشغيل S1 E1", "Play", "تشغيل")
-            width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+            png = subprocess.check_output(["adb", "-s", "127.0.0.1:5555", "exec-out", "screencap", "-p"], timeout=10)
+            width, height = struct.unpack(">II", png[16:24])
             for _ in range(4):
                 if any(
                     n.get(attr) in play_labels
                     for n in hierarchy().iter("node") for attr in ("text", "content-desc")
                 ):
                     break
-                shell(f"input swipe {width // 2} {height * 3 // 4} {width // 2} {height // 3} 300")
+                # Start above the floating app bar and Android's navigation region.
+                shell(f"input swipe {width // 2} {height * 2 // 3} {width // 2} {height // 4} 350")
             tap_node(*play_labels, seconds=12)
             tap_node("HTTP subtitle fixture", seconds=25)
         else:
