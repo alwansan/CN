@@ -1828,7 +1828,8 @@ def test_player_fixture_playback(
             ass.write_text(
                 header
                 + f"Dialogue: 1,0:00:14.00,0:00:39.50,Default,,0,0,0,,{sign}\n"
-                + "Dialogue: 0,0:00:14.00,0:00:39.50,Default,,0,0,0,,</font>"
+                + r"Dialogue: 1,0:00:14.00,0:00:39.50,Default,,0,0,0,,{\an9\pos(620,28)}DIRTY" + "\n"
+                + r"Dialogue: 0,0:00:14.00,0:00:39.50,Default,,0,0,0,,{\c&Hffffff&}</font>"
                 + dialogue + '<FONT face="A > B"></FONT><font/>\n'
                 + f"Dialogue: 1,0:00:40.00,0:01:29.00,Default,,0,0,0,,{sign}\n"
                 + "Dialogue: 0,0:00:40.00,0:01:29.00,Default,,0,0,0,," + dialogue + "\n",
@@ -1847,6 +1848,10 @@ def test_player_fixture_playback(
                  "-attach", "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
                  "-metadata:s:t", "mimetype=application/x-truetype-font", str(path))
         make_clip(output, "426x240")
+        if verify_ass_markup:
+            embedded = run("ffmpeg", "-v", "error", "-i", str(output), "-map", "0:s:1", "-c:s", "copy", "-f", "ass", "-")
+            assert "</font>" in embedded and "<font/>" in embedded
+            print("The raw embedded ASS track retains both malformed font tags", flush=True)
         seed_local_profile(directory)
         if verify_ass_font:
             from fontTools.ttLib import TTFont
@@ -2061,6 +2066,8 @@ def verify_player_subtitle_refresh(
         (diagnostics / filename).write_bytes(image)
         dialogue = (0, 50, 100, 50) if full_width else (15, 55, 70, 40)
         regions = (dialogue, (0, 0, 44, 22))
+        if full_width:
+            regions += ((73, 0, 27, 22),)
         masks = []
         for x, y, w, h in regions:
             crop = f"crop={width*w//100}:{height*h//100}:{width*x//100}:{height*y//100},format=gray"
@@ -2134,14 +2141,16 @@ def verify_player_subtitle_refresh(
             return total > 100 and difference <= max(8, total // 500)
 
         select_video_track(1, "Sample ASS", "Arabic", "العربية")
-        reference, reference_sign = render_at(42_000, 63_000, "ass-clean-reference.png")
-        cleaned, cleaned_sign = render_at(15_000, 28_000, "ass-stray-markup.png")
+        reference, reference_sign, reference_marker = render_at(42_000, 63_000, "ass-clean-reference.png")
+        cleaned, cleaned_sign, dirty_marker = render_at(15_000, 28_000, "ass-stray-markup.png")
+        assert sum(reference_marker) < 25 and sum(dirty_marker) > 100, "different ASS events did not render after seeking"
         assert matches(reference, cleaned), "literal HTML leaked into the ASS dialogue over video"
         assert matches(reference_sign, cleaned_sign), "the positioned ASS sign changed"
         print(f"Verified {engine} renders native ASS with stray font markup identically to the clean cue", flush=True)
         if switch_to_online:
             select_video_track(-1, "Arabic (Player fixture provider)", "العربية (Player fixture provider)")
-            sidecar, _ = render_at(15_000, 28_000, "ass-http-stray-markup.png")
+            sidecar, _, sidecar_marker = render_at(15_000, 28_000, "ass-http-stray-markup.png")
+            assert sum(sidecar_marker) > 100, "the external ASS test cue did not render"
             assert matches(reference, sidecar), "literal HTML leaked into an external ASS subtitle over video"
             print("Verified the same native cleanup on the extensionless UTF-16 HTTP sidecar", flush=True)
 
