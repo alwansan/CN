@@ -1859,7 +1859,7 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             shell(f"cp /data/local/tmp/cn-fixture-font.ttf {font} && chown {owner}:{owner} {font} && "
                   f"chmod 600 {font} && restorecon {font}")
             if not online:
-                documents = "/sdcard/Download/CN subtitle fixtures"
+                documents = "/sdcard/00 CN subtitle fixtures"
                 shell(f"mkdir -p {shlex.quote(documents)}")
                 body = ass.read_text(encoding="utf-8")
                 for filename, marker in (
@@ -1869,8 +1869,7 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
                 ):
                     sidecar = directory / filename
                     sidecar.write_bytes(body.replace("Sample positioned sign", marker).encode("utf-16"))
-                    destination = "/sdcard/Download" if filename.startswith("CN ") else documents
-                    adb("push", str(sidecar), f"{destination}/{filename}")
+                    adb("push", str(sidecar), f"{documents}/{filename}")
         write_private_text(
             directory, f"{DATA}/shared_prefs/nuvio_player_settings.xml",
             f'<map><string name="android_playback_engine_1">{engine}</string>'
@@ -2151,6 +2150,12 @@ def verify_player_subtitle_refresh(
         if seek:
             tap_node(PLAYER_FIXTURE_ASS_LINE, seconds=10)
         shell("input keyevent KEYCODE_BACK")
+        if seek:
+            open_control(*play)
+            wait_for("the local sidecar is painted after seeking into its cue", lambda: (
+                re.search(r"state=PLAYING\(3\), position=(4[6-9]\d{3}|[5-8]\d{4})", shell("dumpsys media_session"))
+            ), seconds=15)
+            pause_playback()
         hide_transport()
 
         def matches():
@@ -2158,9 +2163,23 @@ def verify_player_subtitle_refresh(
             return sum(a != b for a, b in zip(dialogue, expected)) <= sum(expected) // 20
         wait_for("the same imported face renders the sidecar", matches, seconds=15)
 
-    def open_downloads_in_picker():
-        tap_node("Show roots", "إظهار الجذور", seconds=15)
-        tap_node("Downloads", "التنزيلات", seconds=15)
+    def open_fixture_folder_in_picker():
+        def picker_controls():
+            return {node.get(attr) for node in hierarchy().iter("node")
+                    if node.get("package", "").endswith("documentsui")
+                    for attr in ("text", "content-desc")}
+        picker = wait_for("Android file picker", picker_controls, seconds=12)
+        if "CN manual ASS.ssa" in picker:
+            return
+        if "Show roots" in picker:
+            tap_node("Show roots", seconds=8)
+            tap_node(shell("getprop ro.product.model"), seconds=8)
+        _, width, height = capture_player_screen()
+        for _ in range(3):
+            if "00 CN subtitle fixtures" in picker_controls():
+                break
+            shell(f"input swipe {width // 2} {height * 84 // 100} {width // 2} {height * 44 // 100} 400")
+        tap_node("00 CN subtitle fixtures", seconds=12)
 
     pause_playback()
     if switch_to_online:
@@ -2295,11 +2314,10 @@ def verify_player_subtitle_refresh(
             open_control(*quick)
             tap_node(*follow, seconds=10)
             tap_node("Choose subtitle folder", "اختيار مجلد الترجمة", seconds=10)
-            open_downloads_in_picker()
-            tap_node("CN subtitle fixtures", seconds=15)
-            tap_node("Use this folder", "استخدام هذا المجلد", seconds=15)
-            tap_node("Allow", "سماح", seconds=15)
-            tap_node("S01E01.ass", seconds=15)
+            open_fixture_folder_in_picker()
+            tap_node("USE THIS FOLDER", "Use this folder", "استخدام هذا المجلد", seconds=15)
+            tap_node("ALLOW", "Allow", "سماح", seconds=15)
+            wait_for("the selected folder matches this episode", lambda: "S01E01.ass" in controls(), seconds=15)
             tap_node("Done", "تم", seconds=10)
             dismiss_quick_subtitles(*subtitles)
             select_video_track(-1, "S01E01.ass")
@@ -2321,7 +2339,7 @@ def verify_player_subtitle_refresh(
             pause_playback()
             open_control(*quick)
             tap_node("Import subtitle", "استيراد ترجمة", seconds=10)
-            open_downloads_in_picker()
+            open_fixture_folder_in_picker()
             tap_node("CN manual ASS.ssa", seconds=15)
             wait_for("manual subtitle is listed in the quick panel", lambda: "CN manual ASS.ssa" in controls(), seconds=15)
             dismiss_quick_subtitles(*subtitles)
