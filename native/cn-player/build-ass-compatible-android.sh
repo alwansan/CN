@@ -47,18 +47,27 @@ patchelf --set-soname libmpv.so "$work/mpv-archive/jni/arm64-v8a/libmpv.so"
 "$toolchain/llvm-strip" --strip-unneeded "$work/mpv-archive/jni/arm64-v8a/libmpv.so"
 (cd "$work/mpv-archive" && zip -q "$mpv_aar" jni/arm64-v8a/libmpv.so)
 
-# Nuvio's JNI source builds against its original checksummed libass archive.
+# Retain the fork revision and threaded renderer present in CN's Nuvio AAR.
 fetch "$work/nuvio-libass" https://github.com/NuvioMedia/nuvio-libass.git 3eee31d1afa379099c073ca4158a99b560a44eda
+fetch "$work/nuvio-libass/libass" https://github.com/Laskco/mpvNova-libass.git 9c936772ffdaabdd9dc271ef8fc800e5b025a71b
 git -C "$work/nuvio-libass" apply "$sources/nuvio-libass-markup.patch"
 libass_src="$work/nuvio-libass/src/main/cpp"
 cp "$sources/ass_markup.h" "$libass_src/cn_ass_markup.h"
+libass_version=0.18.4-laskco-9c93677
+ANDROID_NDK_HOME="$ndk" ANDROID_ABIS=arm64-v8a DIST_DIR="$work/libass-dist" \
+    bash "$work/nuvio-libass/scripts/libass/build-android.sh"
+unzip -q "$work/libass-dist/libass-android-$libass_version.zip" -d "$work/libass-cache"
+sed -i "s/set(LIBASS_VERSION \"[^\"]*\")/set(LIBASS_VERSION \"$libass_version\")/" "$libass_src/CMakeLists.txt"
 cmake -S "$libass_src" -B "$work/libass-build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
-    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_shared
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_shared \
+    -DLIBASS_CACHE_DIR="$work/libass-cache"
 cmake --build "$work/libass-build"
 libass_aar="$output/nuvio-libass-cn.aar"
 cp "$repo/composeApp/libs/nuvio-libass-release.aar" "$libass_aar"
 mkdir -p "$work/libass-archive/jni/arm64-v8a"
 cp "$work/libass-build/libasskt.so" "$work/libass-archive/jni/arm64-v8a/libasskt.so"
 "$toolchain/llvm-strip" --strip-unneeded "$work/libass-archive/jni/arm64-v8a/libasskt.so"
+symbols=$("$toolchain/llvm-nm" -D --defined-only "$work/libass-archive/jni/arm64-v8a/libasskt.so")
+grep -q ' T ass_set_threads$' <<< "$symbols"
 (cd "$work/libass-archive" && zip -q "$libass_aar" jni/arm64-v8a/libasskt.so)
