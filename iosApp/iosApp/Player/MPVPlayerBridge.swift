@@ -993,10 +993,19 @@ final class MPVPlayerViewController: UIViewController {
         let directory = assDialogueStyle.fontDirectory.isEmpty
             ? Bundle.main.url(forResource: "NotoSans-Regular", withExtension: "ttf")?.deletingLastPathComponent().path ?? ""
             : assDialogueStyle.fontDirectory
+        let mode = assDialogueStyle.enabled ? "force" : "no"
+        let directoryChanged = (getString("sub-fonts-dir") ?? "") != directory
+        let modeChanged = getString("sub-ass-override") != mode
+        let codec = getString("current-tracks/sub/codec")
+        let refreshCues = (directoryChanged || modeChanged) && (codec == "ass" || codec == "ssa")
+            && getFlag("seekable") && !getFlag("seeking")
+        let position = refreshCues ? getDouble("time-pos") : nil
         setStringProperty("sub-font", assDialogueStyle.fontFamily)
-        setStringProperty("sub-fonts-dir", directory)
+        if directoryChanged { setStringProperty("sub-fonts-dir", directory) }
         setStringProperty("sub-scale-signs", "no")
-        setStringProperty("sub-ass-override", assDialogueStyle.enabled ? "force" : "no")
+        if modeChanged { setStringProperty("sub-ass-override", mode) }
+        // Reload overlapping subtitle packets discarded by a hard ASS style update.
+        if let position { command("seek", args: [String(position), "absolute+exact"]) }
     }
 
     func applySubtitleStyle(

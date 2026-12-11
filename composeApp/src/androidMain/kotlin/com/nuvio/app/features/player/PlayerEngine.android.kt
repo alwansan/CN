@@ -1286,14 +1286,12 @@ private fun LibmpvPlayerSurface(
     )
     var playerViewRef by remember { mutableStateOf<NuvioLibmpvView?>(null) }
     val subtitleSettings by PlayerSettingsRepository.uiState.collectAsState()
-    LaunchedEffect(playerViewRef, subtitleSettings.cinemana.overrideAssDialogueStyle) {
-        playerViewRef?.setAssDialogueOverride(subtitleSettings.cinemana.overrideAssDialogueStyle)
-    }
+    val overrideAssDialogue = subtitleSettings.cinemana.overrideAssDialogueStyle
     val subtitleFontId = subtitleSettings.subtitleStyle.appearance.fontId
-    LaunchedEffect(playerViewRef, subtitleFontId) {
+    LaunchedEffect(playerViewRef, overrideAssDialogue, subtitleFontId) {
         val view = playerViewRef ?: return@LaunchedEffect
         val font = withContext(Dispatchers.IO) { loadMpvSubtitleFont(subtitleFontId) }
-        view.setAssDialogueFont(font)
+        view.setAssDialogueStyle(overrideAssDialogue, font)
     }
     val nowPlayingController = remember(context, playerViewRef) {
         playerViewRef?.let { view ->
@@ -1666,18 +1664,25 @@ private class NuvioLibmpvView(
     private var downloadedSubtitle: File? = null
     private var pendingSubtitlePath: Pair<Long, String>? = null
 
-    fun setAssDialogueOverride(enabled: Boolean) {
+    fun setAssDialogueStyle(enabled: Boolean, font: MpvSubtitleFont) {
         executeMpv {
+            val mode = if (enabled) "force" else "scale"
+            val modeChanged = mpv.getPropertyString("sub-ass-override") != mode
+            val directoryChanged = mpv.getPropertyString("sub-fonts-dir").orEmpty() != font.directory
+            val codec = mpv.getPropertyString("current-tracks/sub/codec")
+            val position = if ((modeChanged || directoryChanged) && fileLoaded &&
+                (codec == "ass" || codec == "ssa") && mpv.getPropertyBoolean("seekable") == true &&
+                mpv.getPropertyBoolean("seeking") != true
+            ) mpv.getPropertyDouble("time-pos") else null
+
             // mpv's selective force mode preserves positioned signs unless scale-signs is set.
             mpv.setPropertyBoolean("sub-scale-signs", false)
-            mpv.setPropertyString("sub-ass-override", if (enabled) "force" else "scale")
-        }
-    }
-
-    fun setAssDialogueFont(font: MpvSubtitleFont) {
-        executeMpv {
             mpv.setPropertyString("sub-font", font.family)
-            mpv.setPropertyString("sub-fonts-dir", font.directory)
+            if (directoryChanged) mpv.setPropertyString("sub-fonts-dir", font.directory)
+            if (modeChanged) mpv.setPropertyString("sub-ass-override", mode)
+            // A hard ASS reconfiguration can retain only the last of several overlapping
+            // packets. Re-read the active cues at the same position without changing pause.
+            if (position != null) mpv.command("seek", position.toString(), "absolute+exact")
         }
     }
 
