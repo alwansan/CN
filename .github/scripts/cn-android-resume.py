@@ -693,6 +693,14 @@ def verify_ordered_batch(server, directory, port, subtitle_repair=False):
     try:
         for route in (first, second):
             assert server.ordered_video_gates[route][0].wait(timeout=25), server.ordered_requests
+        if subtitle_repair:
+            prefix = r"\d[\d.,]*\s+[A-Za-z]+[^\r\n]{0,40}—\s*"
+            def notification_starts_with_sizes():
+                dump = shell("dumpsys notification --noredact")
+                return all(re.search(prefix + f"S01 E{episode} Ordered CI fixture", dump) for episode in ("01", "50"))
+            wait_for("both active notification lines list size before season and episode",
+                     notification_starts_with_sizes, seconds=8)
+            print("Verified both grouped download notification rows begin with the download size", flush=True)
         stop = shell(f"cmd jobscheduler timeout -u 0 -n androidx.work.systemjobscheduler {PACKAGE} || true")
         print(f"JobScheduler while episode 1 is active: {stop}", flush=True)
         time.sleep(3)
