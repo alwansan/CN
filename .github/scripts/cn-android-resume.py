@@ -2189,19 +2189,17 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         wait_for("episode preview locks before leaving the player", shows_ass, seconds=12)
         shell("input keyevent KEYCODE_BACK")
         shell("input keyevent KEYCODE_BACK")
-        open_downloads()
-        tap_node("Groups", "المجموعات")
-        tap_node("CP fixture")
-        tap_node("Download actions", "خيارات العنصر")
+        tap_node("Download actions", "خيارات العنصر", seconds=15)
         tap_node("Play", "تشغيل")
         wait_for("the same downloaded episode starts again", lambda: (
             "description=CP fixture, S1 E1" in (session := shell("dumpsys media_session"))
             and "state=PLAYING(3)" in session
         ), seconds=30)
         pause_playback()
+        select_video_track(0, "Sample SRT", "English", "الإنجليزية")
         open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
         wait_for("reentering the same episode clears the preview lock", lambda: (
-            {"Lock preview track", "قفل مسار المعاينة"} & controls()
+            {"Lock preview track", "قفل مسار المعاينة"} & (labels := controls()) and active_cue in labels
         ), seconds=12)
         print("Verified the preview unlocks on episode change and after leaving and reentering", flush=True)
         shell("input keyevent KEYCODE_BACK")
