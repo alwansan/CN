@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-11",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_subtitle_preview_lock_and_font_trial_delivered",
+  "phase": "cinemana_ass_face_preview_and_notifications_r8",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,25 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-11_cinemana_subtitle_preview_lock_and_font.md",
+  "latest_session": "memory/sessions/2026-12-11_cinemana_ass_face_preview_motion.md",
+  "cinemana_ass_face_preview_motion": {
+    "branch": "cn/player-settings",
+    "source_sha": "c4c59b93c795017ac5a725dc37785d3dfc5f71ba",
+    "android_arm64_r8_run": 48720261342,
+    "android_artifact_id": 16490444565,
+    "apk_local_path": "Download/ADM/c/cn/CN_ARM64_Cinemana_ASS_Preview_1.0.1_R8_c4c59b9.apk",
+    "apk_bytes": 54698503,
+    "apk_sha256": "159f5c29f0c0555f1bc5760869914d58109539ec3622f27b626f474ae556d8fb",
+    "apk_certificate_sha256": "36247608b7df0543409fbd9c2793ea675d916a61bd897ea7b504c809f98ceee7",
+    "android_host_run": 48720255958,
+    "android_host_test_count": 175,
+    "android_runtime_offline_libmpv_run": 48724796645,
+    "android_runtime_imported_subtitles_run": 48727927924,
+    "android_runtime_http_libmpv_run": 48723681232,
+    "android_runtime_settings_run": 48722217376,
+    "android_runtime_notifications_run": 48722222294,
+    "android_runtime_offline_exoplayer_run": 48722794383
+  },
   "cinemana_subtitle_preview_lock_and_font": {
     "branch": "cn/player-settings",
     "source_sha": "32cc1ddc687726d726eea8eb94389f1888ccbaf6",
@@ -250,7 +268,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "اختبر على الهاتف حزمة ARM64 الحالية 32cc1dd مع ملفات ASS وخطوطها المختارة، وخاصة تبديل الجودة والمحرك مع قفل المعاينة. شهادة الحزمة التجريبية تختلف عن 0713722.",
+  "next_step": "اختبر على الهاتف نسخة ARM64 المضغوطة c4c59b9 مع STC-Bold والترجمات المميزة. شهادة الحزمة التجريبية تختلف عن 32cc1dd.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
