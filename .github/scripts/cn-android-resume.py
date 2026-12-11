@@ -1782,9 +1782,14 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
             "Style: Default,sans-serif,24,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
             "0,0,0,0,100,100,0,0,1,2,0,2,20,20,20,1\n"
+            "Style: Opening Romaji,sans-serif,24,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
+            "0,0,0,0,100,100,0,0,1,2,0,2,20,20,20,1\n"
             "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
             f"Dialogue: 0,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,Sample ASS dialogue\n"
-            f"Dialogue: 1,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{{\\an7\\pos(32,28)}}Sample positioned sign\n",
+            f"Dialogue: 1,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{{\\bord0}}Sample ASS dialogue\n"
+            f"Dialogue: 1,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{{\\an7\\pos(32,28)}}Sample positioned sign\n"
+            f"Dialogue: 0,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{{\\p1}}m 3 2 b 1 2 3 4 5 6\n"
+            f"Dialogue: 0,0:00:{start}.00,0:01:29.00,Opening Romaji,,0,0,0,,{{\\pos(40,40)}}Fragment\n",
             encoding="utf-8",
         )
         def make_clip(path, size):
@@ -1976,6 +1981,21 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
         shell(f"input touchscreen tap {(left + right) // 2} {(top + bottom) // 2}")
 
     pause_playback()
+    if check_download_navigation:
+        previous_labels = {"Previous episode", "الحلقة السابقة"}
+        wait_for("the first downloaded episode shows a disabled Previous control", lambda: any(
+            node.get("content-desc") in previous_labels and node.get("enabled") == "false"
+            for node in hierarchy().iter("node") if node.get("package") == PACKAGE
+        ), seconds=8)
+        skip_labels = {"Skip 85 s", "تخطي 85 ث"}
+        wait_for("the pinned multi-skip icon is visible", lambda: skip_labels & controls(), seconds=8)
+        open_control("More controls", "عناصر تحكم أكثر")
+        wait_for("the expanded toolbar hides pinned multi-skip", lambda: (
+            {"Fewer controls", "عناصر تحكم أقل"} & controls() and not skip_labels & controls()
+        ), seconds=8)
+        open_control("Fewer controls", "عناصر تحكم أقل")
+        wait_for("closing the toolbar restores pinned multi-skip", lambda: skip_labels & controls(), seconds=8)
+        print("Verified dimmed Previous and multi-skip visibility while the toolbar expands", flush=True)
     open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
     active_cue = wait_for("preview follows the active fixture track", lambda: next(iter(
         {"Sample ASS dialogue", "Sample SRT dialogue"} & controls()
@@ -1989,7 +2009,12 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
     tap_node("Subtitles", "الترجمات", seconds=8)
     select_fixture_track(1, "Sample ASS", "Arabic", "العربية")
     def shows_ass():
-        return {"Sample ASS dialogue", "Sample positioned sign"} <= controls()
+        labels = [node.get("text", "") for node in hierarchy().iter("node") if node.get("package") == PACKAGE]
+        return (
+            labels.count("Sample ASS dialogue") == 1
+            and "Sample positioned sign" in labels
+            and not any("m 3 2 b" in label or label == "Fragment" for label in labels)
+        )
 
     wait_for("selected ASS dialogue and positioned sign are listed", shows_ass, seconds=12)
     tap_node("Subtitles", "الترجمات", seconds=8)
@@ -2013,6 +2038,11 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
             "description=CP fixture, S2 E3" in shell("dumpsys media_session")
         ), seconds=15)
         pause_playback()
+        next_labels = {"Next Episode", "الحلقة التالية"}
+        wait_for("the last downloaded episode shows a disabled Next control", lambda: any(
+            node.get("content-desc") in next_labels and node.get("enabled") == "false"
+            for node in hierarchy().iter("node") if node.get("package") == PACKAGE
+        ), seconds=8)
         open_control("Sources", "المصادر", can_overflow=True)
         wait_for("the 1080p local quality is listed for the next episode", lambda: {"1080p"} <= controls(), seconds=12)
         assert "240p" not in controls()

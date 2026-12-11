@@ -40,6 +40,7 @@ class PlayerGestureOverlayTest {
 
     @Test
     fun cinemanaOverflowWrapsLeftBeforeItReachesTheTimeline() {
+        val expanded = mutableStateOf(false)
         compose.setContent {
             NuvioTheme {
                 CinemanaPlayerActions(
@@ -47,6 +48,8 @@ class PlayerGestureOverlayTest {
                     visibleCount = 5,
                     width = 320.dp,
                     overflowHeight = 144.dp,
+                    expanded = expanded.value,
+                    onExpandedChange = { expanded.value = it },
                     onInteraction = {},
                 )
             }
@@ -60,6 +63,7 @@ class PlayerGestureOverlayTest {
         assertTrue(bounds(8).left < firstExtra.left)
         assertEquals(firstExtra.top, bounds(8).top)
         assertTrue(bounds(4).bottom <= firstExtra.top)
+        assertEquals(first.top, bounds(0).top)
     }
 
     private val seeks = mutableListOf<Long>()
