@@ -2135,13 +2135,13 @@ def verify_player_subtitle_refresh(
 
         select_video_track(1, "Sample ASS", "Arabic", "العربية")
         reference, reference_sign = render_at(42_000, 63_000, "ass-clean-reference.png")
-        cleaned, cleaned_sign = render_at(15_000, 32_000, "ass-stray-markup.png")
+        cleaned, cleaned_sign = render_at(15_000, 28_000, "ass-stray-markup.png")
         assert matches(reference, cleaned), "literal HTML leaked into the ASS dialogue over video"
         assert matches(reference_sign, cleaned_sign), "the positioned ASS sign changed"
         print(f"Verified {engine} renders native ASS with stray font markup identically to the clean cue", flush=True)
         if switch_to_online:
             select_video_track(-1, "Arabic (Player fixture provider)", "العربية (Player fixture provider)")
-            sidecar, _ = render_at(15_000, 32_000, "ass-http-stray-markup.png")
+            sidecar, _ = render_at(15_000, 28_000, "ass-http-stray-markup.png")
             assert matches(reference, sidecar), "literal HTML leaked into an external ASS subtitle over video"
             print("Verified the same native cleanup on the extensionless UTF-16 HTTP sidecar", flush=True)
 
