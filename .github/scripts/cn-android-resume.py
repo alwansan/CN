@@ -2181,6 +2181,49 @@ def verify_player_subtitle_refresh(
             shell(f"input swipe {width // 2} {height * 84 // 100} {width // 2} {height * 44 // 100} 400")
         tap_node("00 CN subtitle fixtures", seconds=12)
 
+    def verify_local_ass_imports(expected):
+        imported_file = "CN manual ASS.ssa"
+        open_control(*quick)
+        tap_node("Import subtitle", "استيراد ترجمة", seconds=10)
+        shell("wm size 1440x2560")
+        try:
+            open_fixture_folder_in_picker()
+            tap_node(imported_file, seconds=15)
+            wait_for("the manual file is imported before restoring screen size", lambda: imported_file in controls(), seconds=15)
+        finally:
+            shell("wm size reset")
+        dismiss_quick_subtitles(*subtitles)
+        verify_sidecar_dialogue("Manual import marker", "ass-imported-sidecar.png", expected, seek=True)
+        print("Verified the imported font also renders manually imported UTF-16 SSA", flush=True)
+
+        open_control(*quick)
+        tap_node("Follow subtitles for this series", "متابعة ترجمات هذا العمل", seconds=10)
+        tap_node("Choose subtitle folder", "اختيار مجلد الترجمة", seconds=10)
+        # In landscape, the protected-root warning can cover the first grid row.
+        shell("wm size 1440x2560")
+        try:
+            open_fixture_folder_in_picker()
+            tap_node("USE THIS FOLDER", "Use this folder", "استخدام هذا المجلد", seconds=15)
+            tap_node("ALLOW", "Allow", "سماح", seconds=15)
+            wait_for("the selected folder matches this episode", lambda: "S01E01.ass" in controls(), seconds=15)
+        finally:
+            shell("wm size reset")
+        tap_node("Done", "تم", seconds=10)
+        dismiss_quick_subtitles(*subtitles)
+        select_video_track(-1, "S01E01.ass")
+        verify_sidecar_dialogue("Folder first episode marker", "ass-followed-sidecar.png", expected, seek=True)
+        open_control("Next Episode", "الحلقة التالية")
+        wait_for("downloaded S2 E3 opens with the folder still enabled", lambda: (
+            "description=CP fixture, S2 E3" in shell("dumpsys media_session")
+        ), seconds=15)
+        pause_playback()
+        open_control(*preview, can_overflow=True)
+        wait_for("folder following attaches the next file automatically", lambda: (
+            "Folder next episode marker" in controls()
+        ), seconds=15)
+        tap_node("Done", "تم", seconds=10)
+        print("Verified the imported font in a followed ASS folder and automatic attachment of its next file", flush=True)
+
     pause_playback()
     if switch_to_online:
         open_control("Episodes", "الحلقات")
@@ -2221,6 +2264,9 @@ def verify_player_subtitle_refresh(
         select_video_track(-1, "Arabic (Player fixture provider)", "العربية (Player fixture provider)")
         verify_sidecar_dialogue("HTTP sidecar marker", "ass-http-sidecar.png", imported_dialogue)
         print("Verified the imported font also renders an extensionless UTF-16 HTTP ASS sidecar", flush=True)
+    elif check_download_navigation and imported_dialogue is not None:
+        verify_local_ass_imports(imported_dialogue)
+        return
     select_video_track(0, "Sample SRT", "English", "الإنجليزية")
     active_cue = "Sample SRT dialogue"
     open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
@@ -2309,51 +2355,6 @@ def verify_player_subtitle_refresh(
         ), seconds=12)
         print("Verified the preview unlocks on episode change and after leaving and reentering", flush=True)
         shell("input keyevent KEYCODE_BACK")
-        if imported_dialogue is not None:
-            follow = ("Follow subtitles for this series", "متابعة ترجمات هذا العمل")
-            open_control(*quick)
-            tap_node(*follow, seconds=10)
-            tap_node("Choose subtitle folder", "اختيار مجلد الترجمة", seconds=10)
-            # In landscape, the protected-root warning can cover the first grid row.
-            shell("wm size 1440x2560")
-            try:
-                open_fixture_folder_in_picker()
-                tap_node("USE THIS FOLDER", "Use this folder", "استخدام هذا المجلد", seconds=15)
-                tap_node("ALLOW", "Allow", "سماح", seconds=15)
-            finally:
-                shell("wm size reset")
-            wait_for("the selected folder matches this episode", lambda: "S01E01.ass" in controls(), seconds=15)
-            tap_node("Done", "تم", seconds=10)
-            dismiss_quick_subtitles(*subtitles)
-            select_video_track(-1, "S01E01.ass")
-            verify_sidecar_dialogue("Folder first episode marker", "ass-followed-sidecar.png", imported_dialogue, seek=True)
-            open_control("Next Episode", "الحلقة التالية")
-            wait_for("downloaded S2 E3 opens with the folder still enabled", lambda: (
-                "description=CP fixture, S2 E3" in shell("dumpsys media_session")
-            ), seconds=15)
-            pause_playback()
-            open_control(*preview, can_overflow=True)
-            wait_for("folder following attaches the next file automatically", lambda: (
-                "Folder next episode marker" in controls()
-            ), seconds=15)
-            shell("input keyevent KEYCODE_BACK")
-            open_control("Previous episode", "الحلقة السابقة")
-            wait_for("downloaded S1 E1 opens again for manual import", lambda: (
-                "description=CP fixture, S1 E1" in shell("dumpsys media_session")
-            ), seconds=15)
-            pause_playback()
-            open_control(*quick)
-            tap_node("Import subtitle", "استيراد ترجمة", seconds=10)
-            shell("wm size 1440x2560")
-            try:
-                open_fixture_folder_in_picker()
-                tap_node("CN manual ASS.ssa", seconds=15)
-            finally:
-                shell("wm size reset")
-            wait_for("manual subtitle is listed in the quick panel", lambda: "CN manual ASS.ssa" in controls(), seconds=15)
-            dismiss_quick_subtitles(*subtitles)
-            verify_sidecar_dialogue("Manual import marker", "ass-imported-sidecar.png", imported_dialogue, seek=True)
-            print("Verified native imported fonts with manual SSA import and sequential ASS folder following", flush=True)
 
 
 def verify_list_appearance(directory, port):
