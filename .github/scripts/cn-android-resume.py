@@ -2024,7 +2024,7 @@ def verify_player_subtitle_refresh(
             named = next((n for n in nodes if n.get("text") in labels), None)
             # Both tracks are still selectable if an engine omits their container labels.
             unknown = [n for n in nodes if n.get("text") in {"Unknown", "غير معروف"}]
-            node = named if named is not None else (unknown[index] if len(unknown) == 2 else None)
+            node = named if named is not None else (unknown[index] if 0 <= index < len(unknown) == 2 else None)
             if node is None:
                 return None
             return tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))
@@ -2269,8 +2269,13 @@ def verify_player_subtitle_refresh(
         tap_node(*subtitles)
         select_fixture_track(1, "Sample ASS", "Arabic", "العربية")
         wait_for("episode preview locks before leaving the player", shows_ass, seconds=12)
-        shell("input keyevent KEYCODE_BACK")
-        shell("input keyevent KEYCODE_BACK")
+        tap_node("Done", "تم", seconds=10)
+        def restored_group():
+            if {"Download actions", "خيارات العنصر"} & controls():
+                return True
+            shell("input keyevent KEYCODE_BACK")
+            return False
+        wait_for("leaving the player restores the download group", restored_group, seconds=15)
         tap_node("Download actions", "خيارات العنصر", seconds=15)
         tap_node("Play", "تشغيل")
         wait_for("the same downloaded episode starts again", lambda: (
