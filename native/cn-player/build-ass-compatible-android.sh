@@ -17,6 +17,22 @@ fetch() {
     git -C "$1" checkout -q --detach FETCH_HEAD
 }
 
+verify_exports() {
+    local original=$1 replacement=$2 entry=$3 prefix=$4
+    unzip -p "$original" "$entry" > "$work/original.so"
+    "$toolchain/llvm-nm" -D --defined-only -j "$work/original.so" |
+        awk -v p="$prefix" '$0 ~ p' | LC_ALL=C sort > "$work/original-exports"
+    "$toolchain/llvm-nm" -D --defined-only -j "$replacement" |
+        awk -v p="$prefix" '$0 ~ p' | LC_ALL=C sort > "$work/replacement-exports"
+    local missing
+    test -s "$work/original-exports"
+    missing=$(LC_ALL=C comm -23 "$work/original-exports" "$work/replacement-exports")
+    if [ -n "$missing" ]; then
+        printf 'Missing exports from %s:\n%s\n' "$entry" "$missing" >&2
+        return 1
+    fi
+}
+
 # Sources and dependency versions matching mpv-android-lib 0.1.12 (Maven Central).
 fetch "$work/mpv-android" https://github.com/abdallahmehiz/mpv-android.git 96c3507c5fc8eedbf5fff458101cad794392eca7
 cd "$work/mpv-android/buildscripts"
@@ -45,29 +61,22 @@ mkdir -p "$work/mpv-archive/jni/arm64-v8a"
 cp -L prefix/arm64/lib/libmpv.so "$work/mpv-archive/jni/arm64-v8a/libmpv.so"
 patchelf --set-soname libmpv.so "$work/mpv-archive/jni/arm64-v8a/libmpv.so"
 "$toolchain/llvm-strip" --strip-unneeded "$work/mpv-archive/jni/arm64-v8a/libmpv.so"
+verify_exports "$mpv_aar" "$work/mpv-archive/jni/arm64-v8a/libmpv.so" jni/arm64-v8a/libmpv.so '^mpv_'
 (cd "$work/mpv-archive" && zip -q "$mpv_aar" jni/arm64-v8a/libmpv.so)
 
-# Retain the fork revision and threaded renderer present in CN's Nuvio AAR.
-fetch "$work/nuvio-libass" https://github.com/NuvioMedia/nuvio-libass.git 3eee31d1afa379099c073ca4158a99b560a44eda
-fetch "$work/nuvio-libass/libass" https://github.com/Laskco/mpvNova-libass.git 9c936772ffdaabdd9dc271ef8fc800e5b025a71b
+# Use Nuvio's JNI revision with the same checksummed 0.18.4 archive as CN.
+fetch "$work/nuvio-libass" https://github.com/NuvioMedia/nuvio-libass.git 16e8ac34112eb77c8b5a0c5c76bc38955deb233c
 git -C "$work/nuvio-libass" apply "$sources/nuvio-libass-markup.patch"
 libass_src="$work/nuvio-libass/src/main/cpp"
 cp "$sources/ass_markup.h" "$libass_src/cn_ass_markup.h"
-libass_version=0.18.4-laskco-9c93677
-ANDROID_NDK_HOME="$ndk" ANDROID_ABIS=arm64-v8a DIST_DIR="$work/libass-dist" \
-    bash "$work/nuvio-libass/scripts/libass/build-android.sh"
-unzip -q "$work/libass-dist/libass-android-$libass_version.zip" -d "$work/libass-cache"
-sed -i "s/set(LIBASS_VERSION \"[^\"]*\")/set(LIBASS_VERSION \"$libass_version\")/" "$libass_src/CMakeLists.txt"
 cmake -S "$libass_src" -B "$work/libass-build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
-    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 -DANDROID_STL=c++_shared \
-    -DLIBASS_CACHE_DIR="$work/libass-cache"
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-21 -DANDROID_STL=c++_shared
 cmake --build "$work/libass-build"
 libass_aar="$output/nuvio-libass-cn.aar"
 cp "$repo/composeApp/libs/nuvio-libass-release.aar" "$libass_aar"
 mkdir -p "$work/libass-archive/jni/arm64-v8a"
 cp "$work/libass-build/libasskt.so" "$work/libass-archive/jni/arm64-v8a/libasskt.so"
 "$toolchain/llvm-strip" --strip-unneeded "$work/libass-archive/jni/arm64-v8a/libasskt.so"
-symbols=$("$toolchain/llvm-nm" -D --defined-only "$work/libass-archive/jni/arm64-v8a/libasskt.so")
-grep -q ' T ass_set_threads$' <<< "$symbols"
+verify_exports "$libass_aar" "$work/libass-archive/jni/arm64-v8a/libasskt.so" jni/arm64-v8a/libasskt.so '^(Java_|ass_)'
 (cd "$work/libass-archive" && zip -q "$libass_aar" jni/arm64-v8a/libasskt.so)

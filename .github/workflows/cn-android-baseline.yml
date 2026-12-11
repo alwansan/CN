@@ -106,7 +106,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/cn-player-aar
-          key: cn-player-arm64-r29-meson-1.11.2-${{ hashFiles('native/cn-player/*', 'composeApp/libs/nuvio-libass-release.aar') }}
+          key: cn-player-arm64-r29-${{ hashFiles('native/cn-player/build-ass-compatible-android.sh', 'native/cn-player/ass_markup.h', 'native/cn-player/*-markup.patch', 'composeApp/libs/nuvio-libass-release.aar') }}
 
       - name: Build libmpv and Nuvio libass with ASS markup compatibility
         if: steps.player-archives.outputs.cache-hit != 'true'
@@ -114,10 +114,7 @@ jobs:
           CN_NDK_VERSION: '29.0.14206865'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends autoconf automake libtool ninja-build patchelf pkg-config
-          python3 -m venv "$RUNNER_TEMP/cn-player-build-tools"
-          "$RUNNER_TEMP/cn-player-build-tools/bin/pip" install 'meson==1.11.2'
-          export PATH="$RUNNER_TEMP/cn-player-build-tools/bin:$PATH"
+          sudo apt-get install -y --no-install-recommends autoconf automake libtool meson ninja-build patchelf pkg-config
           bash native/cn-player/build-ass-compatible-android.sh "$ANDROID_HOME/ndk/$CN_NDK_VERSION" "$RUNNER_TEMP/cn-player-aar"
 
       - name: Build Release APK for ARM64

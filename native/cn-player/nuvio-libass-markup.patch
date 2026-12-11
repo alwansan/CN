@@ -1,11 +1,16 @@
 diff --git a/src/main/cpp/AssKt.c b/src/main/cpp/AssKt.c
 --- a/src/main/cpp/AssKt.c
 +++ b/src/main/cpp/AssKt.c
-@@ -81,16 +81,21 @@ Java_com_nuvio_tv_libass_AssTrack_nativeAssTrackInit(JNIEnv* env, jclass clazz, jl
- // Shared body of readBuffer/readChunk: pins the byte array and feeds libass.
- // chunked != 0 routes to ass_process_chunk (timed dialogue), else ass_process_data.
+@@ -22,4 +22,5 @@
+ #include "AssPack.h"
+ #include "ass/ass.h"
+-
 +#include "cn_ass_markup.h"
 +
+ #define LOG_TAG "SubtitleRenderer"
+@@ -86,16 +87,19 @@ Java_com_nuvio_tv_libass_AssTrack_nativeAssTrackInit(JNIEnv* env, jclass clazz, jl
+ // Shared body of readBuffer/readChunk: pins the byte array and feeds libass.
+ // chunked != 0 routes to ass_process_chunk (timed dialogue), else ass_process_data.
  static void processTrackBytes(
      JNIEnv* env, jlong track, jbyteArray buffer, jint offset, jint length, jlong start, jlong duration, int chunked) {
    if (!track) return;
