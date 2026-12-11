@@ -1827,12 +1827,12 @@ def test_player_fixture_playback(
             sign = r"{\an7\pos(32,28)}Sample positioned sign"
             ass.write_text(
                 header
-                + f"Dialogue: 1,0:00:14.00,0:00:39.50,Default,,0,0,0,,{sign}\n"
-                + r"Dialogue: 1,0:00:14.00,0:00:39.50,Default,,0,0,0,,{\an9\pos(620,28)}DIRTY" + "\n"
-                + r"Dialogue: 0,0:00:14.00,0:00:39.50,Default,,0,0,0,,{\c&Hffffff&}</font>"
+                + f"Dialogue: 1,0:00:30.00,0:00:42.50,Default,,0,0,0,,{sign}\n"
+                + r"Dialogue: 1,0:00:30.00,0:00:42.50,Default,,0,0,0,,{\an9\pos(620,28)}DIRTY" + "\n"
+                + r"Dialogue: 0,0:00:30.00,0:00:42.50,Default,,0,0,0,,{\c&Hffffff&}</font>"
                 + dialogue + '<FONT face="A > B"></FONT><font/>\n'
-                + f"Dialogue: 1,0:00:40.00,0:01:29.00,Default,,0,0,0,,{sign}\n"
-                + "Dialogue: 0,0:00:40.00,0:01:29.00,Default,,0,0,0,," + dialogue + "\n",
+                + f"Dialogue: 1,0:00:43.00,0:01:29.00,Default,,0,0,0,,{sign}\n"
+                + "Dialogue: 0,0:00:43.00,0:01:29.00,Default,,0,0,0,," + dialogue + "\n",
                 encoding="utf-8",
             )
         def make_clip(path, size):
@@ -2113,7 +2113,7 @@ def verify_player_subtitle_refresh(
                               shell("dumpsys media_session"))
             return int(match.group(1)) if match else None
 
-        def render_at(start, end, filename):
+        def render_at(start, end, filename, *, enter_cue_at=None):
             for _ in range(6):
                 current = wait_for("playback position", position, seconds=5)
                 if start <= current <= end:
@@ -2126,11 +2126,12 @@ def verify_player_subtitle_refresh(
             else:
                 raise AssertionError(f"Unable to find the ASS fixture interval {start}–{end}")
             open_control(*play)
-            wait_for("the decoder plays a frame in the ASS fixture interval", lambda: (position() or 0) >= current + 500, seconds=10)
+            target = enter_cue_at or current + 500
+            wait_for("the decoder plays into the ASS cue", lambda: (position() or 0) >= target, seconds=25)
             pause_playback()
             hide_transport()
             paused = position()
-            assert paused is not None and start <= paused <= end + 4500, (filename, paused, start, end)
+            assert paused is not None and target <= paused <= (42_250 if enter_cue_at else end + 4500), (filename, paused)
             print(f"Comparing native ASS at {paused} ms: {filename}", flush=True)
             return subtitle_glyph_pixels(filename, full_width=True)
 
@@ -2141,15 +2142,16 @@ def verify_player_subtitle_refresh(
             return total > 100 and difference <= max(8, total // 500)
 
         select_video_track(1, "Sample ASS", "Arabic", "العربية")
-        reference, reference_sign, reference_marker = render_at(42_000, 63_000, "ass-clean-reference.png")
-        cleaned, cleaned_sign, dirty_marker = render_at(15_000, 28_000, "ass-stray-markup.png")
+        reference, reference_sign, reference_marker = render_at(45_000, 67_000, "ass-clean-reference.png")
+        # Cross the packet timestamp while playing. Matroska can omit a long cue from seek preroll.
+        cleaned, cleaned_sign, dirty_marker = render_at(10_000, 24_000, "ass-stray-markup.png", enter_cue_at=31_000)
         assert sum(reference_marker) < 25 and sum(dirty_marker) > 100, "different ASS events did not render after seeking"
         assert matches(reference, cleaned), "literal HTML leaked into the ASS dialogue over video"
         assert matches(reference_sign, cleaned_sign), "the positioned ASS sign changed"
         print(f"Verified {engine} renders native ASS with stray font markup identically to the clean cue", flush=True)
         if switch_to_online:
             select_video_track(-1, "Arabic (Player fixture provider)", "العربية (Player fixture provider)")
-            sidecar, _, sidecar_marker = render_at(15_000, 28_000, "ass-http-stray-markup.png")
+            sidecar, _, sidecar_marker = render_at(10_000, 24_000, "ass-http-stray-markup.png", enter_cue_at=31_000)
             assert sum(sidecar_marker) > 100, "the external ASS test cue did not render"
             assert matches(reference, sidecar), "literal HTML leaked into an external ASS subtitle over video"
             print("Verified the same native cleanup on the extensionless UTF-16 HTTP sidecar", flush=True)
