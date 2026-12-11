@@ -1826,7 +1826,7 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             '<boolean name="auto_switch_playback_engine_on_error_1" value="false" />'
             '<boolean name="pause_overlay_enabled_1" value="false" />'
             f'<string name="cn_playback_settings_1">{{"cinemanaPlayerLayout":{str(verify_subtitles).lower()},'
-            '"subtitlePanelWidthPercent":70,"autoQuality":false,'
+            '"subtitlePanelWidthPercent":70,"autoQuality":false,"seekSeconds":15,'
             f'"overrideAssDialogueStyle":{str(verify_ass_font).lower()}}}</string></map>',
         )
         if online:
@@ -1893,7 +1893,6 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
                 check_download_navigation=not online, switch_to_online=online, verify_ass_font=verify_ass_font,
             )
             if not online:
-                shell("input keyevent KEYCODE_BACK")  # Sources
                 shell("input keyevent KEYCODE_BACK")  # Player
                 open_downloads()
                 tap_node("Items", "العناصر")
@@ -1982,13 +1981,21 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         width, height = struct.unpack(">II", image[16:24])
         return image, width, height
 
-    def subtitle_glyph_pixels():
+    def subtitle_glyph_pixels(filename):
         image, width, height = capture_player_screen()
-        crop = f"crop={width // 2}:{height // 5}:{width // 4}:{height * 72 // 100},format=gray"
-        return subprocess.run(
-            ["ffmpeg", "-v", "error", "-i", "pipe:0", "-vf", crop, "-f", "rawvideo", "pipe:1"],
-            input=image, capture_output=True, check=True, timeout=10,
-        ).stdout
+        diagnostics = pathlib.Path("cn-player-diagnostics")
+        diagnostics.mkdir(exist_ok=True)
+        (diagnostics / filename).write_bytes(image)
+        regions = ((15, 55, 70, 40), (0, 0, 44, 22))
+        masks = []
+        for x, y, w, h in regions:
+            crop = f"crop={width*w//100}:{height*h//100}:{width*x//100}:{height*y//100},format=gray"
+            pixels = subprocess.run(
+                ["ffmpeg", "-v", "error", "-i", "pipe:0", "-vf", crop, "-f", "rawvideo", "pipe:1"],
+                input=image, capture_output=True, check=True, timeout=10,
+            ).stdout
+            masks.append(bytes(pixel > 150 for pixel in pixels))
+        return masks
 
     def dismiss_quick_subtitles(*panel_labels):
         _, width, height = capture_player_screen()
@@ -1999,14 +2006,36 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
             return False
         wait_for("quick subtitle settings closes", dismissed, seconds=12)
 
+    quick = ("SRT · Quick subtitles", "SRT · إعدادات الترجمة السريعة")
+    subtitles = ("Subtitles", "الترجمات")
+    play = ("Play", "تشغيل")
+
+    def select_video_track(index, *labels):
+        open_control(*quick)
+        tap_node(*subtitles)
+        select_fixture_track(index, *labels)
+        dismiss_quick_subtitles(*subtitles)
+
+    def hide_transport():
+        _, width, height = capture_player_screen()
+        def hidden():
+            if not set(play) & controls():
+                return True
+            shell(f"input touchscreen tap {width // 8} {height // 3}")
+            return False
+        wait_for("transport controls are hidden before comparing subtitle glyphs", hidden, seconds=10)
+
     pause_playback()
     if verify_ass_font:
-        quick = ("SRT · Quick subtitles", "SRT · إعدادات الترجمة السريعة")
-        open_control(*quick)
-        tap_node("Subtitles", "الترجمات")
-        select_fixture_track(1, "Sample ASS", "Arabic", "العربية")
-        dismiss_quick_subtitles("Subtitles", "الترجمات")
-        before = subtitle_glyph_pixels()
+        select_video_track(1, "Sample ASS", "Arabic", "العربية")
+        open_control("Back 15 seconds", "رجوع 15 ثانية")
+        open_control(*play)
+        wait_for("libmpv plays across the beginning of the ASS cue", lambda: (
+            re.search(r"state=PLAYING\(3\), position=(4[6-9]\d{3}|[5-8]\d{4})", shell("dumpsys media_session"))
+        ), seconds=25)
+        pause_playback()
+        hide_transport()
+        before_dialogue, before_sign = subtitle_glyph_pixels("ass-before-font.png")
         open_control(*quick)
         _, width, height = capture_player_screen()
         default_labels = {"Default", "الافتراضي"}
@@ -2025,19 +2054,19 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         dismiss_quick_subtitles("CI imported mono")
         native_dir = f"{DATA}/files/subtitle-fonts/.mpv-{PLAYER_FIXTURE_FONT_ID}/font.ttf"
         wait_for("libmpv receives the imported font file", lambda: shell(f"test -s {native_dir} && echo ready") == "ready")
+        hide_transport()
 
         def changed_glyphs():
-            after = subtitle_glyph_pixels()
-            return sum(before_pixel > 190 for before_pixel in before) > 50 and sum(
-                (before_pixel > 190) != (after_pixel > 190) for before_pixel, after_pixel in zip(before, after)
-            ) > 50 and sum(after_pixel > 190 for after_pixel in after) > 50
+            after_dialogue, after_sign = subtitle_glyph_pixels("ass-after-font.png")
+            difference = sum(a != b for a, b in zip(before_dialogue, after_dialogue))
+            print(f"ASS glyph pixels before={sum(before_dialogue)}, after={sum(after_dialogue)}, "
+                  f"changed={difference}; positioned sign before={sum(before_sign)}, "
+                  f"unchanged={before_sign == after_sign}", flush=True)
+            return min(sum(before_dialogue), sum(after_dialogue), sum(before_sign)) > 50 \
+                and difference > 50 and before_sign == after_sign
 
         wait_for("native ASS dialogue redraws in the imported font while paused", changed_glyphs, seconds=10)
-        print("Verified imported font changes native libmpv ASS dialogue while paused", flush=True)
-        open_control(*quick)
-        tap_node("Subtitles", "الترجمات")
-        select_fixture_track(0, "Sample SRT", "English", "الإنجليزية")
-        dismiss_quick_subtitles("Subtitles", "الترجمات")
+        print("Verified imported font changes native libmpv ASS dialogue while paused and preserves the sign", flush=True)
     if switch_to_online:
         open_control("Episodes", "الحلقات")
         episode_filter = ("Show downloaded episodes only", "إظهار الحلقات المحمّلة فقط")
@@ -2072,10 +2101,10 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         open_control("Fewer controls", "عناصر تحكم أقل")
         wait_for("closing the toolbar restores pinned multi-skip", lambda: skip_labels & controls(), seconds=8)
         print("Verified multi-skip visibility while the toolbar expands", flush=True)
+    select_video_track(0, "Sample SRT", "English", "الإنجليزية")
+    active_cue = "Sample SRT dialogue"
     open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
-    active_cue = wait_for("preview follows the active fixture track", lambda: next(iter(
-        {"Sample ASS dialogue", "Sample SRT dialogue"} & controls()
-    ), None), seconds=12)
+    wait_for("preview follows the English video track", lambda: active_cue in controls(), seconds=12)
     tap_node("Subtitle preview settings", "إعدادات معاينة الترجمة", seconds=10)
     wait_for("preview width and transparency settings", lambda: (
         {"Preview width", "Preview background transparency"} <= controls()
@@ -2095,23 +2124,15 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
     wait_for("selected ASS dialogue and positioned sign are listed", shows_ass, seconds=12)
     shell("input keyevent KEYCODE_BACK")
     open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
-    wait_for("reopening the panel restores its locked ASS track", shows_ass, seconds=12)
-    tap_node("Subtitles", "الترجمات", seconds=8)
-    select_fixture_track(0, "Sample SRT", "English", "الإنجليزية")
-    wait_for("preview can be locked to the SRT track", lambda: {
-        "Sample SRT dialogue"
-    } <= controls(), seconds=12)
-    shell("input keyevent KEYCODE_BACK")
-    open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
-    wait_for("reopening the panel restores its locked SRT track", lambda: {
-        "Sample SRT dialogue"
-    } <= controls() and bool({"Unlock preview track", "إلغاء قفل مسار المعاينة"} & controls()), seconds=12)
+    wait_for("reopening retains Arabic ASS while the video track is English", lambda: (
+        shows_ass() and {"Unlock preview track", "إلغاء قفل مسار المعاينة"} & controls()
+    ), seconds=12)
     tap_node("Unlock preview track", "إلغاء قفل مسار المعاينة", seconds=8)
+    wait_for("unlocking Arabic restores the English video track", lambda: active_cue in controls(), seconds=12)
     wait_for("preview returns to following the player track", lambda: {
         "Lock preview track", "قفل مسار المعاينة"
     } & controls(), seconds=12)
-    wait_for("following restores the initial player track", lambda: active_cue in controls(), seconds=12)
-    print("Verified preview settings, ASS dialogue and sign, an independently locked SRT track, and return to following", flush=True)
+    print("Verified preview settings, Arabic ASS locked over English SRT across drawer reopen, and unlock", flush=True)
     if check_download_navigation:
         shell("input keyevent KEYCODE_BACK")
         open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
@@ -2142,6 +2163,29 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         wait_for("the 240p local quality is restored", lambda: {"240p"} <= controls(), seconds=12)
         assert "1080p" not in controls()
         print("Verified previous downloaded episode across seasons (1080p → 240p)", flush=True)
+        shell("input keyevent KEYCODE_BACK")
+        open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
+        tap_node(*subtitles)
+        select_fixture_track(1, "Sample ASS", "Arabic", "العربية")
+        wait_for("episode preview locks before leaving the player", shows_ass, seconds=12)
+        shell("input keyevent KEYCODE_BACK")
+        shell("input keyevent KEYCODE_BACK")
+        open_downloads()
+        tap_node("Groups", "المجموعات")
+        tap_node("CP fixture")
+        tap_node("Download actions", "خيارات العنصر")
+        tap_node("Play", "تشغيل")
+        wait_for("the same downloaded episode starts again", lambda: (
+            "description=CP fixture, S1 E1" in (session := shell("dumpsys media_session"))
+            and "state=PLAYING(3)" in session
+        ), seconds=30)
+        pause_playback()
+        open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
+        wait_for("reentering the same episode clears the preview lock", lambda: (
+            {"Lock preview track", "قفل مسار المعاينة"} & controls()
+        ), seconds=12)
+        print("Verified the preview unlocks on episode change and after leaving and reentering", flush=True)
+        shell("input keyevent KEYCODE_BACK")
 
 
 def verify_list_appearance(directory, port):
