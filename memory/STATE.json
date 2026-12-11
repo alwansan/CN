@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-11",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_player_preview_download_navigation_trial_delivered",
+  "phase": "cinemana_player_phone_review_trial_delivered",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,28 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-11_cinemana_player_preview_download_navigation.md",
+  "latest_session": "memory/sessions/2026-12-11_cinemana_player_phone_review.md",
+  "cinemana_player_phone_review": {
+    "branch": "cn/player-settings",
+    "source_sha": "07137221a33c132adf51a84a059cd85962173579",
+    "android_arm64_run": 48681291017,
+    "android_artifact_id": 16472641283,
+    "apk_local_path": "Download/ADM/c/cn/CN_ARM64_Cinemana_Player_Feedback_1.0.1_Trial_0713722.apk",
+    "apk_bytes": 75485667,
+    "apk_sha256": "acd771d2d5ac47acdb5bf98b77c6b2a92df5548416218d60bbb2a02c32ddccbe",
+    "apk_certificate_sha256": "0c0f40b98324e0cc5a281c74d215d211711a3efc46ba3f15e4da3cec3dd5bfdd",
+    "android_host_run": 48683730039,
+    "android_host_tests_passed": 169,
+    "android_host_player_tests_passed": 44,
+    "android_runtime_http_episode_run": 48683066893,
+    "android_runtime_http_episode_status": "success",
+    "android_runtime_offline_libmpv_run": 48683735845,
+    "android_runtime_offline_libmpv_status": "success",
+    "android_runtime_offline_exoplayer_run": 48683827394,
+    "android_runtime_offline_exoplayer_status": "buffering_at_46s_before_preview",
+    "android_runtime_settings_run": 48683832736,
+    "android_runtime_settings_status": "success"
+  },
   "cinemana_player_preview_download_navigation": {
     "branch": "cn/player-settings",
     "source_sha": "620a1b4b43fd6316d5d2d894c4316798528cd4b7",
@@ -213,7 +234,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "استكمل قبول المعاينة ووضوح ASS على هاتف وشبكة سينمانا. حزمة ARM64 الحالية 620a1b4 موقّعة، وشهادتها تختلف عن com.nuvio.cn المثبّت؛ لا يمكن ترقيته بها مباشرة.",
+  "next_step": "اختبر على الهاتف وشبكة سينمانا حزمة ARM64 الحالية 0713722، وخاصة التبديل بين المصادر المحليّة والبث وعنوان سينمانا عند تخطّي المقدّمة. شهادة الحزمة التجريبية لا تطابق 7753bd2 أو 620a1b4.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
