@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -64,6 +65,47 @@ class PlayerGestureOverlayTest {
         assertEquals(firstExtra.top, bounds(8).top)
         assertTrue(bounds(4).bottom <= firstExtra.top)
         assertEquals(first.top, bounds(0).top)
+    }
+
+    @Test
+    fun cinemanaKeepsTitleDuringIntroAndShowsDisabledEpisodeButtons() {
+        compose.setContent {
+            NuvioTheme {
+                PlayerControlsShell(
+                    title = "Fixture series",
+                    streamTitle = "240p",
+                    providerName = "Fixture",
+                    seasonNumber = 1,
+                    episodeNumber = 1,
+                    episodeTitle = "First episode",
+                    displayedPositionMs = 46_000L,
+                    playbackSnapshot = runtime.playbackSnapshot,
+                    metrics = PlayerLayoutMetrics.fromWidth(640.dp),
+                    resizeMode = PlayerResizeMode.Fit,
+                    isLocked = false,
+                    hideDetails = true,
+                    isEpisode = true,
+                    editingControls = false,
+                    onEditControls = {},
+                    onLockToggle = {},
+                    onBack = {},
+                    onTogglePlayback = {},
+                    onSeekBack = {},
+                    onSeekForward = {},
+                    onResizeModeClick = {},
+                    onSpeedClick = {},
+                    onSubtitleClick = {},
+                    onAudioClick = {},
+                    onScrubChange = {},
+                    onScrubFinished = {},
+                    horizontalSafePadding = 0.dp,
+                )
+            }
+        }
+        val title = compose.onNodeWithText("Fixture series").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(title.top < 12.dp, "the title stays against the top edge")
+        compose.onNodeWithContentDescription("Previous episode").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Next Episode").assertIsDisplayed().assertIsNotEnabled()
     }
 
     private val seeks = mutableListOf<Long>()

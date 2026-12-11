@@ -1986,11 +1986,6 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         shell("input keyevent KEYCODE_BACK")
         print("Verified streaming and manual episode filtering; online sources stay available for the undownloaded episode", flush=True)
     if check_download_navigation:
-        previous_labels = {"Previous episode", "الحلقة السابقة"}
-        wait_for("the first downloaded episode shows a disabled Previous control", lambda: any(
-            node.get("content-desc") in previous_labels and node.get("enabled") == "false"
-            for node in hierarchy().iter("node") if node.get("package") == PACKAGE
-        ), seconds=8)
         skip_labels = {"Skip 85 s", "تخطي 85 ث"}
         wait_for("the pinned multi-skip icon is visible", lambda: skip_labels & controls(), seconds=8)
         open_control("More controls", "عناصر تحكم أكثر")
@@ -1999,7 +1994,7 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         ), seconds=8)
         open_control("Fewer controls", "عناصر تحكم أقل")
         wait_for("closing the toolbar restores pinned multi-skip", lambda: skip_labels & controls(), seconds=8)
-        print("Verified dimmed Previous and multi-skip visibility while the toolbar expands", flush=True)
+        print("Verified multi-skip visibility while the toolbar expands", flush=True)
     open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
     active_cue = wait_for("preview follows the active fixture track", lambda: next(iter(
         {"Sample ASS dialogue", "Sample SRT dialogue"} & controls()
@@ -2042,11 +2037,6 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
             "description=CP fixture, S2 E3" in shell("dumpsys media_session")
         ), seconds=15)
         pause_playback()
-        next_labels = {"Next Episode", "الحلقة التالية"}
-        wait_for("the last downloaded episode shows a disabled Next control", lambda: any(
-            node.get("content-desc") in next_labels and node.get("enabled") == "false"
-            for node in hierarchy().iter("node") if node.get("package") == PACKAGE
-        ), seconds=8)
         open_control("Sources", "المصادر", can_overflow=True)
         wait_for("the 1080p local quality is listed for the next episode", lambda: {"1080p"} <= controls(), seconds=12)
         assert "240p" not in controls()
