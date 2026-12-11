@@ -2,7 +2,7 @@
 
 > تابع العمل الحالي على `cn/player-settings` في `alwansan/CN` من آخر حالة مثبتة. فرع الدمج المستقر هو `integration/nuvio-stable-1.0.1`. CN مشروع Android مبني على NuvioMobile ومخصّص لسينمانا. اقرأ [AGENTS.md](../AGENTS.md) ثم [متطلبات المالك](../docs/OWNER_REQUIREMENTS_AR.md) و[الحالة](../memory/STATE.json) و[الذاكرة](../memory/MEMORY.md) و[الخطة](../memory/PLAN_AR.md) و[القضايا المفتوحة](../memory/ISSUES_AR.md). افتح أحدث سجل جلسة تشير إليه الحالة وتحقّق من رأس الفرع الحي وتوجيه المالك الأخير.
 
-**الدفعة الحالية على `cn/player-settings`:** [وسوم HTML داخل حوار ASS](../memory/sessions/2026-12-11_cinemana_ass_html_markup.md) · [بناء Android ARM64 مع R8](https://github.com/alwansan/CN/actions/runs/48758599164).
+**الدفعة الحالية على `cn/player-settings`:** [وسوم HTML داخل حوار ASS](../memory/sessions/2026-12-11_cinemana_ass_html_markup.md) · [APK ARM64 مع R8 وموقّع `ffd68d3`](https://github.com/alwansan/CN/actions/runs/48758599164/artifacts/16509657949) · [175 اختبار Android ناجح](https://github.com/alwansan/CN/actions/runs/48758609866).
 
 **الدفعة السابقة:** [وجه خط ASS وثبات المعاينة وإشعارات التنزيل](../memory/sessions/2026-12-11_cinemana_ass_face_preview_motion.md) · [APK ARM64 مع R8 وموقّع `c4c59b9`](https://github.com/alwansan/CN/actions/runs/48720261342/artifacts/16490444565) · [175 اختبار Android ناجح](https://github.com/alwansan/CN/actions/runs/48720255958).
 

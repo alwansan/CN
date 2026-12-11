@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-11",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_ass_html_markup_verification",
+  "phase": "cinemana_ass_html_markup_delivered",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -83,10 +83,20 @@
     "branch": "cn/player-settings",
     "source_sha": "ffd68d3c0a13d4b33965004c6d8d27de58089f15",
     "android_arm64_r8_run": 48758599164,
+    "apk_artifact_id": 16509657949,
+    "apk_sha256": "2bcf507196a4c1fb1e2ae1fdd438b7328f35df3698a08b2d3f8ecb3cc1da3db0",
+    "apk_signer_sha256": "6fadc2a0022d17b71f1bf3cfbe407bf5ca97938eae69bef47cd861f3a73f1a8d",
+    "apk_local_path": "Download/ADM/c/cn/CN_ARM64_Cinemana_ASS_Markup_1.0.1_R8_ffd68d3.apk",
     "android_host_test_run": 48758609866,
+    "android_host_test_count": 175,
     "android_runtime_previous_apk_reproduction_run": 48756479190,
     "android_runtime_initial_patched_apk_local_run": 48756493297,
-    "android_runtime_initial_patched_apk_http_run": 48756487186
+    "android_runtime_initial_patched_apk_http_run": 48756487186,
+    "android_runtime_local_run": 48761831835,
+    "android_runtime_http_run": 48761838903,
+    "android_runtime_exo_run": 48761845439,
+    "android_runtime_exo_status": "buffering_before_render",
+    "android_runtime_imports_run": 48761851173
   },
   "cinemana_ass_face_preview_motion": {
     "branch": "cn/player-settings",
@@ -277,7 +287,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "بعد اكتمال بناء ffd68d3c تحقّق من توقيع ARM64 ومكتبات العرض، ثم اختبر المسارات المضمّنة والخارجية والاستيراد ومتابعة المجلد.",
+  "next_step": "نسخة ffd68d3c الموقّعة متاحة. التحقق المتبقي هو الرسم عبر واجهة ExoPlayer على هاتف؛ فحص libasskt المباشر على Android 15 نجح، بينما بقي Media3 في BUFFERING في البيئة المستضافة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
