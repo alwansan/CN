@@ -1784,7 +1784,9 @@ def verify_active_download_removal(directory, server):
         release.set()
 
 
-def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, online=False, verify_ass_font=False):
+def test_player_fixture_playback(
+    engine="ExoPlayer", verify_subtitles=False, online=False, verify_ass_font=False, verify_ass_markup=False,
+):
     require_fixture_root()
     assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
     shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
@@ -1819,6 +1821,19 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             f"Dialogue: 0,0:00:{start}.00,0:01:29.00,Opening Romaji,,0,0,0,,{{\\pos(40,40)}}Fragment\n",
             encoding="utf-8",
         )
+        if verify_ass_markup:
+            header = ass.read_text(encoding="utf-8").split("Dialogue:", 1)[0]
+            dialogue = r"{\c&Hffffff&}اختبار النص العربي\Nالسطر التالي"
+            sign = r"{\an7\pos(32,28)}Sample positioned sign"
+            ass.write_text(
+                header
+                + f"Dialogue: 1,0:00:14.00,0:00:39.50,Default,,0,0,0,,{sign}\n"
+                + "Dialogue: 0,0:00:14.00,0:00:39.50,Default,,0,0,0,,</font>"
+                + dialogue + '<FONT face="A > B"></FONT><font/>\n'
+                + f"Dialogue: 1,0:00:40.00,0:01:29.00,Default,,0,0,0,,{sign}\n"
+                + "Dialogue: 0,0:00:40.00,0:01:29.00,Default,,0,0,0,," + dialogue + "\n",
+                encoding="utf-8",
+            )
         def make_clip(path, size):
             # Give Media3 an audio clock in the headless Android container.
             audio = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-map", "3:a", "-c:a", "aac"]
@@ -1942,12 +1957,12 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             print(adb("logcat", "-d", "-s", "NuvioPlayer", "NuvioExoPerf", "ExoPlayerImplInternal", "MediaCodec", "CCodec", "AudioTrack", "Mpv"), flush=True)
             raise
         print(f"{engine} played the local SRT/ASS fixture after resuming from 46 seconds", flush=True)
-        if verify_subtitles:
+        if verify_subtitles or verify_ass_markup:
             verify_player_subtitle_refresh(
                 check_download_navigation=not online, switch_to_online=online,
-                verify_ass_font=verify_ass_font, engine=engine,
+                verify_ass_font=verify_ass_font, verify_ass_markup=verify_ass_markup, engine=engine,
             )
-            if not online:
+            if not online and not verify_ass_markup:
                 shell("input keyevent KEYCODE_BACK")  # Player
                 open_downloads()
                 tap_node("Items", "العناصر")
@@ -1969,7 +1984,8 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
 
 
 def verify_player_subtitle_refresh(
-    check_download_navigation=False, switch_to_online=False, verify_ass_font=False, engine="Libmpv",
+    check_download_navigation=False, switch_to_online=False, verify_ass_font=False,
+    verify_ass_markup=False, engine="Libmpv",
 ):
     def controls():
         return {n.get(attr) for n in hierarchy().iter("node") if n.get("package") == PACKAGE
@@ -2082,6 +2098,46 @@ def verify_player_subtitle_refresh(
             shell(f"input touchscreen tap {width // 8} {height // 3}")
             return False
         wait_for("transport controls are hidden before comparing subtitle glyphs", hidden, seconds=10)
+
+    def verify_native_ass_markup():
+        def position():
+            match = re.search(r"state=PlaybackState \{state=(?:PAUSED\(2\)|PLAYING\(3\)), position=(\d+)",
+                              shell("dumpsys media_session"))
+            return int(match.group(1)) if match else None
+
+        def render_at(start, end, filename):
+            for _ in range(6):
+                current = wait_for("playback position", position, seconds=5)
+                if start <= current <= end:
+                    break
+                if current > end:
+                    open_control("Back 15 seconds", "رجوع 15 ثانية")
+                else:
+                    open_control("Forward 15 seconds", "تقديم 15 ثانية")
+                wait_for("the player reaches the requested seek position", lambda: abs((position() or 0) - current) > 8000, seconds=8)
+            else:
+                raise AssertionError(f"Unable to find the ASS fixture interval {start}–{end}")
+            open_control(*play)
+            wait_for("the decoder plays a frame in the ASS fixture interval", lambda: (position() or 0) >= current + 500, seconds=10)
+            pause_playback()
+            hide_transport()
+            return subtitle_glyph_pixels(filename)
+
+        def matches(reference, rendered):
+            total = sum(reference)
+            return total > 100 and sum(a != b for a, b in zip(reference, rendered)) <= max(8, total // 500)
+
+        select_video_track(1, "Sample ASS", "Arabic", "العربية")
+        reference, reference_sign = render_at(42_000, 63_000, "ass-clean-reference.png")
+        cleaned, cleaned_sign = render_at(15_000, 32_000, "ass-stray-markup.png")
+        assert matches(reference, cleaned), "literal HTML leaked into the ASS dialogue over video"
+        assert matches(reference_sign, cleaned_sign), "the positioned ASS sign changed"
+        print(f"Verified {engine} renders native ASS with stray font markup identically to the clean cue", flush=True)
+        if switch_to_online:
+            select_video_track(-1, "Arabic (Player fixture provider)", "العربية (Player fixture provider)")
+            sidecar, _ = render_at(15_000, 32_000, "ass-http-stray-markup.png")
+            assert matches(reference, sidecar), "literal HTML leaked into an external ASS subtitle over video"
+            print("Verified the same native cleanup on the extensionless UTF-16 HTTP sidecar", flush=True)
 
     def verify_native_ass_font():
         def paused_position():
@@ -2249,6 +2305,9 @@ def verify_player_subtitle_refresh(
         assert not {"Show downloaded qualities only", "إظهار الجودات المحمّلة فقط"} & controls()
         shell("input keyevent KEYCODE_BACK")
         print("Verified streaming and manual episode filtering; online sources stay available for the undownloaded episode", flush=True)
+    if verify_ass_markup:
+        verify_native_ass_markup()
+        return
     if check_download_navigation:
         skip_labels = {"Skip 85 s", "تخطي 85 ث"}
         wait_for("the pinned multi-skip icon is visible", lambda: skip_labels & controls(), seconds=8)
@@ -2688,6 +2747,7 @@ def main():
     parser.add_argument("--player-subtitle-refresh", action="store_true")
     parser.add_argument("--player-subtitle-online", action="store_true")
     parser.add_argument("--player-subtitle-font", action="store_true")
+    parser.add_argument("--player-ass-markup", action="store_true")
     parser.add_argument("--list-ui", action="store_true")
     parser.add_argument("--subtitle-recovery", action="store_true")
     parser.add_argument("--download-notifications", action="store_true")
@@ -2699,15 +2759,15 @@ def main():
     if options.live_cinemana_player:
         test_live_cinemana_player()
         return
-    if options.download_playback_only or options.player_subtitle_online or options.player_subtitle_font:
-        verifies_subtitles = options.player_subtitle_refresh or options.player_subtitle_online
+    if options.download_playback_only or options.player_subtitle_online or options.player_subtitle_font or options.player_ass_markup:
+        verifies_subtitles = options.player_subtitle_refresh or options.player_subtitle_online or options.player_ass_markup
         if options.player_subtitle_font and (
             not verifies_subtitles or not (options.download_playback_only or options.player_subtitle_online)
         ):
             parser.error("--player-subtitle-font requires a subtitle playback fixture")
         test_player_fixture_playback(
             options.download_player_engine, verifies_subtitles, online=options.player_subtitle_online,
-            verify_ass_font=options.player_subtitle_font,
+            verify_ass_font=options.player_subtitle_font, verify_ass_markup=options.player_ass_markup,
         )
         return
     with tempfile.TemporaryDirectory(prefix="cn-arm64-fixture-") as storage:
