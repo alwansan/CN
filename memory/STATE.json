@@ -81,9 +81,12 @@
   "latest_session": "memory/sessions/2026-12-11_cinemana_ass_html_markup.md",
   "cinemana_ass_html_markup": {
     "branch": "cn/player-settings",
-    "source_sha": "600e8f54415107e137a26b4a2e19602227793cf3",
-    "android_arm64_r8_run": 48750412041,
-    "android_runtime_previous_apk_reproduction_run": 48751496258
+    "source_sha": "387671f5",
+    "android_arm64_r8_run": 48756294787,
+    "android_host_test_run": 48752771466,
+    "android_host_test_count": 175,
+    "android_runtime_previous_apk_reproduction_run": 48756479190,
+    "android_runtime_initial_patched_apk_local_run": 48756493297
   },
   "cinemana_ass_face_preview_motion": {
     "branch": "cn/player-settings",

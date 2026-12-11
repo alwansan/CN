@@ -1822,7 +1822,7 @@ def test_player_fixture_playback(
             encoding="utf-8",
         )
         malformed_ass = None
-        if verify_ass_markup:
+        if verify_ass_markup and not verify_ass_font:
             header = ass.read_text(encoding="utf-8").split("Dialogue:", 1)[0]
             dialogue = r"{\c&Hffffff&}اختبار النص العربي\Nالسطر التالي"
             sign = r"{\an7\pos(32,28)}Sample positioned sign"
@@ -1851,7 +1851,7 @@ def test_player_fixture_playback(
                  "-attach", "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
                  "-metadata:s:t", "mimetype=application/x-truetype-font", str(path))
         make_clip(output, "426x240")
-        if verify_ass_markup:
+        if malformed_ass:
             embedded = run("ffmpeg", "-v", "error", "-i", str(output), "-map", "0:s:2", "-c:s", "copy", "-f", "ass", "-")
             assert "</font>" in embedded and "<font/>" in embedded
             print("The raw embedded ASS track retains both malformed font tags", flush=True)
@@ -1885,6 +1885,8 @@ def test_player_fixture_playback(
                 documents = "/sdcard/00 CN subtitle fixtures"
                 shell(f"mkdir -p {shlex.quote(documents)}")
                 body = ass.read_text(encoding="utf-8")
+                if verify_ass_markup:
+                    body = body.replace(PLAYER_FIXTURE_ASS_LINE, f"</font>{PLAYER_FIXTURE_ASS_LINE}<font/>")
                 for filename, marker in (
                     ("S01E01.ass", "Folder first episode marker"),
                     ("S02E03.ass", "Folder next episode marker"),
@@ -1968,7 +1970,7 @@ def test_player_fixture_playback(
         if verify_subtitles or verify_ass_markup:
             verify_player_subtitle_refresh(
                 check_download_navigation=not online, switch_to_online=online,
-                verify_ass_font=verify_ass_font, verify_ass_markup=verify_ass_markup, engine=engine,
+                verify_ass_font=verify_ass_font, verify_ass_markup=malformed_ass is not None, engine=engine,
             )
             if not online and not verify_ass_markup:
                 shell("input keyevent KEYCODE_BACK")  # Player
