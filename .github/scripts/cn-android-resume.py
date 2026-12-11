@@ -2016,6 +2016,10 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
             x = width * 77 // 100
             shell(f"input swipe {x} {height * 80 // 100} {x} {height * 34 // 100} 380")
         tap_node(*default_labels, seconds=10)
+        for _ in range(3):
+            if "CI imported mono" in controls():
+                break
+            shell(f"input swipe {width // 2} {height * 67 // 100} {width // 2} {height * 31 // 100} 350")
         tap_node("CI imported mono", seconds=10)
         tap_node("Done", "تم")
         dismiss_quick_subtitles("CI imported mono")
