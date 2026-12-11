@@ -1787,9 +1787,9 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
             "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
             "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
-            "Style: Default,sans-serif,24,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
+             "Style: Default,DejaVu Serif,24,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
             "0,0,0,0,100,100,0,0,1,2,0,2,20,20,20,1\n"
-            "Style: Opening Romaji,sans-serif,24,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
+             "Style: Opening Romaji,DejaVu Serif,24,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
             "0,0,0,0,100,100,0,0,1,2,0,2,20,20,20,1\n"
             "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
             f"Dialogue: 0,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,Sample ASS dialogue\n"
@@ -1803,12 +1803,14 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"color=s={size}:r=12",
                 "-i", str(srt), "-i", str(ass), "-map", "0:v", "-map", "1:s", "-map", "2:s",
                 "-t", "90", "-c:v", "libx264", "-preset", "ultrafast", "-threads", "2",
-                "-g", "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
-                "-metadata:s:s:0", "title=Sample SRT", "-metadata:s:s:0", "language=eng",
-                "-metadata:s:s:1", "title=Sample ASS", "-metadata:s:s:1", "language=ara", str(path))
+                 "-g", "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
+                 "-metadata:s:s:0", "title=Sample SRT", "-metadata:s:s:0", "language=eng",
+                 "-metadata:s:s:1", "title=Sample ASS", "-metadata:s:s:1", "language=ara",
+                 "-attach", "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+                 "-metadata:s:t", "mimetype=application/x-truetype-font", str(path))
         make_clip(output, "426x240")
         seed_local_profile(directory)
-        verify_ass_font = verify_subtitles and not online and engine == "Libmpv"
+        verify_ass_font = verify_subtitles and engine == "Libmpv"
         if verify_ass_font:
             font_dir = f"{DATA}/files/subtitle-fonts"
             write_private_json(directory, f"{font_dir}/fonts.json", [
@@ -2025,14 +2027,15 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
             return False
         wait_for("transport controls are hidden before comparing subtitle glyphs", hidden, seconds=10)
 
-    pause_playback()
-    if verify_ass_font:
+    def verify_native_ass_font():
         select_video_track(1, "Sample ASS", "Arabic", "العربية")
-        open_control("Back 15 seconds", "رجوع 15 ثانية")
+        if not switch_to_online:
+            open_control("Back 15 seconds", "رجوع 15 ثانية")
         open_control(*play)
-        wait_for("libmpv plays across the beginning of the ASS cue", lambda: (
-            re.search(r"state=PLAYING\(3\), position=(4[6-9]\d{3}|[5-8]\d{4})", shell("dumpsys media_session"))
-        ), seconds=25)
+        def cue_playing():
+            position = re.search(r"state=PLAYING\(3\), position=(\d+)", shell("dumpsys media_session"))
+            return position and (1_000 if switch_to_online else 46_000) <= int(position.group(1)) < 88_000
+        wait_for("libmpv plays across the beginning of the ASS cue", cue_playing, seconds=25)
         pause_playback()
         hide_transport()
         before_dialogue, before_sign = subtitle_glyph_pixels("ass-before-font.png")
@@ -2062,11 +2065,15 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
             print(f"ASS glyph pixels before={sum(before_dialogue)}, after={sum(after_dialogue)}, "
                   f"changed={difference}; positioned sign before={sum(before_sign)}, "
                   f"unchanged={before_sign == after_sign}", flush=True)
-            return min(sum(before_dialogue), sum(after_dialogue), sum(before_sign)) > 50 \
+            return (
+                min(sum(before_dialogue), sum(after_dialogue), sum(before_sign)) > 50
                 and difference > 50 and before_sign == after_sign
+            )
 
         wait_for("native ASS dialogue redraws in the imported font while paused", changed_glyphs, seconds=10)
         print("Verified imported font changes native libmpv ASS dialogue while paused and preserves the sign", flush=True)
+
+    pause_playback()
     if switch_to_online:
         open_control("Episodes", "الحلقات")
         episode_filter = ("Show downloaded episodes only", "إظهار الحلقات المحمّلة فقط")
@@ -2091,6 +2098,8 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         assert not {"Show downloaded qualities only", "إظهار الجودات المحمّلة فقط"} & controls()
         shell("input keyevent KEYCODE_BACK")
         print("Verified streaming and manual episode filtering; online sources stay available for the undownloaded episode", flush=True)
+    if verify_ass_font:
+        verify_native_ass_font()
     if check_download_navigation:
         skip_labels = {"Skip 85 s", "تخطي 85 ث"}
         wait_for("the pinned multi-skip icon is visible", lambda: skip_labels & controls(), seconds=8)
