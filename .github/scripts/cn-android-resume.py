@@ -38,6 +38,7 @@ PLAYER_FIXTURE_ID = "alwan.cinemana:800100"
 PLAYER_FIXTURE_EPISODE_ID = "alwan.cinemana:800101"
 PLAYER_FIXTURE_STREAM_ONLY_ID = "alwan.cinemana:800109"
 PLAYER_FIXTURE_FONT_ID = "custom-3d0db1ea-54fa-4278-97a2-11412ba19c1d"
+PLAYER_FIXTURE_ASS_LINE = "Sample ASS dialogue — هذه جملة عربية لاختبار الخط"
 
 
 def run(*arguments):
@@ -230,7 +231,7 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
         if path == "/player-fixture/manifest.json":
             self.send_json({
                 "id": "test.cn.player", "version": "1.0.0", "name": "Player fixture provider",
-                "resources": ["meta", "stream"], "types": ["series"], "catalogs": [],
+                "resources": ["meta", "stream", "subtitles"], "types": ["series"], "catalogs": [],
                 "idPrefixes": ["alwan.cinemana:8001"],
             })
         elif path == f"/player-fixture/meta/series/{PLAYER_FIXTURE_ID}.json":
@@ -246,13 +247,11 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
         elif path in {f"/player-fixture/stream/series/{episode}.json" for episode in (
             PLAYER_FIXTURE_EPISODE_ID, PLAYER_FIXTURE_STREAM_ONLY_ID,
         )}:
-            self.send_json({"streams": [{
-                "title": "HTTP subtitle fixture", "url": f"{base}/playback.mkv",
-                "subtitles": [{
-                    "id": "HTTP-ASS", "url": f"{base}/sidecar", "lang": "ara", "label": "HTTP ASS sidecar",
-                    "cinemana": {"extension": "ass"},
-                }],
-            }]})
+            self.send_json({"streams": [{"title": "HTTP subtitle fixture", "url": f"{base}/playback.mkv"}]})
+        elif re.fullmatch(
+            rf"/player-fixture/subtitles/series/{re.escape(PLAYER_FIXTURE_STREAM_ONLY_ID)}(?:/.*)?\.json", path,
+        ):
+            self.send_json({"subtitles": [{"id": "HTTP-ASS", "url": f"{base}/sidecar", "lang": "ara"}]})
         elif path == "/player-fixture/sidecar":
             body = self.server.ass
             self.send_response(200)
@@ -1813,9 +1812,8 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
              "Style: Opening Romaji,DejaVu Serif,24,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,"
             "0,0,0,0,100,100,0,0,1,2,0,2,20,20,20,1\n"
             "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
-            f"Dialogue: 0,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,Sample ASS dialogue\n"
-             f"Dialogue: 1,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{{\\bord0}}Sample ASS dialogue\n"
-             f"Dialogue: 1,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,هذه جملة عربية لاختبار الخط\n"
+             f"Dialogue: 0,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{PLAYER_FIXTURE_ASS_LINE}\n"
+             f"Dialogue: 1,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{{\\bord0}}{PLAYER_FIXTURE_ASS_LINE}\n"
             f"Dialogue: 1,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{{\\an7\\pos(32,28)}}Sample positioned sign\n"
             f"Dialogue: 0,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{{\\p1}}m 3 2 b 1 2 3 4 5 6\n"
             f"Dialogue: 0,0:00:{start}.00,0:01:29.00,Opening Romaji,,0,0,0,,{{\\pos(40,40)}}Fragment\n",
@@ -2150,7 +2148,7 @@ def verify_player_subtitle_refresh(
         open_control(*preview, can_overflow=True)
         wait_for(f"the active transcript contains {marker}", lambda: marker in controls(), seconds=15)
         if seek:
-            tap_node("Sample ASS dialogue", seconds=10)
+            tap_node(PLAYER_FIXTURE_ASS_LINE, seconds=10)
         shell("input keyevent KEYCODE_BACK")
         hide_transport()
 
@@ -2200,7 +2198,7 @@ def verify_player_subtitle_refresh(
         print("Verified multi-skip visibility while the toolbar expands", flush=True)
     imported_dialogue = verify_native_ass_font() if verify_ass_font else None
     if switch_to_online and imported_dialogue is not None:
-        select_video_track(-1, "HTTP ASS sidecar")
+        select_video_track(-1, "Arabic (Player fixture provider)", "العربية (Player fixture provider)")
         verify_sidecar_dialogue("HTTP sidecar marker", "ass-http-sidecar.png", imported_dialogue)
         print("Verified the imported font also renders an extensionless UTF-16 HTTP ASS sidecar", flush=True)
     select_video_track(0, "Sample SRT", "English", "الإنجليزية")
@@ -2218,7 +2216,7 @@ def verify_player_subtitle_refresh(
     def shows_ass():
         labels = [node.get("text", "") for node in hierarchy().iter("node") if node.get("package") == PACKAGE]
         return (
-            labels.count("Sample ASS dialogue") == 1
+            labels.count(PLAYER_FIXTURE_ASS_LINE) == 1
             and "Sample positioned sign" in labels
             and not any("m 3 2 b" in label or label == "Fragment" for label in labels)
         )
