@@ -37,6 +37,7 @@ LIST_EPISODE_COUNT = 20
 PLAYER_FIXTURE_ID = "alwan.cinemana:800100"
 PLAYER_FIXTURE_EPISODE_ID = "alwan.cinemana:800101"
 PLAYER_FIXTURE_STREAM_ONLY_ID = "alwan.cinemana:800109"
+PLAYER_FIXTURE_FONT_ID = "custom-3d0db1ea-54fa-4278-97a2-11412ba19c1d"
 
 
 def run(*arguments):
@@ -1807,6 +1808,17 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
                 "-metadata:s:s:1", "title=Sample ASS", "-metadata:s:s:1", "language=ara", str(path))
         make_clip(output, "426x240")
         seed_local_profile(directory)
+        verify_ass_font = verify_subtitles and not online and engine == "Libmpv"
+        if verify_ass_font:
+            font_dir = f"{DATA}/files/subtitle-fonts"
+            write_private_json(directory, f"{font_dir}/fonts.json", [
+                {"id": PLAYER_FIXTURE_FONT_ID, "name": "CI imported mono"},
+            ])
+            adb("push", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", "/data/local/tmp/cn-fixture-font.ttf")
+            owner = shell(f"stat -c %u {DATA}")
+            font = f"{font_dir}/{PLAYER_FIXTURE_FONT_ID}"
+            shell(f"cp /data/local/tmp/cn-fixture-font.ttf {font} && chown {owner}:{owner} {font} && "
+                  f"chmod 600 {font} && restorecon {font}")
         write_private_text(
             directory, f"{DATA}/shared_prefs/nuvio_player_settings.xml",
             f'<map><string name="android_playback_engine_1">{engine}</string>'
@@ -1814,7 +1826,8 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             '<boolean name="auto_switch_playback_engine_on_error_1" value="false" />'
             '<boolean name="pause_overlay_enabled_1" value="false" />'
             f'<string name="cn_playback_settings_1">{{"cinemanaPlayerLayout":{str(verify_subtitles).lower()},'
-            '"subtitlePanelWidthPercent":70,"autoQuality":false}</string></map>',
+            '"subtitlePanelWidthPercent":70,"autoQuality":false,'
+            f'"overrideAssDialogueStyle":{str(verify_ass_font).lower()}}}</string></map>',
         )
         if online:
             server = cleanup.enter_context(http.server.ThreadingHTTPServer(("127.0.0.1", 0), MediaFixture))
@@ -1876,7 +1889,9 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             raise
         print(f"{engine} played the local SRT/ASS fixture after resuming from 46 seconds", flush=True)
         if verify_subtitles:
-            verify_player_subtitle_refresh(check_download_navigation=not online, switch_to_online=online)
+            verify_player_subtitle_refresh(
+                check_download_navigation=not online, switch_to_online=online, verify_ass_font=verify_ass_font,
+            )
             if not online:
                 shell("input keyevent KEYCODE_BACK")  # Sources
                 shell("input keyevent KEYCODE_BACK")  # Player
@@ -1899,7 +1914,7 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
         print("Local CP playback hid Library navigation and Back restored the download group", flush=True)
 
 
-def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_online=False):
+def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_online=False, verify_ass_font=False):
     def controls():
         return {n.get(attr) for n in hierarchy().iter("node") if n.get("package") == PACKAGE
                 for attr in ("text", "content-desc")}
@@ -1960,7 +1975,59 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         left, top, right, bottom = wait_for(f"fixture track {labels[0]}", entry, seconds=12)
         shell(f"input touchscreen tap {(left + right) // 2} {(top + bottom) // 2}")
 
+    def subtitle_glyph_pixels():
+        image = subprocess.check_output(
+            ["adb", "-s", "127.0.0.1:5555", "exec-out", "screencap", "-p"], timeout=10,
+        )
+        width, height = struct.unpack(">II", image[16:24])
+        crop = f"crop={width // 2}:{height // 5}:{width // 4}:{height * 72 // 100},format=gray"
+        return subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", "pipe:0", "-vf", crop, "-f", "rawvideo", "pipe:1"],
+            input=image, capture_output=True, check=True, timeout=10,
+        ).stdout
+
     pause_playback()
+    if verify_ass_font:
+        quick = ("SRT · Quick subtitles", "SRT · إعدادات الترجمة السريعة")
+        open_control(*quick)
+        tap_node("Subtitles", "الترجمات")
+        select_fixture_track(1, "Sample ASS", "Arabic", "العربية")
+        shell("input keyevent KEYCODE_BACK")
+        wait_for("quick subtitle settings closes before measuring the native line",
+                 lambda: not {"Subtitles", "الترجمات"} & controls(), seconds=8)
+        before = subtitle_glyph_pixels()
+        open_control(*quick)
+        image = subprocess.check_output(
+            ["adb", "-s", "127.0.0.1:5555", "exec-out", "screencap", "-p"], timeout=10,
+        )
+        width, height = struct.unpack(">II", image[16:24])
+        default_labels = {"Default", "الافتراضي"}
+        for _ in range(5):
+            if default_labels & controls():
+                break
+            x = width * 77 // 100
+            shell(f"input swipe {x} {height * 80 // 100} {x} {height * 34 // 100} 380")
+        tap_node(*default_labels, seconds=10)
+        tap_node("CI imported mono", seconds=10)
+        tap_node("Done", "تم")
+        shell("input keyevent KEYCODE_BACK")
+        native_dir = f"{DATA}/files/subtitle-fonts/.mpv-{PLAYER_FIXTURE_FONT_ID}/font.ttf"
+        wait_for("libmpv receives the imported font file", lambda: shell(f"test -s {native_dir} && echo ready") == "ready")
+        wait_for("quick subtitle settings closes after the font change",
+                 lambda: "CI imported mono" not in controls(), seconds=8)
+
+        def changed_glyphs():
+            after = subtitle_glyph_pixels()
+            return sum(before_pixel > 190 for before_pixel in before) > 50 and sum(
+                (before_pixel > 190) != (after_pixel > 190) for before_pixel, after_pixel in zip(before, after)
+            ) > 50 and sum(after_pixel > 190 for after_pixel in after) > 50
+
+        wait_for("native ASS dialogue redraws in the imported font while paused", changed_glyphs, seconds=10)
+        print("Verified imported font changes native libmpv ASS dialogue while paused", flush=True)
+        open_control(*quick)
+        tap_node("Subtitles", "الترجمات")
+        select_fixture_track(0, "Sample SRT", "English", "الإنجليزية")
+        shell("input keyevent KEYCODE_BACK")
     if switch_to_online:
         open_control("Episodes", "الحلقات")
         episode_filter = ("Show downloaded episodes only", "إظهار الحلقات المحمّلة فقط")
@@ -2016,6 +2083,9 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         )
 
     wait_for("selected ASS dialogue and positioned sign are listed", shows_ass, seconds=12)
+    shell("input keyevent KEYCODE_BACK")
+    open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
+    wait_for("reopening the panel restores its locked ASS track", shows_ass, seconds=12)
     tap_node("Subtitles", "الترجمات", seconds=8)
     select_fixture_track(0, "Sample SRT", "English", "الإنجليزية")
     wait_for("preview can be locked to the SRT track", lambda: {
@@ -2036,12 +2106,18 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         shell("input keyevent KEYCODE_BACK")
         open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
         wait_for("the active-track preview can be reopened", lambda: active_cue in controls(), seconds=12)
+        tap_node("Lock preview track", "قفل مسار المعاينة", seconds=8)
         shell("input keyevent KEYCODE_BACK")
         open_control("Next Episode", "الحلقة التالية")
         wait_for("downloaded S2 E3 opens directly", lambda: (
             "description=CP fixture, S2 E3" in shell("dumpsys media_session")
         ), seconds=15)
         pause_playback()
+        open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
+        wait_for("the next episode starts with its preview unlocked", lambda: (
+            {"Lock preview track", "قفل مسار المعاينة"} & controls()
+        ), seconds=10)
+        shell("input keyevent KEYCODE_BACK")
         open_control("Sources", "المصادر", can_overflow=True)
         wait_for("the 1080p local quality is listed for the next episode", lambda: {"1080p"} <= controls(), seconds=12)
         assert "240p" not in controls()
@@ -2364,6 +2440,8 @@ def test_player_quality_settings():
         }
         for name, expected in expected_defaults.items():
             assert preferences.get(name) == expected, (name, preferences.get(name), expected)
+        appearance = preferences["subtitlePreview"]
+        assert (appearance["transparency"], appearance["widthPercent"], appearance["background"]) == (60, 70, -16777216)
         return True
 
     wait_for("720 fixed quality stored for active profile", fixed_quality_saved, seconds=12)
