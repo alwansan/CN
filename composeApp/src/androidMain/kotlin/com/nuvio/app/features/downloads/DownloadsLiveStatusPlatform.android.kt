@@ -15,6 +15,8 @@ import android.text.format.Formatter
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.text.BidiFormatter
+import androidx.core.text.TextDirectionHeuristicsCompat
 import com.nuvio.app.R
 import com.nuvio.app.core.deeplink.buildDownloadsDeepLinkUrl
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationPlatform
@@ -180,16 +182,33 @@ internal actual object DownloadsLiveStatusPlatform {
             val speed = rates.values.sum()
             val summary = context.getString(R.string.cn_notice_summary, rate(context, speed), size(context, downloaded),
                 if (totalsKnown) " / ${size(context, total)} · $progress%" else "")
+            val bidi = BidiFormatter.getInstance(context.resources.configuration.locales[0])
             val rows = ordered.take(MAX_LINES).map { item ->
+                val downloadedSize = size(context, item.downloadedBytes)
+                val totalSize = item.totalBytes?.takeIf { it > 0L }?.let { " / ${size(context, it)}" }.orEmpty()
+                if (ordered.size > 1) {
+                    val itemTitle = if (item.seasonNumber != null && item.episodeNumber != null) {
+                        bidi.unicodeWrap(title(item), TextDirectionHeuristicsCompat.LTR)
+                    } else {
+                        bidi.unicodeWrap(title(item))
+                    }
+                    val status = when {
+                        item.cinemanaConverting -> " · ${context.getString(R.string.cn_notice_mkv)}"
+                        item.cinemanaRetrying -> " · ${context.getString(R.string.cn_notice_waiting_to_resume)}"
+                        else -> ""
+                    }
+                    val start = if (bidi.isRtlContext) "\u200F" else "\u200E"
+                    return@map "$start${bidi.unicodeWrap(downloadedSize + totalSize)} — $itemTitle$status"
+                }
                 val detail = when {
-                    item.cinemanaRetrying -> context.getString(R.string.cn_notice_retrying, size(context, item.downloadedBytes))
+                    item.cinemanaRetrying -> context.getString(R.string.cn_notice_retrying, downloadedSize)
                     item.cinemanaConverting -> context.getString(R.string.cn_notice_mkv)
                     else -> context.getString(R.string.cn_notice_summary, rate(context, rates.getValue(item.id)),
-                        size(context, item.downloadedBytes), item.totalBytes?.takeIf { it > 0L }?.let {
-                            " / ${size(context, it)} · ${percent(item.downloadedBytes, it)}%"
+                        downloadedSize, item.totalBytes?.takeIf { it > 0L }?.let {
+                            "$totalSize · ${percent(item.downloadedBytes, it)}%"
                         }.orEmpty())
                 }
-                if (ordered.size == 1) detail else "${title(item)} — $detail"
+                detail
             }
             val title = if (ordered.size == 1) title(ordered.first())
             else context.getString(R.string.cn_notice_active, ordered.size)

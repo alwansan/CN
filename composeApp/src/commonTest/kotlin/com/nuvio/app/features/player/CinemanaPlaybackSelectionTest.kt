@@ -16,6 +16,23 @@ import kotlin.test.assertTrue
 
 class CinemanaPlaybackSelectionTest {
     @Test
+    fun previewKeepsTheLastStartedRowUntilTheNextOneStarts() {
+        val cues = listOf(
+            SubtitleSyncCue(1_000, 1_800, "first"),
+            SubtitleSyncCue(4_000, 4_700, "second"),
+            SubtitleSyncCue(4_000, 5_000, "simultaneous"),
+            SubtitleSyncCue(6_000, 7_000, "last"),
+        )
+        assertEquals(-1, cues.lastStartedPreviewRow(999))
+        assertEquals(0, cues.lastStartedPreviewRow(1_000))
+        assertEquals(0, cues.lastStartedPreviewRow(3_999))
+        assertEquals(1, cues.lastStartedPreviewRow(4_000))
+        assertEquals(1, cues.lastStartedPreviewRow(5_999))
+        assertEquals(3, cues.lastStartedPreviewRow(20_000))
+        assertEquals(0, cues.lastStartedPreviewRow(2_000))
+    }
+
+    @Test
     fun previewHandlesLiveAssTagsAndPreservesArabicDialogue() {
         assertEquals("النص\nالتالي", PlayerSubtitleCueParser.assDialogueText("""{\an7\pos(32,28)}النص\N{\i1}التالي{\i0}"""))
         assertEquals("Before {unterminated", PlayerSubtitleCueParser.assDialogueText("Before {unterminated"))

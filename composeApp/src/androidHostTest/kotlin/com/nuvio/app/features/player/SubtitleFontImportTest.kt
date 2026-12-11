@@ -2,6 +2,7 @@ package com.nuvio.app.features.player
 
 import android.app.Application
 import java.io.File
+import java.nio.ByteBuffer
 import kotlinx.coroutines.test.runTest
 import nuvio.composeapp.generated.resources.Res
 import org.jetbrains.compose.resources.ExperimentalResourceApi
@@ -30,7 +31,7 @@ class SubtitleFontImportTest {
             assertEquals(font, SubtitleFonts.import("Renamed.ttf", bytes))
             assertNotNull(SubtitleFontStorage.fontFamily(font.id))
             val native = loadMpvSubtitleFont(font.id)
-            assertEquals(assertNotNull(openTypeSubtitleFamily(bytes)), native.family)
+            assertEquals("JetBrainsSans-Regular", native.family)
             assertTrue(File(native.directory, "font.ttf").readBytes().contentEquals(bytes))
             assertFailsWith<IllegalArgumentException> { SubtitleFonts.import("Invalid.ttf", bytes.copyOf(30)) }
             assertEquals(listOf(font), SubtitleFonts.installed())
@@ -39,6 +40,39 @@ class SubtitleFontImportTest {
             assertTrue(!File(native.directory).exists())
         } finally {
             SubtitleFonts.remove(font.id)
+        }
+    }
+
+    @Test
+    fun assSelectsTheExactFaceInsteadOfTheTypographicFamily() {
+        val values = listOf(16 to "STC", 1 to "STC Bold", 4 to "STC Bold", 6 to "STC-Bold")
+        val strings = values.map { (_, name) -> name.toByteArray(Charsets.UTF_16BE) }
+        val tableStart = 28
+        val recordsSize = 6 + 12 * values.size
+        val font = ByteBuffer.allocate(tableStart + recordsSize + strings.sumOf { it.size })
+        font.putInt(0x00010000).putShort(1).position(12)
+        font.putInt(0x6e616d65).putInt(0).putInt(tableStart).putInt(font.capacity() - tableStart)
+        font.putShort(0).putShort(values.size.toShort()).putShort(recordsSize.toShort())
+        var offset = 0
+        values.zip(strings).forEach { (record, name) ->
+            font.putShort(3).putShort(1).putShort(0x0409).putShort(record.first.toShort())
+                .putShort(name.size.toShort()).putShort(offset.toShort())
+            offset += name.size
+        }
+        strings.forEach { font.put(it) }
+        assertEquals("STC-Bold", openTypeSubtitleFaceName(font.array()))
+        // With no PostScript record, the full face name still takes priority over ID 16.
+        font.putShort(tableStart + 6 + 12 * 3 + 6, 0)
+        assertEquals("STC Bold", openTypeSubtitleFaceName(font.array()))
+    }
+
+    @Test
+    fun localAssDecodesUnicodeBeforeIdentifyingTheSubtitleFormat() {
+        val ass = "[Script Info]\r\n[Events]\r\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,اختبار"
+        for (charset in listOf(Charsets.UTF_8, Charsets.UTF_16LE, Charsets.UTF_16BE)) {
+            val decoded = "\uFEFF$ass".toByteArray(charset).inputStream().readSubtitleText()
+            assertEquals(ass, decoded)
+            assertEquals(androidx.media3.common.MimeTypes.TEXT_SSA, PlayerSubtitleUtils.sniffSubtitleMimeType(decoded, "track"))
         }
     }
 }

@@ -287,8 +287,8 @@ private fun ExoPlayerSurface(
     val latestVideoAspectRatio = rememberUpdatedState(videoAspectRatio)
     var currentSubtitleStyle by remember { mutableStateOf(SubtitleStyleState.DEFAULT) }
     val smartSubtitles by rememberUpdatedState(playerSettings.cinemana.smartSubtitles)
-    val assFontId = currentSubtitleStyle.appearance.fontId.takeIf { overrideAss } ?: "default"
-    var assFont by remember { mutableStateOf(AssDialogueFont()) }
+    val assFontId = livePlayerSettings.subtitleStyle.appearance.fontId
+    var assFont by remember(assFontId) { mutableStateOf(AssDialogueFont()) }
     LaunchedEffect(assFontId) {
         assFont = withContext(Dispatchers.IO) { loadAssDialogueFont(assFontId) }
     }
@@ -1121,7 +1121,7 @@ private fun ExoPlayerSurface(
                         rawBodyLoader = if (url.isLocalSubtitleUri()) {
                             {
                                 withContext(Dispatchers.IO) {
-                                    context.contentResolver.openInputStream(Uri.parse(url))?.bufferedReader()?.use { it.readText() }
+                                    context.contentResolver.openInputStream(Uri.parse(url))?.readSubtitleText()
                                         ?: error("Subtitle file is unavailable")
                                 }
                             }
@@ -2165,7 +2165,7 @@ private class NuvioLibmpvView(
             try {
                 val file = withContext(Dispatchers.IO) {
                     val body = if (url.isLocalSubtitleUri()) {
-                        context.contentResolver.openInputStream(Uri.parse(url))?.bufferedReader()?.use { it.readText() }
+                        context.contentResolver.openInputStream(Uri.parse(url))?.readSubtitleText()
                             ?: return@withContext null
                     } else httpGetTextWithHeaders(url, headers)
                     File.createTempFile("cn-mpv-sub-", ".${PlayerSubtitleCueParser.fileExtension(body, url)}", context.cacheDir)

@@ -106,12 +106,12 @@ internal fun loadAssDialogueFont(id: String): AssDialogueFont = when (id) {
     "default", "sans" -> AssDialogueFont()
     else -> runCatching {
         val data = requireNotNull(SubtitleFontStorage.read(id))
-        AssDialogueFont(requireNotNull(openTypeSubtitleFamily(data)), data)
+        AssDialogueFont(requireNotNull(openTypeSubtitleFaceName(data)), data)
     }.getOrDefault(AssDialogueFont())
 }
 
-/** Resolve the family FreeType will look up; the imported filename can be unrelated. */
-internal fun openTypeSubtitleFamily(bytes: ByteArray): String? {
+/** Request the exact face. Libass matches embedded faces by PostScript, full or legacy family name. */
+internal fun openTypeSubtitleFaceName(bytes: ByteArray): String? {
     if (!isSupportedSubtitleFont("font.ttf", bytes)) return null
     fun unsignedShort(offset: Int): Int =
         ((bytes[offset].toInt() and 255) shl 8) or (bytes[offset + 1].toInt() and 255)
@@ -125,21 +125,46 @@ internal fun openTypeSubtitleFamily(bytes: ByteArray): String? {
     val count = unsignedShort(start + 2)
     val dataStart = start + unsignedShort(start + 4)
     if (start + 6 + count * 12 > end) return null
-    var family: String? = null
+    var bestName: String? = null
+    var bestPriority = 0
     for (record in 0 until count) {
         val offset = start + 6 + record * 12
         val platform = unsignedShort(offset)
+        val encoding = unsignedShort(offset + 2)
         val name = unsignedShort(offset + 6)
-        if ((name != 1 && name != 16) || (platform != 0 && platform != 3)) continue
+        val namePriority = when (name) {
+            6 -> 3 // PostScript name, e.g. STC-Bold
+            4 -> 2 // Full name, e.g. STC Bold
+            1 -> 1 // Legacy family; libass does not index the typographic family (name ID 16).
+            else -> continue
+        }
+        val unicode = platform == 0 || (platform == 3 && encoding in setOf(0, 1, 10))
+        val roman = platform == 1 && encoding == 0
+        if (!unicode && !roman) continue
+        val priority = namePriority * 4 + when {
+            platform == 3 && unsignedShort(offset + 4) == 0x0409 -> 3
+            platform == 3 -> 2
+            unicode -> 1
+            else -> 0
+        }
+        if (priority <= bestPriority) continue
         val textStart = dataStart + unsignedShort(offset + 10)
         val length = unsignedShort(offset + 8)
-        if (textStart + length > end || length < 2 || length % 2 != 0) continue
-        val text = CharArray(length / 2) { unsignedShort(textStart + it * 2).toChar() }.concatToString().trim()
-        if (text.isEmpty()) continue
-        if (name == 16) return text
-        family = text
+        if (length == 0 || textStart + length > end) continue
+        val text = if (unicode) {
+            if (length % 2 != 0) continue
+            CharArray(length / 2) { unsignedShort(textStart + it * 2).toChar() }.concatToString()
+        } else {
+            // PostScript names are ASCII, including in Macintosh records.
+            if ((textStart until textStart + length).any { bytes[it] !in 32..126 }) continue
+            bytes.decodeToString(textStart, textStart + length)
+        }
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || trimmed.any { it.isISOControl() }) continue
+        bestName = trimmed
+        bestPriority = priority
     }
-    return family
+    return bestName
 }
 
 @Composable

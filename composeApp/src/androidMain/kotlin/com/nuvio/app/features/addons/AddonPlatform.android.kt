@@ -192,14 +192,8 @@ private fun readResponseBodyLimited(body: ResponseBody?, maxBytes: Int): String 
 }
 
 private fun readResponseBody(body: ResponseBody?): String {
-    if (body == null) return ""
-    val bytes = body.bytes()
-    return runCatching {
-        val charset = body.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
-        String(bytes, charset)
-    }.getOrElse {
-        String(bytes, Charsets.UTF_8)
-    }
+    // OkHttp honors byte-order marks before the declared charset.
+    return body?.string().orEmpty()
 }
 
 private suspend fun executeTextRequest(

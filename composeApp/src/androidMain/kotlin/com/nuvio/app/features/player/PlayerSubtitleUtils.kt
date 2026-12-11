@@ -1,6 +1,21 @@
 package com.nuvio.app.features.player
 
 import androidx.media3.common.MimeTypes
+import java.io.InputStream
+
+/** Local ASS and SSA files can carry a UTF-16 byte-order mark, even with an .ass extension. */
+internal fun InputStream.readSubtitleText(): String = buffered().use { input ->
+    input.mark(2)
+    val first = input.read()
+    val second = input.read()
+    input.reset()
+    val charset = if ((first == 0xff && second == 0xfe) || (first == 0xfe && second == 0xff)) {
+        Charsets.UTF_16
+    } else {
+        Charsets.UTF_8
+    }
+    input.reader(charset).readText().removePrefix("\uFEFF")
+}
 
 internal object PlayerSubtitleUtils {
     fun normalizeLanguageCode(lang: String): String =

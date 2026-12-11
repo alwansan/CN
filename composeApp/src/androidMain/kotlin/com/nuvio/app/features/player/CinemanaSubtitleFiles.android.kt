@@ -163,7 +163,7 @@ private class AndroidSubtitleFiles(private val context: Context) : CinemanaSubti
 
     override suspend fun readLocalSubtitle(url: String): String? = withContext(Dispatchers.IO) {
         runCatching {
-            resolver.openInputStream(Uri.parse(url))?.bufferedReader()?.use { it.readText() }
+            resolver.openInputStream(Uri.parse(url))?.readSubtitleText()
         }.getOrNull()
     }
 

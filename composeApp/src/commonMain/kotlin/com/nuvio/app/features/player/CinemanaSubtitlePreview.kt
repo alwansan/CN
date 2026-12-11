@@ -1,7 +1,8 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Settings
@@ -37,6 +38,7 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.*
@@ -64,16 +66,38 @@ internal fun CenterSubtitlePreviewRow(
 ) {
     LaunchedEffect(listState, anchorIndex, following, anchorCue) {
         if (!following || anchorIndex < 0) return@LaunchedEffect
-        if (listState.layoutInfo.visibleItemsInfo.none { it.index == anchorIndex }) listState.scrollToItem(anchorIndex)
-        snapshotFlow {
+        val visible = listState.layoutInfo.visibleItemsInfo
+        if (visible.none { it.index == anchorIndex }) {
+            if (visible.isNotEmpty() && anchorIndex in visible.first().index - 1..visible.last().index + 1) {
+                listState.animateScrollToItem(anchorIndex)
+            } else {
+                listState.scrollToItem(anchorIndex)
+            }
+        }
+        fun distanceToCenter(): Float? {
             val layout = listState.layoutInfo
-            val row = layout.visibleItemsInfo.firstOrNull { it.index == anchorIndex } ?: return@snapshotFlow 0f
+            val row = layout.visibleItemsInfo.firstOrNull { it.index == anchorIndex } ?: return null
             val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
-            row.offset + row.size / 2f - center
-        }.collect { distance ->
-            if (abs(distance) >= 1f) listState.scrollBy(distance)
+            return row.offset + row.size / 2f - center
+        }
+        snapshotFlow { distanceToCenter() }.filterNotNull().collect {
+            // Re-measure after an animation or viewport change; a queued offset can be stale.
+            val distance = distanceToCenter() ?: return@collect
+            if (abs(distance) >= 1f) listState.animateScrollBy(distance, tween(durationMillis = 220))
         }
     }
+}
+
+internal fun List<SubtitleSyncCue>.lastStartedPreviewRow(positionMs: Long): Int {
+    var selected = -1
+    var lastStart = Long.MIN_VALUE
+    forEachIndexed { index, cue ->
+        if (cue.startTimeMs <= positionMs && cue.startTimeMs > lastStart) {
+            selected = index
+            lastStart = cue.startTimeMs
+        }
+    }
+    return selected
 }
 
 @Composable
@@ -106,10 +130,15 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
     val cueCache = remember(activePlaybackKey) { linkedMapOf<Pair<String, Long?>, List<SubtitleSyncCue>>() }
     val cacheKey = choice?.key?.let { it to windowStart }
     var cues by remember(activePlaybackKey, cacheKey) { mutableStateOf(cacheKey?.let(cueCache::get)) }
+    var lastWindow by remember(activePlaybackKey, choice?.key) { mutableStateOf(emptyList<SubtitleSyncCue>()) }
+    var lastFollowedCue by remember(activePlaybackKey, choice?.key) { mutableStateOf<SubtitleSyncCue?>(null) }
     var loading by remember(activePlaybackKey, cacheKey) { mutableStateOf(false) }
     LaunchedEffect(activePlaybackKey, cacheKey) {
         if (choice == null) return@LaunchedEffect
-        if (cues != null) return@LaunchedEffect
+        if (cues != null) {
+            lastWindow = cues.orEmpty()
+            return@LaunchedEffect
+        }
         loading = true
         try {
             val loaded = if (external != null) {
@@ -130,6 +159,7 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
                 cueCache[cacheKey] = loaded
                 if (cueCache.size > 8) cueCache.remove(cueCache.keys.first())
             }
+            lastWindow = loaded
             cues = loaded
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -139,8 +169,20 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
             loading = false
         }
     }
-    val lines = cues.orEmpty()
-    val activeIndex = lines.indexOfFirst { position in it.startTimeMs until it.endTimeMs }
+    val windowLines = cues ?: lastWindow.takeIf { browsedPosition == null }.orEmpty()
+    val carriedCue = lastFollowedCue?.takeIf { windowStart != null && browsedPosition == null && it.startTimeMs <= position }
+    val lines = remember(windowLines, carriedCue) {
+        if (carriedCue != null && (windowLines.isEmpty() || carriedCue.startTimeMs < windowLines.first().startTimeMs)) {
+            listOf(carriedCue) + windowLines
+        } else {
+            windowLines
+        }
+    }
+    val activeIndex = lines.lastStartedPreviewRow(position)
+    val activeCue = lines.getOrNull(activeIndex)
+    LaunchedEffect(activeCue, browsedPosition, windowStart) {
+        if (windowStart != null && browsedPosition == null) lastFollowedCue = activeCue
+    }
     val listState = key(activePlaybackKey, choice?.key) { rememberLazyListState() }
     val dragged by listState.interactionSource.collectIsDraggedAsState()
     var manuallyScrolled by remember(activePlaybackKey, choice?.key) { mutableStateOf(false) }
@@ -212,14 +254,14 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
                         contentPadding = PaddingValues(vertical = maxHeight / 2),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        items(lines) { cue ->
+                        itemsIndexed(lines) { index, cue ->
                             val target = (cue.startTimeMs + timingOffset).coerceIn(
                                 0L, playbackSnapshot.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE,
                             )
                             DialogOption(
                                 text = cue.text,
                                 description = formatPlaybackTime(target),
-                                selected = position in cue.startTimeMs until cue.endTimeMs,
+                                selected = index == activeIndex,
                                 textStyle = dialogueStyle,
                                 descriptionStyle = timeStyle,
                                 textColor = dialogueColor,

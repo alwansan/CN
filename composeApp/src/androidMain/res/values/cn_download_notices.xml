@@ -7,6 +7,7 @@
     <string name="cn_notice_finished">Ready to watch (%1$d)</string>
     <string name="cn_notice_mkv">Preparing MKV</string>
     <string name="cn_notice_retrying">Waiting to resume · %1$s saved</string>
+    <string name="cn_notice_waiting_to_resume">Waiting to resume</string>
     <string name="cn_notice_rate">%1$s/s</string>
     <string name="cn_notice_summary">%1$s · %2$s%3$s</string>
     <string name="cn_notice_more">+%1$d more</string>
