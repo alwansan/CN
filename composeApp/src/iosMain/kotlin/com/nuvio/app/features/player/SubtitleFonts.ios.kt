@@ -31,6 +31,7 @@ import platform.posix.fread
 import platform.posix.fseek
 import platform.posix.ftell
 import platform.posix.fwrite
+import platform.posix.link
 import platform.posix.rename
 import platform.posix.rewind
 
@@ -66,7 +67,22 @@ internal actual object SubtitleFontStorage {
         check(rename(temporary, target) == 0)
     }
 
-    actual fun remove(name: String) { NSFileManager.defaultManager.removeItemAtPath(path(name), null) }
+    actual fun remove(name: String) {
+        val files = NSFileManager.defaultManager
+        files.removeItemAtPath(path(name), null)
+        files.removeItemAtPath("$directory/.mpv-$name", null)
+    }
+
+    actual fun mpvFontDirectory(id: String): String? {
+        val source = path(id)
+        val target = "$directory/.mpv-$id"
+        val files = NSFileManager.defaultManager
+        if (!files.fileExistsAtPath(source)) return null
+        if (!files.createDirectoryAtPath(target, true, null, null)) return null
+        val font = "$target/font.ttf"
+        if (!files.fileExistsAtPath(font)) link(source, font)
+        return target.takeIf { files.fileExistsAtPath(font) }
+    }
 
     actual fun fontFamily(id: String): FontFamily? = read(id)?.let { bytes ->
         val data = Data.makeFromBytes(bytes)

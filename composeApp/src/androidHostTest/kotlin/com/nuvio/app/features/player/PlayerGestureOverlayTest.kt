@@ -2,7 +2,10 @@ package com.nuvio.app.features.player
 
 import android.app.Application
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.runtime.LaunchedEffect
@@ -106,6 +109,32 @@ class PlayerGestureOverlayTest {
         assertTrue(title.top < 12.dp, "the title stays against the top edge")
         compose.onNodeWithContentDescription("Previous episode").assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithContentDescription("Next Episode").assertIsDisplayed().assertIsNotEnabled()
+    }
+
+    @Test
+    fun previewCentersVisibleAndDistantRowsIncludingTheFirstAndLast() {
+        val anchor = mutableStateOf(0)
+        compose.setContent {
+            val list = rememberLazyListState()
+            CenterSubtitlePreviewRow(list, anchor.value, following = true)
+            LazyColumn(
+                Modifier.size(320.dp, 220.dp).testTag("transcript"),
+                state = list,
+                contentPadding = PaddingValues(vertical = 110.dp),
+            ) {
+                items(20) { index ->
+                    Box(Modifier.size(100.dp, (35 + index * 3).dp).testTag("cue-$index"))
+                }
+            }
+        }
+
+        val viewport = compose.onNodeWithTag("transcript").getUnclippedBoundsInRoot()
+        for (index in listOf(0, 1, 19, 7, 0)) {
+            compose.runOnIdle { anchor.value = index }
+            val row = compose.onNodeWithTag("cue-$index").assertIsDisplayed().getUnclippedBoundsInRoot()
+            val centerError = ((row.top + row.bottom) - (viewport.top + viewport.bottom)) / 2
+            assertTrue(abs(centerError.value) <= 1f, "cue $index should be centered")
+        }
     }
 
     private val seeks = mutableListOf<Long>()

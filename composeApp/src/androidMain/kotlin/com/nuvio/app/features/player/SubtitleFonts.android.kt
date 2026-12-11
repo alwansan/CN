@@ -2,6 +2,7 @@ package com.nuvio.app.features.player
 
 import android.graphics.Typeface
 import android.provider.OpenableColumns
+import android.system.Os
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -36,7 +37,31 @@ internal actual object SubtitleFontStorage {
         check(temporary.renameTo(target))
     }
 
-    actual fun remove(name: String) { file(name).delete() }
+    actual fun remove(name: String) {
+        val stored = file(name)
+        stored.delete()
+        val directory = stored.parentFile?.resolve(".mpv-$name") ?: return
+        directory.resolve("font.ttf").delete()
+        directory.delete()
+    }
+
+    actual fun mpvFontDirectory(id: String): String? {
+        val stored = file(id).takeIf { it.isFile } ?: return null
+        val directory = stored.parentFile?.resolve(".mpv-$id") ?: return null
+        directory.mkdirs()
+        val font = directory.resolve("font.ttf")
+        if (!font.isFile && runCatching { Os.link(stored.path, font.path) }.isFailure && !font.isFile) {
+            val temporary = File.createTempFile(".font-", ".tmp", directory)
+            try {
+                stored.copyTo(temporary, overwrite = true)
+                temporary.renameTo(font)
+            } finally {
+                temporary.delete()
+            }
+        }
+        // Link one face into its own directory so switching faces refreshes libmpv's subtitle renderer.
+        return directory.path.takeIf { font.isFile }
+    }
 
     actual fun fontFamily(id: String): FontFamily? = file(id).takeIf { it.isFile }?.let {
         FontFamily(Typeface.createFromFile(it))

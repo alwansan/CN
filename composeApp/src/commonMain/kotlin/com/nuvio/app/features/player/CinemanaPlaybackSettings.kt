@@ -15,7 +15,7 @@ data class CinemanaPlaybackSettings(
     val fixedQuality: Boolean = false,
     val fixedHeight: Int = CINEMANA_DEFAULT_HEIGHT,
     val customizeGestures: Boolean = true,
-    val volumeGesture: Boolean = false,
+    val volumeGesture: Boolean = true,
     val brightnessGesture: Boolean = false,
     val sideDoubleTap: Boolean = true,
     val centerDoubleTap: Boolean = true,
@@ -107,9 +107,9 @@ data class CinemanaPreviewText(
 
 @Serializable
 data class CinemanaPreviewAppearance(
-    val transparency: Int = 0,
+    val transparency: Int = 60,
     val widthPercent: Int = 70,
-    val background: Int? = null,
+    val background: Int? = 0xff000000.toInt(),
     val title: CinemanaPreviewText = CinemanaPreviewText(22),
     val dialogue: CinemanaPreviewText = CinemanaPreviewText(16),
     val time: CinemanaPreviewText = CinemanaPreviewText(13),

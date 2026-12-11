@@ -1289,6 +1289,12 @@ private fun LibmpvPlayerSurface(
     LaunchedEffect(playerViewRef, subtitleSettings.cinemana.overrideAssDialogueStyle) {
         playerViewRef?.setAssDialogueOverride(subtitleSettings.cinemana.overrideAssDialogueStyle)
     }
+    val subtitleFontId = subtitleSettings.subtitleStyle.appearance.fontId
+    LaunchedEffect(playerViewRef, subtitleFontId) {
+        val view = playerViewRef ?: return@LaunchedEffect
+        val font = withContext(Dispatchers.IO) { loadMpvSubtitleFont(subtitleFontId) }
+        view.setAssDialogueFont(font)
+    }
     val nowPlayingController = remember(context, playerViewRef) {
         playerViewRef?.let { view ->
             AndroidPlayerNowPlayingController(
@@ -1664,7 +1670,14 @@ private class NuvioLibmpvView(
         executeMpv {
             // mpv's selective force mode preserves positioned signs unless scale-signs is set.
             mpv.setPropertyBoolean("sub-scale-signs", false)
-            mpv.setPropertyString("sub-ass-override", if (enabled) "force" else "scale")
+            mpv.setPropertyString("sub-ass-override", if (enabled) "force" else "scale").logIfMpvError("sub-ass-override")
+        }
+    }
+
+    fun setAssDialogueFont(font: MpvSubtitleFont) {
+        executeMpv {
+            mpv.setPropertyString("sub-font", font.family).logIfMpvError("sub-font")
+            mpv.setPropertyString("sub-fonts-dir", font.directory).logIfMpvError("sub-fonts-dir")
         }
     }
 
@@ -2062,11 +2075,6 @@ private class NuvioLibmpvView(
                 executeMpv {
                     appliedSubtitleStyle = style
                     mpv.setPropertyDouble("sub-scale", style.fontSizeSp.coerceAtMost(2_000) / SubtitleStyleState.DEFAULT.fontSizeSp.toDouble())
-                    mpv.setPropertyString("sub-font", when (style.appearance.fontId) {
-                        "mono" -> "monospace"
-                        "serif" -> "serif"
-                        else -> "sans-serif"
-                    })
                     mpv.setPropertyString("sub-color", style.textColor.toMpvColor())
                     mpv.setPropertyString("sub-back-color", style.backgroundColor.toMpvColor())
                     mpv.setPropertyString("sub-outline-color", style.outlineColor.toMpvColor())

@@ -67,6 +67,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     dockPartyPanel: Boolean,
 ) {
     val runtime = this
+    var previewLock by remember(runtime, profileId, parentMetaId, playbackSession.videoId, activeSeasonNumber, activeEpisodeNumber) {
+        mutableStateOf<CinemanaPreviewTrackLock?>(null)
+    }
     val cinemanaLayout = playerSettingsUiState.cinemana.cinemanaPlayerLayout
     var toolbarExpanded by remember(cinemanaLayout, controlsVisible, playerControlsLocked, isPanelOpen, downloadFilterContext) {
         mutableStateOf(false)
@@ -352,7 +355,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             panelVisible = showPartyPanel && !isInPip,
         )
         RenderPlayerModals(displayedPositionMs = displayedPositionMs)
-        if (!isInPip) RenderCinemanaSubtitleTools()
+        if (!isInPip) RenderCinemanaSubtitleTools(previewLock) { previewLock = it }
     }
 }
 

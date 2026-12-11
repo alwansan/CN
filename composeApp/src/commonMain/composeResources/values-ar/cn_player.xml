@@ -70,7 +70,7 @@
     <string name="cn_preview_earlier">سطور أسبق</string>
     <string name="cn_preview_later">سطور لاحقة</string>
     <string name="cn_preview_current">الوقت الحالي</string>
-    <string name="cn_subtitle_preview_follow">متابعة المسار المختار</string>
+    <string name="cn_subtitle_preview_follow">إلغاء قفل مسار المعاينة</string>
     <string name="cn_subtitle_preview_lock">قفل مسار المعاينة</string>
     <string name="cn_subtitle_preview_empty">لا توجد ترجمة في هذا الموضع.</string>
     <string name="cn_subtitle_preview_unavailable">المعاينة غير متاحة لهذا المسار.</string>

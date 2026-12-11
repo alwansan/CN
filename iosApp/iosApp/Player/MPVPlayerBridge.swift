@@ -180,6 +180,10 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
         ensurePlayerViewController().subtitleTextHandler = handler
     }
 
+    func setAssDialogueStyle(enabled: Bool, fontFamily: String, fontDirectory: String) {
+        ensurePlayerViewController().setAssDialogueStyle(enabled: enabled, fontFamily: fontFamily, fontDirectory: fontDirectory)
+    }
+
     func applySubtitleStyle(
         textColor: String,
         backgroundColor: String,
@@ -566,6 +570,7 @@ final class MPVPlayerViewController: UIViewController {
 
         checkError(mpv_initialize(mpv))
         applyAudioLanguagePreferences(preferredAudioLanguages)
+        applyAssDialogueStyle()
 
         // Observe properties
         mpv_observe_property(mpv, 0, "pause", MPV_FORMAT_FLAG)
@@ -976,6 +981,24 @@ final class MPVPlayerViewController: UIViewController {
         checkError(mpv_set_property(mpv, "sub-delay", MPV_FORMAT_DOUBLE, &delaySeconds))
     }
 
+    private var assDialogueStyle = (enabled: false, fontFamily: "Noto Sans", fontDirectory: "")
+
+    func setAssDialogueStyle(enabled: Bool, fontFamily: String, fontDirectory: String) {
+        assDialogueStyle = (enabled, fontFamily, fontDirectory)
+        applyAssDialogueStyle()
+    }
+
+    private func applyAssDialogueStyle() {
+        guard mpv != nil else { return }
+        let directory = assDialogueStyle.fontDirectory.isEmpty
+            ? Bundle.main.url(forResource: "NotoSans-Regular", withExtension: "ttf")?.deletingLastPathComponent().path ?? ""
+            : assDialogueStyle.fontDirectory
+        setStringProperty("sub-font", assDialogueStyle.fontFamily)
+        setStringProperty("sub-fonts-dir", directory)
+        setStringProperty("sub-scale-signs", "no")
+        setStringProperty("sub-ass-override", assDialogueStyle.enabled ? "force" : "no")
+    }
+
     func applySubtitleStyle(
         textColor: String,
         backgroundColor: String,
@@ -989,7 +1012,6 @@ final class MPVPlayerViewController: UIViewController {
     ) {
         guard mpv != nil else { return }
 
-        checkError(mpv_set_property_string(mpv, "sub-ass-override", "no"))
         checkError(mpv_set_property_string(mpv, "sub-color", textColor))
         checkError(mpv_set_property_string(mpv, "sub-back-color", backgroundColor))
         checkError(mpv_set_property_string(mpv, "sub-outline-color", outlineColor))

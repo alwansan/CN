@@ -70,7 +70,7 @@
     <string name="cn_preview_earlier">Earlier lines</string>
     <string name="cn_preview_later">Later lines</string>
     <string name="cn_preview_current">Current time</string>
-    <string name="cn_subtitle_preview_follow">Follow selected track</string>
+    <string name="cn_subtitle_preview_follow">Unlock preview track</string>
     <string name="cn_subtitle_preview_lock">Lock preview track</string>
     <string name="cn_subtitle_preview_empty">No subtitle at this time.</string>
     <string name="cn_subtitle_preview_unavailable">Preview unavailable for this track.</string>

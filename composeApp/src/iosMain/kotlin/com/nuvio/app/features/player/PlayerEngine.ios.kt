@@ -32,7 +32,9 @@ import com.nuvio.app.features.autosync.IosAutoSyncMpvPlatform
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import nuvio.composeapp.generated.resources.Res
@@ -85,6 +87,13 @@ actual fun PlatformPlayerSurface(
             latestOnError.value(getString(Res.string.player_error_mpv_unavailable))
         }
         return
+    }
+
+    val assOverride = playerSettings.cinemana.overrideAssDialogueStyle
+    val subtitleFontId = playerSettings.subtitleStyle.appearance.fontId
+    LaunchedEffect(bridge, assOverride, subtitleFontId) {
+        val font = withContext(Dispatchers.Default) { loadMpvSubtitleFont(subtitleFontId) }
+        bridge.setAssDialogueStyle(assOverride, if (subtitleFontId == "default") "Noto Sans" else font.family, font.directory)
     }
 
     val controller = remember(bridge) {

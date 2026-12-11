@@ -2021,7 +2021,12 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
     wait_for("preview can be locked to the SRT track", lambda: {
         "Sample SRT dialogue"
     } <= controls(), seconds=12)
-    tap_node("Follow selected track", "متابعة المسار المختار", seconds=8)
+    shell("input keyevent KEYCODE_BACK")
+    open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
+    wait_for("reopening the panel restores its locked SRT track", lambda: {
+        "Sample SRT dialogue"
+    } <= controls() and bool({"Unlock preview track", "إلغاء قفل مسار المعاينة"} & controls()), seconds=12)
+    tap_node("Unlock preview track", "إلغاء قفل مسار المعاينة", seconds=8)
     wait_for("preview returns to following the player track", lambda: {
         "Lock preview track", "قفل مسار المعاينة"
     } & controls(), seconds=12)
@@ -2346,7 +2351,7 @@ def test_player_quality_settings():
         if preferences.get("fixedQuality") is not True or preferences.get("fixedHeight") != 720:
             return False
         expected_defaults = {
-            "customizeGestures": True, "volumeGesture": False, "brightnessGesture": False,
+            "customizeGestures": True, "volumeGesture": True, "brightnessGesture": False,
             "sideDoubleTap": True, "centerDoubleTap": True, "hideControlsOnDoubleTap": True,
             "seekSeconds": 5, "horizontalSeekSeconds": 60, "seekThumbnails": True, "fastSeek": False,
             "showPrevious": True, "showNext": True, "centerEpisodeButtons": True,

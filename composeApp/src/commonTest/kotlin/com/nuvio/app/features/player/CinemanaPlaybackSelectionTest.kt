@@ -68,6 +68,11 @@ class CinemanaPlaybackSelectionTest {
         val defaults = CinemanaPlaybackSettings.decode(null)
         assertTrue(defaults.cinemanaPlayerLayout && defaults.splitCinemanaTime && defaults.pinMultiSkip)
         assertTrue(defaults.downloadedQualitiesOnly && defaults.downloadedEpisodesOnly)
+        assertTrue(defaults.volumeGesture)
+        assertEquals(60, defaults.subtitlePreview.transparency)
+        assertEquals(70, defaults.subtitlePreview.widthPercent)
+        assertEquals(0xff000000.toInt(), defaults.subtitlePreview.background)
+        assertFalse(CinemanaPlaybackSettings.decode("""{"volumeGesture":false}""").volumeGesture)
         val configured = defaults.copy(cinemanaPlayerLayout = false, subtitlePreview = CinemanaPreviewAppearance(
             widthPercent = 100, transparency = 72,
             time = CinemanaPreviewText(28, "mono", 0xff336699.toInt()),
@@ -164,6 +169,18 @@ class CinemanaPlaybackSelectionTest {
         val enhanced = CinemanaSubtitleChoice(internal = SubtitleTrack(1, "3", "عربية محسّنة", "ara", false))
         assertEquals(enhanced, findCinemanaSubtitleAfterSourceChange(old, listOf(regular, enhanced)))
         assertNull(findCinemanaSubtitleAfterSourceChange(old, listOf(regular)))
+    }
+
+    @Test
+    fun previewLockResolvesItsTrackIndependentlyFromTheActiveVideoSubtitle() {
+        val arabic = CinemanaSubtitleChoice(internal = SubtitleTrack(1, "2", "Arabic", "ara", false))
+        val english = CinemanaSubtitleChoice(internal = SubtitleTrack(0, "1", "English", "eng", true))
+        val lock = CinemanaPreviewTrackLock(arabic)
+        assertEquals(arabic, lock.resolve(listOf(english, arabic)))
+        val switched = CinemanaSubtitleChoice(internal = SubtitleTrack(0, "1", "Arabic", "ara", false))
+        assertEquals(switched, lock.resolve(listOf(switched, english)))
+        assertNull(lock.resolve(listOf(english)))
+        assertNull(CinemanaPreviewTrackLock(null).resolve(listOf(english, arabic)))
     }
 
     @Test

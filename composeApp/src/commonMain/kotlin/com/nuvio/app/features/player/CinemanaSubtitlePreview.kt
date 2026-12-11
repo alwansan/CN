@@ -1,13 +1,18 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -19,9 +24,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.DialogOption
@@ -33,6 +41,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 
 internal interface EmbeddedSubtitlePreviewReader {
     suspend fun read(url: String, headers: Map<String, String>, index: Int, windowStartMs: Long?): List<SubtitleSyncCue>
@@ -41,19 +50,45 @@ internal interface EmbeddedSubtitlePreviewReader {
 @Composable
 internal expect fun rememberEmbeddedSubtitlePreviewReader(): EmbeddedSubtitlePreviewReader?
 
+internal data class CinemanaPreviewTrackLock(val choice: CinemanaSubtitleChoice?) {
+    fun resolve(choices: List<CinemanaSubtitleChoice>): CinemanaSubtitleChoice? =
+        choice?.let { findCinemanaSubtitleAfterSourceChange(it, choices) }
+}
+
+@Composable
+internal fun CenterSubtitlePreviewRow(
+    listState: LazyListState,
+    anchorIndex: Int,
+    following: Boolean,
+    anchorCue: SubtitleSyncCue? = null,
+) {
+    LaunchedEffect(listState, anchorIndex, following, anchorCue) {
+        if (!following || anchorIndex < 0) return@LaunchedEffect
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == anchorIndex }) listState.scrollToItem(anchorIndex)
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            val row = layout.visibleItemsInfo.firstOrNull { it.index == anchorIndex } ?: return@snapshotFlow 0f
+            val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+            row.offset + row.size / 2f - center
+        }.collect { distance ->
+            if (abs(distance) >= 1f) listState.scrollBy(distance)
+        }
+    }
+}
+
 @Composable
 internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
     choices: List<CinemanaSubtitleChoice>,
     selected: CinemanaSubtitleChoice?,
     files: CinemanaSubtitleFiles?,
+    trackLock: CinemanaPreviewTrackLock?,
+    onTrackLockChange: (CinemanaPreviewTrackLock?) -> Unit,
 ) {
-    var followsSelection by remember { mutableStateOf(true) }
-    var fixedKey by remember { mutableStateOf<String?>(null) }
     var chooseTrack by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     val appearance = playerSettingsUiState.cinemana.subtitlePreview
     val colors = MaterialTheme.nuvio.colors
-    val choice = if (followsSelection) selected else choices.firstOrNull { it.key == fixedKey }
+    val choice = if (trackLock == null) selected else trackLock.resolve(choices)
     val external = choice?.external
     val embedded = choice?.internal
     val embeddedReader = rememberEmbeddedSubtitlePreviewReader()
@@ -106,7 +141,7 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
     }
     val lines = cues.orEmpty()
     val activeIndex = lines.indexOfFirst { position in it.startTimeMs until it.endTimeMs }
-    val listState = rememberLazyListState()
+    val listState = key(activePlaybackKey, choice?.key) { rememberLazyListState() }
     val dragged by listState.interactionSource.collectIsDraggedAsState()
     var manuallyScrolled by remember(activePlaybackKey, choice?.key) { mutableStateOf(false) }
     LaunchedEffect(dragged, activePlaybackKey, choice?.key) {
@@ -117,11 +152,6 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
     }
     val anchorIndex = if (browsedPosition == null && activeIndex >= 0) activeIndex else
         lines.indexOfFirst { it.startTimeMs >= listPosition }.takeIf { it >= 0 } ?: lines.lastIndex
-    LaunchedEffect(cacheKey, lines, anchorIndex, manuallyScrolled) {
-        if (!manuallyScrolled && anchorIndex >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.index == anchorIndex }) {
-            listState.scrollToItem((anchorIndex - 1).coerceAtLeast(0))
-        }
-    }
     val previewTitle = stringResource(Res.string.cn_subtitle_preview)
     val settingsTitle = stringResource(Res.string.cn_subtitle_preview_settings)
     val timeStyle = appearance.time.previewStyle(MaterialTheme.typography.bodySmall)
@@ -150,7 +180,7 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
                 IconButton(onClick = { showSettings = true }) { Icon(Icons.Rounded.Settings, settingsTitle) }
             }
             Text(
-                "${choice?.displayName() ?: stringResource(Res.string.cn_subtitle_none)} · ${formatPlaybackTime(playbackPosition)}",
+                "${(choice ?: trackLock?.choice)?.displayName() ?: stringResource(Res.string.cn_subtitle_none)} · ${formatPlaybackTime(playbackPosition)}",
                 style = timeStyle,
                 color = timeColor,
             )
@@ -160,42 +190,51 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
                         .map(PlayerSubtitleCueParser::plainPreviewText).filter(String::isNotBlank)
                         .distinct().joinToString("\n")
                 } else ""
-                Text(
-                    liveText.ifBlank { stringResource(
-                        when {
-                            loading -> Res.string.cn_subtitle_scanning
-                            choice != null -> Res.string.cn_subtitle_preview_unavailable
-                            else -> Res.string.cn_subtitle_preview_empty
-                        },
-                    ) },
-                    modifier = Modifier.weight(1f),
-                    style = dialogueStyle,
-                    color = dialogueColor,
-                )
-            } else {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    items(lines) { cue ->
-                        val target = (cue.startTimeMs + timingOffset).coerceIn(
-                            0L, playbackSnapshot.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE,
-                        )
-                        DialogOption(
-                            text = cue.text,
-                            description = formatPlaybackTime(target),
-                            selected = position in cue.startTimeMs until cue.endTimeMs,
-                            textStyle = dialogueStyle,
-                            descriptionStyle = timeStyle,
-                            textColor = dialogueColor,
-                            descriptionColor = timeColor,
-                            backgroundOpacity = 1f - appearance.transparency / 100f,
-                            onClick = {
-                                val allowed = if (isPartyControlLocked) ownSeekTarget(target) else target
-                                if (allowed != null) {
-                                    playerController?.seekTo(allowed)
-                                    scheduleProgressSyncAfterSeek()
-                                    publishPartyPlayback(positionMs = allowed)
-                                }
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                    Text(
+                        liveText.ifBlank { stringResource(
+                            when {
+                                loading -> Res.string.cn_subtitle_scanning
+                                choice != null || trackLock?.choice != null -> Res.string.cn_subtitle_preview_unavailable
+                                else -> Res.string.cn_subtitle_preview_empty
                             },
-                        )
+                        ) },
+                        style = dialogueStyle,
+                        color = dialogueColor,
+                    )
+                }
+            } else {
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    CenterSubtitlePreviewRow(listState, anchorIndex, !manuallyScrolled && !dragged, lines.getOrNull(anchorIndex))
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        state = listState,
+                        contentPadding = PaddingValues(vertical = maxHeight / 2),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(lines) { cue ->
+                            val target = (cue.startTimeMs + timingOffset).coerceIn(
+                                0L, playbackSnapshot.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE,
+                            )
+                            DialogOption(
+                                text = cue.text,
+                                description = formatPlaybackTime(target),
+                                selected = position in cue.startTimeMs until cue.endTimeMs,
+                                textStyle = dialogueStyle,
+                                descriptionStyle = timeStyle,
+                                textColor = dialogueColor,
+                                descriptionColor = timeColor,
+                                backgroundOpacity = 1f - appearance.transparency / 100f,
+                                onClick = {
+                                    val allowed = if (isPartyControlLocked) ownSeekTarget(target) else target
+                                    if (allowed != null) {
+                                        playerController?.seekTo(allowed)
+                                        scheduleProgressSyncAfterSeek()
+                                        publishPartyPlayback(positionMs = allowed)
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -219,10 +258,9 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
                     },
                 )
                 SubtitleTextAction(
-                    stringResource(if (followsSelection) Res.string.cn_subtitle_preview_lock else Res.string.cn_subtitle_preview_follow),
+                    stringResource(if (trackLock == null) Res.string.cn_subtitle_preview_lock else Res.string.cn_subtitle_preview_follow),
                     onClick = {
-                        fixedKey = selected?.key
-                        followsSelection = !followsSelection
+                        onTrackLockChange(if (trackLock == null) CinemanaPreviewTrackLock(selected) else null)
                     },
                 )
                 SubtitleTextAction(stringResource(Res.string.compose_player_subtitles), onClick = { chooseTrack = true })
@@ -233,8 +271,7 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
     if (showSettings) CinemanaSubtitlePreviewSettings(appearance, onDismiss = { showSettings = false })
     if (chooseTrack) {
         CinemanaSubtitleTrackDialog(choices, choice?.key, { chooseTrack = false }) {
-            fixedKey = it?.key
-            followsSelection = false
+            onTrackLockChange(CinemanaPreviewTrackLock(it))
             chooseTrack = false
         }
     }

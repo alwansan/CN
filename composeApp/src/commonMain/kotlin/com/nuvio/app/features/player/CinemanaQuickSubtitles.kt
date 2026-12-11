@@ -40,7 +40,10 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 @Composable
-internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
+internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools(
+    previewLock: CinemanaPreviewTrackLock?,
+    onPreviewLockChange: (CinemanaPreviewTrackLock?) -> Unit,
+) {
     val workId = "$parentMetaType:$parentMetaId"
     val videoId = playbackSession.videoId
     val importError = stringResource(Res.string.cn_subtitle_import_error)
@@ -123,7 +126,7 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools() {
     val selected = choices.firstOrNull { choice -> isSubtitleChoiceSelected(choice) }
     val settings = playerSettingsUiState.cinemana
     if (showSubtitlePreview) {
-        CinemanaSubtitlePreview(choices, selected, files)
+        CinemanaSubtitlePreview(choices, selected, files, previewLock, onPreviewLockChange)
     }
     if (showQuickSubtitles) {
         val panelTitle = stringResource(Res.string.cn_subtitle_quick)
