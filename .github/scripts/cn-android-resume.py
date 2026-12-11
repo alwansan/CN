@@ -34,9 +34,9 @@ DOWNLOAD_WORK = "000 Paused UI fixture"
 LIST_WORK_ID = "test.cn.list:series"
 LIST_WORK = "List appearance fixture"
 LIST_EPISODE_COUNT = 20
-PLAYER_FIXTURE_ID = "test.cn.player:fixture"
-PLAYER_FIXTURE_TITLE = "Subtitle playback fixture"
-PLAYER_FIXTURE_EPISODE_ID = f"{PLAYER_FIXTURE_ID}:1:1"
+PLAYER_FIXTURE_ID = "alwan.cinemana:800100"
+PLAYER_FIXTURE_EPISODE_ID = "alwan.cinemana:800101"
+PLAYER_FIXTURE_STREAM_ONLY_ID = "alwan.cinemana:800109"
 
 
 def run(*arguments):
@@ -230,15 +230,21 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
             self.send_json({
                 "id": "test.cn.player", "version": "1.0.0", "name": "Player fixture provider",
                 "resources": ["meta", "stream"], "types": ["series"], "catalogs": [],
-                "idPrefixes": ["test.cn.player:"],
+                "idPrefixes": ["alwan.cinemana:8001"],
             })
         elif path == f"/player-fixture/meta/series/{PLAYER_FIXTURE_ID}.json":
             self.send_json({"meta": {
-                "id": PLAYER_FIXTURE_ID, "type": "series", "name": PLAYER_FIXTURE_TITLE,
-                "videos": [{"id": PLAYER_FIXTURE_EPISODE_ID, "title": "Subtitle fixture episode",
-                            "season": 1, "episode": 1, "released": "2025-01-01T00:00:00.000Z"}],
+                "id": PLAYER_FIXTURE_ID, "type": "series", "name": "CP fixture",
+                "videos": [
+                    {"id": PLAYER_FIXTURE_EPISODE_ID, "title": "Downloaded fixture episode",
+                     "season": 1, "episode": 1, "released": "2025-01-01T00:00:00.000Z"},
+                    {"id": PLAYER_FIXTURE_STREAM_ONLY_ID, "title": "Stream-only fixture episode",
+                     "season": 1, "episode": 2, "released": "2025-01-01T00:00:00.000Z"},
+                ],
             }})
-        elif path == f"/player-fixture/stream/series/{PLAYER_FIXTURE_EPISODE_ID}.json":
+        elif path in {f"/player-fixture/stream/series/{episode}.json" for episode in (
+            PLAYER_FIXTURE_EPISODE_ID, PLAYER_FIXTURE_STREAM_ONLY_ID,
+        )}:
             self.send_json({"streams": [{"title": "HTTP subtitle fixture", "url": f"{base}/playback.mkv"}]})
         elif path == "/player-fixture/playback.mkv":
             media = self.server.media
@@ -1808,7 +1814,7 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             '<boolean name="auto_switch_playback_engine_on_error_1" value="false" />'
             '<boolean name="pause_overlay_enabled_1" value="false" />'
             f'<string name="cn_playback_settings_1">{{"cinemanaPlayerLayout":{str(verify_subtitles).lower()},'
-            '"subtitlePanelWidthPercent":70}</string></map>',
+            '"subtitlePanelWidthPercent":70,"autoQuality":false}</string></map>',
         )
         if online:
             server = cleanup.enter_context(http.server.ThreadingHTTPServer(("127.0.0.1", 0), MediaFixture))
@@ -1822,44 +1828,19 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
                 f'<map><string name="installed_manifest_urls_1">http://127.0.0.1:{port}/player-fixture/manifest.json</string>'
                 '<boolean name="cinemana_provisioned_1" value="true" /></map>',
             )
-            write_private_text(
-                directory, f"{DATA}/shared_prefs/cn_storage_prompt.xml",
-                '<map><boolean name="direct_access_intro_done" value="true" />'
-                '<boolean name="shown" value="true" /></map>',
-            )
-            launch()
-            tap_link = shlex.quote(f"nuvio://meta?type=series&id={PLAYER_FIXTURE_ID}")
-            shell(f"am start -W -a android.intent.action.VIEW -d {tap_link} -p {PACKAGE}")
-            wait_for("HTTP fixture details", lambda: any(
-                n.get("text") == PLAYER_FIXTURE_TITLE for n in hierarchy().iter("node")
-            ), seconds=25)
-            play_labels = ("Play S1 E1", "تشغيل S1 E1", "Play", "تشغيل")
-            png = subprocess.check_output(["adb", "-s", "127.0.0.1:5555", "exec-out", "screencap", "-p"], timeout=10)
-            width, height = struct.unpack(">II", png[16:24])
-            for _ in range(4):
-                if any(
-                    n.get(attr) in play_labels
-                    for n in hierarchy().iter("node") for attr in ("text", "content-desc")
-                ):
-                    break
-                # Start above the floating app bar and Android's navigation region.
-                shell(f"input swipe {width // 2} {height * 2 // 3} {width // 2} {height // 4} 350")
-            tap_node(*play_labels, seconds=12)
-            tap_node("HTTP subtitle fixture", seconds=25)
-        else:
-            variants = None
-            if verify_subtitles:
-                following = directory / "following.mkv"
-                make_clip(following, "1920x1080")
-                variants = [(1, 1, "240p", output), (2, 3, "1080p", following), (None, None, "240p", output)]
-            write_cp_fixture(directory, output, SHARED, player_variants=variants)
-            shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
-            launch()
-            tap_node("Library", "المكتبة")
-            tap_node("Groups", "المجموعات")
-            tap_node("CP fixture")
-            tap_node("Download actions", "خيارات العنصر")
-            tap_node("Play", "تشغيل")
+        variants = None
+        if verify_subtitles and not online:
+            following = directory / "following.mkv"
+            make_clip(following, "1920x1080")
+            variants = [(1, 1, "240p", output), (2, 3, "1080p", following), (None, None, "240p", output)]
+        write_cp_fixture(directory, output, SHARED, player_variants=variants)
+        shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
+        launch()
+        tap_node("Library", "المكتبة")
+        tap_node("Groups", "المجموعات")
+        tap_node("CP fixture")
+        tap_node("Download actions", "خيارات العنصر")
+        tap_node("Play", "تشغيل")
 
         library_controls = {"Library", "المكتبة", "Select downloads to delete", "تحديد التنزيلات للحذف"}
         player_controls = {"Subtitles", "الترجمات", "Audio tracks", "المسارات الصوتية", "Pause", "إيقاف مؤقت"}
@@ -1893,10 +1874,9 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             print(shell("dumpsys media_session"), flush=True)
             print(adb("logcat", "-d", "-s", "NuvioPlayer", "NuvioExoPerf", "ExoPlayerImplInternal", "MediaCodec", "CCodec", "AudioTrack", "Mpv"), flush=True)
             raise
-        location = "the HTTP SRT/ASS fixture" if online else "the local SRT/ASS fixture after resuming from 46 seconds"
-        print(f"{engine} played {location}", flush=True)
+        print(f"{engine} played the local SRT/ASS fixture after resuming from 46 seconds", flush=True)
         if verify_subtitles:
-            verify_player_subtitle_refresh(check_download_navigation=not online)
+            verify_player_subtitle_refresh(check_download_navigation=not online, switch_to_online=online)
             if not online:
                 shell("input keyevent KEYCODE_BACK")  # Sources
                 shell("input keyevent KEYCODE_BACK")  # Player
@@ -1919,7 +1899,7 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
         print("Local CP playback hid Library navigation and Back restored the download group", flush=True)
 
 
-def verify_player_subtitle_refresh(check_download_navigation=False):
+def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_online=False):
     def controls():
         return {n.get(attr) for n in hierarchy().iter("node") if n.get("package") == PACKAGE
                 for attr in ("text", "content-desc")}
@@ -1981,6 +1961,30 @@ def verify_player_subtitle_refresh(check_download_navigation=False):
         shell(f"input touchscreen tap {(left + right) // 2} {(top + bottom) // 2}")
 
     pause_playback()
+    if switch_to_online:
+        open_control("Episodes", "الحلقات")
+        episode_filter = ("Show downloaded episodes only", "إظهار الحلقات المحمّلة فقط")
+        tap_node(*episode_filter)
+        tap_node("Stream-only fixture episode", seconds=25)
+        tap_node("HTTP subtitle fixture", seconds=25)
+        wait_for("the stream-only episode is playing", lambda: (
+            "description=CP fixture, S1 E2" in (session := shell("dumpsys media_session"))
+            and "state=PLAYING(3)" in session
+        ), seconds=30)
+        pause_playback()
+        open_control("Episodes", "الحلقات")
+        # Re-enable it explicitly for streaming, then return to the ordinary list.
+        tap_node(*episode_filter)
+        wait_for("the manually enabled episode filter excludes the stream-only episode",
+                 lambda: "Stream-only fixture episode" not in controls(), seconds=8)
+        tap_node(*episode_filter)
+        wait_for("the stream-only episode reappears", lambda: "Stream-only fixture episode" in controls(), seconds=8)
+        shell("input keyevent KEYCODE_BACK")
+        open_control("Sources", "المصادر", can_overflow=True)
+        wait_for("an undownloaded episode offers online qualities", lambda: "HTTP subtitle fixture" in controls(), seconds=12)
+        assert not {"Show downloaded qualities only", "إظهار الجودات المحمّلة فقط"} & controls()
+        shell("input keyevent KEYCODE_BACK")
+        print("Verified streaming and manual episode filtering; online sources stay available for the undownloaded episode", flush=True)
     if check_download_navigation:
         previous_labels = {"Previous episode", "الحلقة السابقة"}
         wait_for("the first downloaded episode shows a disabled Previous control", lambda: any(
