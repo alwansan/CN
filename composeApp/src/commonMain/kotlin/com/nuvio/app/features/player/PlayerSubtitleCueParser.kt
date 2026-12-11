@@ -8,6 +8,7 @@ object PlayerSubtitleCueParser {
     private val assOverrideInPlainText = Regex("""\{\\[^\}]*\}""")
     private val assDrawingMode = Regex("""\\p(\d+)""", RegexOption.IGNORE_CASE)
     private val assPosition = Regex("""\\(?:pos|move)\s*\(""", RegexOption.IGNORE_CASE)
+    private val selfClosingFontTag = Regex("""<font\s*/>""", RegexOption.IGNORE_CASE)
     private val whitespace = Regex("""\s+""")
     private val drawingCommands = setOf("m", "n", "l", "b", "s", "p", "c")
 
@@ -380,6 +381,7 @@ object PlayerSubtitleCueParser {
         return text
             // FFmpeg can retain the ASS alignment tag when extracting an embedded track to SRT.
             .replace(assOverrideInPlainText, "")
+            .replace(selfClosingFontTag, "")
             .replace(Regex("""<(?:\d+:)?\d{1,2}:\d{2}(?:[.,]\d+)?>"""), "")
             .replace(Regex("""</?[a-zA-Z0-9._-]+(?: [^>]*)?>"""), "")
             .replace("&nbsp;", " ")
