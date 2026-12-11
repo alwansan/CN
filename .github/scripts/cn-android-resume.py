@@ -2108,8 +2108,6 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         assert not {"Show downloaded qualities only", "إظهار الجودات المحمّلة فقط"} & controls()
         shell("input keyevent KEYCODE_BACK")
         print("Verified streaming and manual episode filtering; online sources stay available for the undownloaded episode", flush=True)
-    if verify_ass_font:
-        verify_native_ass_font()
     if check_download_navigation:
         skip_labels = {"Skip 85 s", "تخطي 85 ث"}
         wait_for("the pinned multi-skip icon is visible", lambda: skip_labels & controls(), seconds=8)
@@ -2120,6 +2118,8 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         open_control("Fewer controls", "عناصر تحكم أقل")
         wait_for("closing the toolbar restores pinned multi-skip", lambda: skip_labels & controls(), seconds=8)
         print("Verified multi-skip visibility while the toolbar expands", flush=True)
+    if verify_ass_font:
+        verify_native_ass_font()
     select_video_track(0, "Sample SRT", "English", "الإنجليزية")
     active_cue = "Sample SRT dialogue"
     open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
