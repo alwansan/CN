@@ -185,7 +185,7 @@ jobs:
         id: scripts
         shell: bash
         run: |
-          sudo apt-get install -y --no-install-recommends ffmpeg apksigner fonts-dejavu-core
+          sudo apt-get install -y --no-install-recommends ffmpeg apksigner fonts-dejavu-core python3-fonttools
           apksigner verify --print-certs apk/CN_Cinemana_arm64.apk | grep 'certificate SHA-256 digest'
           git init
           git fetch --depth=1 --no-tags --no-recurse-submodules "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"

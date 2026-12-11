@@ -246,7 +246,20 @@ class MediaFixture(http.server.BaseHTTPRequestHandler):
         elif path in {f"/player-fixture/stream/series/{episode}.json" for episode in (
             PLAYER_FIXTURE_EPISODE_ID, PLAYER_FIXTURE_STREAM_ONLY_ID,
         )}:
-            self.send_json({"streams": [{"title": "HTTP subtitle fixture", "url": f"{base}/playback.mkv"}]})
+            self.send_json({"streams": [{
+                "title": "HTTP subtitle fixture", "url": f"{base}/playback.mkv",
+                "subtitles": [{
+                    "id": "HTTP-ASS", "url": f"{base}/sidecar", "lang": "ara", "label": "HTTP ASS sidecar",
+                    "cinemana": {"extension": "ass"},
+                }],
+            }]})
+        elif path == "/player-fixture/sidecar":
+            body = self.server.ass
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif path == "/player-fixture/playback.mkv":
             media = self.server.media
             requested = self.headers.get("Range")
@@ -1793,7 +1806,8 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             "0,0,0,0,100,100,0,0,1,2,0,2,20,20,20,1\n"
             "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
             f"Dialogue: 0,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,Sample ASS dialogue\n"
-            f"Dialogue: 1,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{{\\bord0}}Sample ASS dialogue\n"
+             f"Dialogue: 1,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{{\\bord0}}Sample ASS dialogue\n"
+             f"Dialogue: 1,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,هذه جملة عربية لاختبار الخط\n"
             f"Dialogue: 1,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{{\\an7\\pos(32,28)}}Sample positioned sign\n"
             f"Dialogue: 0,0:00:{start}.00,0:01:29.00,Default,,0,0,0,,{{\\p1}}m 3 2 b 1 2 3 4 5 6\n"
             f"Dialogue: 0,0:00:{start}.00,0:01:29.00,Opening Romaji,,0,0,0,,{{\\pos(40,40)}}Fragment\n",
@@ -1811,15 +1825,43 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
         make_clip(output, "426x240")
         seed_local_profile(directory)
         if verify_ass_font:
+            from fontTools.ttLib import TTFont
+
+            font_file = directory / "fixture-font.ttf"
+            with TTFont("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf") as face:
+                names = {
+                    1: "CN Fixture Mono", 4: "CN Fixture Mono Regular",
+                    6: "CNFixtureMono-Regular", 16: "CN Unregistered Typographic Family",
+                }
+                # TrueType advertises different names for its family and exact face, as STC Bold does.
+                for record in list(face["name"].names):
+                    if record.nameID in names:
+                        face["name"].setName(names[record.nameID], record.nameID, record.platformID,
+                                             record.platEncID, record.langID)
+                face["name"].setName(names[16], 16, 3, 1, 0x0409)
+                face.save(font_file)
             font_dir = f"{DATA}/files/subtitle-fonts"
             write_private_json(directory, f"{font_dir}/fonts.json", [
                 {"id": PLAYER_FIXTURE_FONT_ID, "name": "CI imported mono"},
             ])
-            adb("push", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", "/data/local/tmp/cn-fixture-font.ttf")
+            adb("push", str(font_file), "/data/local/tmp/cn-fixture-font.ttf")
             owner = shell(f"stat -c %u {DATA}")
             font = f"{font_dir}/{PLAYER_FIXTURE_FONT_ID}"
             shell(f"cp /data/local/tmp/cn-fixture-font.ttf {font} && chown {owner}:{owner} {font} && "
                   f"chmod 600 {font} && restorecon {font}")
+            if not online:
+                documents = "/sdcard/Download/CN subtitle fixtures"
+                shell(f"mkdir -p {shlex.quote(documents)}")
+                body = ass.read_text(encoding="utf-8")
+                for filename, marker in (
+                    ("S01E01.ass", "Folder first episode marker"),
+                    ("S02E03.ass", "Folder next episode marker"),
+                    ("CN manual ASS.ssa", "Manual import marker"),
+                ):
+                    sidecar = directory / filename
+                    sidecar.write_bytes(body.replace("Sample positioned sign", marker).encode("utf-16"))
+                    destination = "/sdcard/Download" if filename.startswith("CN ") else documents
+                    adb("push", str(sidecar), f"{destination}/{filename}")
         write_private_text(
             directory, f"{DATA}/shared_prefs/nuvio_player_settings.xml",
             f'<map><string name="android_playback_engine_1">{engine}</string>'
@@ -1833,6 +1875,9 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
         if online:
             server = cleanup.enter_context(http.server.ThreadingHTTPServer(("127.0.0.1", 0), MediaFixture))
             server.media = output.read_bytes()
+            server.ass = ass.read_text(encoding="utf-8").replace(
+                "Sample positioned sign", "HTTP sidecar marker",
+            ).encode("utf-16")
             port = server.server_port
             threading.Thread(target=server.serve_forever, daemon=True).start()
             cleanup.callback(server.shutdown)
@@ -2010,6 +2055,7 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
     quick = ("SRT · Quick subtitles", "SRT · إعدادات الترجمة السريعة")
     subtitles = ("Subtitles", "الترجمات")
     play = ("Play", "تشغيل")
+    preview = ("Subtitle preview", "معاينة الترجمة")
 
     def select_video_track(index, *labels):
         open_control(*quick)
@@ -2071,17 +2117,36 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
             print(f"ASS glyph pixels before={sum(before_dialogue)}, after={sum(after_dialogue)}, "
                   f"changed={difference}; positioned sign before={sum(before_sign)}, "
                   f"changed={sign_difference}", flush=True)
-            return (
-                min(sum(before_dialogue), sum(after_dialogue), sum(before_sign)) > 50
-                and difference > 50 and sign_difference <= sum(before_sign) // 1000
-            )
+            if (min(sum(before_dialogue), sum(after_dialogue), sum(before_sign)) > 50
+                    and difference > 50 and sign_difference <= sum(before_sign) // 1000):
+                return after_dialogue
 
-        wait_for("native ASS dialogue redraws in the imported font while paused", changed_glyphs, seconds=10)
+        imported_dialogue = wait_for(
+            "native ASS dialogue redraws in the imported font while paused", changed_glyphs, seconds=10,
+        )
         after_position = paused_position()
         assert after_position is not None and abs(before_position - after_position) <= 100, (
             before_position, after_position,
         )
         print("Verified imported font changes native libmpv ASS dialogue while paused and preserves the sign and time", flush=True)
+        return imported_dialogue
+
+    def verify_sidecar_dialogue(marker, filename, expected, seek=False):
+        open_control(*preview, can_overflow=True)
+        wait_for(f"the active transcript contains {marker}", lambda: marker in controls(), seconds=15)
+        if seek:
+            tap_node("Sample ASS dialogue", seconds=10)
+        shell("input keyevent KEYCODE_BACK")
+        hide_transport()
+
+        def matches():
+            dialogue, _ = subtitle_glyph_pixels(filename)
+            return sum(a != b for a, b in zip(dialogue, expected)) <= sum(expected) // 20
+        wait_for("the same imported face renders the sidecar", matches, seconds=15)
+
+    def open_downloads_in_picker():
+        tap_node("Show roots", "إظهار الجذور", seconds=15)
+        tap_node("Downloads", "التنزيلات", seconds=15)
 
     pause_playback()
     if switch_to_online:
@@ -2118,8 +2183,11 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         open_control("Fewer controls", "عناصر تحكم أقل")
         wait_for("closing the toolbar restores pinned multi-skip", lambda: skip_labels & controls(), seconds=8)
         print("Verified multi-skip visibility while the toolbar expands", flush=True)
-    if verify_ass_font:
-        verify_native_ass_font()
+    imported_dialogue = verify_native_ass_font() if verify_ass_font else None
+    if switch_to_online and imported_dialogue is not None:
+        select_video_track(-1, "HTTP ASS sidecar")
+        verify_sidecar_dialogue("HTTP sidecar marker", "ass-http-sidecar.png", imported_dialogue)
+        print("Verified the imported font also renders an extensionless UTF-16 HTTP ASS sidecar", flush=True)
     select_video_track(0, "Sample SRT", "English", "الإنجليزية")
     active_cue = "Sample SRT dialogue"
     open_control("Subtitle preview", "معاينة الترجمة", can_overflow=True)
@@ -2203,6 +2271,43 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         ), seconds=12)
         print("Verified the preview unlocks on episode change and after leaving and reentering", flush=True)
         shell("input keyevent KEYCODE_BACK")
+        if imported_dialogue is not None:
+            follow = ("Follow subtitles for this series", "متابعة ترجمات هذا العمل")
+            open_control(*quick)
+            tap_node(*follow, seconds=10)
+            tap_node("Choose subtitle folder", "اختيار مجلد الترجمة", seconds=10)
+            open_downloads_in_picker()
+            tap_node("CN subtitle fixtures", seconds=15)
+            tap_node("Use this folder", "استخدام هذا المجلد", seconds=15)
+            tap_node("Allow", "سماح", seconds=15)
+            tap_node("S01E01.ass", seconds=15)
+            tap_node("Done", "تم", seconds=10)
+            dismiss_quick_subtitles(*subtitles)
+            select_video_track(-1, "S01E01.ass")
+            verify_sidecar_dialogue("Folder first episode marker", "ass-followed-sidecar.png", imported_dialogue, seek=True)
+            open_control("Next Episode", "الحلقة التالية")
+            wait_for("downloaded S2 E3 opens with the folder still enabled", lambda: (
+                "description=CP fixture, S2 E3" in shell("dumpsys media_session")
+            ), seconds=15)
+            pause_playback()
+            open_control(*preview, can_overflow=True)
+            wait_for("folder following attaches the next file automatically", lambda: (
+                "Folder next episode marker" in controls()
+            ), seconds=15)
+            shell("input keyevent KEYCODE_BACK")
+            open_control("Previous episode", "الحلقة السابقة")
+            wait_for("downloaded S1 E1 opens again for manual import", lambda: (
+                "description=CP fixture, S1 E1" in shell("dumpsys media_session")
+            ), seconds=15)
+            pause_playback()
+            open_control(*quick)
+            tap_node("Import subtitle", "استيراد ترجمة", seconds=10)
+            open_downloads_in_picker()
+            tap_node("CN manual ASS.ssa", seconds=15)
+            wait_for("manual subtitle is listed in the quick panel", lambda: "CN manual ASS.ssa" in controls(), seconds=15)
+            dismiss_quick_subtitles(*subtitles)
+            verify_sidecar_dialogue("Manual import marker", "ass-imported-sidecar.png", imported_dialogue, seek=True)
+            print("Verified native imported fonts with manual SSA import and sequential ASS folder following", flush=True)
 
 
 def verify_list_appearance(directory, port):
