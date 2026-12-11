@@ -2054,12 +2054,13 @@ def verify_player_subtitle_refresh(
         width, height = struct.unpack(">II", image[16:24])
         return image, width, height
 
-    def subtitle_glyph_pixels(filename):
+    def subtitle_glyph_pixels(filename, full_width=False):
         image, width, height = capture_player_screen()
         diagnostics = pathlib.Path("cn-player-diagnostics")
         diagnostics.mkdir(exist_ok=True)
         (diagnostics / filename).write_bytes(image)
-        regions = ((15, 55, 70, 40), (0, 0, 44, 22))
+        dialogue = (0, 50, 100, 50) if full_width else (15, 55, 70, 40)
+        regions = (dialogue, (0, 0, 44, 22))
         masks = []
         for x, y, w, h in regions:
             crop = f"crop={width*w//100}:{height*h//100}:{width*x//100}:{height*y//100},format=gray"
@@ -2121,11 +2122,16 @@ def verify_player_subtitle_refresh(
             wait_for("the decoder plays a frame in the ASS fixture interval", lambda: (position() or 0) >= current + 500, seconds=10)
             pause_playback()
             hide_transport()
-            return subtitle_glyph_pixels(filename)
+            paused = position()
+            assert paused is not None and start <= paused <= end + 4500, (filename, paused, start, end)
+            print(f"Comparing native ASS at {paused} ms: {filename}", flush=True)
+            return subtitle_glyph_pixels(filename, full_width=True)
 
         def matches(reference, rendered):
             total = sum(reference)
-            return total > 100 and sum(a != b for a, b in zip(reference, rendered)) <= max(8, total // 500)
+            difference = sum(a != b for a, b in zip(reference, rendered))
+            print(f"ASS mask comparison: {total} reference pixels, {difference} changed", flush=True)
+            return total > 100 and difference <= max(8, total // 500)
 
         select_video_track(1, "Sample ASS", "Arabic", "العربية")
         reference, reference_sign = render_at(42_000, 63_000, "ass-clean-reference.png")

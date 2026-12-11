@@ -270,7 +270,7 @@ jobs:
           adb -s 127.0.0.1:5555 shell dumpsys media_session > cn-player-diagnostics/session.txt || true
 
       - name: Upload synthetic player diagnostics
-        if: ${{ failure() && (inputs.player_subtitle_refresh || inputs.player_subtitle_font || inputs.player_ass_markup) }}
+        if: ${{ !cancelled() && (inputs.player_ass_markup || (failure() && (inputs.player_subtitle_refresh || inputs.player_subtitle_font))) }}
         uses: actions/upload-artifact@v7
         with:
           name: cn-player-fixture-diagnostics
