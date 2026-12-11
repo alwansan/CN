@@ -2130,8 +2130,9 @@ def verify_player_subtitle_refresh(
             print(f"ASS glyph pixels before={sum(before_dialogue)}, after={sum(after_dialogue)}, "
                   f"changed={difference}; positioned sign before={sum(before_sign)}, "
                   f"changed={sign_difference}", flush=True)
+            # A few antialiased edge pixels can cross the luminance threshold between frames.
             if (min(sum(before_dialogue), sum(after_dialogue), sum(before_sign)) > 50
-                    and difference > 50 and sign_difference <= sum(before_sign) // 1000):
+                    and difference > 50 and sign_difference <= max(8, sum(before_sign) // 500)):
                 return after_dialogue
 
         imported_dialogue = wait_for(
