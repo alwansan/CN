@@ -434,6 +434,7 @@ kotlin {
         }
         androidMain {
             kotlin.srcDir(project.file(androidDistributionSourceDir))
+            val cnPlayerAarDir = providers.gradleProperty("cnPlayerAarDir").orNull?.let(::File)
             if (androidDistribution == "full") {
                 kotlin.srcDir(fullCommonSourceDir)
             }
@@ -449,7 +450,7 @@ kotlin {
                 implementation("com.squareup.okhttp3:okhttp:4.12.0")
                 implementation("com.google.code.gson:gson:2.11.0")
                 // libass - atlas-based subtitle rendering (from NuvioMedia/nuvio-libass)
-                implementation(files("libs/nuvio-libass-release.aar"))
+                implementation(files(cnPlayerAarDir?.resolve("nuvio-libass-cn.aar") ?: file("libs/nuvio-libass-release.aar")))
                 implementation(libs.ktor.client.okhttp)
                 implementation(libs.sentry.android)
                 implementation(libs.androidx.media3.exoplayer.hls)
@@ -467,7 +468,8 @@ kotlin {
                 implementation("androidx.media3:media3-database:1.8.0")
                 implementation("androidx.media3:media3-effect:1.8.0")
                 implementation("androidx.annotation:annotation-experimental:1.3.1")
-                implementation(libs.mpv.android.lib)
+                if (cnPlayerAarDir == null) implementation(libs.mpv.android.lib)
+                else implementation(files(cnPlayerAarDir.resolve("mpv-android-lib-cn.aar")))
                 implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("lib-*.aar"))))
                 if (androidDistribution == "full") {
                     implementation(files("libs/quickjs-kt-android-1.0.5-nuvio.aar"))

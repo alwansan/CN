@@ -1,0 +1,27 @@
+diff --git a/src/main/cpp/AssKt.c b/src/main/cpp/AssKt.c
+--- a/src/main/cpp/AssKt.c
++++ b/src/main/cpp/AssKt.c
+@@ -81,16 +81,21 @@ Java_com_nuvio_tv_libass_AssTrack_nativeAssTrackInit(JNIEnv* env, jclass clazz, jl
+ // Shared body of readBuffer/readChunk: pins the byte array and feeds libass.
+ // chunked != 0 routes to ass_process_chunk (timed dialogue), else ass_process_data.
++#include "cn_ass_markup.h"
++
+ static void processTrackBytes(
+     JNIEnv* env, jlong track, jbyteArray buffer, jint offset, jint length, jlong start, jlong duration, int chunked) {
+   if (!track) return;
++  ASS_Track *ass_track = (ASS_Track*)track;
++  int first = ass_track->n_events;
+   jbyte* elements = (*env)->GetByteArrayElements(env, buffer, NULL);
+   if (elements == NULL) {
+     return;
+   }
+   if (chunked) {
+-    ass_process_chunk((ASS_Track*)track, (char*)(elements + offset), length, start, duration);
++    ass_process_chunk(ass_track, (char*)(elements + offset), length, start, duration);
+   } else {
+-    ass_process_data((ASS_Track*)track, (char*)(elements + offset), length);
++    ass_process_data(ass_track, (char*)(elements + offset), length);
+   }
++  cn_ass_clean_new_events(ass_track, first);
+   (*env)->ReleaseByteArrayElements(env, buffer, elements, 0);
+ }

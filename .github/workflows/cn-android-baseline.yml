@@ -101,6 +101,22 @@ jobs:
           bash native/cn-downloads/build-ffmpeg-android.sh "$ANDROID_HOME/ndk/$CN_NDK_VERSION" "$RUNNER_TEMP/cn-rust-jni/arm64-v8a"
           bash native/cn-player/build-ass-style-android.sh "$ANDROID_HOME/ndk/$CN_NDK_VERSION" "$RUNNER_TEMP/cn-rust-jni/arm64-v8a"
 
+      - name: Restore the Android subtitle renderer archives
+        id: player-archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/cn-player-aar
+          key: cn-player-arm64-r29-${{ hashFiles('native/cn-player/*', 'composeApp/libs/nuvio-libass-release.aar') }}
+
+      - name: Build libmpv and Nuvio libass with ASS markup compatibility
+        if: steps.player-archives.outputs.cache-hit != 'true'
+        env:
+          CN_NDK_VERSION: '29.0.14206865'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends autoconf automake libtool meson ninja-build patchelf pkg-config
+          bash native/cn-player/build-ass-compatible-android.sh "$ANDROID_HOME/ndk/$CN_NDK_VERSION" "$RUNNER_TEMP/cn-player-aar"
+
       - name: Build Release APK for ARM64
         env:
           CN_FAST_TEST: ${{ inputs.fast_test }}
@@ -118,7 +134,7 @@ jobs:
               -x :androidApp:lintVitalFullRelease
             )
           fi
-          ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -PcnArm64Only=true -PcnTestSigning=true -PcnRustNativeDir="$RUNNER_TEMP/cn-rust-jni" "${options[@]}" --stacktrace
+          ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -PcnArm64Only=true -PcnTestSigning=true -PcnRustNativeDir="$RUNNER_TEMP/cn-rust-jni" -PcnPlayerAarDir="$RUNNER_TEMP/cn-player-aar" "${options[@]}" --stacktrace
 
       - name: Verify APK and record its source
         shell: bash
