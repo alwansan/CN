@@ -50,7 +50,8 @@ internal actual object SubtitleFontStorage {
         val directory = stored.parentFile?.resolve(".mpv-$id") ?: return null
         directory.mkdirs()
         val font = directory.resolve("font.ttf")
-        if (!font.isFile && runCatching { Os.link(stored.path, font.path) }.isFailure && !font.isFile) {
+        if (!font.isFile) runCatching { Os.link(stored.path, font.path) }
+        if (!font.isFile) {
             val temporary = File.createTempFile(".font-", ".tmp", directory)
             try {
                 stored.copyTo(temporary, overwrite = true)
