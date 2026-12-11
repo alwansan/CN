@@ -212,6 +212,8 @@ internal class PlayerScreenRuntime(
     var playbackStartedForParentalGuide by mutableStateOf(false)
     var nextEpisodeInfo by mutableStateOf<NextEpisodeInfo?>(null)
     var playerDownloads by mutableStateOf<List<PlayerDownload>>(emptyList())
+    var onlineEpisodeFilterContext by mutableStateOf<PlayerDownloadFilterContext?>(null)
+    var onlineQualityFilterContext by mutableStateOf<Pair<PlayerDownloadFilterContext, String?>?>(null)
     var cinemanaSkipIntervals by mutableStateOf<List<com.nuvio.app.features.player.skip.SkipInterval>>(emptyList())
     var rewindEpisodeId: String? = null
     var showNextEpisodeCard by mutableStateOf(false)

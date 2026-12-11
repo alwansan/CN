@@ -33,6 +33,7 @@ internal fun PlayerSourcesPanel(
     currentEpisodeTitle: String?,
     currentStream: PlayerCurrentStream?,
     onlyDownloaded: Boolean,
+    hasDownloads: Boolean,
     onDownloadedFilterChange: (Boolean) -> Unit,
     onFilterSelected: (String?) -> Unit,
     onStreamSelected: (StreamItem) -> Unit,
@@ -84,7 +85,7 @@ internal fun PlayerSourcesPanel(
 
             Spacer(Modifier.height(16.dp))
 
-            PlayerDownloadFilter(
+            if (hasDownloads) PlayerDownloadFilter(
                 stringResource(Res.string.cn_only_downloaded_qualities), onlyDownloaded, onDownloadedFilterChange,
             )
             if (!onlyDownloaded) {

@@ -156,7 +156,9 @@ internal fun PlayerScreenRuntime.CinemanaSubtitlePreview(
             )
             if (lines.isEmpty()) {
                 val liveText = if (isActiveTrack && scrubbingPositionMs == null) {
-                    playerController?.currentSubtitleText().orEmpty()
+                    playerController?.currentSubtitleText().orEmpty().lineSequence()
+                        .map(PlayerSubtitleCueParser::plainPreviewText).filter(String::isNotBlank)
+                        .distinct().joinToString("\n")
                 } else ""
                 Text(
                     liveText.ifBlank { stringResource(

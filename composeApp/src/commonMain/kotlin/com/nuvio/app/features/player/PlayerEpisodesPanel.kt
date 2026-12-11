@@ -132,10 +132,12 @@ internal fun PlayerEpisodesPanel(
                     modifier = Modifier.weight(1f),
                 )
             } else {
-                PlayerDownloadFilter(
-                    stringResource(Res.string.cn_only_downloaded_episodes), onlyDownloadedEpisodes, onDownloadedEpisodeFilterChange,
-                )
-                Spacer(Modifier.height(8.dp))
+                if (downloads.any { it.item.isEpisode }) {
+                    PlayerDownloadFilter(
+                        stringResource(Res.string.cn_only_downloaded_episodes), onlyDownloadedEpisodes, onDownloadedEpisodeFilterChange,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 EpisodesListPanelContent(
                     episodes = episodes,
                     downloads = downloads,
@@ -514,7 +516,7 @@ private fun EpisodeStreamsPanelContent(
 
         Spacer(Modifier.height(16.dp))
 
-        PlayerDownloadFilter(
+        if (downloads.isNotEmpty()) PlayerDownloadFilter(
             stringResource(Res.string.cn_only_downloaded_qualities), onlyDownloaded, onDownloadedFilterChange,
         )
         if (!onlyDownloaded) {

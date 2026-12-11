@@ -22,6 +22,23 @@ import org.jetbrains.compose.resources.stringResource
 
 internal const val PLAYER_DOWNLOAD_ADDON = "cn:player-downloads"
 
+internal data class PlayerDownloadFilterContext(
+    val videoId: String?,
+    val season: Int?,
+    val episode: Int?,
+    val local: Boolean,
+)
+
+internal val PlayerScreenRuntime.downloadFilterContext: PlayerDownloadFilterContext
+    get() = PlayerDownloadFilterContext(activeVideoId, activeSeasonNumber, activeEpisodeNumber, playingLocalFile)
+
+internal fun onlyShowPlayerDownloads(
+    hasDownloads: Boolean,
+    preferred: Boolean,
+    local: Boolean,
+    enabledForCurrentStream: Boolean,
+): Boolean = hasDownloads && preferred && (local || enabledForCurrentStream)
+
 private val savedQualityLabel = Regex("""(?<!\d)(\d{3,4})p\b""", RegexOption.IGNORE_CASE)
 
 internal data class PlayerDownload(val item: DownloadItem, val uri: String, val measuredHeight: Int? = null) {

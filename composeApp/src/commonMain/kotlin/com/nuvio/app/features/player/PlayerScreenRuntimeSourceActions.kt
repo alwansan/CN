@@ -538,7 +538,6 @@ internal fun PlayerScreenRuntime.playEpisodeFromPlayer(episode: MetaVideo, rewin
 
 internal fun PlayerScreenRuntime.showEpisodeSources(episode: MetaVideo) {
     PlayerStreamsRepository.clearEpisodeStreams()
-    if (!playerSettingsUiState.cinemana.downloadedQualitiesOnly) loadEpisodeSources(episode)
     episodeStreamsPanelState = EpisodeStreamsPanelState(showStreams = true, selectedEpisode = episode)
 }
 
@@ -622,7 +621,6 @@ private fun PlayerScreenRuntime.playAdjacentEpisode(
 
 internal fun PlayerScreenRuntime.openSourcesPanel() {
     if (activeVideoId == null) return
-    if (!playerSettingsUiState.cinemana.downloadedQualitiesOnly) loadCurrentPlayerSources()
     showSourcesPanel = true
     showEpisodesPanel = false
     showChaptersPanel = false

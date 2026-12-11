@@ -22,11 +22,19 @@ import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.text.CueDecoder
+import androidx.media3.extractor.text.DefaultSubtitleParserFactory
+import androidx.media3.extractor.text.SubtitleParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.IOException
+
+private val defaultPreviewParsers = DefaultSubtitleParserFactory()
+private val previewSubtitleParsers = object : SubtitleParser.Factory by defaultPreviewParsers {
+    override fun supportsFormat(format: Format): Boolean =
+        format.sampleMimeType != MimeTypes.TEXT_SSA && defaultPreviewParsers.supportsFormat(format)
+}
 
 /** Probe an independent text track without replacing the main player's selection. */
 internal suspend fun readOnlineSubtitleWindow(
@@ -60,7 +68,8 @@ internal suspend fun readOnlineSubtitleWindow(
     val output = PreviewExtractorOutput(index)
     try {
         var input = inputAt(0)
-        val candidates = DefaultExtractorsFactory().setTextTrackTranscodingEnabled(true)
+        val candidates = DefaultExtractorsFactory().setSubtitleParserFactory(previewSubtitleParsers)
+            .setTextTrackTranscodingEnabled(true)
             .createExtractors(uri, source.responseHeaders)
         for (candidate in candidates) {
             val matches = try {
@@ -103,7 +112,8 @@ internal suspend fun readOnlineSubtitleWindow(
         extractor?.release()
         if (opened) source.close()
     }
-    output.selected?.cues.orEmpty().filter { it.endTimeMs >= windowStartMs }.sortedBy { it.startTimeMs }
+    output.selected?.cues.orEmpty().asSequence().filter { it.endTimeMs >= windowStartMs }
+        .distinct().sortedBy { it.startTimeMs }.toList()
 }
 
 private class PreviewExtractorOutput(private val trackIndex: Int) : ExtractorOutput {
@@ -145,9 +155,15 @@ private class PreviewCueOutput(private val discard: Boolean = false) : TrackOutp
     private val decoder = CueDecoder()
     private val pending = ByteArrayOutputStream()
     private var canDecode = false
+    private var assFields: List<String>? = null
     val cues = mutableListOf<SubtitleSyncCue>()
 
-    override fun format(format: Format) { canDecode = format.sampleMimeType == MimeTypes.APPLICATION_MEDIA3_CUES && !discard }
+    override fun format(format: Format) {
+        assFields = format.initializationData.firstOrNull()
+            ?.takeIf { format.sampleMimeType == MimeTypes.TEXT_SSA && !discard }
+            ?.decodeToString()?.let(PlayerSubtitleCueParser::assFormatFields)
+        canDecode = !discard && (format.sampleMimeType == MimeTypes.APPLICATION_MEDIA3_CUES || assFields != null)
+    }
 
     override fun sampleData(input: DataReader, length: Int, allowEndOfInput: Boolean, sampleDataPart: Int): Int {
         if (!canDecode || length > 512 * 1024 - pending.size()) {
@@ -176,8 +192,14 @@ private class PreviewCueOutput(private val discard: Boolean = false) : TrackOutp
         val start = data.size - offset - size
         if (offset in 1..data.size) pending.write(data, data.size - offset, offset)
         if (start < 0 || size <= 0 || offset < 0 || cryptoData != null) return
+        assFields?.let { fields ->
+            val sample = data.decodeToString(start, start + size)
+            PlayerSubtitleCueParser.parseAssSample(sample, fields, timeUs / 1_000L)?.let(cues::add)
+            return
+        }
         val timed = runCatching { decoder.decode(timeUs, data, start, size) }.getOrNull() ?: return
-        val text = timed.cues.mapNotNull { it.text?.toString() }.filter(String::isNotBlank).joinToString("\n")
+        val text = timed.cues.mapNotNull { it.text?.toString()?.let(PlayerSubtitleCueParser::plainPreviewText) }
+            .filter(String::isNotBlank).joinToString("\n")
         if (text.isBlank()) return
         val startMs = timed.startTimeUs / 1_000L
         val endMs = if (timed.endTimeUs == C.TIME_UNSET) startMs + 3_000L else timed.endTimeUs / 1_000L

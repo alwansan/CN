@@ -32,18 +32,16 @@ private class AndroidEmbeddedSubtitlePreviewReader(private val context: Context)
             if (!local) {
                 return@withContext readOnlineSubtitleWindow(context, uri, headers, index, windowStartMs ?: 0)
             }
-            if (local) {
-                val executable = File(context.applicationInfo.nativeLibraryDir, "libcn_ffmpeg.so")
-                if (executable.canExecute()) {
-                    val extracted = if (uri.scheme == "file") {
-                        uri.path?.let { extractFile(executable, it, index) }.orEmpty()
-                    } else {
-                        context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
-                            extractFile(executable, "/proc/${Process.myPid()}/fd/${descriptor.fd}", index)
-                        }.orEmpty()
+            val executable = File(context.applicationInfo.nativeLibraryDir, "libcn_ffmpeg.so")
+            if (executable.canExecute()) {
+                val extracted = if (uri.scheme == "file") {
+                    uri.path?.let { extractFile(executable, it, index) }
+                } else {
+                    context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+                        extractFile(executable, "/proc/${Process.myPid()}/fd/${descriptor.fd}", index)
                     }
-                    if (extracted.isNotEmpty()) return@withContext extracted
                 }
+                if (extracted != null) return@withContext extracted
             }
             // Platform extractors can provide timed text when a streaming or SAF source
             // cannot be opened by the packaged file-only FFmpeg.
@@ -68,7 +66,9 @@ private class AndroidEmbeddedSubtitlePreviewReader(private val context: Context)
                     val prefix = if (mime == "application/x-quicktime-tx3g") 2 else 0
                     val textSize = if (prefix == 2 && size >= 2) buffer.getShort(0).toInt() and 0xffff else size
                     val end = (prefix + textSize).coerceAtMost(size)
-                    val text = if (end > prefix) buffer.array().decodeToString(prefix, end).trim() else ""
+                    val text = if (end > prefix) PlayerSubtitleCueParser.plainPreviewText(
+                        buffer.array().decodeToString(prefix, end),
+                    ) else ""
                     extractor.advance()
                     val next = extractor.sampleTime / 1000L
                     if (text.isNotBlank()) result.add(SubtitleSyncCue(start, if (next > start) minOf(next, start + 5000) else start + 3000, text))
@@ -79,16 +79,22 @@ private class AndroidEmbeddedSubtitlePreviewReader(private val context: Context)
             }
         }
 
-    private suspend fun extractFile(executable: File, input: String, track: Int): List<SubtitleSyncCue> =
+    private suspend fun extractFile(executable: File, input: String, track: Int): List<SubtitleSyncCue>? =
+        extractFile(executable, input, track, "ass", "copy")
+            ?: extractFile(executable, input, track, "srt", "srt")
+
+    private suspend fun extractFile(
+        executable: File, input: String, track: Int, format: String, codec: String,
+    ): List<SubtitleSyncCue>? =
         runInterruptible(Dispatchers.IO) {
-            val output = File.createTempFile("cn-preview-", ".srt", context.cacheDir)
+            val output = File.createTempFile("cn-preview-", ".$format", context.cacheDir)
             try {
                 val process = ProcessBuilder(
                     executable.absolutePath, "-nostdin", "-loglevel", "error", "-y", "-i", input,
-                    "-map", "0:s:$track", "-c:s", "srt", "-f", "srt", output.absolutePath,
+                    "-map", "0:s:$track", "-c:s", codec, "-f", format, output.absolutePath,
                 ).redirectError(File("/dev/null")).start()
                 try {
-                    if (!process.waitFor(18, TimeUnit.SECONDS) || process.exitValue() != 0) emptyList()
+                    if (!process.waitFor(18, TimeUnit.SECONDS) || process.exitValue() != 0) null
                     else PlayerSubtitleCueParser.parse(output.readText(), output.name)
                 } finally {
                     process.destroyForcibly()

@@ -77,9 +77,17 @@ Java_com_nuvio_app_features_player_CinemanaAssStyle_currentTextNative(
     for (int i = 0; i < track->n_events; i++) {
         ASS_Event *event = &track->events[i];
         if (!event->Text || position < event->Start || position - event->Start >= event->Duration) continue;
+        const char *style = NULL;
+        if (event->Style >= 0 && event->Style < track->n_styles) style = track->styles[event->Style].Name;
+        size_t style_length = style ? strcspn(style, "\t\r\n") : 0;
         size_t length = strlen(event->Text);
-        if (length == 0 || length >= sizeof(result) - used) continue;
+        if (length == 0 || length + style_length + 2 > sizeof(result) - used) continue;
         if (used > 0) result[used++] = '\n';
+        if (style_length > 0) {
+            memcpy(result + used, style, style_length);
+            used += style_length;
+        }
+        result[used++] = '\t';
         memcpy(result + used, event->Text, length);
         used += length;
     }

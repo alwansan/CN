@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -66,6 +67,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     dockPartyPanel: Boolean,
 ) {
     val runtime = this
+    val cinemanaLayout = playerSettingsUiState.cinemana.cinemanaPlayerLayout
+    var toolbarExpanded by remember(cinemanaLayout, controlsVisible, playerControlsLocked, isPanelOpen, downloadFilterContext) {
+        mutableStateOf(false)
+    }
     val isInPip = rememberIsInPictureInPicture()
     val displayedPositionMs = scrubbingPositionMs ?: playbackSnapshot.positionMs
     val isEpisode = activeSeasonNumber != null && activeEpisodeNumber != null
@@ -320,6 +325,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             displayedPositionMs = displayedPositionMs,
             isEpisode = isEpisode,
             folded = fold != null,
+            toolbarExpanded = toolbarExpanded,
+            onToolbarExpandedChange = { toolbarExpanded = it },
             modifier = panelModifier,
         )
         Box(modifier = videoModifier) {
@@ -333,6 +340,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 p2pRebufferMessage = p2pRebufferMessage,
                 p2pRebufferProgress = p2pRebufferProgress,
                 folded = fold != null,
+                toolbarExpanded = toolbarExpanded,
             )
         }
     }
@@ -376,6 +384,8 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     displayedPositionMs: Long,
     isEpisode: Boolean,
     folded: Boolean,
+    toolbarExpanded: Boolean,
+    onToolbarExpandedChange: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
     val isInPip = rememberIsInPictureInPicture()
@@ -419,7 +429,9 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             releaseInfo = metaUiState.meta?.takeIf { it.id == parentMetaId }?.releaseInfo,
             badges = playerBadges,
             hideDetails = activeSkipInterval != null && !skipIntervalDismissed,
-            hideUnavailableEpisodeActions = playingLocalFile,
+            hideUnavailableEpisodeActions = playingLocalFile && !cn.cinemanaPlayerLayout,
+            toolbarExpanded = toolbarExpanded,
+            onToolbarExpandedChange = onToolbarExpandedChange,
             cnSettings = cn,
             isEpisode = isEpisode || activeEpisodeNumber != null,
             editingControls = showControlEditor,
@@ -617,6 +629,7 @@ private fun BoxScope.RenderPlaybackOverlays(
     p2pRebufferMessage: String?,
     p2pRebufferProgress: Float?,
     folded: Boolean,
+    toolbarExpanded: Boolean,
 ) {
     runtime.run {
         PlayerPlaybackOverlays(
@@ -674,7 +687,10 @@ private fun BoxScope.RenderPlaybackOverlays(
         overlayBottomPadding = overlayBottomPadding,
         cinemanaLayout = playerSettingsUiState.cinemana.cinemanaPlayerLayout,
         pinnedSkipSeconds = playerSettingsUiState.cinemana.run {
-            multiSkipSeconds.takeIf { cinemanaPlayerLayout && showMultiSkip && pinMultiSkip && !isPanelOpen }
+            multiSkipSeconds.takeIf {
+                cinemanaPlayerLayout && showMultiSkip && pinMultiSkip && !isPanelOpen && !toolbarExpanded &&
+                    "multiSkip" !in hiddenControls
+            }
         },
         onMultiSkip = { seekBy(playerSettingsUiState.cinemana.multiSkipSeconds * 1_000L) },
         onMultiSkipSettings = { showSeekSettings = true },
@@ -704,6 +720,35 @@ private fun BoxScope.RenderPlaybackOverlays(
 
 @Composable
 private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
+    val filterContext = downloadFilterContext
+    val selectedEpisode = episodeStreamsPanelState.selectedEpisode
+    val currentDownloads = playerDownloads.filter { it.matches(activeVideoId, activeSeasonNumber, activeEpisodeNumber) }
+    val episodeDownloads = selectedEpisode?.let(playerDownloads::forEpisode).orEmpty()
+    val cn = playerSettingsUiState.cinemana
+    val onlyDownloadedEpisodes = onlyShowPlayerDownloads(
+        playerDownloads.any { it.item.isEpisode }, cn.downloadedEpisodesOnly, filterContext.local,
+        onlineEpisodeFilterContext == filterContext,
+    )
+    val onlyDownloadedCurrentQualities = onlyShowPlayerDownloads(
+        currentDownloads.isNotEmpty(), cn.downloadedQualitiesOnly, filterContext.local,
+        onlineQualityFilterContext == (filterContext to activeVideoId),
+    )
+    val onlyDownloadedEpisodeQualities = onlyShowPlayerDownloads(
+        episodeDownloads.isNotEmpty(), cn.downloadedQualitiesOnly, filterContext.local,
+        onlineQualityFilterContext == (filterContext to selectedEpisode?.id),
+    )
+    LaunchedEffect(filterContext) {
+        if (onlineEpisodeFilterContext != filterContext) onlineEpisodeFilterContext = null
+        if (onlineQualityFilterContext?.first != filterContext) onlineQualityFilterContext = null
+    }
+    LaunchedEffect(showSourcesPanel, filterContext, onlyDownloadedCurrentQualities) {
+        if (showSourcesPanel && !onlyDownloadedCurrentQualities) loadCurrentPlayerSources()
+    }
+    LaunchedEffect(showEpisodesPanel, selectedEpisode, onlyDownloadedEpisodeQualities) {
+        if (showEpisodesPanel && selectedEpisode != null && !onlyDownloadedEpisodeQualities) {
+            loadEpisodeSources(selectedEpisode)
+        }
+    }
     PlayerChaptersPanel(
         visible = showChaptersPanel && chapters.isNotEmpty(),
         chapters = chapters,
@@ -791,15 +836,18 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         contentTitle = title,
         activeEpisodeTitle = activeEpisodeTitle,
         playerDownloads = playerDownloads,
+        currentDownloads = currentDownloads,
+        onlyDownloadedEpisodes = onlyDownloadedEpisodes,
+        onlyDownloadedCurrentQualities = onlyDownloadedCurrentQualities,
+        onlyDownloadedEpisodeQualities = onlyDownloadedEpisodeQualities,
         onDownloadedEpisodeFilterChange = { checked ->
+            onlineEpisodeFilterContext = filterContext.takeIf { checked && !it.local }
             PlayerSettingsRepository.updateCinemana { it.copy(downloadedEpisodesOnly = checked) }
         },
         onDownloadedQualityFilterChange = { checked ->
+            val targetId = if (showSourcesPanel) activeVideoId else selectedEpisode?.id
+            onlineQualityFilterContext = (filterContext to targetId).takeIf { checked && !filterContext.local }
             PlayerSettingsRepository.updateCinemana { it.copy(downloadedQualitiesOnly = checked) }
-            if (!checked) {
-                if (showSourcesPanel) loadCurrentPlayerSources()
-                else episodeStreamsPanelState.selectedEpisode?.let { loadEpisodeSources(it) }
-            }
         },
         currentStream = PlayerCurrentStream(
             url = activeSourceUrl,

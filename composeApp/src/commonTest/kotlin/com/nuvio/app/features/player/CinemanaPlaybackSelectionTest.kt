@@ -50,6 +50,20 @@ class CinemanaPlaybackSelectionTest {
     }
 
     @Test
+    fun downloadFiltersDefaultToAllDuringStreamingWithoutForgettingOfflinePreference() {
+        val saved = CinemanaPlaybackSettings()
+        assertTrue(onlyShowPlayerDownloads(true, saved.downloadedEpisodesOnly, true, false))
+        assertFalse(onlyShowPlayerDownloads(true, saved.downloadedEpisodesOnly, false, false))
+        assertTrue(onlyShowPlayerDownloads(true, saved.downloadedEpisodesOnly, false, true))
+        assertFalse(onlyShowPlayerDownloads(false, saved.downloadedQualitiesOnly, true, false))
+        assertFalse(onlyShowPlayerDownloads(false, saved.downloadedQualitiesOnly, false, true))
+        assertFalse(onlyShowPlayerDownloads(true, false, true, false))
+        val streamed = StreamsUiState(groups = listOf(AddonStreamGroup("Cinemana", CINEMANA_STREAM_ADDON_ID, listOf(stream(720)))))
+        val onlyDownloaded = onlyShowPlayerDownloads(false, saved.downloadedQualitiesOnly, false, false)
+        assertEquals(listOf(720), streamed.withPlayerDownloads(emptyList(), onlyDownloaded, "Downloaded").allStreams.map { it.cinemanaHeight })
+    }
+
+    @Test
     fun newLayoutDefaultsAndSavedPreviewChoicesAreIndependent() {
         val defaults = CinemanaPlaybackSettings.decode(null)
         assertTrue(defaults.cinemanaPlayerLayout && defaults.splitCinemanaTime && defaults.pinMultiSkip)
@@ -109,6 +123,38 @@ class CinemanaPlaybackSelectionTest {
         val cues = PlayerSubtitleCueParser.parse(script, "test.ass")
         assertEquals(listOf("برج العذراء", "الحوار\nالسطر الثاني"), cues.map { it.text })
         assertEquals(listOf(908_040L, 910_000L), cues.map { it.endTimeMs })
+    }
+
+    @Test
+    fun assTranscriptOmitsDrawingAndPositionedKaraokeFragmentsAndDeduplicatesLayers() {
+        val script = """
+            [Events]
+            Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
+            Dialogue: 0,0:00:01.00,0:00:02.00,Logo,,0,0,0,,{\p1}m -3 2 b 1 2 3 4 5 6
+            Dialogue: 0,0:00:01.00,0:00:02.00,Opening Romaji,,0,0,0,,{\pos(150,44)}tsu
+            Dialogue: 0,0:00:01.00,0:00:02.00,Opening,,0,0,0,,{\bord2}اصطحبني معك وتقدم
+            Dialogue: 1,0:00:01.00,0:00:02.00,Opening,,0,0,0,,{\bord0}اصطحبني معك وتقدم
+            Dialogue: 2,0:00:01.00,0:00:02.00,Sign,,0,0,0,,{\p1}m 0 0 l 1 2{\p0\pos(200,80)}الحلقة 6
+            Dialogue: 0,0:00:02.00,0:00:04.00,Ending Romaji,,0,0,0,,{\k12}ka{\k14}na
+        """.trimIndent()
+        assertEquals(
+            listOf("اصطحبني معك وتقدم", "الحلقة 6", "kana"),
+            PlayerSubtitleCueParser.parse(script, "test.ass").map { it.text },
+        )
+        assertEquals("", PlayerSubtitleCueParser.plainPreviewText("""{\an6}m 6 4 b 2 3 4 5 6 7"""))
+        assertEquals("2026", PlayerSubtitleCueParser.plainPreviewText("2026"))
+    }
+
+    @Test
+    fun matroskaAssSampleKeepsRelativeTimingAndPositionedText() {
+        val fields = PlayerSubtitleCueParser.assFormatFields(
+            "Format: Start, End, ReadOrder, Layer, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+        )
+        val cue = PlayerSubtitleCueParser.parseAssSample(
+            """Dialogue: 0:00:00:00,0:00:00:04,5,0,Sign,,0,0,0,,{\pos(50,30)}نص, إشارة""",
+            fields, 46_000L,
+        )
+        assertEquals(SubtitleSyncCue(46_000L, 46_040L, "نص, إشارة"), cue)
     }
 
     @Test

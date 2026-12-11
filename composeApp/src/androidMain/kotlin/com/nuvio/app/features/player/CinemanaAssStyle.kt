@@ -57,7 +57,9 @@ internal object CinemanaAssStyle {
             val track = (sidecarTrack ?: handler.track)?.takeUnless { it.released } ?: return@withLock null
             currentTextNative(track.nativeAssTrack, positionMs)
         } ?: return ""
-        return bytes.decodeToString().lineSequence().map(PlayerSubtitleCueParser::assDialogueText)
+        return bytes.decodeToString().lineSequence().map { event ->
+            PlayerSubtitleCueParser.assDialogueText(event.substringAfter('\t'), event.substringBefore('\t'))
+        }
             .filter(String::isNotBlank).distinct().joinToString("\n")
     }
 

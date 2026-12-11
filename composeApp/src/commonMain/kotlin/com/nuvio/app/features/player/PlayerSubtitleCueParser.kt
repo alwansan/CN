@@ -6,6 +6,10 @@ object PlayerSubtitleCueParser {
     private val timestampRegex = Regex("""(?:(\d+):)?(\d{1,2}):(\d{2})([.,](\d+))?""")
     private val assOverrideBlock = Regex("""\{[^\}]*\}""")
     private val assOverrideInPlainText = Regex("""\{\\[^\}]*\}""")
+    private val assDrawingMode = Regex("""\\p(\d+)""", RegexOption.IGNORE_CASE)
+    private val assPosition = Regex("""\\(?:pos|move)\s*\(""", RegexOption.IGNORE_CASE)
+    private val whitespace = Regex("""\s+""")
+    private val drawingCommands = setOf("m", "n", "l", "b", "s", "p", "c")
 
     fun parse(text: String, sourceUrl: String? = null): List<SubtitleSyncCue> {
         val cleanedText = cleanText(text)
@@ -59,6 +63,7 @@ object PlayerSubtitleCueParser {
             sourcePath.endsWith(".vtt") || sourcePath.endsWith(".webvtt") || text.trimStart().startsWith("WEBVTT") ->
                 SubtitleFormatHint.WebVtt
             sourcePath.endsWith(".ass") || sourcePath.endsWith(".ssa") ||
+                sample.trimStart().startsWith("[script info]") ||
                 (sample.contains("[events]") && sample.contains("dialogue:")) ->
                 SubtitleFormatHint.Ass
             sourcePath.endsWith(".ttml") || sourcePath.endsWith(".dfxp") || sourcePath.endsWith(".xml") ||
@@ -87,7 +92,7 @@ object PlayerSubtitleCueParser {
             val (startTimeMs, endTimeMs) = parseStartEndTimeMs(timing) ?: continue
             if (endTimeMs - startTimeMs <= 0) continue
             val textLines = lines.drop(index + 1)
-            val cueText = normalizeCueText(textLines.joinToString("\n"))
+            val cueText = plainPreviewText(textLines.joinToString("\n"))
             if (cueText.isBlank()) continue
             cues += SubtitleSyncCue(startTimeMs = startTimeMs, endTimeMs = endTimeMs, text = cueText)
         }
@@ -186,9 +191,7 @@ object PlayerSubtitleCueParser {
                         null
                     }
                     inEventsSection && line.startsWith("Format:", ignoreCase = true) -> {
-                        formatFields = line.substringAfter(':')
-                            .split(',')
-                            .map { it.trim() }
+                        formatFields = assFormatFields(line)
                         null
                     }
                     inEventsSection && line.startsWith("Dialogue:", ignoreCase = true) ->
@@ -196,10 +199,22 @@ object PlayerSubtitleCueParser {
                     else -> null
                 }
             }
+            .distinct()
             .sortedBy { it.startTimeMs }
     }
 
-    private fun parseAssDialogue(payload: String, formatFields: List<String>?): SubtitleSyncCue? {
+    internal fun assFormatFields(format: String): List<String> =
+        format.substringAfter(':').split(',').map(String::trim)
+
+    // Media3 supplies a Matroska Dialogue line with sample-relative timestamps and its own Format order.
+    internal fun parseAssSample(text: String, fields: List<String>, sampleStartMs: Long): SubtitleSyncCue? {
+        val line = text.trimEnd('\u0000', '\r', '\n')
+        if (!line.startsWith("Dialogue:", ignoreCase = true)) return null
+        val cue = parseAssDialogue(line.substringAfter(':'), fields, matroska = true) ?: return null
+        return cue.copy(startTimeMs = sampleStartMs + cue.startTimeMs, endTimeMs = sampleStartMs + cue.endTimeMs)
+    }
+
+    private fun parseAssDialogue(payload: String, formatFields: List<String>?, matroska: Boolean = false): SubtitleSyncCue? {
         val fields = formatFields.orEmpty()
         val parts = payload
             .split(',', limit = fields.ifEmpty { defaultAssFormatFields }.size)
@@ -209,16 +224,55 @@ object PlayerSubtitleCueParser {
         val textIndex = fields.indexOfField("Text").takeIf { it >= 0 } ?: 9
 
         if (parts.size <= startIndex || parts.size <= textIndex) return null
-        val start = parseTimestampMs(parts[startIndex]) ?: return null
-        val end = parts.getOrNull(endIndex)?.let { parseTimestampMs(it) } ?: (start + 3000L)
+        fun timestamp(value: String): Long? {
+            val separator = value.lastIndexOf(':')
+            val normalized = if (matroska && value.count { it == ':' } == 3) {
+                value.replaceRange(separator, separator + 1, ".")
+            } else value
+            return parseTimestampMs(normalized)
+        }
+        val start = timestamp(parts[startIndex]) ?: return null
+        val end = parts.getOrNull(endIndex)?.let(::timestamp) ?: (start + 3000L)
         if (end - start <= 0) return null
-        val body = assDialogueText(parts[textIndex])
+        val style = parts.getOrNull(fields.ifEmpty { defaultAssFormatFields }.indexOfField("Style")).orEmpty()
+        val body = assDialogueText(parts[textIndex], style)
         return if (body.isBlank()) null else SubtitleSyncCue(startTimeMs = start, endTimeMs = end, text = body)
     }
 
-    internal fun assDialogueText(text: String): String =
-        normalizeCueText(text.replace(assOverrideBlock, "")
-            .replace("\\N", "\n").replace("\\n", "\n").replace("\\h", " "))
+    internal fun assDialogueText(text: String, style: String = ""): String {
+        // Typeset karaoke syllables are positioned separately and cannot form a readable transcript.
+        if ((style.contains("romaji", ignoreCase = true) || style.contains("karaoke", ignoreCase = true)) &&
+            assPosition.containsMatchIn(text)
+        ) return ""
+
+        var textStart = 0
+        var drawing = false
+        val visible = buildString {
+            for (block in assOverrideBlock.findAll(text)) {
+                if (!drawing) append(text, textStart, block.range.first)
+                assDrawingMode.findAll(block.value).lastOrNull()?.let { mode ->
+                    drawing = mode.groupValues[1].any { it != '0' }
+                }
+                textStart = block.range.last + 1
+            }
+            if (!drawing) append(text, textStart, text.length)
+        }
+        return plainPreviewText(visible.replace("\\N", "\n").replace("\\n", "\n").replace("\\h", " "))
+    }
+
+    internal fun plainPreviewText(text: String): String {
+        val clean = normalizeCueText(text)
+        if (!(clean.startsWith("m ") || clean.startsWith("n "))) return clean
+        // Older converters can strip \p while leaving the drawing's command and coordinate tokens.
+        val tokens = clean.splitToSequence(whitespace).iterator()
+        tokens.next()
+        var coordinateCount = 0
+        for (token in tokens) {
+            if (token.toDoubleOrNull() != null) coordinateCount++
+            else if (token !in drawingCommands) return clean
+        }
+        return clean.takeUnless { coordinateCount >= 2 }.orEmpty()
+    }
 
     private fun parseTtml(text: String): List<SubtitleSyncCue> =
         Regex("""(?is)<p\b([^>]*)>(.*?)</p>""")

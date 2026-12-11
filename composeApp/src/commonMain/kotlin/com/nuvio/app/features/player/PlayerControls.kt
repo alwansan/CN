@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -108,6 +110,8 @@ internal fun PlayerControlsShell(
     badges: List<StreamBadge> = emptyList(),
     hideDetails: Boolean = false,
     hideUnavailableEpisodeActions: Boolean = false,
+    toolbarExpanded: Boolean = false,
+    onToolbarExpandedChange: (Boolean) -> Unit = {},
     onNextEpisodeClick: (() -> Unit)? = null,
     onPreviousEpisodeClick: (() -> Unit)? = null,
     isEpisode: Boolean,
@@ -359,31 +363,30 @@ internal fun PlayerControlsShell(
                 )
             }
             if (showPlaybackControls && cinemanaLayout) {
-                val headerInsets = WindowInsets.safeContent.only(WindowInsetsSides.Top)
+                val headerInsets = WindowInsets.displayCutout.only(WindowInsetsSides.Top)
                 val layoutLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
                 val left = if (layoutLtr) Alignment.TopStart else Alignment.TopEnd
                 val right = if (layoutLtr) Alignment.TopEnd else Alignment.TopStart
                 val actionsWidth = controlsWidth * if (controlsWidth >= 580.dp) 0.62f else 0.66f
-                if (!hideDetails) {
-                    Column(
-                        Modifier.align(left).windowInsetsPadding(headerInsets)
-                            .padding(horizontal = metrics.horizontalPadding)
-                            .padding(top = 3.dp)
-                            .widthIn(max = (controlsWidth - actionsWidth - metrics.horizontalPadding * 2).coerceAtLeast(0.dp)),
-                    ) {
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            PlayerTimelineDetails(
-                                title, seasonNumber, episodeNumber, episodeTitle, releaseInfo, metrics, badges,
-                            )
-                        }
+                Column(
+                    Modifier.align(left).windowInsetsPadding(headerInsets)
+                        .padding(horizontal = metrics.horizontalPadding)
+                        .padding(top = 2.dp)
+                        .widthIn(max = (controlsWidth - actionsWidth - metrics.horizontalPadding * 2).coerceAtLeast(0.dp)),
+                ) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        PlayerTimelineDetails(
+                            title, seasonNumber, episodeNumber, episodeTitle, releaseInfo, metrics, badges,
+                        )
                     }
                 }
                 CinemanaPlayerActions(
                     actions = bottomActions,
                     visibleCount = cnSettings.collapsedControlCount,
                     width = actionsWidth,
-                    overflowHeight = controlsHeight - maxOf(timelineHeight, 86.dp) - 72.dp -
-                        if (cnSettings.showMultiSkip && cnSettings.pinMultiSkip) 56.dp else 0.dp,
+                    overflowHeight = controlsHeight - maxOf(timelineHeight, 86.dp) - 72.dp,
+                    expanded = toolbarExpanded,
+                    onExpandedChange = onToolbarExpandedChange,
                     onInteraction = onInteraction,
                     modifier = Modifier.align(right).windowInsetsPadding(headerInsets)
                         .padding(horizontal = metrics.horizontalPadding),
@@ -663,17 +666,19 @@ private fun CenterControls(
 }
 
 @Composable
-private fun SideControlButton(
+internal fun SideControlButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
     metrics: PlayerLayoutMetrics,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
             .padding(metrics.sideButtonPadding),
         contentAlignment = Alignment.Center,
     ) {

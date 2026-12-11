@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -139,8 +141,10 @@ internal fun BoxScope.PlayerPlaybackOverlays(
             modifier = Modifier.align(skipAlignment).then(skipPadding).padding(bottom = overlayBottomPadding),
         )
         if (pinnedSkipSeconds != null && controlsVisible && initialLoadCompleted) {
-            PlayerDialogButton(
-                label = stringResource(Res.string.cn_multi_skip_action, pinnedSkipSeconds),
+            SideControlButton(
+                icon = Icons.Rounded.FastForward,
+                contentDescription = stringResource(Res.string.cn_multi_skip_action, pinnedSkipSeconds),
+                metrics = metrics,
                 onClick = onMultiSkip,
                 onLongClick = onMultiSkipSettings,
                 modifier = Modifier.align(skipAlignment).then(skipPadding).padding(bottom = overlayBottomPadding + 55.dp),
