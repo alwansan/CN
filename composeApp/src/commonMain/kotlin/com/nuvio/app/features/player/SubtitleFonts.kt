@@ -110,9 +110,10 @@ internal fun loadAssDialogueFont(id: String): AssDialogueFont = when (id) {
     }.getOrDefault(AssDialogueFont())
 }
 
-/** Request the exact face. Libass matches embedded faces by PostScript, full or legacy family name. */
+/** Resolve the name libass matches for this face's outline format. */
 internal fun openTypeSubtitleFaceName(bytes: ByteArray): String? {
     if (!isSupportedSubtitleFont("font.ttf", bytes)) return null
+    val postScriptOutlines = bytes.decodeToString(0, 4) == "OTTO"
     fun unsignedShort(offset: Int): Int =
         ((bytes[offset].toInt() and 255) shl 8) or (bytes[offset + 1].toInt() and 255)
     fun int(offset: Int): Int = (unsignedShort(offset) shl 16) or unsignedShort(offset + 2)
@@ -132,18 +133,26 @@ internal fun openTypeSubtitleFaceName(bytes: ByteArray): String? {
         val platform = unsignedShort(offset)
         val encoding = unsignedShort(offset + 2)
         val name = unsignedShort(offset + 6)
-        val namePriority = when (name) {
-            6 -> 3 // PostScript name, e.g. STC-Bold
-            4 -> 2 // Full name, e.g. STC Bold
-            1 -> 1 // Legacy family; libass does not index the typographic family (name ID 16).
-            else -> continue
-        }
-        val unicode = platform == 0 || (platform == 3 && encoding in setOf(0, 1, 10))
+        val windows = platform == 3 && (encoding == 0 || encoding == 1 || encoding == 10)
+        val unicode = platform == 0 || windows
         val roman = platform == 1 && encoding == 0
         if (!unicode && !roman) continue
+        // Libass indexes Microsoft full and legacy family names. For a TrueType face it
+        // matches the full name (“STC Bold”), even when the PostScript name is different.
+        // OpenType with CFF outlines instead matches by PostScript name.
+        val namePriority = when {
+            name == 6 && postScriptOutlines -> 7
+            name == 4 && windows && !postScriptOutlines -> 6
+            name == 1 && windows -> 5
+            name == 21 -> 4 // WWS family, eligible for FreeType's family fallback
+            name == 16 -> 3 // Typographic family, only useful without a Microsoft legacy family
+            name == 1 -> 2
+            name == 4 || name == 6 -> 1
+            else -> continue
+        }
         val priority = namePriority * 4 + when {
-            platform == 3 && unsignedShort(offset + 4) == 0x0409 -> 3
-            platform == 3 -> 2
+            windows && unsignedShort(offset + 4) == 0x0409 -> 3
+            windows -> 2
             unicode -> 1
             else -> 0
         }

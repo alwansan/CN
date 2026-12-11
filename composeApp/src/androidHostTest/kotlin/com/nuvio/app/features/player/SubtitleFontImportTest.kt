@@ -31,7 +31,7 @@ class SubtitleFontImportTest {
             assertEquals(font, SubtitleFonts.import("Renamed.ttf", bytes))
             assertNotNull(SubtitleFontStorage.fontFamily(font.id))
             val native = loadMpvSubtitleFont(font.id)
-            assertEquals("JetBrainsSans-Regular", native.family)
+            assertEquals("JetBrains Sans Regular", native.family)
             assertTrue(File(native.directory, "font.ttf").readBytes().contentEquals(bytes))
             assertFailsWith<IllegalArgumentException> { SubtitleFonts.import("Invalid.ttf", bytes.copyOf(30)) }
             assertEquals(listOf(font), SubtitleFonts.installed())
@@ -60,9 +60,13 @@ class SubtitleFontImportTest {
             offset += name.size
         }
         strings.forEach { font.put(it) }
+        assertEquals("STC Bold", openTypeSubtitleFaceName(font.array()))
+        // The same metadata with CFF outlines is matched by name ID 6.
+        font.putInt(0, 0x4f54544f)
         assertEquals("STC-Bold", openTypeSubtitleFaceName(font.array()))
-        // With no PostScript record, the full face name still takes priority over ID 16.
-        font.putShort(tableStart + 6 + 12 * 3 + 6, 0)
+        // Missing full name in a TrueType file falls back to its legacy family, not ID 16.
+        font.putInt(0, 0x00010000)
+        font.putShort(tableStart + 6 + 12 * 2 + 6, 0)
         assertEquals("STC Bold", openTypeSubtitleFaceName(font.array()))
     }
 
