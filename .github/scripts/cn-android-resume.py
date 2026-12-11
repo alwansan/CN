@@ -2314,9 +2314,14 @@ def verify_player_subtitle_refresh(
             open_control(*quick)
             tap_node(*follow, seconds=10)
             tap_node("Choose subtitle folder", "اختيار مجلد الترجمة", seconds=10)
-            open_fixture_folder_in_picker()
-            tap_node("USE THIS FOLDER", "Use this folder", "استخدام هذا المجلد", seconds=15)
-            tap_node("ALLOW", "Allow", "سماح", seconds=15)
+            # In landscape, the protected-root warning can cover the first grid row.
+            shell("wm size 1440x2560")
+            try:
+                open_fixture_folder_in_picker()
+                tap_node("USE THIS FOLDER", "Use this folder", "استخدام هذا المجلد", seconds=15)
+                tap_node("ALLOW", "Allow", "سماح", seconds=15)
+            finally:
+                shell("wm size reset")
             wait_for("the selected folder matches this episode", lambda: "S01E01.ass" in controls(), seconds=15)
             tap_node("Done", "تم", seconds=10)
             dismiss_quick_subtitles(*subtitles)
@@ -2339,8 +2344,12 @@ def verify_player_subtitle_refresh(
             pause_playback()
             open_control(*quick)
             tap_node("Import subtitle", "استيراد ترجمة", seconds=10)
-            open_fixture_folder_in_picker()
-            tap_node("CN manual ASS.ssa", seconds=15)
+            shell("wm size 1440x2560")
+            try:
+                open_fixture_folder_in_picker()
+                tap_node("CN manual ASS.ssa", seconds=15)
+            finally:
+                shell("wm size reset")
             wait_for("manual subtitle is listed in the quick panel", lambda: "CN manual ASS.ssa" in controls(), seconds=15)
             dismiss_quick_subtitles(*subtitles)
             verify_sidecar_dialogue("Manual import marker", "ass-imported-sidecar.png", imported_dialogue, seek=True)
