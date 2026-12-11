@@ -1975,16 +1975,29 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         left, top, right, bottom = wait_for(f"fixture track {labels[0]}", entry, seconds=12)
         shell(f"input touchscreen tap {(left + right) // 2} {(top + bottom) // 2}")
 
-    def subtitle_glyph_pixels():
+    def capture_player_screen():
         image = subprocess.check_output(
             ["adb", "-s", "127.0.0.1:5555", "exec-out", "screencap", "-p"], timeout=10,
         )
         width, height = struct.unpack(">II", image[16:24])
+        return image, width, height
+
+    def subtitle_glyph_pixels():
+        image, width, height = capture_player_screen()
         crop = f"crop={width // 2}:{height // 5}:{width // 4}:{height * 72 // 100},format=gray"
         return subprocess.run(
             ["ffmpeg", "-v", "error", "-i", "pipe:0", "-vf", crop, "-f", "rawvideo", "pipe:1"],
             input=image, capture_output=True, check=True, timeout=10,
         ).stdout
+
+    def dismiss_quick_subtitles(*panel_labels):
+        _, width, height = capture_player_screen()
+        def dismissed():
+            if not set(panel_labels) & controls():
+                return True
+            shell(f"input touchscreen tap {width // 10} {height // 3}")
+            return False
+        wait_for("quick subtitle settings closes", dismissed, seconds=12)
 
     pause_playback()
     if verify_ass_font:
@@ -1992,15 +2005,10 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         open_control(*quick)
         tap_node("Subtitles", "الترجمات")
         select_fixture_track(1, "Sample ASS", "Arabic", "العربية")
-        shell("input keyevent KEYCODE_BACK")
-        wait_for("quick subtitle settings closes before measuring the native line",
-                 lambda: not {"Subtitles", "الترجمات"} & controls(), seconds=8)
+        dismiss_quick_subtitles("Subtitles", "الترجمات")
         before = subtitle_glyph_pixels()
         open_control(*quick)
-        image = subprocess.check_output(
-            ["adb", "-s", "127.0.0.1:5555", "exec-out", "screencap", "-p"], timeout=10,
-        )
-        width, height = struct.unpack(">II", image[16:24])
+        _, width, height = capture_player_screen()
         default_labels = {"Default", "الافتراضي"}
         for _ in range(5):
             if default_labels & controls():
@@ -2010,11 +2018,9 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         tap_node(*default_labels, seconds=10)
         tap_node("CI imported mono", seconds=10)
         tap_node("Done", "تم")
-        shell("input keyevent KEYCODE_BACK")
+        dismiss_quick_subtitles("CI imported mono")
         native_dir = f"{DATA}/files/subtitle-fonts/.mpv-{PLAYER_FIXTURE_FONT_ID}/font.ttf"
         wait_for("libmpv receives the imported font file", lambda: shell(f"test -s {native_dir} && echo ready") == "ready")
-        wait_for("quick subtitle settings closes after the font change",
-                 lambda: "CI imported mono" not in controls(), seconds=8)
 
         def changed_glyphs():
             after = subtitle_glyph_pixels()
@@ -2027,7 +2033,7 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         open_control(*quick)
         tap_node("Subtitles", "الترجمات")
         select_fixture_track(0, "Sample SRT", "English", "الإنجليزية")
-        shell("input keyevent KEYCODE_BACK")
+        dismiss_quick_subtitles("Subtitles", "الترجمات")
     if switch_to_online:
         open_control("Episodes", "الحلقات")
         episode_filter = ("Show downloaded episodes only", "إظهار الحلقات المحمّلة فقط")
