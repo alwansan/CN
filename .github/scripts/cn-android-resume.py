@@ -1821,26 +1821,27 @@ def test_player_fixture_playback(
             f"Dialogue: 0,0:00:{start}.00,0:01:29.00,Opening Romaji,,0,0,0,,{{\\pos(40,40)}}Fragment\n",
             encoding="utf-8",
         )
+        malformed_ass = None
         if verify_ass_markup:
             header = ass.read_text(encoding="utf-8").split("Dialogue:", 1)[0]
             dialogue = r"{\c&Hffffff&}اختبار النص العربي\Nالسطر التالي"
             sign = r"{\an7\pos(32,28)}Sample positioned sign"
-            ass.write_text(
-                header
-                + f"Dialogue: 1,0:00:30.00,0:00:42.50,Default,,0,0,0,,{sign}\n"
-                + r"Dialogue: 1,0:00:30.00,0:00:42.50,Default,,0,0,0,,{\an9\pos(620,28)}DIRTY" + "\n"
-                + r"Dialogue: 0,0:00:30.00,0:00:42.50,Default,,0,0,0,,{\c&Hffffff&}</font>"
-                + dialogue + '<FONT face="A > B"></FONT><font/>\n'
-                + f"Dialogue: 1,0:00:43.00,0:01:29.00,Default,,0,0,0,,{sign}\n"
-                + "Dialogue: 0,0:00:43.00,0:01:29.00,Default,,0,0,0,," + dialogue + "\n",
-                encoding="utf-8",
-            )
+            start = header + f"Dialogue: 1,0:00:50.00,0:01:29.00,Default,,0,0,0,,{sign}\n"
+            text_event = "Dialogue: 0,0:00:50.00,0:01:29.00,Default,,0,0,0,,"
+            ass.write_text(start + text_event + dialogue + "\n", encoding="utf-8")
+            malformed_ass = directory / "malformed.ass"
+            witness = r"Dialogue: 1,0:00:50.00,0:01:29.00,Default,,0,0,0,,{\an9\pos(620,28)}DIRTY" + "\n"
+            malformed_ass.write_text(start + witness + text_event + r'{\c&Hffffff&}</font>'
+                                     + dialogue + '<FONT face="A > B"></FONT><font/>\n', encoding="utf-8")
         def make_clip(path, size):
             # Give Media3 an audio clock in the headless Android container.
-            audio = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-map", "3:a", "-c:a", "aac"]
+            audio = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+                     "-map", f"{4 if malformed_ass else 3}:a", "-c:a", "aac"]
+            malformed_input = ["-i", str(malformed_ass)] if malformed_ass else []
+            malformed_map = ["-map", "3:s", "-metadata:s:s:2", "title=Malformed ASS"] if malformed_ass else []
             run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"color=s={size}:r=12",
-                "-i", str(srt), "-i", str(ass), *(audio if engine == "ExoPlayer" else []),
-                "-map", "0:v", "-map", "1:s", "-map", "2:s",
+                "-i", str(srt), "-i", str(ass), *malformed_input, *(audio if engine == "ExoPlayer" else []),
+                 "-map", "0:v", "-map", "1:s", "-map", "2:s", *malformed_map,
                 "-t", "90", "-c:v", "libx264", "-preset", "ultrafast", "-threads", "2",
                  "-g", "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
                  "-metadata:s:s:0", "title=Sample SRT", "-metadata:s:s:0", "language=eng",
@@ -1849,7 +1850,7 @@ def test_player_fixture_playback(
                  "-metadata:s:t", "mimetype=application/x-truetype-font", str(path))
         make_clip(output, "426x240")
         if verify_ass_markup:
-            embedded = run("ffmpeg", "-v", "error", "-i", str(output), "-map", "0:s:1", "-c:s", "copy", "-f", "ass", "-")
+            embedded = run("ffmpeg", "-v", "error", "-i", str(output), "-map", "0:s:2", "-c:s", "copy", "-f", "ass", "-")
             assert "</font>" in embedded and "<font/>" in embedded
             print("The raw embedded ASS track retains both malformed font tags", flush=True)
         seed_local_profile(directory)
@@ -1903,7 +1904,7 @@ def test_player_fixture_playback(
         if online:
             server = cleanup.enter_context(http.server.ThreadingHTTPServer(("127.0.0.1", 0), MediaFixture))
             server.media = output.read_bytes()
-            server.ass = ass.read_text(encoding="utf-8").replace(
+            server.ass = (malformed_ass or ass).read_text(encoding="utf-8").replace(
                 "Sample positioned sign", "HTTP sidecar marker",
             ).encode("utf-16")
             port = server.server_port
@@ -2113,25 +2114,24 @@ def verify_player_subtitle_refresh(
                               shell("dumpsys media_session"))
             return int(match.group(1)) if match else None
 
-        def render_at(start, end, filename, *, enter_cue_at=None):
+        def render_after_cue_starts(filename):
             for _ in range(6):
                 current = wait_for("playback position", position, seconds=5)
-                if start <= current <= end:
+                if 31_000 <= current < 49_000:
                     break
-                if current > end:
+                if current >= 49_000:
                     open_control("Back 15 seconds", "رجوع 15 ثانية")
                 else:
                     open_control("Forward 15 seconds", "تقديم 15 ثانية")
                 wait_for("the player reaches the requested seek position", lambda: abs((position() or 0) - current) > 8000, seconds=8)
             else:
-                raise AssertionError(f"Unable to find the ASS fixture interval {start}–{end}")
+                raise AssertionError("Unable to seek to before the ASS fixture cue")
             open_control(*play)
-            target = enter_cue_at or current + 500
-            wait_for("the decoder plays into the ASS cue", lambda: (position() or 0) >= target, seconds=25)
+            wait_for("the decoder plays into the ASS cue", lambda: (position() or 0) >= 51_000, seconds=25)
             pause_playback()
             hide_transport()
             paused = position()
-            assert paused is not None and target <= paused <= (42_250 if enter_cue_at else end + 4500), (filename, paused)
+            assert paused is not None and 51_000 <= paused < 88_000, (filename, paused)
             print(f"Comparing native ASS at {paused} ms: {filename}", flush=True)
             return subtitle_glyph_pixels(filename, full_width=True)
 
@@ -2142,16 +2142,16 @@ def verify_player_subtitle_refresh(
             return total > 100 and difference <= max(8, total // 500)
 
         select_video_track(1, "Sample ASS", "Arabic", "العربية")
-        reference, reference_sign, reference_marker = render_at(45_000, 67_000, "ass-clean-reference.png")
-        # Cross the packet timestamp while playing. Matroska can omit a long cue from seek preroll.
-        cleaned, cleaned_sign, dirty_marker = render_at(10_000, 24_000, "ass-stray-markup.png", enter_cue_at=31_000)
-        assert sum(reference_marker) < 25 and sum(dirty_marker) > 100, "different ASS events did not render after seeking"
+        reference, reference_sign, reference_marker = render_after_cue_starts("ass-clean-reference.png")
+        select_video_track(2, "Malformed ASS")
+        cleaned, cleaned_sign, dirty_marker = render_after_cue_starts("ass-stray-markup.png")
+        assert sum(reference_marker) < 25 and sum(dirty_marker) > 100, "the native renderer did not switch to the malformed track"
         assert matches(reference, cleaned), "literal HTML leaked into the ASS dialogue over video"
         assert matches(reference_sign, cleaned_sign), "the positioned ASS sign changed"
         print(f"Verified {engine} renders native ASS with stray font markup identically to the clean cue", flush=True)
         if switch_to_online:
             select_video_track(-1, "Arabic (Player fixture provider)", "العربية (Player fixture provider)")
-            sidecar, _, sidecar_marker = render_at(10_000, 24_000, "ass-http-stray-markup.png", enter_cue_at=31_000)
+            sidecar, _, sidecar_marker = render_after_cue_starts("ass-http-stray-markup.png")
             assert sum(sidecar_marker) > 100, "the external ASS test cue did not render"
             assert matches(reference, sidecar), "literal HTML leaked into an external ASS subtitle over video"
             print("Verified the same native cleanup on the extensionless UTF-16 HTTP sidecar", flush=True)

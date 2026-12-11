@@ -5,28 +5,26 @@
 #include <string.h>
 #include <strings.h>
 
-/* Some SRT-to-ASS encoders leave HTML formatting in otherwise valid ASS. Only
- * recognize subtitle tags, leaving angle-bracketed dialogue and ASS blocks alone. */
-static const char *cn_ass_html_tag_end(const char *start)
+/* Some SRT-to-ASS encoders leave HTML font tags in otherwise valid ASS. */
+static const char *cn_ass_font_tag_end(const char *start)
 {
     const char *p = start + 1;
-    if (*p == '/')
+    int closing = *p == '/';
+    if (closing)
         p++;
-    const char *name = p;
-    while ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z'))
-        p++;
-    size_t length = p - name;
+    if (strncasecmp(p, "font", 4) != 0)
+        return NULL;
+    p += 4;
     if (*p != '>' && *p != '/' && !isspace((unsigned char)*p))
         return NULL;
-    int font = length == 4 && strncasecmp(name, "font", 4) == 0;
-    int emphasis = (length == 1 && strchr("bius", tolower((unsigned char)*name))) ||
-        (length == 6 && strncasecmp(name, "strike", 6) == 0);
-    if (!font && !emphasis)
-        return NULL;
+    if (!closing && *p == '/')
+        return p[1] == '>' ? p + 2 : NULL;
 
     char quote = 0;
-    for (; *p && p - start < 512; p++) {
+    for (; *p; p++) {
         if (*p == '\r' || *p == '\n' || *p == '{' || *p == '<')
+            break;
+        if (closing && *p != '>' && !isspace((unsigned char)*p))
             break;
         if (quote) {
             if (*p == quote)
@@ -40,7 +38,7 @@ static const char *cn_ass_html_tag_end(const char *start)
     return NULL;
 }
 
-static void cn_ass_strip_html(char *text)
+static void cn_ass_strip_font_tags(char *text)
 {
     if (!text || !strchr(text, '<'))
         return;
@@ -52,7 +50,7 @@ static void cn_ass_strip_html(char *text)
         else if (*p == '}')
             in_override = 0;
         if (*p == '<' && !in_override) {
-            const char *end = cn_ass_html_tag_end(p);
+            const char *end = cn_ass_font_tag_end(p);
             if (end) {
                 p = end;
                 continue;
@@ -66,7 +64,7 @@ static void cn_ass_strip_html(char *text)
 static void cn_ass_clean_new_events(ASS_Track *track, int first)
 {
     for (int i = first; i < track->n_events; i++)
-        cn_ass_strip_html(track->events[i].Text);
+        cn_ass_strip_font_tags(track->events[i].Text);
 }
 
 #endif
