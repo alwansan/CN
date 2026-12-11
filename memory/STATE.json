@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-11",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_player_phone_review_trial_delivered",
+  "phase": "cinemana_subtitle_preview_lock_and_font_trial_delivered",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,23 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-11_cinemana_player_phone_review.md",
+  "latest_session": "memory/sessions/2026-12-11_cinemana_subtitle_preview_lock_and_font.md",
+  "cinemana_subtitle_preview_lock_and_font": {
+    "branch": "cn/player-settings",
+    "source_sha": "32cc1ddc687726d726eea8eb94389f1888ccbaf6",
+    "android_arm64_run": 48710165311,
+    "android_artifact_id": 16486053602,
+    "apk_local_path": "Download/ADM/c/cn/CN_ARM64_Cinemana_Subtitle_Preview_1.0.1_Trial_32cc1dd.apk",
+    "apk_bytes": 75489751,
+    "apk_sha256": "411f5356234d3a7f36e7127d91ba8a66cb6a41f44761fd0f35178f8d2a16e811",
+    "apk_certificate_sha256": "fe69e0383e037722dd5724110b9cca60165301c06b1b6d895f4b2ecc9cdbfe18",
+    "android_host_run": 48710160197,
+    "android_host_test_count": 172,
+    "android_runtime_offline_libmpv_run": 48712589755,
+    "android_runtime_http_libmpv_run": 48712006046,
+    "android_runtime_settings_run": 48712010619,
+    "android_runtime_offline_exoplayer_run": 48712014795
+  },
   "cinemana_player_phone_review": {
     "branch": "cn/player-settings",
     "source_sha": "07137221a33c132adf51a84a059cd85962173579",
@@ -234,7 +250,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "اختبر على الهاتف وشبكة سينمانا حزمة ARM64 الحالية 0713722، وخاصة التبديل بين المصادر المحليّة والبث وعنوان سينمانا عند تخطّي المقدّمة. شهادة الحزمة التجريبية لا تطابق 7753bd2 أو 620a1b4.",
+  "next_step": "اختبر على الهاتف حزمة ARM64 الحالية 32cc1dd مع ملفات ASS وخطوطها المختارة، وخاصة تبديل الجودة والمحرك مع قفل المعاينة. شهادة الحزمة التجريبية تختلف عن 0713722.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",

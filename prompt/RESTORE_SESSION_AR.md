@@ -2,7 +2,9 @@
 
 > تابع العمل الحالي على `cn/player-settings` في `alwansan/CN` من آخر حالة مثبتة. فرع الدمج المستقر هو `integration/nuvio-stable-1.0.1`. CN مشروع Android مبني على NuvioMobile ومخصّص لسينمانا. اقرأ [AGENTS.md](../AGENTS.md) ثم [متطلبات المالك](../docs/OWNER_REQUIREMENTS_AR.md) و[الحالة](../memory/STATE.json) و[الذاكرة](../memory/MEMORY.md) و[الخطة](../memory/PLAN_AR.md) و[القضايا المفتوحة](../memory/ISSUES_AR.md). افتح أحدث سجل جلسة تشير إليه الحالة وتحقّق من رأس الفرع الحي وتوجيه المالك الأخير.
 
-**الدفعة الحالية على `cn/player-settings`:** [مراجعة مشغّل سينمانا بعد تجربة الهاتف](../memory/sessions/2026-12-11_cinemana_player_phone_review.md) · [APK ARM64 موقّع `0713722`](https://github.com/alwansan/CN/actions/runs/48681291017/artifacts/16472641283) · [بث محكوم على Android 15](https://github.com/alwansan/CN/actions/runs/48683066893).
+**الدفعة الحالية على `cn/player-settings`:** [قفل معاينة الترجمة وخط ASS](../memory/sessions/2026-12-11_cinemana_subtitle_preview_lock_and_font.md) · [APK ARM64 موقّع `32cc1dd`](https://github.com/alwansan/CN/actions/runs/48710165311/artifacts/16486053602) · [172 اختبار Android ناجح](https://github.com/alwansan/CN/actions/runs/48710160197).
+
+**الدفعة السابقة:** [مراجعة مشغّل سينمانا بعد تجربة الهاتف](../memory/sessions/2026-12-11_cinemana_player_phone_review.md) · [APK ARM64 موقّع `0713722`](https://github.com/alwansan/CN/actions/runs/48681291017/artifacts/16472641283) · [بث محكوم على Android 15](https://github.com/alwansan/CN/actions/runs/48683066893).
 
 **الدفعة السابقة:** [معاينة الترجمة وتنقّل الحلقات المحمّلة](../memory/sessions/2026-12-11_cinemana_player_preview_download_navigation.md) · [APK ARM64 موقّع `620a1b4`](https://github.com/alwansan/CN/actions/runs/48669768434/artifacts/16466659289) · [165 اختبار Android ناجح](https://github.com/alwansan/CN/actions/runs/48669758624).
 
