@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-11",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_ass_face_preview_and_notifications_r8",
+  "phase": "cinemana_ass_html_markup_verification",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,13 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-11_cinemana_ass_face_preview_motion.md",
+  "latest_session": "memory/sessions/2026-12-11_cinemana_ass_html_markup.md",
+  "cinemana_ass_html_markup": {
+    "branch": "cn/player-settings",
+    "source_sha": "600e8f54415107e137a26b4a2e19602227793cf3",
+    "android_arm64_r8_run": 48750412041,
+    "android_runtime_previous_apk_reproduction_run": 48751496258
+  },
   "cinemana_ass_face_preview_motion": {
     "branch": "cn/player-settings",
     "source_sha": "c4c59b93c795017ac5a725dc37785d3dfc5f71ba",
