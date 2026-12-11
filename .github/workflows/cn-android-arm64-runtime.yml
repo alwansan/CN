@@ -42,7 +42,7 @@ on:
         type: boolean
         default: false
       player_subtitle_font:
-        description: Compare paused ASS dialogue and signs before and after selecting an imported font in libmpv
+        description: Compare paused ASS dialogue and signs before and after selecting an imported font
         type: boolean
         default: false
       list_ui:

@@ -1822,8 +1822,11 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
             encoding="utf-8",
         )
         def make_clip(path, size):
+            # Give Media3 an audio clock in the headless Android container.
+            audio = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-map", "3:a", "-c:a", "aac"]
             run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"color=s={size}:r=12",
-                "-i", str(srt), "-i", str(ass), "-map", "0:v", "-map", "1:s", "-map", "2:s",
+                "-i", str(srt), "-i", str(ass), *(audio if engine == "ExoPlayer" else []),
+                "-map", "0:v", "-map", "1:s", "-map", "2:s",
                 "-t", "90", "-c:v", "libx264", "-preset", "ultrafast", "-threads", "2",
                  "-g", "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
                  "-metadata:s:s:0", "title=Sample SRT", "-metadata:s:s:0", "language=eng",
@@ -1944,7 +1947,8 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
         print(f"{engine} played the local SRT/ASS fixture after resuming from 46 seconds", flush=True)
         if verify_subtitles:
             verify_player_subtitle_refresh(
-                check_download_navigation=not online, switch_to_online=online, verify_ass_font=verify_ass_font,
+                check_download_navigation=not online, switch_to_online=online,
+                verify_ass_font=verify_ass_font, engine=engine,
             )
             if not online:
                 shell("input keyevent KEYCODE_BACK")  # Player
@@ -1967,7 +1971,9 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
         print("Local CP playback hid Library navigation and Back restored the download group", flush=True)
 
 
-def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_online=False, verify_ass_font=False):
+def verify_player_subtitle_refresh(
+    check_download_navigation=False, switch_to_online=False, verify_ass_font=False, engine="Libmpv",
+):
     def controls():
         return {n.get(attr) for n in hierarchy().iter("node") if n.get("package") == PACKAGE
                 for attr in ("text", "content-desc")}
@@ -2092,7 +2098,7 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         def cue_playing():
             position = re.search(r"state=PLAYING\(3\), position=(\d+)", shell("dumpsys media_session"))
             return position and (1_000 if switch_to_online else 46_000) <= int(position.group(1)) < 88_000
-        wait_for("libmpv plays across the beginning of the ASS cue", cue_playing, seconds=25)
+        wait_for("playback advances into the ASS cue", cue_playing, seconds=25)
         pause_playback()
         hide_transport()
         before_position = paused_position()
@@ -2114,8 +2120,9 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         tap_node("CI imported mono", seconds=10)
         tap_node("Done", "تم")
         dismiss_quick_subtitles("CI imported mono")
-        native_dir = f"{DATA}/files/subtitle-fonts/.mpv-{PLAYER_FIXTURE_FONT_ID}/font.ttf"
-        wait_for("libmpv receives the imported font file", lambda: shell(f"test -s {native_dir} && echo ready") == "ready")
+        if engine == "Libmpv":
+            native_dir = f"{DATA}/files/subtitle-fonts/.mpv-{PLAYER_FIXTURE_FONT_ID}/font.ttf"
+            wait_for("libmpv receives the imported font file", lambda: shell(f"test -s {native_dir} && echo ready") == "ready")
         hide_transport()
 
         def changed_glyphs():
@@ -2136,7 +2143,7 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         assert after_position is not None and abs(before_position - after_position) <= 100, (
             before_position, after_position,
         )
-        print("Verified imported font changes native libmpv ASS dialogue while paused and preserves the sign and time", flush=True)
+        print(f"Verified imported font changes native {engine} ASS dialogue while paused and preserves the sign and time", flush=True)
         return imported_dialogue
 
     def verify_sidecar_dialogue(marker, filename, expected, seek=False):
@@ -2663,10 +2670,9 @@ def main():
     if options.download_playback_only or options.player_subtitle_online or options.player_subtitle_font:
         verifies_subtitles = options.player_subtitle_refresh or options.player_subtitle_online
         if options.player_subtitle_font and (
-            not verifies_subtitles or options.download_player_engine != "Libmpv"
-            or not (options.download_playback_only or options.player_subtitle_online)
+            not verifies_subtitles or not (options.download_playback_only or options.player_subtitle_online)
         ):
-            parser.error("--player-subtitle-font requires a libmpv subtitle fixture")
+            parser.error("--player-subtitle-font requires a subtitle playback fixture")
         test_player_fixture_playback(
             options.download_player_engine, verifies_subtitles, online=options.player_subtitle_online,
             verify_ass_font=options.player_subtitle_font,
