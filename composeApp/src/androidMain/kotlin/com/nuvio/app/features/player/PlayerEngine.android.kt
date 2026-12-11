@@ -1670,14 +1670,14 @@ private class NuvioLibmpvView(
         executeMpv {
             // mpv's selective force mode preserves positioned signs unless scale-signs is set.
             mpv.setPropertyBoolean("sub-scale-signs", false)
-            mpv.setPropertyString("sub-ass-override", if (enabled) "force" else "scale").logIfMpvError("sub-ass-override")
+            mpv.setPropertyString("sub-ass-override", if (enabled) "force" else "scale")
         }
     }
 
     fun setAssDialogueFont(font: MpvSubtitleFont) {
         executeMpv {
-            mpv.setPropertyString("sub-font", font.family).logIfMpvError("sub-font")
-            mpv.setPropertyString("sub-fonts-dir", font.directory).logIfMpvError("sub-fonts-dir")
+            mpv.setPropertyString("sub-font", font.family)
+            mpv.setPropertyString("sub-fonts-dir", font.directory)
         }
     }
 
