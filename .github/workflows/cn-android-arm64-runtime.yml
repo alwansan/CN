@@ -41,6 +41,10 @@ on:
         description: Check ASS/SRT switching and preview via a controlled HTTP stream
         type: boolean
         default: false
+      player_subtitle_font:
+        description: Compare paused ASS dialogue and signs before and after selecting an imported font in libmpv
+        type: boolean
+        default: false
       list_ui:
         description: Run only the episode, Downloads appearance and Continue Watching fixtures
         type: boolean
@@ -195,6 +199,7 @@ jobs:
           CHECK_DOWNLOAD_PLAYER_ENGINE: ${{ inputs.download_player_engine }}
           CHECK_PLAYER_SUBTITLE_REFRESH: ${{ inputs.player_subtitle_refresh }}
           CHECK_PLAYER_SUBTITLE_ONLINE: ${{ inputs.player_subtitle_online }}
+          CHECK_PLAYER_SUBTITLE_FONT: ${{ inputs.player_subtitle_font }}
           CHECK_LIST_UI: ${{ inputs.list_ui }}
           CHECK_SUBTITLE_RECOVERY: ${{ inputs.subtitle_recovery }}
           CHECK_DOWNLOAD_NOTIFICATIONS: ${{ inputs.download_notifications }}
@@ -209,6 +214,9 @@ jobs:
           fi
           if [[ "$CHECK_PLAYER_SUBTITLE_ONLINE" == true ]]; then
             args+=(--player-subtitle-online --download-player-engine "${CHECK_DOWNLOAD_PLAYER_ENGINE:-Libmpv}")
+          fi
+          if [[ "$CHECK_PLAYER_SUBTITLE_FONT" == true ]]; then
+            args+=(--player-subtitle-font)
           fi
           if [[ "$CHECK_DOWNLOAD_INTERACTIONS" == true ]]; then
             args+=(--download-interactions)
@@ -246,7 +254,7 @@ jobs:
           sudo dmesg | grep -Ei 'binder|ashmem|memfd|redroid|init:|selinux' | tail -n 100 || true
 
       - name: Capture the failed synthetic subtitle fixture
-        if: ${{ failure() && inputs.player_subtitle_refresh }}
+        if: ${{ failure() && (inputs.player_subtitle_refresh || inputs.player_subtitle_font) }}
         run: |
           mkdir -p cn-player-diagnostics
           adb -s 127.0.0.1:5555 exec-out screencap -p > cn-player-diagnostics/screen.png || true
@@ -254,7 +262,7 @@ jobs:
           adb -s 127.0.0.1:5555 shell dumpsys media_session > cn-player-diagnostics/session.txt || true
 
       - name: Upload synthetic player diagnostics
-        if: ${{ failure() && inputs.player_subtitle_refresh }}
+        if: ${{ failure() && (inputs.player_subtitle_refresh || inputs.player_subtitle_font) }}
         uses: actions/upload-artifact@v7
         with:
           name: cn-player-fixture-diagnostics

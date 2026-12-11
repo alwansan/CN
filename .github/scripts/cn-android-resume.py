@@ -1764,7 +1764,7 @@ def verify_active_download_removal(directory, server):
         release.set()
 
 
-def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, online=False):
+def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, online=False, verify_ass_font=False):
     require_fixture_root()
     assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
     shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
@@ -1810,7 +1810,6 @@ def test_player_fixture_playback(engine="ExoPlayer", verify_subtitles=False, onl
                  "-metadata:s:t", "mimetype=application/x-truetype-font", str(path))
         make_clip(output, "426x240")
         seed_local_profile(directory)
-        verify_ass_font = verify_subtitles and engine == "Libmpv"
         if verify_ass_font:
             font_dir = f"{DATA}/files/subtitle-fonts"
             write_private_json(directory, f"{font_dir}/fonts.json", [
@@ -2028,6 +2027,10 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         wait_for("transport controls are hidden before comparing subtitle glyphs", hidden, seconds=10)
 
     def verify_native_ass_font():
+        def paused_position():
+            match = re.search(r"state=PAUSED\(2\), position=(\d+)", shell("dumpsys media_session"))
+            return int(match.group(1)) if match else None
+
         select_video_track(1, "Sample ASS", "Arabic", "العربية")
         if not switch_to_online:
             open_control("Back 15 seconds", "رجوع 15 ثانية")
@@ -2038,6 +2041,8 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         wait_for("libmpv plays across the beginning of the ASS cue", cue_playing, seconds=25)
         pause_playback()
         hide_transport()
+        before_position = paused_position()
+        assert before_position is not None
         before_dialogue, before_sign = subtitle_glyph_pixels("ass-before-font.png")
         open_control(*quick)
         _, width, height = capture_player_screen()
@@ -2071,7 +2076,11 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
             )
 
         wait_for("native ASS dialogue redraws in the imported font while paused", changed_glyphs, seconds=10)
-        print("Verified imported font changes native libmpv ASS dialogue while paused and preserves the sign", flush=True)
+        after_position = paused_position()
+        assert after_position is not None and abs(before_position - after_position) <= 100, (
+            before_position, after_position,
+        )
+        print("Verified imported font changes native libmpv ASS dialogue while paused and preserves the sign and time", flush=True)
 
     pause_playback()
     if switch_to_online:
@@ -2527,6 +2536,7 @@ def main():
     parser.add_argument("--download-player-engine", choices=("ExoPlayer", "Libmpv"), default="ExoPlayer")
     parser.add_argument("--player-subtitle-refresh", action="store_true")
     parser.add_argument("--player-subtitle-online", action="store_true")
+    parser.add_argument("--player-subtitle-font", action="store_true")
     parser.add_argument("--list-ui", action="store_true")
     parser.add_argument("--subtitle-recovery", action="store_true")
     parser.add_argument("--download-notifications", action="store_true")
@@ -2538,10 +2548,16 @@ def main():
     if options.live_cinemana_player:
         test_live_cinemana_player()
         return
-    if options.download_playback_only or options.player_subtitle_online:
+    if options.download_playback_only or options.player_subtitle_online or options.player_subtitle_font:
+        verifies_subtitles = options.player_subtitle_refresh or options.player_subtitle_online
+        if options.player_subtitle_font and (
+            not verifies_subtitles or options.download_player_engine != "Libmpv"
+            or not (options.download_playback_only or options.player_subtitle_online)
+        ):
+            parser.error("--player-subtitle-font requires a libmpv subtitle fixture")
         test_player_fixture_playback(
-            options.download_player_engine, options.player_subtitle_refresh or options.player_subtitle_online,
-            online=options.player_subtitle_online,
+            options.download_player_engine, verifies_subtitles, online=options.player_subtitle_online,
+            verify_ass_font=options.player_subtitle_font,
         )
         return
     with tempfile.TemporaryDirectory(prefix="cn-arm64-fixture-") as storage:
