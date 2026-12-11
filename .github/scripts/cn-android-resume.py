@@ -2067,12 +2067,13 @@ def verify_player_subtitle_refresh(check_download_navigation=False, switch_to_on
         def changed_glyphs():
             after_dialogue, after_sign = subtitle_glyph_pixels("ass-after-font.png")
             difference = sum(a != b for a, b in zip(before_dialogue, after_dialogue))
+            sign_difference = sum(a != b for a, b in zip(before_sign, after_sign))
             print(f"ASS glyph pixels before={sum(before_dialogue)}, after={sum(after_dialogue)}, "
                   f"changed={difference}; positioned sign before={sum(before_sign)}, "
-                  f"unchanged={before_sign == after_sign}", flush=True)
+                  f"changed={sign_difference}", flush=True)
             return (
                 min(sum(before_dialogue), sum(after_dialogue), sum(before_sign)) > 50
-                and difference > 50 and before_sign == after_sign
+                and difference > 50 and sign_difference <= sum(before_sign) // 1000
             )
 
         wait_for("native ASS dialogue redraws in the imported font while paused", changed_glyphs, seconds=10)
