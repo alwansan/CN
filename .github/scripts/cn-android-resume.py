@@ -1838,7 +1838,9 @@ def test_player_fixture_playback(
             audio = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
                      "-map", f"{4 if malformed_ass else 3}:a", "-c:a", "aac"]
             malformed_input = ["-i", str(malformed_ass)] if malformed_ass else []
-            malformed_map = ["-map", "3:s", "-metadata:s:s:2", "title=Malformed ASS"] if malformed_ass else []
+            malformed_map = [
+                "-map", "3:s", "-metadata:s:s:2", "title=Malformed ASS", "-metadata:s:s:2", "language=spa",
+            ] if malformed_ass else []
             run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"color=s={size}:r=12",
                 "-i", str(srt), "-i", str(ass), *malformed_input, *(audio if engine == "ExoPlayer" else []),
                  "-map", "0:v", "-map", "1:s", "-map", "2:s", *malformed_map,
@@ -2143,7 +2145,7 @@ def verify_player_subtitle_refresh(
 
         select_video_track(1, "Sample ASS", "Arabic", "العربية")
         reference, reference_sign, reference_marker = render_after_cue_starts("ass-clean-reference.png")
-        select_video_track(2, "Malformed ASS")
+        select_video_track(2, "Malformed ASS", "Spanish", "الإسبانية", "Unknown", "غير معروف")
         cleaned, cleaned_sign, dirty_marker = render_after_cue_starts("ass-stray-markup.png")
         assert sum(reference_marker) < 25 and sum(dirty_marker) > 100, "the native renderer did not switch to the malformed track"
         assert matches(reference, cleaned), "literal HTML leaked into the ASS dialogue over video"
