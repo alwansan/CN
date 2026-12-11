@@ -81,12 +81,12 @@
   "latest_session": "memory/sessions/2026-12-11_cinemana_ass_html_markup.md",
   "cinemana_ass_html_markup": {
     "branch": "cn/player-settings",
-    "source_sha": "387671f5",
-    "android_arm64_r8_run": 48756294787,
-    "android_host_test_run": 48752771466,
-    "android_host_test_count": 175,
+    "source_sha": "ffd68d3c0a13d4b33965004c6d8d27de58089f15",
+    "android_arm64_r8_run": 48758599164,
+    "android_host_test_run": 48758609866,
     "android_runtime_previous_apk_reproduction_run": 48756479190,
-    "android_runtime_initial_patched_apk_local_run": 48756493297
+    "android_runtime_initial_patched_apk_local_run": 48756493297,
+    "android_runtime_initial_patched_apk_http_run": 48756487186
   },
   "cinemana_ass_face_preview_motion": {
     "branch": "cn/player-settings",
@@ -277,7 +277,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "اختبر على الهاتف نسخة ARM64 المضغوطة c4c59b9 مع STC-Bold والترجمات المميزة. شهادة الحزمة التجريبية تختلف عن 32cc1dd.",
+  "next_step": "بعد اكتمال بناء ffd68d3c تحقّق من توقيع ARM64 ومكتبات العرض، ثم اختبر المسارات المضمّنة والخارجية والاستيراد ومتابعة المجلد.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
