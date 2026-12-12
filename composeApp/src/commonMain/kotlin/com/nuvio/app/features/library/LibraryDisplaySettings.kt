@@ -24,9 +24,17 @@ enum class LibrarySortOption {
     TITLE_DESC,
 }
 
+enum class LibraryViewMode {
+    Downloads, Notifications, Subscriptions, Favorites, Later, Watched, Saved, Cloud, Servers,
+}
+
+private val DefaultHiddenLibraryTabs = setOf(LibraryViewMode.Saved, LibraryViewMode.Cloud)
+
 data class LibraryDisplaySettingsUiState(
     val layoutMode: LibraryLayoutMode = LibraryLayoutMode.HORIZONTAL,
     val sortOption: LibrarySortOption = LibrarySortOption.DEFAULT,
+    val tabOrder: List<LibraryViewMode> = LibraryViewMode.entries,
+    val hiddenTabs: Set<LibraryViewMode> = DefaultHiddenLibraryTabs,
 )
 
 object LibraryDisplaySettingsRepository {
@@ -60,6 +68,23 @@ object LibraryDisplaySettingsRepository {
         ensureLoaded()
         if (_uiState.value.sortOption == sortOption) return
         _uiState.value = _uiState.value.copy(sortOption = sortOption)
+        persist()
+    }
+
+    fun setTabVisible(tab: LibraryViewMode, visible: Boolean) {
+        ensureLoaded()
+        val current = _uiState.value
+        val hidden = if (visible) current.hiddenTabs - tab else current.hiddenTabs + tab
+        if (hidden == current.hiddenTabs || LibraryViewMode.entries.none { it != LibraryViewMode.Servers && it !in hidden }) return
+        _uiState.value = current.copy(hiddenTabs = hidden)
+        persist()
+    }
+
+    fun setTabOrder(order: List<LibraryViewMode>) {
+        ensureLoaded()
+        val ordered = (order + LibraryViewMode.entries).distinct()
+        if (ordered == _uiState.value.tabOrder) return
+        _uiState.value = _uiState.value.copy(tabOrder = ordered)
         persist()
     }
 
@@ -223,6 +248,8 @@ internal fun encodeLibraryDisplaySettings(state: LibraryDisplaySettingsUiState):
         StoredLibraryDisplaySettings(
             layoutMode = state.layoutMode.name,
             sortOption = state.sortOption.name,
+            tabOrder = state.tabOrder.map { it.name },
+            hiddenTabs = state.hiddenTabs.mapTo(mutableSetOf()) { it.name },
         ),
     )
 
@@ -234,6 +261,10 @@ internal fun decodeLibraryDisplaySettings(payload: String?): LibraryDisplaySetti
                 LibraryDisplaySettingsJson.decodeFromString<StoredLibraryDisplaySettings>(value)
             }.getOrNull()
         }
+    val tabs = LibraryViewMode.entries.associateBy { it.name }
+    val hidden = stored?.hiddenTabs?.mapNotNull(tabs::get)?.toSet()
+        ?.takeIf { LibraryViewMode.entries.any { tab -> tab != LibraryViewMode.Servers && tab !in it } }
+        ?: DefaultHiddenLibraryTabs
     return LibraryDisplaySettingsUiState(
         layoutMode = stored?.layoutMode
             ?.let { value -> LibraryLayoutMode.entries.firstOrNull { it.name == value } }
@@ -241,6 +272,8 @@ internal fun decodeLibraryDisplaySettings(payload: String?): LibraryDisplaySetti
         sortOption = stored?.sortOption
             ?.let { value -> LibrarySortOption.entries.firstOrNull { it.name == value } }
             ?: LibrarySortOption.DEFAULT,
+        tabOrder = (stored?.tabOrder.orEmpty().mapNotNull(tabs::get) + LibraryViewMode.entries).distinct(),
+        hiddenTabs = hidden,
     )
 }
 
@@ -278,6 +311,8 @@ internal val LibrarySourceMode.isRemoteTrackingSource: Boolean
 private data class StoredLibraryDisplaySettings(
     @SerialName("layout_mode") val layoutMode: String = LibraryLayoutMode.HORIZONTAL.name,
     @SerialName("sort_option") val sortOption: String = LibrarySortOption.DEFAULT.name,
+    @SerialName("tab_order") val tabOrder: List<String> = emptyList(),
+    @SerialName("hidden_tabs") val hiddenTabs: Set<String> = DefaultHiddenLibraryTabs.mapTo(mutableSetOf()) { it.name },
 )
 
 private fun libraryProviderOrderComparator(ranks: Map<String, Int>): Comparator<LibraryItem> =

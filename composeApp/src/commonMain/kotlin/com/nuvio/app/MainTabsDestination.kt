@@ -1,5 +1,11 @@
 package com.nuvio.app
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.localaccount.CinemanaAccount
+import com.nuvio.app.features.settings.CinemanaAccountAvatar
+
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -142,6 +148,12 @@ internal fun mainNavigationItems(
                 onAddProfileRequested = onAddProfileRequested,
                 hazeState = hazeState,
                 popupBelowAnchor = popupBelowAnchor,
+                triggerContent = if (builtinCinemanaAvailable) {
+                    {
+                        val account by CinemanaAccount.changes.collectAsStateWithLifecycle()
+                        CinemanaAccountAvatar(account.avatarVersion, Modifier.size(28.dp))
+                    }
+                } else null,
             )
         },
     ),

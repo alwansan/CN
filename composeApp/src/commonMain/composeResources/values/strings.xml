@@ -2621,5 +2621,13 @@
     <string name="cn_local_files_import">Import a local backup</string>
     <string name="cn_local_files_exported">Local backup saved.</string>
     <string name="cn_local_files_imported">Backup ready. Fully close the app and start it again to apply it.</string>
+    <string name="cn_account_check_interval">Check for new episodes every</string>
+    <string name="cn_account_check_minutes">%1$d min</string>
+    <string name="cn_account_check_interval_hint">Opening the app always checks. 0 turns off scheduled checks. Android allows background checks every 15 minutes or longer; shorter intervals apply while the app is open.</string>
+    <string name="cn_account_watched_limit">Maximum saved watch history entries</string>
+    <string name="cn_library_settings">Library settings</string>
+    <string name="cn_library_tabs">Library Tabs</string>
+    <string name="cn_library_tab_order">Reorder tabs</string>
+    <string name="cn_library_tab_order_hint">Drag the handles to change the order of tabs.</string>
     <string name="cn_local_files_error">Could not read or save the local profile files.</string>
 </resources>

@@ -203,6 +203,8 @@ open class MainActivity : AppCompatActivity() {
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.bindActivity(this)
         com.nuvio.app.features.localaccount.CinemanaAccountStorage.initialize(applicationContext, reload = restoredAccount)
+        com.nuvio.app.features.localaccount.CinemanaAccountStorage.startForegroundChecks(applicationContext, restoredAccount)
+        if (restoredAccount) LocalProfileFolder.accountApplied()
         handleIncomingAppIntent(intent)
 
         setContent {

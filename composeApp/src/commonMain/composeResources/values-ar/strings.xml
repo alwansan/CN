@@ -2546,6 +2546,14 @@
     <string name="cn_local_files_import">استيراد نسخة احتياطية محلية</string>
     <string name="cn_local_files_exported">تم حفظ النسخة الاحتياطية المحلية.</string>
     <string name="cn_local_files_imported">النسخة جاهزة. أغلق التطبيق بالكامل وافتحه مجددًا لتطبيقها.</string>
+    <string name="cn_account_check_interval">الفترة بين فحوص الحلقات الجديدة</string>
+    <string name="cn_account_check_minutes">%1$d د</string>
+    <string name="cn_account_check_interval_hint">يعمل الفحص دائمًا عند فتح التطبيق. القيمة ٠ توقف الفحص الدوري. أقل فترة يسمح بها Android في الخلفية ١٥ دقيقة؛ الفترات الأقصر تعمل أثناء فتح التطبيق.</string>
+    <string name="cn_account_watched_limit">العدد الأقصى لعناصر سجل المشاهدة</string>
+    <string name="cn_library_settings">إعدادات المكتبة</string>
+    <string name="cn_library_tabs">تبويبات المكتبة</string>
+    <string name="cn_library_tab_order">ترتيب التبويبات</string>
+    <string name="cn_library_tab_order_hint">اسحب مقابض الترتيب لتغيير مواضع التبويبات.</string>
     <string name="cn_local_files_error">تعذّرت قراءة ملفات الحساب المحلي أو حفظها.</string>
     <string name="compose_settings_page_font_size">حجم الخط</string>
     <string name="font_size_intro">عدّل الخطوط المتشابهة في الشاشات معاً. ١٠٠٪ هو الحجم الأصلي في Nuvio، ويُطبّق التغيير مباشرة.</string>

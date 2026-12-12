@@ -1,6 +1,7 @@
 package com.nuvio.app.features.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.LocalActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,14 +33,18 @@ import nuvio.composeapp.generated.resources.cn_profile_folder_restore_descriptio
 import nuvio.composeapp.generated.resources.cn_profile_folder_saved
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
     val context = LocalContext.current.applicationContext
+    val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<StringResource?>(null) }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) scope.launch {
             busy = true
             result = withContext(Dispatchers.IO) {
@@ -53,10 +58,11 @@ internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
         if (uri != null) scope.launch {
             busy = true
             result = withContext(Dispatchers.IO) {
-                runCatching { LocalProfileFiles.stageImport(context, uri) }
+                runCatching { LocalProfileFolder.importFile(context, uri) }
                     .fold({ Res.string.cn_local_files_imported }, { Res.string.cn_local_files_error })
             }
             busy = false
+            if (result == Res.string.cn_local_files_imported) activity?.recreate()
         }
     }
 
@@ -70,6 +76,7 @@ internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
                 )
             }
             busy = false
+            if (restore && result == Res.string.cn_local_files_imported) activity?.recreate()
         }
     }
     var restoreFolder by rememberSaveable { mutableStateOf(false) }
@@ -91,7 +98,10 @@ internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
                 description = null,
                 enabled = !busy,
                 isTablet = isTablet,
-                onClick = { export.launch("account.bin") },
+                onClick = {
+                    val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT))
+                    export.launch("Cinemana-account-$timestamp.zip")
+                },
             )
             SettingsGroupDivider(isTablet = isTablet)
             SettingsNavigationRow(
@@ -99,7 +109,7 @@ internal actual fun LocalAccountFilesSettings(isTablet: Boolean) {
                 description = null,
                 enabled = !busy,
                 isTablet = isTablet,
-                onClick = { importFile.launch(arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")) },
+                onClick = { importFile.launch(arrayOf("*/*")) },
             )
             SettingsGroupDivider(isTablet = isTablet)
             SettingsNavigationRow(

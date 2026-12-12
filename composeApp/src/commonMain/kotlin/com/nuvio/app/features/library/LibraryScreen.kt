@@ -1,6 +1,10 @@
 package com.nuvio.app.features.library
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -22,6 +26,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
@@ -31,6 +37,7 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewAgenda
 import com.nuvio.app.core.ui.DisintegratingContainer
 import androidx.compose.material3.Icon
@@ -76,6 +83,7 @@ import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.shimmer
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.cloud.CloudLibraryFile
 import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudLibraryItemType
@@ -91,6 +99,9 @@ import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadsLibraryPanel
+import com.nuvio.app.features.localaccount.CinemanaAccount
+import com.nuvio.app.features.settings.CinemanaAccountListSettingsButton
+import com.nuvio.app.features.settings.cinemanaAccountListContent
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import com.nuvio.app.features.watched.WatchedRepository
@@ -156,17 +167,31 @@ fun LibraryScreen(
     }.collectAsStateWithLifecycle()
     val hasServers = serversUiState.connections.any { it.enabled }
     val startMode = if (onDownloadPlay == null) LibraryViewMode.Saved else LibraryViewMode.Downloads
-    val downloadsState = rememberSaveableStateHolder()
+    val tabState = rememberSaveableStateHolder()
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var downloadsOverride by rememberSaveable { mutableStateOf(false) }
     var sourceModeName by rememberSaveable { mutableStateOf(startMode.name) }
     LaunchedEffect(downloadsOpenRequested, onDownloadPlay != null) {
         if (downloadsOpenRequested && onDownloadPlay != null) {
+            downloadsOverride = true
             sourceModeName = LibraryViewMode.Downloads.name
         }
     }
-    val sourceMode = remember(sourceModeName, hasServers) {
-        runCatching { LibraryViewMode.valueOf(sourceModeName) }.getOrDefault(LibraryViewMode.Saved)
-            .takeUnless { it == LibraryViewMode.Servers && !hasServers }
-            ?: LibraryViewMode.Saved
+    val tabs = displaySettings.tabOrder.filter { tab ->
+        (tab !in displaySettings.hiddenTabs || (tab == LibraryViewMode.Downloads && downloadsOverride)) &&
+            (tab != LibraryViewMode.Downloads || onDownloadPlay != null) &&
+            (tab != LibraryViewMode.Servers || hasServers)
+    }
+    val sourceMode = tabs.firstOrNull { it.name == sourceModeName } ?: tabs.firstOrNull() ?: LibraryViewMode.Saved
+    val selectMode: (LibraryViewMode) -> Unit = {
+        downloadsOverride = false
+        sourceModeName = it.name
+    }
+    val librarySettingsAction: @Composable () -> Unit = {
+        IconButton(onClick = { settingsOpen = true }) {
+            Icon(Icons.Rounded.Tune, stringResource(Res.string.cn_library_settings),
+                tint = MaterialTheme.nuvio.colors.textPrimary)
+        }
     }
     var serverShelves by remember { mutableStateOf<List<LibraryServerShelf>?>(null) }
     var serverShelvesRequest by remember { mutableStateOf(0) }
@@ -180,10 +205,6 @@ fun LibraryScreen(
     var selectedLibrarySectionKey by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedLibraryType by rememberSaveable { mutableStateOf<String?>(null) }
     val coroutineScope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
-    ScreenActivityEffect(listState) { screenActive ->
-        if (!screenActive) listState.stopScroll()
-    }
     val isRemoteSource = uiState.sourceMode != LibrarySourceMode.LOCAL
     val effectiveSortOption = effectiveLibrarySortOption(
         selected = displaySettings.sortOption,
@@ -271,13 +292,6 @@ fun LibraryScreen(
         }
     }
 
-    ScreenActivityEffect(scrollToTopRequests, sourceMode) { screenActive ->
-        if (!screenActive || sourceMode == LibraryViewMode.Downloads) return@ScreenActivityEffect
-        scrollToTopRequests.collect {
-            listState.animateScrollToItem(0)
-        }
-    }
-
     LaunchedEffect(sourceMode, serversUiState.revision, serverShelvesRequest) {
         if (sourceMode == LibraryViewMode.Servers) serverShelves = loadServerShelves()
     }
@@ -307,36 +321,54 @@ fun LibraryScreen(
         emptyList()
     }
 
-    if (sourceMode == LibraryViewMode.Downloads && onDownloadPlay != null) {
-        downloadsState.SaveableStateProvider("library-downloads") {
+    if (settingsOpen) LibraryTabsSettings(displaySettings) { settingsOpen = false }
+    AnimatedContent(
+        targetState = sourceMode,
+        modifier = modifier.fillMaxSize(),
+        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(100)) },
+        label = "libraryTab",
+    ) { tab ->
+        tabState.SaveableStateProvider(tab.name) {
+            if (tab == LibraryViewMode.Downloads && onDownloadPlay != null) {
             DownloadsLibraryPanel(
-                modifier = modifier.padding(LocalVerticalBarPadding.current),
+                modifier = Modifier.padding(LocalVerticalBarPadding.current),
                 onPlay = onDownloadPlay,
                 scrollToTopRequests = scrollToTopRequests,
                 onDetails = { onDownloadDetails?.invoke(it) },
-                openRequested = downloadsOpenRequested,
+                openRequested = downloadsOpenRequested && tab == sourceMode,
                 onOpened = onDownloadsOpened,
                 header = { groupTitle, onBack, actions ->
                     NuvioScreenHeader(
                         title = groupTitle ?: stringResource(Res.string.library_title),
                         modifier = Modifier.padding(horizontal = 16.dp),
                         onBack = onBack,
-                        actions = actions,
+                        actions = {
+                            actions()
+                            if (groupTitle == null) librarySettingsAction()
+                        },
                     )
                     if (groupTitle == null) LibrarySourceSwitch(
-                        selectedMode = sourceMode,
-                        showDownloads = true,
-                        showServers = hasServers,
-                        onModeSelected = { sourceModeName = it.name },
+                        selectedMode = tab,
+                        tabs = tabs,
+                        onModeSelected = selectMode,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 },
             )
-        }
-        return
-    }
+            } else {
+                val listState = rememberLazyListState()
+                val accountList = tab.accountList
+                val localAccount = if (accountList != null) CinemanaAccount.changes.collectAsStateWithLifecycle().value else null
+                ScreenActivityEffect(listState) { screenActive ->
+                    if (!screenActive) listState.stopScroll()
+                }
+                ScreenActivityEffect(scrollToTopRequests, sourceMode) { screenActive ->
+                    if (screenActive && tab == sourceMode) {
+                        scrollToTopRequests.collect { listState.animateScrollToItem(0) }
+                    }
+                }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val gridColumns = remember(maxWidth) { posterGridColumnCountForWidth(maxWidth) }
 
         NuvioScreen(
@@ -362,7 +394,9 @@ fun LibraryScreen(
                             .padding(LocalVerticalBarPadding.current),
                     ) {
                         NuvioScreenHeader(
-                            title = if (sourceMode != LibraryViewMode.Saved) {
+                            title = if (accountList != null) {
+                                stringResource(tab.titleRes)
+                            } else if (tab != LibraryViewMode.Saved) {
                                 stringResource(Res.string.library_title)
                             } else {
                                 when (uiState.sourceMode) {
@@ -374,7 +408,9 @@ fun LibraryScreen(
                             },
                             modifier = Modifier.padding(horizontal = 16.dp),
                             actions = {
-                                if (sourceMode == LibraryViewMode.Saved) {
+                                if (accountList != null) CinemanaAccountListSettingsButton(accountList)
+                                librarySettingsAction()
+                                if (tab == LibraryViewMode.Saved) {
                                     LibraryListManagementButton()
                                     val targetLayout = if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) {
                                         LibraryLayoutMode.VERTICAL
@@ -410,12 +446,9 @@ fun LibraryScreen(
                             },
                         )
                         LibrarySourceSwitch(
-                            selectedMode = sourceMode,
-                            showDownloads = onDownloadPlay != null,
-                            showServers = hasServers,
-                            onModeSelected = { mode ->
-                                sourceModeName = mode.name
-                            },
+                            selectedMode = tab,
+                            tabs = tabs,
+                            onModeSelected = selectMode,
                             modifier = Modifier.padding(horizontal = 16.dp),
                         )
                         Spacer(modifier = Modifier.height(6.dp))
@@ -423,7 +456,9 @@ fun LibraryScreen(
                 }
             }
 
-            if (sourceMode == LibraryViewMode.Cloud) {
+            if (accountList != null && localAccount != null) {
+                cinemanaAccountListContent(accountList, localAccount, Modifier.padding(horizontal = 16.dp))
+            } else if (tab == LibraryViewMode.Cloud) {
                 cloudLibraryContent(
                     uiState = cloudUiState,
                     selectedProviderId = selectedProviderId,
@@ -455,7 +490,7 @@ fun LibraryScreen(
                     onRefresh = { CloudLibraryRepository.refresh() },
                     onConnectCloudClick = onConnectCloudClick,
                 )
-            } else if (sourceMode == LibraryViewMode.Servers) {
+            } else if (tab == LibraryViewMode.Servers) {
                 serverLibraryContent(
                     shelves = serverShelves,
                     watchedKeys = watchedUiState.watchedKeys,
@@ -568,6 +603,9 @@ fun LibraryScreen(
                         }
                     }
                 }
+            }
+        }
+    }
             }
         }
     }
@@ -775,36 +813,25 @@ private fun LazyListScope.cloudLibrarySkeletonItems() {
 @Composable
 private fun LibrarySourceSwitch(
     selectedMode: LibraryViewMode,
-    showDownloads: Boolean,
-    showServers: Boolean,
+    tabs: List<LibraryViewMode>,
     onModeSelected: (LibraryViewMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (showDownloads) LibraryChip(
-            label = stringResource(Res.string.compose_settings_root_downloads_title),
-            selected = selectedMode == LibraryViewMode.Downloads,
-            indicator = { LibraryDownloadsIndicator() },
-            onClick = { onModeSelected(LibraryViewMode.Downloads) },
-        )
-        LibraryChip(
-            label = stringResource(Res.string.library_source_saved),
-            selected = selectedMode == LibraryViewMode.Saved,
-            onClick = { onModeSelected(LibraryViewMode.Saved) },
-        )
-        LibraryChip(
-            label = stringResource(Res.string.library_source_cloud),
-            selected = selectedMode == LibraryViewMode.Cloud,
-            onClick = { onModeSelected(LibraryViewMode.Cloud) },
-        )
-        if (showServers) {
+        tabs.forEach { tab ->
+            val requester = remember(tab) { BringIntoViewRequester() }
+            if (tab == selectedMode) {
+                LaunchedEffect(tab, tabs) { requester.bringIntoView() }
+            }
             LibraryChip(
-                label = stringResource(Res.string.library_source_servers),
-                selected = selectedMode == LibraryViewMode.Servers,
-                onClick = { onModeSelected(LibraryViewMode.Servers) },
+                label = stringResource(tab.titleRes),
+                selected = tab == selectedMode,
+                modifier = Modifier.bringIntoViewRequester(requester),
+                indicator = if (tab == LibraryViewMode.Downloads) ({ LibraryDownloadsIndicator() }) else null,
+                onClick = { onModeSelected(tab) },
             )
         }
     }
@@ -908,11 +935,12 @@ private fun LibraryChip(
     loading: Boolean = false,
     error: Boolean = false,
     indicator: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
@@ -1271,13 +1299,6 @@ private fun CloudLibrarySkeletonRow(
             }
         }
     }
-}
-
-private enum class LibraryViewMode {
-    Downloads,
-    Saved,
-    Cloud,
-    Servers,
 }
 
 private fun LazyListScope.librarySections(

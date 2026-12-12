@@ -23,9 +23,11 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipEntry
 import org.xmlpull.v1.XmlPullParser
 
-/** Local account serialization. Older ZIP files are accepted only for migration. */
+/** Portable CNML accounts and migration of older CN preference archives. */
 internal object LocalProfileFiles {
     val preferenceNames = setOf(
         "alwan_layout", "episode_shuffle", "nuvio_auth", "nuvio_avatar_cache",
@@ -53,11 +55,17 @@ internal object LocalProfileFiles {
     fun setCinemanaAvatar(context: Context, bytes: ByteArray) {
         require(bytes.size <= CpLocalAccount.MAX_AVATAR_BYTES && CpLocalAccount.isJpeg(bytes))
         writeAtomic(AtomicFile(cpAvatarFile(context)), bytes)
+        LocalProfileFolder.requestSync()
+    }
+
+    @Synchronized
+    fun removeCinemanaAvatar(context: Context) {
+        AtomicFile(cpAvatarFile(context)).delete()
+        LocalProfileFolder.requestSync()
     }
 
     private const val maxEntryBytes = 8 * 1024 * 1024
     private const val maxArchiveBytes = 64 * 1024 * 1024
-    private var startupChecked = false
     private const val fontPrefix = "cn_subfont_"
     private val fontId = Regex("custom-[a-f0-9-]{36}")
 
@@ -74,15 +82,12 @@ internal object LocalProfileFiles {
     }
 
     @Synchronized
-    fun needsStartupImport(context: Context): Boolean {
-        if (startupChecked) return false
-        val exists = pending(context).baseFile.exists() || legacyPending(context).baseFile.exists()
-        return exists
-    }
+    fun needsStartupImport(context: Context): Boolean =
+        pending(context).baseFile.exists() || legacyPending(context).baseFile.exists()
 
     @Synchronized
     fun applyPending(context: Context) {
-        if (startupChecked) return
+        if (!needsStartupImport(context)) return
         val archive = pending(context)
         val account = if (archive.baseFile.exists()) archive.openRead().use(CpLocalAccount::read)
             else legacyPending(context).openRead().use(::legacyAccount)
@@ -90,18 +95,7 @@ internal object LocalProfileFiles {
         val base = account.withPreferences(emptyMap())
         writeAtomic(cpData(context), base.encode())
         val avatarFile = AtomicFile(cpAvatarFile(context))
-        if (account.avatar.isEmpty()) avatarFile.delete()
-        account.avatar.takeIf { it.isNotEmpty() }?.let { bytes ->
-            val file = avatarFile
-            val output = file.startWrite()
-            try {
-                output.write(bytes)
-                file.finishWrite(output)
-            } catch (error: Exception) {
-                file.failWrite(output)
-                throw error
-            }
-        }
+        if (account.avatar.isEmpty()) avatarFile.delete() else writeAtomic(avatarFile, account.avatar)
         val fontDir = File(context.filesDir, "subtitle-fonts")
         entries.forEach { (name, bytes) ->
             val fontName = fontFileName(name)
@@ -127,18 +121,22 @@ internal object LocalProfileFiles {
         }
         archive.delete()
         legacyPending(context).delete()
-        startupChecked = true
     }
 
     fun export(context: Context, uri: Uri) {
         val payload = snapshot(context).encode()
-        checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(payload) }
+        ZipOutputStream(checkNotNull(context.contentResolver.openOutputStream(uri, "wt"))).use { zip ->
+            zip.putNextEntry(ZipEntry("account.bin"))
+            zip.write(payload)
+            zip.closeEntry()
+        }
     }
 
     fun verify(context: Context, uri: Uri) {
         preferenceEntries(readImport(context, uri))
     }
 
+    @Synchronized
     fun snapshot(context: Context, existing: CpLocalAccount? = null): CpLocalAccount {
         val base = runCatching { cpData(context).openRead().use(CpLocalAccount::read) }.getOrNull()
             ?: existing ?: CpLocalAccount("حسابي")
@@ -234,7 +232,7 @@ internal object LocalProfileFiles {
     @Synchronized
     fun stageCpAccount(context: Context, account: CpLocalAccount) {
         var entries = preferenceEntries(account)
-        if (entries.isEmpty()) {
+        if (entries.isEmpty() && activeProfile(context) == null) {
             val userId = UUID.randomUUID().toString()
             val profile = NuvioProfile(
                 id = userId, userId = userId, name = account.name,
@@ -325,7 +323,8 @@ internal object LocalProfileFiles {
         }
 
     private fun legacyAccount(input: InputStream): CpLocalAccount {
-        val entries = readLegacyArchive(input).toMutableMap()
+        val entries = readAccountZip(input).toMutableMap()
+        entries.remove("account.bin")?.let { return CpLocalAccount.read(it) }
         val avatar = entries.remove(CP_AVATAR_ENTRY) ?: byteArrayOf()
         return CpLocalAccount("حسابي", avatar).withPreferences(entries)
     }
@@ -345,7 +344,7 @@ internal object LocalProfileFiles {
     private fun legacyPending(context: Context) = AtomicFile(File(context.filesDir, "cn-profile-import.zip"))
     private fun cpData(context: Context) = AtomicFile(File(context.filesDir, "cn-local-account-data.bin"))
 
-    private fun readLegacyArchive(input: InputStream): Map<String, ByteArray> {
+    private fun readAccountZip(input: InputStream): Map<String, ByteArray> {
         val entries = linkedMapOf<String, ByteArray>()
         val buffer = ByteArray(8192)
         var total = 0
@@ -355,16 +354,18 @@ internal object LocalProfileFiles {
                 val entry = zip.nextEntry ?: break
                 require(++count <= 2048)
                 val name = entry.name.removePrefix("shared_prefs/").removeSuffix(".xml")
+                val account = !entry.isDirectory && entry.name == "account.bin"
                 val avatar = !entry.isDirectory && entry.name == CP_AVATAR_ENTRY
                 val selected = !entry.isDirectory && entry.name == "shared_prefs/$name.xml" && name in preferenceNames
-                val output = if (selected || avatar) ByteArrayOutputStream() else null
+                val output = if (account || selected || avatar) ByteArrayOutputStream() else null
+                val limit = if (account) CpLocalAccount.MAX_ARCHIVE_BYTES else maxEntryBytes
                 while (true) {
                     val size = zip.read(buffer)
                     if (size < 0) break
                     total += size
                     require(total <= maxArchiveBytes)
                     if (output != null) {
-                        require(output.size() + size <= maxEntryBytes)
+                        require(output.size() + size <= limit)
                         output.write(buffer, 0, size)
                     }
                 }
@@ -372,10 +373,15 @@ internal object LocalProfileFiles {
                     val bytes = output.toByteArray()
                     if (avatar) {
                         require(CpLocalAccount.isJpeg(bytes)) { "Invalid profile avatar" }
-                    } else {
+                    } else if (selected) {
                         readPreferences(name, bytes)
                     }
-                    require(entries.put(if (avatar) CP_AVATAR_ENTRY else name, bytes) == null)
+                    val key = when {
+                        account -> "account.bin"
+                        avatar -> CP_AVATAR_ENTRY
+                        else -> name
+                    }
+                    require(entries.put(key, bytes) == null)
                 }
             }
         }

@@ -43,7 +43,11 @@ internal object CpAccountProjection {
                 AccountList.Later to rows(Section.WATCH_LATER).asReversed(),
                 AccountList.Watched to rows(Section.WATCHED).asReversed(),
                 AccountList.Subscriptions to account.lists[Section.SUBSCRIPTION].orEmpty().mapIndexedNotNull { index, row ->
-                    entry(row, prefix + row.id)?.copy(videoId = null, added = index.toLong(), needsBaseline = true)
+                    entry(row, prefix + row.id)?.copy(
+                        videoId = null, added = index.toLong(), needsBaseline = true,
+                        importedKnownEpisodes = account.known[row.id].orEmpty().filter(numeric::matches)
+                            .mapTo(mutableSetOf()) { prefix + it },
+                    )
                 }.asReversed(),
                 AccountList.Notifications to account.inbox.entries.mapIndexedNotNull { index, (key, row) ->
                     entry(row, prefix + key.substringBefore(':'))?.copy(added = index.toLong())

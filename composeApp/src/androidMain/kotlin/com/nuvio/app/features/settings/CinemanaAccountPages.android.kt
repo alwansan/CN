@@ -34,7 +34,8 @@ internal actual fun CinemanaAccountAvatar(version: Long, modifier: Modifier) {
     val model = remember(context, version) {
         val avatar = LocalProfileFiles.cpAvatarFile(context)
         if (avatar.isFile) {
-            ImageRequest.Builder(context).data(avatar).memoryCacheKey("cn-local-avatar-$version").build()
+            ImageRequest.Builder(context).data(avatar)
+                .memoryCacheKey("cn-local-avatar-$version-${avatar.lastModified()}").build()
         } else "file:///android_asset/cn-avatars/fox.svg"
     }
     AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.clip(CircleShape))
@@ -86,7 +87,7 @@ internal actual fun CinemanaAvatarSettings(isTablet: Boolean) {
             title = stringResource(Res.string.cn_account_remove_photo),
             description = null, enabled = !busy, isTablet = isTablet,
             onClick = {
-                android.util.AtomicFile(avatar).delete()
+                LocalProfileFiles.removeCinemanaAvatar(context)
                 CinemanaAccount.avatarChanged()
             },
         )

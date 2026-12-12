@@ -26,6 +26,7 @@ internal data class AccountListSettings(
     val confirmDeletion: Boolean = true,
     val notificationLimit: Int = 100,
     val sendAlerts: Boolean = true,
+    val checkIntervalMinutes: Int = 15,
 )
 
 @Serializable
@@ -43,6 +44,7 @@ internal data class AccountEntry(
     val subscribed: Long = 0L,
     val needsBaseline: Boolean = false,
     val viewed: Long = 0L,
+    val importedKnownEpisodes: Set<String> = emptySet(),
 ) {
     val key get() = "$type/$id/${videoId.orEmpty()}"
     val episodeOrder get() = (season ?: 0).toLong() * 1_000_000 + (episode ?: 0)
@@ -58,7 +60,11 @@ internal data class CinemanaAccountState(
     val pendingAlerts: List<AccountEntry> = emptyList(),
 ) {
     fun entries(list: AccountList) = lists[list].orEmpty()
-    fun options(list: AccountList) = settings[list] ?: AccountListSettings()
+    fun options(list: AccountList) = settings[list] ?: when (list) {
+        AccountList.Subscriptions, AccountList.Favorites -> AccountListSettings(showDate = false, showEpisode = false)
+        AccountList.Watched -> AccountListSettings(notificationLimit = 0)
+        else -> AccountListSettings()
+    }
 
     fun ordered(list: AccountList): List<AccountEntry> {
         val order = when (options(list).sort) {
@@ -74,7 +80,7 @@ internal data class CinemanaAccountState(
 
     fun withEntries(list: AccountList, entries: List<AccountEntry>): CinemanaAccountState {
         val limit = options(list).notificationLimit
-        val retained = if (list == AccountList.Notifications && limit > 0) {
+        val retained = if ((list == AccountList.Notifications || list == AccountList.Watched) && limit > 0) {
             entries.sortedByDescending { it.added }.take(limit)
         } else entries
         return copy(lists = lists + (list to retained))
@@ -83,7 +89,7 @@ internal data class CinemanaAccountState(
 
 internal expect object CinemanaAccountStorage {
     fun save(state: CinemanaAccountState)
-    fun subscriptionsChanged(active: Boolean)
+    fun subscriptionsChanged(active: Boolean, intervalMinutes: Int)
     fun transaction(block: () -> Unit)
 }
 
@@ -93,7 +99,7 @@ internal object CinemanaAccount {
 
     fun restore(restored: CinemanaAccountState) {
         state.value = restored
-        CinemanaAccountStorage.subscriptionsChanged(restored.entries(AccountList.Subscriptions).isNotEmpty())
+        scheduleChecks()
     }
 
     private fun change(transform: (CinemanaAccountState) -> CinemanaAccountState) = CinemanaAccountStorage.transaction {
@@ -123,7 +129,7 @@ internal object CinemanaAccount {
             }
         }
         if (list == AccountList.Subscriptions) {
-            CinemanaAccountStorage.subscriptionsChanged(state.value.entries(list).isNotEmpty())
+            scheduleChecks()
         }
     }
 
@@ -135,14 +141,25 @@ internal object CinemanaAccount {
             else updated
         }
         if (list == AccountList.Subscriptions) {
-            CinemanaAccountStorage.subscriptionsChanged(state.value.entries(list).isNotEmpty())
+            scheduleChecks()
         }
     }
 
-    fun settings(list: AccountList, transform: (AccountListSettings) -> AccountListSettings) = change {
-        val options = transform(it.options(list))
-        val updated = it.copy(settings = it.settings + (list to options)).withEntries(list, it.entries(list))
-        if (list == AccountList.Notifications && !options.sendAlerts) updated.copy(pendingAlerts = emptyList()) else updated
+    fun settings(list: AccountList, transform: (AccountListSettings) -> AccountListSettings) {
+        change {
+            val options = transform(it.options(list))
+            val updated = it.copy(settings = it.settings + (list to options)).withEntries(list, it.entries(list))
+            if (list == AccountList.Notifications && !options.sendAlerts) updated.copy(pendingAlerts = emptyList()) else updated
+        }
+        if (list == AccountList.Notifications) scheduleChecks()
+    }
+
+    private fun scheduleChecks() {
+        val current = state.value
+        CinemanaAccountStorage.subscriptionsChanged(
+            current.entries(AccountList.Subscriptions).isNotEmpty(),
+            current.options(AccountList.Notifications).checkIntervalMinutes.coerceIn(0, 120),
+        )
     }
 
     fun completed(entry: AccountEntry) = change { current ->
@@ -152,24 +169,24 @@ internal object CinemanaAccount {
     }
 
     /** Commit the cursor and inbox together; a dismissed inbox entry cannot be rediscovered. */
-    fun recordReleases(subscription: AccountEntry, meta: MetaDetails) = change { current ->
+    fun recordReleases(subscription: AccountEntry, meta: MetaDetails, accountId: String = state.value.accountId) = change { current ->
         val subscriptions = current.entries(AccountList.Subscriptions)
-        if (subscription !in subscriptions) return@change current
+        if (current.accountId != accountId || subscription !in subscriptions) return@change current
         val episodes = meta.releasedAccountEpisodes()
         val newest = episodes.lastOrNull() ?: return@change current
-        if (subscription.needsBaseline) {
-            return@change current.withEntries(AccountList.Subscriptions, subscriptions.map {
-                if (it == subscription) newest.copy(added = it.added) else it
-            })
-        }
-        if (newest.episodeOrder <= subscription.episodeOrder) return@change current
-        val discovered = episodes.filter { it.episodeOrder > subscription.episodeOrder }
+        val baseline = if (subscription.needsBaseline) {
+            episodes.lastOrNull { it.videoId in subscription.importedKnownEpisodes }?.episodeOrder
+                ?: newest.episodeOrder
+        } else subscription.episodeOrder
+        if (!subscription.needsBaseline && newest.episodeOrder <= baseline) return@change current
+        val discovered = episodes.filter { it.episodeOrder > baseline }
+            .filterNot { episode -> current.entries(AccountList.Notifications).any { it.key == episode.key } }
             .map { it.copy(subscribed = subscription.added) }.asReversed()
         current.withEntries(AccountList.Subscriptions, subscriptions.map {
             if (it == subscription) newest.copy(added = it.added) else it
         }).withEntries(AccountList.Notifications, (discovered + current.entries(AccountList.Notifications)).distinctBy(AccountEntry::key))
             .let { updated ->
-                if (current.options(AccountList.Notifications).sendAlerts) {
+                if (discovered.isNotEmpty() && current.options(AccountList.Notifications).sendAlerts) {
                     updated.copy(pendingAlerts = (updated.pendingAlerts + discovered).distinctBy(AccountEntry::key))
                 } else updated
             }

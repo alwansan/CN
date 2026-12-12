@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.QueuePlayNext
 import androidx.compose.material.icons.filled.RoundedCorner
 import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VideoSettings
 import androidx.compose.material.icons.rounded.Notifications
@@ -252,7 +253,8 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.Root -> Icons.Rounded.Settings
         SettingsPage.Account -> Icons.Default.Person
         SettingsPage.LocalAccount -> Icons.Default.Person
-        SettingsPage.LocalNotifications, SettingsPage.LocalSubscriptions -> Icons.Rounded.Notifications
+        SettingsPage.LocalNotifications -> Icons.Rounded.Notifications
+        SettingsPage.LocalSubscriptions -> Icons.Default.Subscriptions
         SettingsPage.LocalFavorites -> Icons.Default.Favorite
         SettingsPage.LocalLater -> Icons.Default.QueuePlayNext
         SettingsPage.LocalWatched -> Icons.Default.History

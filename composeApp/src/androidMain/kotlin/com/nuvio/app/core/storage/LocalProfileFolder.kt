@@ -34,6 +34,7 @@ internal object LocalProfileFolder {
     private val onChange = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> requestSync() }
     private var started = false
     @Volatile private var waitingForRestart = false
+    @Volatile private var appliedImport = false
 
     @Synchronized
     fun initialize(context: Context) {
@@ -49,10 +50,11 @@ internal object LocalProfileFolder {
                 delay(2_000)
                 changes.tryReceive()
                 lock.withLock {
-                    if (waitingForRestart) return@withLock
+                    if (waitingForRestart || LocalProfileFiles.needsStartupImport(app)) return@withLock
                     val location = activeLocation(app) ?: return@withLock
                     try {
-                        sync(app, CinemanaDocuments(app.contentResolver, location), replaceAccount = false)
+                        sync(app, CinemanaDocuments(app.contentResolver, location), replaceAccount = appliedImport)
+                        appliedImport = false
                     } catch (error: Exception) {
                         if (error is CancellationException) throw error
                         Log.w("CNProfileFolder", "Local account synchronization did not complete")
@@ -64,6 +66,17 @@ internal object LocalProfileFolder {
 
     fun requestSync() {
         changes.trySend(Unit)
+    }
+
+    fun accountApplied() {
+        appliedImport = true
+        waitingForRestart = false
+        requestSync()
+    }
+
+    suspend fun importFile(context: Context, uri: Uri) = lock.withLock {
+        LocalProfileFiles.stageImport(context, uri)
+        waitingForRestart = true
     }
 
     fun shouldRestoreAtStartup(context: Context): Boolean =

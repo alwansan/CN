@@ -52,7 +52,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
@@ -1376,11 +1376,18 @@ fun MetaDetailsScreen(
                                 onShuffle = onShuffleClick,
                                 subscription = if (cinemanaOptions.showSubscriptionButton && meta.type == "series") {
                                     {
-                                        OutlinedButton(onClick = {
-                                            val baseline = accountMeta.releasedAccountEpisodes().lastOrNull() ?: accountMeta.accountEntry()
-                                            CinemanaAccount.toggle(AccountList.Subscriptions, baseline)
-                                            if (!isSubscribed && localAccount.options(AccountList.Notifications).sendAlerts) requestReleasePermission()
-                                        }) {
+                                        val colors = MaterialTheme.nuvio.colors
+                                        Button(
+                                            onClick = {
+                                                val baseline = accountMeta.releasedAccountEpisodes().lastOrNull() ?: accountMeta.accountEntry()
+                                                CinemanaAccount.toggle(AccountList.Subscriptions, baseline)
+                                                if (!isSubscribed && localAccount.options(AccountList.Notifications).sendAlerts) requestReleasePermission()
+                                            },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = if (isSubscribed) colors.surfaceCard else colors.accent,
+                                                contentColor = if (isSubscribed) colors.textPrimary else colors.onAccent,
+                                            ),
+                                        ) {
                                             AnimatedContent(isSubscribed, label = "subscription") { subscribed ->
                                                 Text(stringResource(if (subscribed) Res.string.cn_account_unsubscribe else Res.string.cn_account_subscribe))
                                             }

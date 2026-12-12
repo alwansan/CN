@@ -1,5 +1,7 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
@@ -18,6 +20,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.deeplink.AppDeepLinkRepository
+import com.nuvio.app.core.ui.Chip
+import com.nuvio.app.core.ui.NuvioModalBottomSheet
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.localaccount.*
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -76,7 +81,8 @@ internal fun LazyListScope.cinemanaAccountContent(isTablet: Boolean) {
 internal fun CinemanaAccountListSettingsButton(list: AccountList) {
     var open by remember(list) { mutableStateOf(false) }
     IconButton(onClick = { open = true }) {
-        Icon(Icons.Rounded.Settings, stringResource(Res.string.cn_account_list_settings))
+        Icon(Icons.Rounded.Settings, stringResource(Res.string.cn_account_list_settings),
+            tint = MaterialTheme.nuvio.colors.textPrimary)
     }
     if (open) CinemanaAccountListSettings(list) { open = false }
 }
@@ -88,6 +94,7 @@ internal fun CinemanaAccountListToolbar(list: AccountList) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CinemanaAccountListSettings(list: AccountList, close: () -> Unit) {
     val account by CinemanaAccount.changes.collectAsState()
@@ -104,18 +111,19 @@ private fun CinemanaAccountListSettings(list: AccountList, close: () -> Unit) {
             add(AccountSort.Viewed to Res.string.cn_account_viewed)
         }
     }
-    AlertDialog(
+    val colors = MaterialTheme.nuvio.colors
+    NuvioModalBottomSheet(
         onDismissRequest = close,
-        title = { Text(stringResource(Res.string.cn_account_list_settings)) },
-        confirmButton = { TextButton(onClick = close) { Text(stringResource(Res.string.action_done)) } },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(Res.string.cn_account_sort), style = MaterialTheme.typography.titleMedium)
-                sortOptions.forEach { (sort, label) ->
-                    TextButton(onClick = { CinemanaAccount.settings(list) { it.copy(sort = sort) } }) {
-                        RadioButton(selected = settings.sort == sort, onClick = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(label))
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
+                Text(stringResource(Res.string.cn_account_list_settings), Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+                SettingsChipRow(stringResource(Res.string.cn_account_sort), "", false) {
+                    sortOptions.forEach { (sort, label) ->
+                        Chip(stringResource(label), settings.sort == sort, onClick = {
+                            CinemanaAccount.settings(list) { it.copy(sort = sort) }
+                        })
                     }
                 }
                 AccountToggle(stringResource(Res.string.cn_account_show_image), settings.showImage) { show ->
@@ -131,6 +139,17 @@ private fun CinemanaAccountListSettings(list: AccountList, close: () -> Unit) {
                     CinemanaAccount.settings(list) { it.copy(confirmDeletion = !skip) }
                 }
                 if (isNotifications) {
+                    SettingsSliderRow(
+                        title = stringResource(Res.string.cn_account_check_interval),
+                        value = settings.checkIntervalMinutes,
+                        valueText = { minutes -> stringResource(Res.string.cn_account_check_minutes, minutes) },
+                        valueRange = 0..120, step = 1, isTablet = false,
+                        onValueChange = { minutes ->
+                            CinemanaAccount.settings(list) { it.copy(checkIntervalMinutes = minutes) }
+                        },
+                    )
+                    Text(stringResource(Res.string.cn_account_check_interval_hint), Modifier.padding(horizontal = 16.dp),
+                        style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     AccountToggle(stringResource(Res.string.cn_account_show_elapsed), settings.showElapsed) { show ->
                         CinemanaAccount.settings(list) { it.copy(showElapsed = show) }
                     }
@@ -141,18 +160,21 @@ private fun CinemanaAccountListSettings(list: AccountList, close: () -> Unit) {
                         CinemanaAccount.settings(list) { it.copy(sendAlerts = enabled) }
                         if (enabled) requestPermission()
                     }
-                    Text(stringResource(Res.string.cn_account_notification_limit), style = MaterialTheme.typography.titleMedium)
-                    listOf(100, 250, 500, 0).forEach { limit ->
-                        TextButton(onClick = { CinemanaAccount.settings(list) { it.copy(notificationLimit = limit) } }) {
-                            RadioButton(selected = settings.notificationLimit == limit, onClick = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (limit == 0) stringResource(Res.string.cn_account_unlimited) else limit.toString())
+                }
+                if (isNotifications || list == AccountList.Watched) {
+                    val limitLabel = if (isNotifications) Res.string.cn_account_notification_limit else Res.string.cn_account_watched_limit
+                    SettingsChipRow(stringResource(limitLabel), "", false) {
+                        listOf(100, 250, 500, 0).forEach { limit ->
+                            Chip(
+                                if (limit == 0) stringResource(Res.string.cn_account_unlimited) else limit.toString(),
+                                settings.notificationLimit == limit,
+                                onClick = { CinemanaAccount.settings(list) { it.copy(notificationLimit = limit) } },
+                            )
                         }
                     }
                 }
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -160,13 +182,17 @@ private fun AccountToggle(label: String, checked: Boolean, onChange: (Boolean) -
     SettingsSwitchRow(title = label, description = null, checked = checked, isTablet = false, onCheckedChange = onChange)
 }
 
-internal fun LazyListScope.cinemanaAccountListContent(list: AccountList, account: CinemanaAccountState) {
+internal fun LazyListScope.cinemanaAccountListContent(
+    list: AccountList,
+    account: CinemanaAccountState,
+    itemModifier: Modifier = Modifier,
+) {
     val rows = account.ordered(list)
     if (rows.isEmpty()) item {
-        Text(stringResource(Res.string.cn_account_empty), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.cn_account_empty), Modifier.padding(16.dp), color = MaterialTheme.nuvio.colors.textSecondary)
     }
     items(rows, key = AccountEntry::key) { entry ->
-        CinemanaAccountListRow(list, entry, account.options(list), Modifier.animateItem())
+        CinemanaAccountListRow(list, entry, account.options(list), Modifier.animateItem().then(itemModifier))
     }
 }
 
@@ -179,6 +205,12 @@ private fun CinemanaAccountListRow(list: AccountList, entry: AccountEntry, setti
         if (settings.confirmDeletion) ask = true else CinemanaAccount.remove(list, entry)
     }
     val swipe = rememberSwipeToDismissBoxState()
+    val colors = MaterialTheme.nuvio.colors
+    val direction = swipe.dismissDirection
+    val reveal by animateColorAsState(
+        if (direction == SwipeToDismissBoxValue.Settled) colors.surfaceCard else colors.danger,
+        label = "dismissBackground",
+    )
     LaunchedEffect(swipe.settledValue) {
         if (swipe.settledValue != SwipeToDismissBoxValue.Settled) {
             remove()
@@ -187,14 +219,20 @@ private fun CinemanaAccountListRow(list: AccountList, entry: AccountEntry, setti
     }
     SwipeToDismissBox(
         state = swipe,
-        modifier = modifier,
+        modifier = modifier.clip(MaterialTheme.shapes.medium),
         backgroundContent = {
-            Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Delete, stringResource(Res.string.cn_account_delete))
+            Box(
+                Modifier.fillMaxSize().background(reveal).padding(horizontal = 24.dp),
+                contentAlignment = if (direction == SwipeToDismissBoxValue.EndToStart) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                if (direction != SwipeToDismissBoxValue.Settled) {
+                    Icon(Icons.Rounded.Delete, stringResource(Res.string.cn_account_delete),
+                        tint = androidx.compose.ui.graphics.Color.White)
+                }
             }
         },
     ) {
-        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+        Surface(shape = MaterialTheme.shapes.medium, color = colors.surfaceCard, contentColor = colors.textPrimary) {
             Row(
                 Modifier.fillMaxWidth().combinedClickable(
                     onClick = {
@@ -224,7 +262,7 @@ private fun CinemanaAccountListRow(list: AccountList, entry: AccountEntry, setti
                                 ?: stringResource(Res.string.compose_player_episode_code_episode_only, episode)
                         }
                         val info = listOfNotNull(code, entry.episodeTitle?.takeUnless { it == entry.title }).joinToString(" · ")
-                        if (info.isNotBlank()) Text(info, style = MaterialTheme.typography.bodyMedium)
+                        if (info.isNotBlank()) Text(info, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
                     }
                     val date = if (list == AccountList.Notifications) entry.released?.take(10) else cinemanaAccountDate(entry.added)
                     val dateLabel = listOfNotNull(
@@ -232,7 +270,7 @@ private fun CinemanaAccountListRow(list: AccountList, entry: AccountEntry, setti
                         entry.released?.takeIf { settings.showElapsed && list == AccountList.Notifications }?.let(::cinemanaReleaseElapsed),
                         cinemanaAccountDate(entry.added)?.takeIf { list == AccountList.Notifications && settings.showReceived },
                     ).joinToString(" · ")
-                    if (dateLabel.isNotBlank()) Text(dateLabel, style = MaterialTheme.typography.bodySmall)
+                    if (dateLabel.isNotBlank()) Text(dateLabel, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(stringResource(Res.string.cn_account_delete)) }, onClick = {
                             menu = false
