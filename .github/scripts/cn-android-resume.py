@@ -1295,7 +1295,7 @@ def grant_storage():
         wait_for("return to Library Downloads after allowing storage", library_download_items, seconds=20)
 
 
-def write_cp_fixture(directory, output, shared, player_variants=None):
+def write_cp_fixture(directory, output, shared, player_variants=None, position_ms=46000):
     def number(value):
         return struct.pack(">i", value)
 
@@ -1343,7 +1343,7 @@ def write_cp_fixture(directory, output, shared, player_variants=None):
     prefs = number(1) + text("ca1_continue106") + number(len(stable_paths))
     for episode, path in enumerate(stable_paths, 1):
         watch = json.dumps({
-            "version": "1", "position": 46000, "duration": 120000,
+            "version": "1", "position": position_ms, "duration": 120000,
             "updated": int(time.time() * 1000), "local_path": path,
         })
         prefs += text(str(800100 + episode)) + value(watch)
@@ -1926,11 +1926,12 @@ def test_player_fixture_playback(
                 '<boolean name="cinemana_provisioned_1" value="true" /></map>',
             )
         variants = None
-        if verify_subtitles and not online:
+        if verify_subtitles and not online and not verify_exact_seek:
             following = directory / "following.mkv"
             make_clip(following, "1920x1080")
             variants = [(1, 1, "240p", output), (2, 3, "1080p", following), (None, None, "240p", output)]
-        write_cp_fixture(directory, output, SHARED, player_variants=variants)
+        resume_ms = 0 if verify_exact_seek and engine == "ExoPlayer" else 46000
+        write_cp_fixture(directory, output, SHARED, player_variants=variants, position_ms=resume_ms)
         shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
         launch()
         tap_node("Library", "المكتبة")
@@ -1966,12 +1967,15 @@ def test_player_fixture_playback(
         try:
             (position,) = wait_for("player opens with transport controls", player_without_library_bar, seconds=30)
             wait_for("fixture playback position advances", lambda: (playback_position() or 0) > position, seconds=12)
+            if verify_exact_seek:
+                wait_for("playback advances far enough to rewind", lambda: (playback_position() or 0) >= 6500, seconds=15)
         except AssertionError:
             print(f"Last player UI: {last_ui}", flush=True)
             print(shell("dumpsys media_session"), flush=True)
-            print(adb("logcat", "-d", "-s", "NuvioPlayer", "NuvioExoPerf", "ExoPlayerImplInternal", "MediaCodec", "CCodec", "AudioTrack", "Mpv"), flush=True)
+            print(adb("logcat", "-d", "-s", "NuvioPlayer", "NuvioPlayerDiag", "NuvioExoPerf", "ExoPlayerImplInternal",
+                      "MediaCodec", "CCodec", "AudioTrack", "Mpv"), flush=True)
             raise
-        print(f"{engine} played the local SRT/ASS fixture after resuming from 46 seconds", flush=True)
+        print(f"{engine} played the local SRT/ASS fixture from {resume_ms} ms", flush=True)
         if verify_subtitles or verify_ass_markup or verify_exact_seek:
             verify_player_subtitle_refresh(
                 check_download_navigation=not online, switch_to_online=online,
@@ -2352,6 +2356,11 @@ def verify_player_subtitle_refresh(
             "description=CP fixture, S1 E2" in (session := shell("dumpsys media_session"))
             and "state=PLAYING(3)" in session
         ), seconds=30)
+        if verify_exact_seek:
+            wait_for("HTTP playback advances far enough to rewind", lambda: (
+                (m := re.search(r"state=PLAYING\(3\), position=(\d+)", shell("dumpsys media_session")))
+                and int(m.group(1)) >= 6500
+            ), seconds=15)
         pause_playback()
         if verify_exact_seek:
             verify_frame_seeks()
