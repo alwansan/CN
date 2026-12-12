@@ -2790,6 +2790,7 @@ def verify_local_account(directory, port):
         '<boolean name="cinemana_provisioned_1" value="true" /></map>',
     )
     adb("reverse", f"tcp:{port}", f"tcp:{port}")
+    shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
     launch()
     tap_node("Account", "الحساب")
     tap_node("Local account", "الحساب المحلي")
