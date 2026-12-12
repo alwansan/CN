@@ -89,10 +89,10 @@
     "apk_path": "Download/ADM/c/cn/CN_ARM64_Cinemana_Library_Offline_1.0.1_Trial_81f7e3a.apk",
     "android_host_run": 48962499087,
     "android_host_test_count": 204,
-    "android_account_and_library_inbox_run": 48961575779,
+    "android_account_and_library_inbox_run": 48965289519,
     "android_libmpv_ass_run": 48961301697,
     "android_libmpv_seek_and_shared_cover_run": 48963640916,
-    "android_shared_storage_reinstall_run": 48963644347,
+    "android_shared_account_reinstall_run": 48965289519,
     "android_exo_avc_probe_run": 48961305248,
     "android_exo_vp8_probe_run": 48962046929,
     "native_exo_atlas_retry_verified_from_apk": true
