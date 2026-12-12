@@ -69,6 +69,10 @@ on:
         description: Verify local profile autosave, independent lists and an episode release
         type: boolean
         default: false
+      player_exact_seek:
+        description: Verify precise forward and backward jumps on an MKV with widely spaced keyframes
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -214,6 +218,7 @@ jobs:
           CHECK_DOWNLOAD_NOTIFICATIONS: ${{ inputs.download_notifications }}
           CHECK_PLAYER_SETTINGS: ${{ inputs.player_settings }}
           CHECK_LOCAL_ACCOUNT: ${{ inputs.local_account }}
+          CHECK_PLAYER_EXACT_SEEK: ${{ inputs.player_exact_seek }}
         run: |
           args=()
           if [[ "$CHECK_DOWNLOAD_PLAYBACK_ONLY" == true ]]; then
@@ -251,6 +256,9 @@ jobs:
           fi
           if [[ "$CHECK_LOCAL_ACCOUNT" == true ]]; then
             args+=(--local-account)
+          fi
+          if [[ "$CHECK_PLAYER_EXACT_SEEK" == true ]]; then
+            args+=(--player-exact-seek --download-player-engine Libmpv)
           fi
           python3 .github/scripts/cn-android-resume.py "${args[@]}"
 

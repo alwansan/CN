@@ -1786,6 +1786,7 @@ def verify_active_download_removal(directory, server):
 
 def test_player_fixture_playback(
     engine="ExoPlayer", verify_subtitles=False, online=False, verify_ass_font=False, verify_ass_markup=False,
+    verify_exact_seek=False,
 ):
     require_fixture_root()
     assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
@@ -1845,7 +1846,7 @@ def test_player_fixture_playback(
                 "-i", str(srt), "-i", str(ass), *malformed_input, *(audio if engine == "ExoPlayer" else []),
                  "-map", "0:v", "-map", "1:s", "-map", "2:s", *malformed_map,
                 "-t", "90", "-c:v", "libx264", "-preset", "ultrafast", "-threads", "2",
-                 "-g", "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
+                 "-g", "240" if verify_exact_seek else "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
                  "-metadata:s:s:0", "title=Sample SRT", "-metadata:s:s:0", "language=eng",
                  "-metadata:s:s:1", "title=Sample ASS", "-metadata:s:s:1", "language=ara",
                  "-attach", "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
@@ -1902,7 +1903,7 @@ def test_player_fixture_playback(
             '<boolean name="auto_switch_playback_engine_on_error_1" value="false" />'
             '<boolean name="pause_overlay_enabled_1" value="false" />'
             f'<string name="cn_playback_settings_1">{{"cinemanaPlayerLayout":{str(verify_subtitles).lower()},'
-            '"subtitlePanelWidthPercent":70,"autoQuality":false,"seekSeconds":15,'
+            f'"subtitlePanelWidthPercent":70,"autoQuality":false,"seekSeconds":{5 if verify_exact_seek else 15},'
             f'"overrideAssDialogueStyle":{str(verify_ass_font).lower()}}}</string></map>',
         )
         if online:
@@ -1967,12 +1968,13 @@ def test_player_fixture_playback(
             print(adb("logcat", "-d", "-s", "NuvioPlayer", "NuvioExoPerf", "ExoPlayerImplInternal", "MediaCodec", "CCodec", "AudioTrack", "Mpv"), flush=True)
             raise
         print(f"{engine} played the local SRT/ASS fixture after resuming from 46 seconds", flush=True)
-        if verify_subtitles or verify_ass_markup:
+        if verify_subtitles or verify_ass_markup or verify_exact_seek:
             verify_player_subtitle_refresh(
                 check_download_navigation=not online, switch_to_online=online,
                 verify_ass_font=verify_ass_font, verify_ass_markup=malformed_ass is not None, engine=engine,
+                verify_exact_seek=verify_exact_seek,
             )
-            if not online and not verify_ass_markup:
+            if not online and not verify_ass_markup and not verify_exact_seek:
                 shell("input keyevent KEYCODE_BACK")  # Player
                 open_downloads()
                 tap_node("Items", "العناصر")
@@ -1995,7 +1997,7 @@ def test_player_fixture_playback(
 
 def verify_player_subtitle_refresh(
     check_download_navigation=False, switch_to_online=False, verify_ass_font=False,
-    verify_ass_markup=False, engine="Libmpv",
+    verify_ass_markup=False, engine="Libmpv", verify_exact_seek=False,
 ):
     def controls():
         return {n.get(attr) for n in hierarchy().iter("node") if n.get("package") == PACKAGE
@@ -2302,6 +2304,19 @@ def verify_player_subtitle_refresh(
         print("Verified the imported font in a followed ASS folder and automatic attachment of its next file", flush=True)
 
     pause_playback()
+    if verify_exact_seek:
+        def paused_position():
+            match = re.search(r"state=PAUSED\(2\), position=(\d+)", shell("dumpsys media_session"))
+            return int(match.group(1)) if match else None
+
+        for seconds, labels in [(-5, ("Back 5 seconds", "رجوع 5 ثوانٍ")), (5, ("Forward 5 seconds", "تقديم 5 ثوانٍ"))]:
+            before = wait_for("paused media position", paused_position, seconds=5)
+            open_control(*labels)
+            after = wait_for("the paused seek lands at the requested frame", lambda: (
+                current if (current := paused_position()) is not None and abs(current - before - seconds * 1000) < 250 else None
+            ), seconds=10)
+            print(f"Verified {seconds:+} s jump: {before} → {after} ms", flush=True)
+        return
     if switch_to_online:
         open_control("Episodes", "الحلقات")
         episode_filter = ("Show downloaded episodes only", "إظهار الحلقات المحمّلة فقط")
@@ -2846,6 +2861,7 @@ def main():
     parser.add_argument("--download-notifications", action="store_true")
     parser.add_argument("--player-settings", action="store_true")
     parser.add_argument("--local-account", action="store_true")
+    parser.add_argument("--player-exact-seek", action="store_true")
     options = parser.parse_args()
     if options.player_settings:
         test_player_quality_settings()
@@ -2853,8 +2869,8 @@ def main():
     if options.live_cinemana_player:
         test_live_cinemana_player()
         return
-    if options.download_playback_only or options.player_subtitle_online or options.player_subtitle_font or options.player_ass_markup:
-        verifies_subtitles = options.player_subtitle_refresh or options.player_subtitle_online or options.player_ass_markup
+    if options.download_playback_only or options.player_subtitle_online or options.player_subtitle_font or options.player_ass_markup or options.player_exact_seek:
+        verifies_subtitles = options.player_subtitle_refresh or options.player_subtitle_online or options.player_ass_markup or options.player_exact_seek
         if options.player_subtitle_font and (
             not verifies_subtitles or not (options.download_playback_only or options.player_subtitle_online)
         ):
@@ -2862,6 +2878,7 @@ def main():
         test_player_fixture_playback(
             options.download_player_engine, verifies_subtitles, online=options.player_subtitle_online,
             verify_ass_font=options.player_subtitle_font, verify_ass_markup=options.player_ass_markup,
+            verify_exact_seek=options.player_exact_seek,
         )
         return
     with tempfile.TemporaryDirectory(prefix="cn-arm64-fixture-") as storage:
