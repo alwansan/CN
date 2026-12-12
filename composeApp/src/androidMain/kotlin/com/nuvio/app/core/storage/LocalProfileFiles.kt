@@ -10,6 +10,7 @@ import java.io.InputStream
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.localaccount.CinemanaAccountState
 import com.nuvio.app.features.localaccount.CinemanaAccountStorage
+import com.nuvio.app.features.player.MaxSubtitleFontBytes
 import java.util.UUID
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -34,6 +35,7 @@ internal object LocalProfileFiles {
         "nuvio_profile_pin_cache", "nuvio_search_history", "nuvio_season_view_mode",
         "nuvio_theme_settings", "nuvio_watch_progress", "nuvio_watched",
         "nuvio_player_track_preferences", "nuvio_card_depth_style", "nuvio_continue_watching_preferences",
+        "nuvio_autosync_settings",
         CinemanaAccountStorage.preferences,
     )
     internal const val CP_AVATAR_ID = "cn:cp-avatar"
@@ -154,12 +156,12 @@ internal object LocalProfileFiles {
         }
         File(context.filesDir, "subtitle-fonts").listFiles().orEmpty().forEach { file ->
             val archiveKey = fontArchiveKey(file.name)
-            if (archiveKey != null && file.isFile && file.length() in 1..maxEntryBytes.toLong()) {
-                entries[archiveKey] = file.inputStream().use { it.readBounded(maxEntryBytes) }
+            if (archiveKey != null && file.isFile && file.length() in 1..MaxSubtitleFontBytes.toLong()) {
+                entries[archiveKey] = file.inputStream().use { it.readBounded(MaxSubtitleFontBytes) }
             }
         }
         require(entries.containsKey("nuvio_profile_cache")) { "Local profile is not initialized" }
-        require(entries.values.all { it.size <= maxEntryBytes })
+        require(entries.all { (key, bytes) -> bytes.size <= entryLimit(key) })
         val profile = activeProfile(context)
         val local = CinemanaAccountStorage.stored(context)
         val localName = local?.name
@@ -262,9 +264,11 @@ internal object LocalProfileFiles {
 
     internal fun preferenceEntries(account: CpLocalAccount): Map<String, ByteArray> =
         account.preferences().filterKeys { it in preferenceNames || fontFileName(it) != null }.onEach { (name, bytes) ->
-            require(bytes.size <= maxEntryBytes)
+            require(bytes.size <= entryLimit(name))
             if (name in preferenceNames) readPreferences(name, bytes)
         }
+
+    private fun entryLimit(key: String): Int = if (fontFileName(key) != null) MaxSubtitleFontBytes else maxEntryBytes
 
     private fun preference(key: String, value: String): ByteArray = preferencesXml(mapOf(key to value))
 

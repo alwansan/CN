@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Xml
 import com.nuvio.app.core.storage.CpLocalAccount
 import com.nuvio.app.core.storage.LocalProfileFiles
+import com.nuvio.app.features.player.MaxSubtitleFontBytes
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -65,6 +66,15 @@ class CpLocalAccountTest {
         val restored = CpLocalAccount.read(saved)
         assertEquals(favorites, restored.lists[CpLocalAccount.Section.FAVORITE])
         kotlin.test.assertContentEquals(profileBytes, restored.preferences().getValue("nuvio_profile_cache"))
+    }
+
+    @Test
+    fun portableArchiveAcceptsAFontAtTheSameLimitAsTheImporter() {
+        val key = "cn_subfont_custom-3d0db1ea-54fa-4278-97a2-11412ba19c1d"
+        val bytes = ByteArray(MaxSubtitleFontBytes) { it.toByte() }
+        val archive = CpLocalAccount("حساب").withPreferences(mapOf(key to bytes)).encode()
+        val restored = LocalProfileFiles.preferenceEntries(CpLocalAccount.read(archive))
+        kotlin.test.assertContentEquals(bytes, restored.getValue(key))
     }
 
     private fun cpArchive(version: Int): ByteArray = ByteArrayOutputStream().apply {
