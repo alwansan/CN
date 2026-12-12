@@ -20,6 +20,7 @@ import com.nuvio.app.core.storage.PlatformLocalAccountDataCleaner
 import com.nuvio.app.core.storage.AlwanSearchPreferences
 import com.nuvio.app.core.storage.LocalProfileFiles
 import com.nuvio.app.core.storage.LocalProfileFolder
+import com.nuvio.app.features.localaccount.CinemanaAccountStorage
 import com.nuvio.app.core.sync.SyncClientIdentityStorage
 import com.nuvio.app.features.addons.AddonHttpClientProvider
 import com.nuvio.app.features.addons.AddonStorage
@@ -103,7 +104,12 @@ open class MainActivity : AppCompatActivity() {
                 val restoredAccount = withContext(Dispatchers.IO) {
                     runCatching {
                         val ready = pendingImport || LocalProfileFolder.stageAtStartup(applicationContext)
-                        if (ready) LocalProfileFiles.applyPending(applicationContext)
+                        if (ready) {
+                            CinemanaAccountStorage.transaction {
+                                LocalProfileFiles.applyPending(applicationContext)
+                                CinemanaAccountStorage.initialize(applicationContext, reload = true)
+                            }
+                        }
                         ready
                     }
                         .onFailure { android.util.Log.w("CNProfileFiles", "Unable to apply staged local profile archive") }
@@ -202,8 +208,7 @@ open class MainActivity : AppCompatActivity() {
         PlatformLocalAccountDataCleaner.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.bindActivity(this)
-        com.nuvio.app.features.localaccount.CinemanaAccountStorage.initialize(applicationContext, reload = restoredAccount)
-        com.nuvio.app.features.localaccount.CinemanaAccountStorage.startForegroundChecks(applicationContext, restoredAccount)
+        CinemanaAccountStorage.initialize(applicationContext)
         if (restoredAccount) {
             val profiles = com.nuvio.app.features.profiles.ProfileRepository
             if (profiles.loadCachedProfiles()) {
@@ -212,6 +217,7 @@ open class MainActivity : AppCompatActivity() {
             com.nuvio.app.features.downloads.CinemanaDownloadLimits.initialize(applicationContext, reload = true)
             LocalProfileFolder.accountApplied()
         }
+        CinemanaAccountStorage.startForegroundChecks(applicationContext, restoredAccount)
         handleIncomingAppIntent(intent)
 
         setContent {
