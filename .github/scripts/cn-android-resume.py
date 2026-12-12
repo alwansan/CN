@@ -2758,6 +2758,78 @@ def test_player_quality_settings():
     print("Verified the saved defaults for gestures, episode controls and SRT/ASS preferences", flush=True)
 
 
+def verify_local_account(directory, port):
+    profile = {"id": PLAYER_FIXTURE_ID, "type": "series", "title": "CP fixture"}
+    old = dict(profile, videoId=PLAYER_FIXTURE_EPISODE_ID, season=1, episode=1)
+    state = {
+        "accountId": "8b7aa193-f6ec-4eab-8960-07dc02d60716",
+        "name": "Fixture",
+        "lists": {"Subscriptions": [old]},
+    }
+    prefs = ET.Element("map")
+    ET.SubElement(prefs, "string", {"name": "state"}).text = json.dumps(state)
+    write_private_text(directory, f"{DATA}/shared_prefs/cn_cinemana_account.xml", ET.tostring(prefs, encoding="unicode"))
+    write_private_text(
+        directory, f"{DATA}/shared_prefs/nuvio_addons.xml",
+        f'<map><string name="installed_manifest_urls_1">http://127.0.0.1:{port}/player-fixture/manifest.json</string>'
+        '<boolean name="cinemana_provisioned_1" value="true" /></map>',
+    )
+    adb("reverse", f"tcp:{port}", f"tcp:{port}")
+    launch()
+    tap_node("Account", "الحساب")
+    tap_node("Local account", "الحساب المحلي")
+    # Tap the editable field, not the display name preview.
+    for node in hierarchy().iter("node"):
+        if node.get("class") == "android.widget.EditText" and node.get("text") == "Fixture":
+            left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds", "")))
+            shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+            break
+    else:
+        raise AssertionError("The account name field is not editable")
+    shell("input keyevent KEYCODE_MOVE_END")
+    shell("input text %sName")
+    account_file = f"{DATA}/shared_prefs/cn_cinemana_account.xml"
+
+    def persisted():
+        raw = shell(f"cat {account_file}")
+        return json.loads(ET.fromstring(raw).find("string").text)
+
+    wait_for("local name saves without a Save action", lambda: persisted().get("name") == "Fixture Name", seconds=20)
+    wait_for("the release worker records the new episode in the inbox", lambda: any(
+        row.get("videoId") == PLAYER_FIXTURE_STREAM_ONLY_ID
+        for row in persisted().get("lists", {}).get("Notifications", [])
+    ), seconds=45)
+    wait_for("one system release notification", lambda: "cn_local_episode_releases" in shell("dumpsys notification"), seconds=25)
+    force_stop()
+    launch()
+    tap_node("Account", "الحساب")
+    wait_for("local name persists on the account tab", lambda: any(
+        node.get("text") == "Fixture Name" for node in hierarchy().iter("node")
+    ), seconds=20)
+    tap_node("Notifications", "الإشعارات")
+    tap_node("List settings", "إعدادات القائمة")
+    wait_for("the list exposes its sort controls", lambda: any(
+        node.get("text") in {"Newest first", "الأحدث أولًا"} for node in hierarchy().iter("node")
+    ), seconds=15)
+    tap_node("Done", "تم")
+    tap_node("CP fixture")
+    wait_for("the notification opens details with the second episode selected", lambda: any(
+        re.search(r"S1\s*E2", node.get("text") or "") and ("Play" in (node.get("text") or "") or "تشغيل" in (node.get("text") or ""))
+        for node in hierarchy().iter("node")
+    ), seconds=30)
+    tap_node("Add to favorites", "إضافة إلى المفضلات")
+    tap_node("Watch later", "المشاهدة لاحقًا")
+    def saved_entries():
+        snapshot = persisted()
+        lists = snapshot.get("lists", {})
+        return snapshot if lists.get("Favorites") and lists.get("Later") else None
+
+    saved = wait_for("separate favorite and Watch later entries", saved_entries, seconds=15)
+    assert saved["lists"]["Favorites"][0].get("videoId") is None
+    assert saved["lists"]["Later"][0]["videoId"] == PLAYER_FIXTURE_STREAM_ONLY_ID
+    print("Verified name autosave, release delivery, targeted episode navigation and distinct collection entries", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live-cinemana-player", action="store_true")
@@ -2773,6 +2845,7 @@ def main():
     parser.add_argument("--subtitle-recovery", action="store_true")
     parser.add_argument("--download-notifications", action="store_true")
     parser.add_argument("--player-settings", action="store_true")
+    parser.add_argument("--local-account", action="store_true")
     options = parser.parse_args()
     if options.player_settings:
         test_player_quality_settings()
@@ -2819,6 +2892,13 @@ def main():
                 shell("svc power stayon true")
                 shell("input keyevent KEYCODE_WAKEUP")
                 shell("wm dismiss-keyguard")
+                if options.local_account:
+                    force_stop()
+                    assert shell(f"pm clear --user 0 {PACKAGE}") == "Success"
+                    seed_local_profile(directory)
+                    shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
+                    verify_local_account(directory, server.server_address[1])
+                    return
                 if options.download_notifications:
                     force_stop()
                     seed_local_profile(directory)
