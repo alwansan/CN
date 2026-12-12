@@ -2,6 +2,7 @@ package com.nuvio.app.features.downloads
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
@@ -15,10 +16,12 @@ import coil3.toBitmap
 import com.nuvio.app.core.storage.CinemanaDocuments
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
+import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -68,6 +71,19 @@ internal object CinemanaDownloadArtwork {
                 }
                 save(entry.poster, listOf(item.poster, item.background))
                 if (item.isEpisode) save(entry.episode, listOf(item.episodeThumbnail))
+                if (entry.episode !in covers && entry.poster !in covers && entry.frame !in covers) {
+                    videoFrame(context, item.localFileUri)?.let { bitmap ->
+                        try {
+                            saveImage(storage, folder, entry.frame, bitmap)?.let {
+                                covers[entry.frame] = it
+                                val fallback = entry.resolve(covers)
+                                withContext(Dispatchers.Main) { publish(listOf(fallback)) }
+                            }
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    }
+                }
                 if (online && (entry.poster !in covers || (item.isEpisode && entry.episode !in covers))) {
                     val work = item.parentMetaType to item.parentMetaId
                     val meta = if (work in metadata) metadata[work] else withTimeoutOrNull(12_000L) {
@@ -79,15 +95,6 @@ internal object CinemanaDownloadArtwork {
                     save(entry.poster, listOf(meta?.poster, meta?.background))
                     if (item.isEpisode) save(entry.episode, item.copy(episodeThumbnail = null).downloadArtwork(meta)
                         .filterNot { it == item.poster || it == item.background })
-                }
-                if (entry.episode !in covers && entry.poster !in covers && entry.frame !in covers) {
-                    attempt { videoFrame(context, item.localFileUri) }?.let { bitmap ->
-                        try {
-                            saveImage(storage, folder, entry.frame, bitmap)?.let { covers[entry.frame] = it }
-                        } finally {
-                            bitmap.recycle()
-                        }
-                    }
                 }
                 entry.resolve(covers)
             }
@@ -152,9 +159,13 @@ internal object CinemanaDownloadArtwork {
         }
     }
 
-    private fun videoFrame(context: Context, value: String?): Bitmap? {
+    private suspend fun videoFrame(context: Context, value: String?): Bitmap? {
         val uri = value?.let(Uri::parse) ?: return null
         if (uri.scheme != "content" && uri.scheme != "file") return null
+        return ffmpegVideoFrame(context, uri) ?: attempt { platformVideoFrame(context, uri) }
+    }
+
+    private fun platformVideoFrame(context: Context, uri: Uri): Bitmap? {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(context, uri)
@@ -166,6 +177,34 @@ internal object CinemanaDownloadArtwork {
             } else retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
         } finally {
             retriever.release()
+        }
+    }
+
+    private suspend fun ffmpegVideoFrame(context: Context, uri: Uri): Bitmap? {
+        val source = uri.path?.takeIf { uri.scheme == "file" && File(it).canRead() } ?: return null
+        val ffmpeg = File(context.applicationInfo.nativeLibraryDir, "libcn_ffmpeg.so")
+        if (!ffmpeg.canExecute()) return null
+        return withTimeoutOrNull(12_000L) {
+            attempt {
+                val output = File.createTempFile("cn-frame-", ".jpg", context.cacheDir)
+                try {
+                    val process = ProcessBuilder(
+                        ffmpeg.path, "-nostdin", "-v", "error", "-y", "-threads", "1", "-ss", "5", "-i", source,
+                        "-map", "0:v:0", "-frames:v", "1", "-filter_threads", "1",
+                        "-vf", "scale=$maxImageSide:$maxImageSide:force_original_aspect_ratio=decrease",
+                        "-c:v", "mjpeg", "-q:v", "4", "-f", "image2", "-update", "1", output.path,
+                    ).redirectErrorStream(true).redirectOutput(File("/dev/null")).start()
+                    try {
+                        if (runInterruptible { process.waitFor() } == 0 && output.length() in 1L..(2 * 1024 * 1024L)) {
+                            BitmapFactory.decodeFile(output.path)
+                        } else null
+                    } finally {
+                        process.destroy()
+                    }
+                } finally {
+                    output.delete()
+                }
+            }
         }
     }
 
