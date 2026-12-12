@@ -1847,12 +1847,11 @@ def test_player_fixture_playback(
             malformed_ass.write_text(start + witness + text_event + r'{\c&Hffffff&}</font>'
                                      + dialogue + '<FONT face="A > B"></FONT><font/>\n', encoding="utf-8")
         def make_clip(path, size):
-            # Give Media3 an audio clock in the headless Android container.
-            audio = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
-                     "-map", f"{4 if malformed_ass else 3}:a", "-c:a", "aac"]
+            # Use Media3's bundled software AV1 renderer. The headless image's
+            # platform VP8 and AVC codecs fail before presenting the first frame.
             video_codec = (
-                ["-c:v", "libvpx", "-deadline", "realtime", "-cpu-used", "8", "-lag-in-frames", "0"]
-                if engine == "ExoPlayer" and verify_exact_seek
+                ["-c:v", "libaom-av1", "-usage", "realtime", "-cpu-used", "8", "-lag-in-frames", "0"]
+                if engine == "ExoPlayer"
                 else ["-c:v", "libx264", "-preset", "ultrafast"]
             )
             malformed_input = ["-i", str(malformed_ass)] if malformed_ass else []
@@ -1864,7 +1863,7 @@ def test_player_fixture_playback(
                 if verify_exact_seek else f"color=s={size}:r=12"
             )
             run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", video,
-                "-i", str(srt), "-i", str(ass), *malformed_input, *(audio if engine == "ExoPlayer" else []),
+                "-i", str(srt), "-i", str(ass), *malformed_input,
                  "-map", "0:v", "-map", "1:s", "-map", "2:s", *malformed_map,
                  "-t", "90", *video_codec, "-threads", "2",
                  "-g", "240" if verify_exact_seek else "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
@@ -1920,6 +1919,7 @@ def test_player_fixture_playback(
         write_private_text(
             directory, f"{DATA}/shared_prefs/nuvio_player_settings.xml",
             f'<map><string name="android_playback_engine_1">{engine}</string>'
+            '<int name="decoder_priority_1" value="2" />'
             '<boolean name="android_libmpv_hardware_decoding_enabled_1" value="false" />'
             '<boolean name="auto_switch_playback_engine_on_error_1" value="false" />'
             '<boolean name="pause_overlay_enabled_1" value="false" />'
@@ -1947,7 +1947,7 @@ def test_player_fixture_playback(
             following = directory / "following.mkv"
             make_clip(following, "1920x1080")
             variants = [(1, 1, "240p", output), (2, 3, "1080p", following), (None, None, "240p", output)]
-        resume_ms = 0 if verify_exact_seek and engine == "ExoPlayer" else 46000
+        resume_ms = 46000
         write_cp_fixture(directory, output, SHARED, player_variants=variants, position_ms=resume_ms)
         shell(f"cmd appops set --uid {PACKAGE} MANAGE_EXTERNAL_STORAGE allow")
         launch()
