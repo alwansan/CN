@@ -416,7 +416,7 @@ def test_resume(server, directory, notifications_only=False):
     assert not server.offsets, server.offsets
     assert shared_part_size() == 0
     tap_download_notification("Background downloads need access", "يلزم السماح بالتنزيل في الخلفية")
-    tap_node("Notifications", "الإشعارات")
+    wait_for("the reminder opens the download list", library_download_items)
     print("Battery optimization blocked the transfer; tapping its reminder opened Library Downloads", flush=True)
     shell(f"cmd deviceidle whitelist +{PACKAGE}")
 
@@ -1131,6 +1131,7 @@ def verify_download_deep_link_navigation(directory):
         tap_node("Home", "الرئيسية")
         tap_node("Library", "المكتبة")
         wait_for("Downloads remembered after returning to Library", library_download_items)
+        enable_library_notifications()
         tap_node("Notifications", "الإشعارات")
         open_downloads()
         wait_for("reopening the link from Notifications selected Library Downloads", library_download_items)
@@ -1359,10 +1360,26 @@ def open_downloads():
     shell(f"am start -W -a android.intent.action.VIEW -d nuvio://downloads -p {PACKAGE}")
 
 
+def enable_library_notifications():
+    def labels():
+        return {node.get("text") for node in hierarchy().iter("node") if node.get("package") == PACKAGE}
+
+    notifications = {"Notifications", "الإشعارات"}
+    downloads = {"Downloads", "التنزيلات"}
+    assert not labels().intersection(downloads | notifications), "single-tab Library should have no chip row"
+    tap_node("Library settings", "إعدادات المكتبة")
+    tap_node(*notifications)
+    shell("input keyevent KEYCODE_BACK")
+    wait_for("enabling Notifications exposes both Library tabs", lambda: (
+        labels().intersection(downloads) and labels().intersection(notifications)
+    ))
+    print("Verified downloads-only layout and opt-in Library tabs", flush=True)
+
+
 def library_download_items():
     labels = {node.get("text") for node in hierarchy().iter("node") if node.get("package") == PACKAGE}
     return all(labels.intersection(choices) for choices in (
-        {"Library", "المكتبة"}, {"Downloads", "التنزيلات"}, {"Items", "العناصر"}, {"Groups", "المجموعات"},
+        {"Library", "المكتبة"}, {"Items", "العناصر"}, {"Groups", "المجموعات"},
     )) and not labels.intersection({"Create group", "إنشاء مجموعة"})
 
 
@@ -2891,6 +2908,7 @@ def verify_local_account(directory, port):
     assert saved["lists"]["Later"][0]["videoId"] == PLAYER_FIXTURE_STREAM_ONLY_ID
     open_downloads()
     wait_for("opened Library Downloads", library_download_items, seconds=20)
+    enable_library_notifications()
     tap_node("Notifications", "الإشعارات")
     tap_node("CP fixture")
     wait_for("Library Notifications routes to the same episode", lambda: any(
