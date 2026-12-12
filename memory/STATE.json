@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-12",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_local_account_and_seek_verification",
+  "phase": "cinemana_local_account_and_seek_delivered",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -81,9 +81,17 @@
   "latest_session": "memory/sessions/2026-12-12_cinemana_local_account_and_seek.md",
   "cinemana_local_account_and_seek": {
     "branch": "cn/player-settings",
-    "source_sha": "f7f2be363a485bfd207883a8ee74e7b59de9c2b7",
-    "android_arm64_trial_run": 48939744748,
-    "android_host_run": 48939748328,
+    "source_sha": "1f3afd43d34fffbbe4458ab767e671a807a653a3",
+    "android_arm64_trial_run": 48943023441,
+    "apk_artifact_id": 16604061520,
+    "apk_sha256": "489db2202302aae36b7d3d8f5deda9ec23a346973332b6b3865bbf22972cadf2",
+    "apk_signer_sha256": "bb97e76ab351b4c286962bc81113a4e06aca11511eb1887173fe091f72e38cb0",
+    "apk_local_path": "Download/ADM/c/cn/CN_ARM64_Cinemana_Local_Account_1.0.1_Trial_1f3afd4.apk",
+    "android_host_run": 48943026941,
+    "android_host_test_count": 192,
+    "android_local_account_runtime_run": 48944076542,
+    "android_player_seek_runtime_run": 48944079453,
+    "android_runtime_status": "success",
     "r8_enabled": false
   },
   "cinemana_ass_html_markup": {
@@ -294,7 +302,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "تحقّق من APK الحساب المحلي دون R8 واختبر انتقال الإشعارات إلى الحلقة والحفظ التلقائي وقوائم العمل والحلقة على Android.",
+  "next_step": "نسخة الحساب المحلي 1f3afd4 متاحة دون R8؛ بقي اختبار تسجيل الدخول والمزامنة بخدمة حساب Nuvio مهيّأة وبيانات اختبار.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
