@@ -68,8 +68,8 @@ internal actual object CinemanaAccountStorage {
         val work = WorkManager.getInstance(context)
         if (active) {
             work.enqueueUniquePeriodicWork(
-                workName, ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<CinemanaEpisodeWorker>(6, TimeUnit.HOURS)
+                workName, ExistingPeriodicWorkPolicy.UPDATE,
+                PeriodicWorkRequestBuilder<CinemanaEpisodeWorker>(1, TimeUnit.HOURS)
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                     .build(),
             )
