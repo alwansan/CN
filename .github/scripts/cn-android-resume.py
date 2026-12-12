@@ -1291,7 +1291,7 @@ def grant_storage():
     ))
     leave_storage_settings()
     if from_download_settings:
-        shell("input keyevent BACK")
+        open_downloads()
         wait_for("return to Library Downloads after allowing storage", library_download_items, seconds=20)
 
 
@@ -2898,6 +2898,20 @@ def verify_local_account(directory, port):
         for node in hierarchy().iter("node")
     ), seconds=20)
     print("Verified name autosave, independent opening check, targeted Library and account notifications, and distinct collections", flush=True)
+
+    account_backup = f"{SHARED}/work/data/local-account/account.bin"
+    wait_for("the local account is backed up to shared storage", lambda: shell(
+        f"grep -aq 'Fixture Name' {account_backup} && echo ready || true"
+    ), seconds=20)
+    assert "Success" in adb("uninstall", PACKAGE)
+    assert "Success" in adb("install", "-g", "apk/CN_Cinemana_arm64.apk")
+    open_downloads()
+    grant_storage()
+    wait_for("account is restored just after granting storage, without restarting manually", lambda: (
+        shell(f"grep -l 'Fixture Name' {account_file} 2>/dev/null || true")
+    ), seconds=30)
+    assert persisted()["lists"]["Notifications"][0]["videoId"] == PLAYER_FIXTURE_STREAM_ONLY_ID
+    print("Verified permission regrant after reinstall restored the local account and inbox", flush=True)
 
 
 def main():
