@@ -2867,7 +2867,7 @@ def verify_local_account(directory, port):
     wait_for("the list exposes its sort controls", lambda: any(
         node.get("text") in {"Newest first", "الأحدث أولًا"} for node in hierarchy().iter("node")
     ), seconds=15)
-    tap_node("Done", "تم")
+    shell("input keyevent KEYCODE_BACK")  # Dismiss the full-width list settings sheet.
     tap_node("CP fixture")
     wait_for("the notification opens details with the second episode selected", lambda: any(
         re.search(r"S1\s*E2", node.get("text") or "") and ("Play" in (node.get("text") or "") or "تشغيل" in (node.get("text") or ""))
@@ -2883,7 +2883,15 @@ def verify_local_account(directory, port):
     saved = wait_for("separate favorite and Watch later entries", saved_entries, seconds=15)
     assert saved["lists"]["Favorites"][0].get("videoId") is None
     assert saved["lists"]["Later"][0]["videoId"] == PLAYER_FIXTURE_STREAM_ONLY_ID
-    print("Verified name autosave, release delivery, targeted episode navigation and distinct collection entries", flush=True)
+    open_downloads()
+    wait_for("opened Library Downloads", library_download_items, seconds=20)
+    tap_node("Notifications", "الإشعارات")
+    tap_node("CP fixture")
+    wait_for("Library Notifications routes to the same episode", lambda: any(
+        re.search(r"S1\s*E2", node.get("text") or "") and ("Play" in (node.get("text") or "") or "تشغيل" in (node.get("text") or ""))
+        for node in hierarchy().iter("node")
+    ), seconds=20)
+    print("Verified name autosave, independent opening check, targeted Library and account notifications, and distinct collections", flush=True)
 
 
 def main():
