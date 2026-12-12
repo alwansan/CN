@@ -1817,7 +1817,7 @@ private class NuvioLibmpvView(
 
     fun seekToMs(positionMs: Long, keyframe: Boolean = false) {
         executeMpv {
-            val mode = if (keyframe) "absolute+keyframes" else "absolute"
+            val mode = if (keyframe) "absolute+keyframes" else "absolute+exact"
             mpv.command("seek", (positionMs.coerceAtLeast(0L) / 1000.0).toString(), mode)
         }
     }
@@ -1927,7 +1927,8 @@ private class NuvioLibmpvView(
 
     fun seekByMs(offsetMs: Long) {
         executeMpv {
-            mpv.command("seek", (offsetMs / 1000.0).toString(), "relative")
+            // Plain relative seeks can snap to an earlier MKV keyframe, well before the requested jump.
+            mpv.command("seek", (offsetMs / 1000.0).toString(), "relative+exact")
         }
     }
 
