@@ -10,6 +10,9 @@ import com.nuvio.app.features.addons.AddonsUiState
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.cinemana.isCinemanaVideoId
+import com.nuvio.app.features.localaccount.AccountEntry
+import com.nuvio.app.features.localaccount.CinemanaAccount
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.servers.ServerItemRef
@@ -1333,6 +1336,18 @@ object WatchProgressRepository {
         )
         if (!isCompleted && !shouldStoreWatchProgress(positionMs = positionMs, durationMs = durationMs)) {
             return
+        }
+
+        if (isCompleted && isCinemanaVideoId(session.parentMetaId) &&
+            (snapshot.isEnded || (durationMs > 0L && positionMs >= durationMs - 1000L))
+        ) {
+            val episodeId = session.videoId.takeIf { session.seasonNumber != null && session.episodeNumber != null }
+            CinemanaAccount.completed(AccountEntry(
+                id = session.parentMetaId, type = session.parentMetaType, title = session.title,
+                artwork = session.episodeThumbnail ?: session.poster, videoId = episodeId,
+                season = session.seasonNumber, episode = session.episodeNumber, episodeTitle = session.episodeTitle,
+                added = WatchProgressClock.nowEpochMs(),
+            ))
         }
 
         val progressProvider = activeProgressProvider()

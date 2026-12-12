@@ -17,6 +17,8 @@ internal sealed interface AppDeepLink {
         val id: String,
         val episodeId: String? = null,
         val keepCurrentTab: Boolean = false,
+        val seasonNumber: Int? = null,
+        val episodeNumber: Int? = null,
     ) : AppDeepLink
 
     data class AddonInstall(
@@ -40,8 +42,10 @@ internal object AppDeepLinkRepository {
         }
     }
 
-    fun openDetails(type: String, id: String, episodeId: String?) {
-        _pendingDeepLink.value = AppDeepLink.Meta(type, id, episodeId, keepCurrentTab = true)
+    fun openDetails(type: String, id: String, episodeId: String?, seasonNumber: Int?, episodeNumber: Int?) {
+        _pendingDeepLink.value = AppDeepLink.Meta(
+            type, id, episodeId, keepCurrentTab = true, seasonNumber = seasonNumber, episodeNumber = episodeNumber,
+        )
     }
 
     fun markConsumed(deepLink: AppDeepLink) {

@@ -5,7 +5,6 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.notifications.releaseDateIso
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
-import com.nuvio.app.features.watched.WatchedItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
@@ -146,12 +145,10 @@ internal object CinemanaAccount {
         if (list == AccountList.Notifications && !options.sendAlerts) updated.copy(pendingAlerts = emptyList()) else updated
     }
 
-    fun completed(item: WatchedItem) {
-        val row = AccountEntry(
-            item.id, item.type, item.name, item.poster, item.videoId.takeIf { item.season != null && item.episode != null },
-            item.season, item.episode, added = item.markedAtEpochMs,
-        )
-        change { it.withEntries(AccountList.Watched, listOf(row) + it.entries(AccountList.Watched).filterNot { old -> old.key == row.key }) }
+    fun completed(entry: AccountEntry) = change { current ->
+        val history = current.entries(AccountList.Watched)
+        if (history.any { it.key == entry.key && entry.added - it.added < 15_000 }) current
+        else current.withEntries(AccountList.Watched, listOf(entry) + history.filterNot { it.key == entry.key })
     }
 
     /** Commit the cursor and inbox together; a dismissed inbox entry cannot be rediscovered. */

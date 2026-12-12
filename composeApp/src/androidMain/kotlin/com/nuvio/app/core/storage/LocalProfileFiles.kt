@@ -45,7 +45,7 @@ internal object LocalProfileFiles {
     fun initialCinemanaAccount(context: Context): CinemanaAccountState =
         runCatching { cpData(context).openRead().use(CpLocalAccount::read) }.getOrNull()
             ?.let(CpAccountProjection::localAccount)
-            ?: CinemanaAccountState(name = activeProfile(context)?.name?.takeUnless { it == "Guest" }.orEmpty())
+            ?: CinemanaAccountState(name = activeProfile(context)?.takeUnless { it.automaticGuest }?.name.orEmpty())
 
     @Synchronized
     fun setCinemanaAvatar(context: Context, bytes: ByteArray) {

@@ -200,7 +200,10 @@ private fun CinemanaAccountListRow(list: AccountList, entry: AccountEntry, setti
                     onClick = {
                         val episodeId = entry.videoId.takeUnless { list == AccountList.Favorites || list == AccountList.Subscriptions }
                         if (list == AccountList.Notifications) CinemanaAccount.viewed(entry)
-                        AppDeepLinkRepository.openDetails(entry.type, entry.id, episodeId)
+                        AppDeepLinkRepository.openDetails(
+                            entry.type, entry.id, episodeId, entry.season.takeIf { episodeId != null },
+                            entry.episode.takeIf { episodeId != null },
+                        )
                     },
                     onLongClick = { menu = true },
                 ).padding(12.dp),
