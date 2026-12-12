@@ -2,9 +2,9 @@
   "schema_version": 1,
   "repository": "alwansan/CN",
   "branch": "integration/nuvio-stable-1.0.1",
-  "updated_on": "2026-12-11",
+  "updated_on": "2026-12-12",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_ass_html_markup_delivered",
+  "phase": "cinemana_local_account_and_seek_verification",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,14 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-11_cinemana_ass_html_markup.md",
+  "latest_session": "memory/sessions/2026-12-12_cinemana_local_account_and_seek.md",
+  "cinemana_local_account_and_seek": {
+    "branch": "cn/player-settings",
+    "source_sha": "f7f2be363a485bfd207883a8ee74e7b59de9c2b7",
+    "android_arm64_trial_run": 48939744748,
+    "android_host_run": 48939748328,
+    "r8_enabled": false
+  },
   "cinemana_ass_html_markup": {
     "branch": "cn/player-settings",
     "source_sha": "ffd68d3c0a13d4b33965004c6d8d27de58089f15",
@@ -287,7 +294,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نسخة ffd68d3c الموقّعة متاحة. التحقق المتبقي هو الرسم عبر واجهة ExoPlayer على هاتف؛ فحص libasskt المباشر على Android 15 نجح، بينما بقي Media3 في BUFFERING في البيئة المستضافة.",
+  "next_step": "تحقّق من APK الحساب المحلي دون R8 واختبر انتقال الإشعارات إلى الحلقة والحفظ التلقائي وقوائم العمل والحلقة على Android.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",
