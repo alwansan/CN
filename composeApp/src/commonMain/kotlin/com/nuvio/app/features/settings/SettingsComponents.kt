@@ -251,6 +251,7 @@ internal fun SettingsNavigationRow(
     enabled: Boolean = true,
     isTablet: Boolean,
     trailingContent: (@Composable RowScope.() -> Unit)? = null,
+    leadingContent: (@Composable RowScope.() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -274,7 +275,10 @@ internal fun SettingsNavigationRow(
                 .widthIn(max = if (isTablet) 560.dp else Dp.Unspecified),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (icon != null || iconPainter != null) {
+            if (leadingContent != null) {
+                leadingContent()
+                Spacer(modifier = Modifier.width(if (isTablet) 16.dp else 14.dp))
+            } else if (icon != null || iconPainter != null) {
                 Surface(
                     modifier = Modifier.size(iconSize),
                     color = tokens.colors.accent.copy(alpha = tokens.opacity.pressed),

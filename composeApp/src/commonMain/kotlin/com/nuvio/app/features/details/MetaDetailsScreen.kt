@@ -44,10 +44,15 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAddCheckCircle
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
@@ -165,6 +170,11 @@ import com.nuvio.app.features.details.components.TrailerPlayerPopup
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.library.LibraryRepository
+import com.nuvio.app.features.localaccount.AccountList
+import com.nuvio.app.features.localaccount.CinemanaAccount
+import com.nuvio.app.features.localaccount.accountEntry
+import com.nuvio.app.features.localaccount.releasedAccountEpisodes
+import com.nuvio.app.features.settings.rememberCinemanaReleaseAlertsPermission
 import com.nuvio.app.features.library.PendingTrackingMembershipRemoval
 import com.nuvio.app.features.library.TrackingMembershipRemovalConfirmationHost
 import com.nuvio.app.features.library.executeTrackingMembershipOperation
@@ -800,6 +810,30 @@ fun MetaDetailsScreen(
                     }
                 }
                 val highlightedEpisodeId = seriesActionVideo?.id.takeIf { isCinemanaDetails }
+                val localAccount by CinemanaAccount.changes.collectAsStateWithLifecycle()
+                val accountMeta = baseMeta ?: meta
+                val favorite = remember(accountMeta) { accountMeta.accountEntry() }
+                val later = remember(accountMeta, seriesActionVideo) { accountMeta.accountEntry(seriesActionVideo) }
+                val isFavorite = localAccount.entries(AccountList.Favorites).any { it.key == favorite.key }
+                val isInLater = localAccount.entries(AccountList.Later).any { it.key == later.key }
+                val isSubscribed = localAccount.entries(AccountList.Subscriptions).any { it.id == accountMeta.id && it.type == accountMeta.type }
+                val requestReleasePermission = rememberCinemanaReleaseAlertsPermission()
+                val favoriteAction: (@Composable () -> Unit)? = if (isCinemanaDetails) {
+                    {
+                        if (cinemanaOptions.showFavoriteButton) {
+                            IconToggleButton(checked = isFavorite, onCheckedChange = {
+                                CinemanaAccount.toggle(AccountList.Favorites, accountMeta.accountEntry())
+                            }) {
+                                AnimatedContent(isFavorite, label = "favorite") { selected ->
+                                    Icon(
+                                        if (selected) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        stringResource(if (selected) Res.string.cn_account_remove_favorite else Res.string.cn_account_add_favorite),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else null
                 val seriesPauseDescription = remember(seriesActionVideo) {
                     seriesActionVideo?.overview
                 }
@@ -1326,6 +1360,36 @@ fun MetaDetailsScreen(
                     val isSectionEnabled = { key: MetaScreenSectionKey ->
                         metaScreenSettingsUiState.items.any { it.key == key && it.enabled }
                     }
+                    val localActions: (@Composable () -> Unit)? = if (isCinemanaDetails) {
+                        {
+                            CinemanaDetailActions(
+                                playLabel = if (playButtonLabel == playText) stringResource(Res.string.cn_details_watch_now) else playButtonLabel,
+                                playEnabled = isPrimaryPlayEnabled, isSaved = isInLater, isWatched = isWatched,
+                                shuffleEnabled = shuffleSettings.enabled, sizePercent = cinemanaOptions.actionPercent,
+                                onPlay = onPrimaryPlayClick,
+                                onManualPlay = onPrimaryPlayLongClick.takeIf { showManualPlayOption },
+                                onSave = if (cinemanaOptions.showWatchLaterButton && (meta.type != "series" || seriesActionVideo != null)) {
+                                    { CinemanaAccount.toggle(AccountList.Later, accountMeta.accountEntry(seriesActionVideo)) }
+                                } else null,
+                                onDownload = onCinemanaDownload,
+                                onWatched = toggleWatched.takeIf { cinemanaOptions.showMarkWatched },
+                                onShuffle = onShuffleClick,
+                                subscription = if (cinemanaOptions.showSubscriptionButton && meta.type == "series") {
+                                    {
+                                        OutlinedButton(onClick = {
+                                            val baseline = accountMeta.releasedAccountEpisodes().lastOrNull() ?: accountMeta.accountEntry()
+                                            CinemanaAccount.toggle(AccountList.Subscriptions, baseline)
+                                            if (!isSubscribed && localAccount.options(AccountList.Notifications).sendAlerts) requestReleasePermission()
+                                        }) {
+                                            AnimatedContent(isSubscribed, label = "subscription") { subscribed ->
+                                                Text(stringResource(if (subscribed) Res.string.cn_account_unsubscribe else Res.string.cn_account_subscribe))
+                                            }
+                                        }
+                                    }
+                                } else null,
+                            )
+                        }
+                    } else null
 
                     Box(modifier = Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize().detailsContentReveal(
@@ -1390,7 +1454,7 @@ fun MetaDetailsScreen(
                                                 onHeightChanged = { heroHeightPx.intValue = it },
                                                 onArtworkClick = previewImage?.let { { showPosterPreview = true } },
                                                 actions = if (isSectionEnabled(MetaScreenSectionKey.ACTIONS)) {
-                                                    {
+                                                    localActions ?: {
                                                         DetailActions(
                                                             playLabel = playButtonLabel,
                                                             playEnabled = isPrimaryPlayEnabled,
@@ -1446,6 +1510,7 @@ fun MetaDetailsScreen(
                                             ) {
                                                 CinemanaDetailsTextScale(cinemanaOptions.contentFontPercent) {
                                                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                        localActions?.invoke()
                                                         if (cinemanaOptions.showHeroMetadata && isSectionEnabled(MetaScreenSectionKey.OVERVIEW)) {
                                                             val season = seriesAction?.seasonNumber
                                                             val episode = seriesAction?.episodeNumber
@@ -1458,21 +1523,6 @@ fun MetaDetailsScreen(
                                                                 selectionMotionMillis = cinemanaOptions.episodeMotion.selectionMillis,
                                                             )
                                                         }
-                                                        CinemanaDetailActions(
-                                                            playLabel = if (playButtonLabel == playText) stringResource(Res.string.cn_details_watch_now) else playButtonLabel,
-                                                            playEnabled = isPrimaryPlayEnabled,
-                                                            isSaved = isSaved,
-                                                            isWatched = isWatched,
-                                                            shuffleEnabled = shuffleSettings.enabled,
-                                                            sizePercent = cinemanaOptions.actionPercent,
-                                                            onPlay = onPrimaryPlayClick,
-                                                            onManualPlay = onPrimaryPlayLongClick.takeIf { showManualPlayOption },
-                                                            onSave = toggleSaved,
-                                                            onSaveLong = openLibraryListPicker,
-                                                            onDownload = onCinemanaDownload,
-                                                            onWatched = toggleWatched,
-                                                            onShuffle = onShuffleClick,
-                                                        )
                                                     }
                                                 }
                                             }
@@ -1506,6 +1556,7 @@ fun MetaDetailsScreen(
                                             metaScreenSettingsUiState
                                         },
                                         isCinemanaDetails = isCinemanaDetails,
+                                        localActions = localActions,
                                         heroSummaryShown = useCinemanaLayout && cinemanaOptions.showHeroMetadata &&
                                             isSectionEnabled(MetaScreenSectionKey.ACTIONS),
                                         onCinemanaBatchDownload = onCinemanaDownload.takeIf { useCinemanaLayout && meta.type == "series" },
@@ -1657,6 +1708,7 @@ fun MetaDetailsScreen(
                             },
                             onBack = onBackFromDetails,
                             onToggleSaved = toggleSaved,
+                            favoriteAction = favoriteAction,
                         )
 
                         selectedEpisodeForActions
@@ -2150,6 +2202,7 @@ private fun DetailHeaderOverlay(
     headerBackground: (@Composable () -> Unit)?,
     onBack: () -> Unit,
     onToggleSaved: () -> Unit,
+    favoriteAction: (@Composable () -> Unit)?,
 ) {
     val headerTarget = if (isHeroCollapsed.value) 1f else 0f
     val headerProgress by animateFloatAsState(
@@ -2174,6 +2227,13 @@ private fun DetailHeaderOverlay(
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
         )
+        if (favoriteAction != null) {
+            Box(Modifier.fillMaxWidth().padding(LocalVerticalBarPadding.current)
+                .padding(end = 12.dp, top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp)
+                .zIndex(2f), contentAlignment = Alignment.CenterEnd) {
+                favoriteAction()
+            }
+        }
     }
 
     if (verticalBarWidth() == 0.dp) {
@@ -2186,6 +2246,7 @@ private fun DetailHeaderOverlay(
             onBack = onBack,
             onToggleSaved = onToggleSaved,
             modifier = Modifier.zIndex(2f),
+            favoriteAction = favoriteAction,
         )
     }
 }
@@ -2250,6 +2311,7 @@ private fun MetaDetails.toMetaPreview(): MetaPreview =
 private fun LazyListScope.configuredMetaSectionItems(
     settings: MetaScreenSettingsUiState,
     isCinemanaDetails: Boolean,
+    localActions: (@Composable () -> Unit)?,
     heroSummaryShown: Boolean,
     onCinemanaBatchDownload: (() -> Unit)?,
     isMdbListActive: Boolean,
@@ -2343,6 +2405,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                         tabLayout = forceTabLayout,
                     ),
                     isCinemanaDetails = isCinemanaDetails,
+                    localActions = localActions,
                     heroSummaryShown = heroSummaryShown,
                     onCinemanaBatchDownload = onCinemanaBatchDownload,
                     isMdbListActive = isMdbListActive,
@@ -2663,6 +2726,7 @@ private fun metaSectionHasContent(
 private fun ConfiguredMetaSections(
     settings: MetaScreenSettingsUiState,
     isCinemanaDetails: Boolean,
+    localActions: (@Composable () -> Unit)?,
     heroSummaryShown: Boolean,
     onCinemanaBatchDownload: (() -> Unit)?,
     isMdbListActive: Boolean,
@@ -2742,7 +2806,7 @@ private fun ConfiguredMetaSections(
     fun RenderSection(key: MetaScreenSectionKey, showHeader: Boolean = true) {
         when (key) {
             MetaScreenSectionKey.ACTIONS -> {
-                DetailActions(
+                if (localActions != null) localActions() else DetailActions(
                     playLabel = playButtonLabel,
                     playEnabled = isPrimaryPlayEnabled,
                     isSaved = isSaved,

@@ -73,6 +73,7 @@ import com.nuvio.app.features.mdblist.MdbListSettings
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.mdblist.MdbListTracker
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
+import com.nuvio.app.features.localaccount.CinemanaAccount
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsUiState
 
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -607,6 +608,7 @@ private fun MobileSettingsScreen(
         }
 
         val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
+        val cinemanaAccount by CinemanaAccount.changes.collectAsStateWithLifecycle()
         NuvioScreen(
             modifier = Modifier.nestedScroll(rootSearchRevealConnection),
             listState = listState,
@@ -617,6 +619,7 @@ private fun MobileSettingsScreen(
                     NuvioScreenHeader(
                         title = stringResource(page.titleRes),
                         onBack = previousPage?.let { { onNavigateBack() } },
+                        actions = { page.accountList?.let { CinemanaAccountListSettingsButton(it) } },
                     )
                 }
             } else {
@@ -649,14 +652,19 @@ private fun MobileSettingsScreen(
                         settingsRootContent(
                             isTablet = false,
                             onPageClick = { openSearchTarget(SettingsSearchTarget.Page(it)) },
-                            onSwitchProfileClick = onSwitchProfile,
-                            onWatchPartyClick = watchPartyRowClick,
                         )
                     }
                 }
                 SettingsPage.Account -> accountSettingsContent(
                     isTablet = false,
                 )
+                SettingsPage.LocalAccount -> cinemanaAccountContent(isTablet = false)
+                SettingsPage.LocalNotifications, SettingsPage.LocalSubscriptions, SettingsPage.LocalFavorites,
+                SettingsPage.LocalLater, SettingsPage.LocalWatched -> {
+                    val list = checkNotNull(page.accountList)
+                    if (!showInternalHeader) item { CinemanaAccountListToolbar(list) }
+                    cinemanaAccountListContent(list, cinemanaAccount)
+                }
                 SettingsPage.SupportersContributors -> {
                     if (AppFeaturePolicy.supportersContributorsPageEnabled) {
                         supportersContributorsContent(isTablet = false)
@@ -715,10 +723,10 @@ private fun MobileSettingsScreen(
                     onTestUpdateBannerClick = onTestUpdateBannerClick,
                     showSupportersContributorsPage = AppFeaturePolicy.supportersContributorsPageEnabled,
                 )
-                SettingsPage.Advanced -> advancedSettingsContent(
-                    isTablet = false,
-                    rememberLastProfileEnabled = rememberLastProfileEnabled,
-                )
+                SettingsPage.Advanced -> {
+                    advancedNuvioPages(false, { openSearchTarget(SettingsSearchTarget.Page(it)) }, onSwitchProfile, watchPartyRowClick)
+                    advancedSettingsContent(isTablet = false, rememberLastProfileEnabled = rememberLastProfileEnabled)
+                }
                 SettingsPage.Notifications -> notificationsSettingsContent(
                     isTablet = false,
                     uiState = episodeReleaseNotificationsUiState,
@@ -997,6 +1005,7 @@ private fun TabletSettingsScreen(
                 }
             }
             val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
+            val cinemanaAccount by CinemanaAccount.changes.collectAsStateWithLifecycle()
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -1054,8 +1063,6 @@ private fun TabletSettingsScreen(
                             settingsRootContent(
                                 isTablet = true,
                                 onPageClick = ::openInlinePage,
-                                onSwitchProfileClick = onSwitchProfile,
-                                onWatchPartyClick = watchPartyRowClick,
                                 category = activeCategory,
                             )
                         }
@@ -1063,6 +1070,13 @@ private fun TabletSettingsScreen(
                     SettingsPage.Account -> accountSettingsContent(
                         isTablet = true,
                     )
+                    SettingsPage.LocalAccount -> cinemanaAccountContent(isTablet = true)
+                    SettingsPage.LocalNotifications, SettingsPage.LocalSubscriptions, SettingsPage.LocalFavorites,
+                    SettingsPage.LocalLater, SettingsPage.LocalWatched -> {
+                        val list = checkNotNull(page.accountList)
+                        item { CinemanaAccountListToolbar(list) }
+                        cinemanaAccountListContent(list, cinemanaAccount)
+                    }
                     SettingsPage.SupportersContributors -> {
                         if (AppFeaturePolicy.supportersContributorsPageEnabled) {
                             supportersContributorsContent(isTablet = true)
@@ -1121,10 +1135,10 @@ private fun TabletSettingsScreen(
                         onTestUpdateBannerClick = onTestUpdateBannerClick,
                         showSupportersContributorsPage = AppFeaturePolicy.supportersContributorsPageEnabled,
                     )
-                    SettingsPage.Advanced -> advancedSettingsContent(
-                        isTablet = true,
-                        rememberLastProfileEnabled = rememberLastProfileEnabled,
-                    )
+                    SettingsPage.Advanced -> {
+                        advancedNuvioPages(true, ::openInlinePage, onSwitchProfile, watchPartyRowClick)
+                        advancedSettingsContent(isTablet = true, rememberLastProfileEnabled = rememberLastProfileEnabled)
+                    }
                     SettingsPage.Notifications -> notificationsSettingsContent(
                         isTablet = true,
                         uiState = episodeReleaseNotificationsUiState,

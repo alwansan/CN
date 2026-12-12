@@ -170,6 +170,9 @@ object WatchingActions {
             markedAtEpochMs = entry.lastUpdatedEpochMs,
         )
         WatchedRepository.markWatchedFromPlaybackCompletion(watchedItem, syncRemote = syncRemote)
+        if (entry.parentMetaId.startsWith("alwan.cinemana:")) {
+            com.nuvio.app.features.localaccount.CinemanaAccount.completed(watchedItem.copy(videoId = entry.videoId))
+        }
 
         if (!syncRemote || !entry.isEpisode) return
         actionScope.launch {

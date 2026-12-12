@@ -3,6 +3,9 @@ package com.nuvio.app.core.storage
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryStoragePayloadCodec
 import com.nuvio.app.features.library.StoredLibraryPayload
+import com.nuvio.app.features.localaccount.AccountEntry
+import com.nuvio.app.features.localaccount.AccountList
+import com.nuvio.app.features.localaccount.CinemanaAccountState
 import com.nuvio.app.features.watched.StoredWatchedPayload
 import com.nuvio.app.features.watched.WatchedItem
 import com.nuvio.app.features.watchprogress.StoredWatchProgressPayload
@@ -17,6 +20,33 @@ internal object CpAccountProjection {
     private val json = Json { encodeDefaults = true }
     private val numeric = Regex("[1-9][0-9]*")
     private const val prefix = "alwan.cinemana:"
+
+    fun localAccount(account: CpLocalAccount): CinemanaAccountState {
+        fun entry(row: CpLocalAccount.Row, parent: String? = null): AccountEntry? {
+            if (!row.id.matches(numeric)) return null
+            val meta = Metadata(row)
+            return AccountEntry(
+                id = parent ?: meta.parentId, type = if (parent != null) "series" else meta.type,
+                title = meta.title, artwork = meta.poster,
+                videoId = (prefix + row.id).takeIf { it != (parent ?: meta.parentId) },
+                season = meta.season, episode = meta.episode,
+                added = row.positionMs,
+            )
+        }
+        fun rows(section: Section) = account.lists[section].orEmpty().mapNotNull { entry(it) }
+        return CinemanaAccountState(
+            name = account.name,
+            lists = mapOf(
+                AccountList.Favorites to rows(Section.FAVORITE).map { it.copy(videoId = null, season = null, episode = null) }.distinctBy(AccountEntry::key).asReversed(),
+                AccountList.Later to rows(Section.WATCH_LATER).asReversed(),
+                AccountList.Watched to rows(Section.WATCHED).asReversed(),
+                AccountList.Subscriptions to rows(Section.SUBSCRIPTION).distinctBy { it.id }.asReversed(),
+                AccountList.Notifications to account.inbox.mapNotNull { (key, row) ->
+                    entry(row, prefix + key.substringBefore(':'))
+                }.asReversed(),
+            ),
+        )
+    }
 
     fun preferences(account: CpLocalAccount, xml: (String, String) -> ByteArray): Map<String, ByteArray> = buildMap {
         val library = (account.lists[CpLocalAccount.Section.FAVORITE].orEmpty() +

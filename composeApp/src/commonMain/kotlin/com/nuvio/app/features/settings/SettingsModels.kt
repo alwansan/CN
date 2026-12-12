@@ -56,6 +56,7 @@ internal enum class SettingsPage(
         category = SettingsCategory.Look,
         parentPage = null,
     ),
+    Advanced(Res.string.compose_settings_page_advanced, SettingsCategory.System, Root),
     Layout(
         titleRes = Res.string.compose_settings_page_layout,
         category = SettingsCategory.Look,
@@ -64,13 +65,19 @@ internal enum class SettingsPage(
     About(
         titleRes = Res.string.compose_settings_category_about,
         category = SettingsCategory.System,
-        parentPage = Root,
+        parentPage = Advanced,
     ),
     Account(
         titleRes = Res.string.compose_settings_page_account,
         category = SettingsCategory.You,
-        parentPage = Root,
+        parentPage = Advanced,
     ),
+    LocalAccount(Res.string.cn_account_local, SettingsCategory.You, Root),
+    LocalNotifications(Res.string.cn_account_notifications, SettingsCategory.You, Root),
+    LocalSubscriptions(Res.string.cn_account_subscriptions, SettingsCategory.You, Root),
+    LocalFavorites(Res.string.cn_account_favorites, SettingsCategory.You, Root),
+    LocalLater(Res.string.cn_account_later, SettingsCategory.You, Root),
+    LocalWatched(Res.string.cn_account_watched, SettingsCategory.You, Root),
     SupportersContributors(
         titleRes = Res.string.compose_settings_page_supporters_contributors,
         category = SettingsCategory.System,
@@ -151,15 +158,10 @@ internal enum class SettingsPage(
         category = SettingsCategory.Look,
         parentPage = Layout,
     ),
-    Advanced(
-        titleRes = Res.string.compose_settings_page_advanced,
-        category = SettingsCategory.System,
-        parentPage = Root,
-    ),
     Notifications(
         titleRes = Res.string.compose_settings_page_notifications,
         category = SettingsCategory.System,
-        parentPage = Root,
+        parentPage = Advanced,
     ),
     ContinueWatching(
         titleRes = Res.string.compose_settings_page_continue_watching,
@@ -174,7 +176,7 @@ internal enum class SettingsPage(
     ContentDiscovery(
         titleRes = Res.string.compose_settings_page_content_discovery,
         category = SettingsCategory.Watch,
-        parentPage = Root,
+        parentPage = Advanced,
     ),
     Addons(
         titleRes = Res.string.compose_settings_page_addons,
@@ -209,7 +211,7 @@ internal enum class SettingsPage(
     Integrations(
         titleRes = Res.string.compose_settings_page_integrations,
         category = SettingsCategory.Services,
-        parentPage = Root,
+        parentPage = Advanced,
     ),
     TmdbEnrichment(
         titleRes = Res.string.compose_settings_page_tmdb_enrichment,
@@ -229,7 +231,7 @@ internal enum class SettingsPage(
     TraktAuthentication(
         titleRes = Res.string.compose_settings_page_tracking,
         category = SettingsCategory.Services,
-        parentPage = Root,
+        parentPage = Advanced,
     ),
 }
 
@@ -249,6 +251,11 @@ internal val SettingsPage.icon: ImageVector
     get() = when (this) {
         SettingsPage.Root -> Icons.Rounded.Settings
         SettingsPage.Account -> Icons.Default.Person
+        SettingsPage.LocalAccount -> Icons.Default.Person
+        SettingsPage.LocalNotifications, SettingsPage.LocalSubscriptions -> Icons.Rounded.Notifications
+        SettingsPage.LocalFavorites -> Icons.Default.Favorite
+        SettingsPage.LocalLater -> Icons.Default.QueuePlayNext
+        SettingsPage.LocalWatched -> Icons.Default.History
         SettingsPage.SupportersContributors -> Icons.Default.Favorite
         SettingsPage.LicensesAttributions -> Icons.Default.Info
         SettingsPage.Playback -> Icons.Rounded.PlayArrow

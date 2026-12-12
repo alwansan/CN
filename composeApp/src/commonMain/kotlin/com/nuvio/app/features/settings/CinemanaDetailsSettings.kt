@@ -111,6 +111,22 @@ internal fun CinemanaDetailsSectionSettings(options: CinemanaDetailsOptions, isT
                     DetailsSizeSlider(Res.string.cn_details_action_size, options.actionPercent, 75..125, options.layoutEnabled) {
                         update(options.copy(actionPercent = it))
                     }
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.cn_details_show_favorite), checked = options.showFavoriteButton,
+                        isTablet = isTablet, onCheckedChange = { update(options.copy(showFavoriteButton = it)) },
+                    )
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.cn_details_show_later), checked = options.showWatchLaterButton,
+                        isTablet = isTablet, onCheckedChange = { update(options.copy(showWatchLaterButton = it)) },
+                    )
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.cn_details_show_subscription), checked = options.showSubscriptionButton,
+                        isTablet = isTablet, onCheckedChange = { update(options.copy(showSubscriptionButton = it)) },
+                    )
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.cn_details_show_mark_watched), checked = options.showMarkWatched,
+                        isTablet = isTablet, onCheckedChange = { update(options.copy(showMarkWatched = it)) },
+                    )
                 }
                 MetaScreenSectionKey.OVERVIEW -> SettingsSwitchRow(
                     title = stringResource(Res.string.cn_details_hero_metadata),

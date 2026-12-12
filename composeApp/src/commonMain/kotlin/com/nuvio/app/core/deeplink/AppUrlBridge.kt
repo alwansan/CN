@@ -15,6 +15,7 @@ internal sealed interface AppDeepLink {
     data class Meta(
         val type: String,
         val id: String,
+        val episodeId: String? = null,
     ) : AppDeepLink
 
     data class AddonInstall(
@@ -58,11 +59,16 @@ fun handleAppUrl(url: String) {
 fun buildMetaDeepLinkUrl(
     type: String,
     id: String,
+    episodeId: String? = null,
 ): String = buildString {
     append("nuvio://meta?type=")
     append(type.trim().encodeURLParameter())
     append("&id=")
     append(id.trim().encodeURLParameter())
+    if (!episodeId.isNullOrBlank()) {
+        append("&episode=")
+        append(episodeId.trim().encodeURLParameter())
+    }
 }
 
 fun buildDownloadsDeepLinkUrl(): String = "nuvio://downloads"
@@ -128,7 +134,9 @@ private fun parseMetaFromParameters(parsedUrl: Url): AppDeepLink.Meta? {
         ?: firstParameter(parsedUrl, "tmdb", "tmdbId", "tmdb_id")
             ?.let { "tmdb:${it.removePrefix("tmdb:").trim()}" }
         ?: ""
-    return if (type.isBlank() || id.isBlank()) null else AppDeepLink.Meta(type = type, id = id)
+    return if (type.isBlank() || id.isBlank()) null else AppDeepLink.Meta(
+        type = type, id = id, episodeId = firstParameter(parsedUrl, "episode")?.let(::normalizeDeepLinkId),
+    )
 }
 
 private fun parseMetaFromPath(pathSegments: List<String>): AppDeepLink.Meta? {

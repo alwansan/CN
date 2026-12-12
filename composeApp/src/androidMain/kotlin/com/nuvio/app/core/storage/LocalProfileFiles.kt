@@ -8,6 +8,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import com.nuvio.app.features.profiles.NuvioProfile
+import com.nuvio.app.features.localaccount.CinemanaAccountState
+import com.nuvio.app.features.localaccount.CinemanaAccountStorage
 import java.util.UUID
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -31,11 +33,24 @@ internal object LocalProfileFiles {
         "nuvio_player_settings", "nuvio_poster_card_style", "nuvio_profile_cache",
         "nuvio_profile_pin_cache", "nuvio_search_history", "nuvio_season_view_mode",
         "nuvio_theme_settings", "nuvio_watch_progress", "nuvio_watched",
+        "nuvio_player_track_preferences", "nuvio_card_depth_style", "nuvio_continue_watching_preferences",
+        CinemanaAccountStorage.preferences,
     )
     internal const val CP_AVATAR_ID = "cn:cp-avatar"
     private const val CP_AVATAR_ENTRY = "files/cn-cp-avatar.jpg"
 
     fun cpAvatarFile(context: Context): File = File(context.filesDir, CP_AVATAR_ENTRY.substringAfter('/'))
+
+    fun initialCinemanaAccount(context: Context): CinemanaAccountState =
+        runCatching { cpData(context).openRead().use(CpLocalAccount::read) }.getOrNull()
+            ?.let(CpAccountProjection::localAccount)
+            ?: CinemanaAccountState(name = activeProfile(context)?.name?.takeUnless { it == "Guest" }.orEmpty())
+
+    @Synchronized
+    fun setCinemanaAvatar(context: Context, bytes: ByteArray) {
+        require(bytes.size <= CpLocalAccount.MAX_AVATAR_BYTES && CpLocalAccount.isJpeg(bytes))
+        writeAtomic(AtomicFile(cpAvatarFile(context)), bytes)
+    }
 
     private const val maxEntryBytes = 8 * 1024 * 1024
     private const val maxArchiveBytes = 64 * 1024 * 1024
@@ -116,9 +131,14 @@ internal object LocalProfileFiles {
         require(entries.containsKey("nuvio_profile_cache")) { "Local profile is not initialized" }
         require(entries.values.all { it.size <= maxEntryBytes })
         val profile = activeProfile(context)
-        val name = profile?.name?.trim()?.filterNot(Char::isISOControl)?.take(80)?.ifBlank { base.name } ?: base.name
+        val localName = context.getSharedPreferences(CinemanaAccountStorage.preferences, Context.MODE_PRIVATE)
+            .getString(CinemanaAccountStorage.payload, null)?.let { raw ->
+                runCatching { Json.parseToJsonElement(raw).jsonObject["name"]?.jsonPrimitive?.content }.getOrNull()
+            }
+        val name = localName?.trim()?.ifBlank { "حسابي" }
+            ?: profile?.name?.trim()?.filterNot(Char::isISOControl)?.take(80)?.ifBlank { base.name } ?: base.name
         val avatar = cpAvatarFile(context).takeIf { it.isFile && it.length() in 1..CpLocalAccount.MAX_AVATAR_BYTES.toLong() }
-            ?.readBytes()?.takeIf(CpLocalAccount::isJpeg) ?: base.avatar
+            ?.readBytes()?.takeIf(CpLocalAccount::isJpeg) ?: byteArrayOf()
         val profileIndex = profile?.profileIndex ?: 1
         fun payload(store: String, key: String): String? =
             context.getSharedPreferences(store, Context.MODE_PRIVATE).getString("${key}_$profileIndex", null)
@@ -196,6 +216,11 @@ internal object LocalProfileFiles {
                 "nuvio_auth" to preference("anonymous_user_id", userId),
                 "nuvio_profile_cache" to preference("profile_payload", payload.toString()),
             ) + CpAccountProjection.preferences(account, ::preference)
+        }
+        if (CinemanaAccountStorage.preferences !in entries) {
+            entries = entries + (CinemanaAccountStorage.preferences to preference(
+                CinemanaAccountStorage.payload, CinemanaAccountStorage.encode(CpAccountProjection.localAccount(account)),
+            ))
         }
         writeAtomic(pending(context), account.withPreferences(entries).encode())
     }

@@ -123,11 +123,11 @@ internal fun CinemanaDetailActions(
     sizePercent: Int,
     onPlay: () -> Unit,
     onManualPlay: (() -> Unit)?,
-    onSave: () -> Unit,
-    onSaveLong: (() -> Unit)?,
+    onSave: (() -> Unit)?,
     onDownload: (() -> Unit)?,
-    onWatched: () -> Unit,
+    onWatched: (() -> Unit)?,
     onShuffle: (() -> Unit)?,
+    subscription: (@Composable () -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val scale = sizePercent / 100f
@@ -172,15 +172,14 @@ internal fun CinemanaDetailActions(
                     )
                 }
             }
-            CinemanaSmallAction(
+            if (onSave != null) CinemanaSmallAction(
                 icon = if (isSaved) Icons.Default.Check else Icons.Default.Add,
                 label = stringResource(Res.string.cn_details_watch_later),
                 scale = scale,
                 onClick = onSave,
-                onLongClick = onSaveLong,
             )
         }
-        Box(Modifier.align(Alignment.End)) {
+        if (onWatched != null || onShuffle != null) Box(Modifier.align(Alignment.End)) {
             IconButton(onClick = { menuOpen = true }) {
                 Icon(
                     Icons.Default.MoreHoriz,
@@ -189,7 +188,7 @@ internal fun CinemanaDetailActions(
                 )
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
+                if (onWatched != null) DropdownMenuItem(
                     text = { Text(stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched)) },
                     onClick = { menuOpen = false; onWatched() },
                 )
@@ -201,6 +200,7 @@ internal fun CinemanaDetailActions(
                 }
             }
         }
+        if (subscription != null) Box(Modifier.align(Alignment.Start)) { subscription() }
     }
 }
 

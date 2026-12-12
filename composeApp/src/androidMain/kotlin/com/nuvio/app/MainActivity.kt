@@ -202,6 +202,7 @@ open class MainActivity : AppCompatActivity() {
         PlatformLocalAccountDataCleaner.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.bindActivity(this)
+        com.nuvio.app.features.localaccount.CinemanaAccountStorage.initialize(applicationContext, reload = restoredAccount)
         handleIncomingAppIntent(intent)
 
         setContent {

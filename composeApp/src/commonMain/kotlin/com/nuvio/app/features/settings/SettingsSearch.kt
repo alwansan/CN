@@ -193,6 +193,11 @@ internal fun settingsSearchEntries(
             target = SettingsSearchTarget.SwitchProfile,
         )
     }
+    SettingsPage.entries.filter { it == SettingsPage.LocalAccount || it.accountList != null }.forEach { page ->
+        val title = stringResource(page.titleRes)
+        addPage(page, page.name, title, title)
+    }
+
     addPage(
         page = SettingsPage.Account,
         key = "account",

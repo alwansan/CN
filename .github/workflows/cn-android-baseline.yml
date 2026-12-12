@@ -21,13 +21,13 @@ on:
       fast_test:
         description: Assemble a signed ARM64 trial APK without R8 or resource shrinking
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: cn-arm64-${{ inputs.fast_test && 'trial' || 'release' }}-${{ github.ref }}
+  group: cn-arm64-${{ (github.event_name == 'push' || inputs.fast_test) && 'trial' || 'release' }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -119,7 +119,7 @@ jobs:
 
       - name: Build Release APK for ARM64
         env:
-          CN_FAST_TEST: ${{ inputs.fast_test }}
+          CN_FAST_TEST: ${{ github.event_name == 'push' || inputs.fast_test }}
         shell: bash
         run: |
           options=()

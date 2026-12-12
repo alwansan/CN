@@ -60,6 +60,7 @@ fun DetailFloatingHeader(
     onBack: () -> Unit,
     onToggleSaved: () -> Unit,
     modifier: Modifier = Modifier,
+    favoriteAction: (@Composable () -> Unit)? = null,
 ) {
     val useNativeNavigation = LocalUseNativeNavigation.current
     val safeAreaTop = if (useNativeNavigation) {
@@ -153,11 +154,11 @@ fun DetailFloatingHeader(
                     }
                 }
 
-                DetailFloatingHeaderAction(
-                    isSaved = isSaved,
-                    enabled = interactive,
-                    onClick = onToggleSaved,
-                )
+                if (favoriteAction == null) {
+                    DetailFloatingHeaderAction(isSaved = isSaved, enabled = interactive, onClick = onToggleSaved)
+                } else if (interactive) {
+                    favoriteAction()
+                } else Box(Modifier.size(40.dp))
             }
 
             if (isIos) {

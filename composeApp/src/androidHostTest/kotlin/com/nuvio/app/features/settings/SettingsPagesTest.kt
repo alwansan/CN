@@ -70,20 +70,21 @@ class SettingsPagesTest {
         assertEquals(SettingsPage.Layout, opened)
         compose.onNodeWithText("Playback").performScrollTo().performClick()
         assertEquals(SettingsPage.Playback, opened)
-        compose.onNodeWithText("Tracking").performScrollTo().performClick()
-        assertEquals(SettingsPage.TraktAuthentication, opened)
+        compose.onNodeWithText("Advanced").performScrollTo().performClick()
+        assertEquals(SettingsPage.Advanced, opened)
     }
 
     @Test
-    fun tabletServicesGroupContainsIntegrationsAndTracking() {
+    fun advancedContainsIntegrationsAndTracking() {
         var opened: SettingsPage? = null
         compose.setContent {
             NuvioTheme {
                 LazyColumn(Modifier.fillMaxSize()) {
-                    settingsRootContent(
+                    advancedNuvioPages(
                         isTablet = true,
-                        category = SettingsCategory.Services,
                         onPageClick = { opened = it },
+                        onSwitchProfileClick = null,
+                        onWatchPartyClick = null,
                     )
                 }
             }
