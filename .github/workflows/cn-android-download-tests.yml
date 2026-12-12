@@ -81,6 +81,7 @@ jobs:
             --tests com.nuvio.app.navigation.TabBackStackHistoryTest \
             --tests com.nuvio.app.features.search.VerticalSearchSettingsTest \
             --tests com.nuvio.app.features.localaccount.CinemanaAccountTest \
+            --tests com.nuvio.app.features.library.LibraryDisplaySettingsTest \
             --tests com.nuvio.app.core.deeplink.AppUrlBridgeTest \
             --tests com.nuvio.app.features.settings.SettingsPagesTest.phoneRootRoutesLayoutAndPlayback \
             --tests com.nuvio.app.features.settings.SettingsPagesTest.advancedContainsIntegrationsAndTracking \

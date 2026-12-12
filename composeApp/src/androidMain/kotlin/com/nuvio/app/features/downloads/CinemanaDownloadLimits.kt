@@ -22,8 +22,8 @@ internal object CinemanaDownloadLimits {
     private var prefs: SharedPreferences? = null
 
     @Synchronized
-    fun initialize(context: Context) {
-        if (prefs != null) return
+    fun initialize(context: Context, reload: Boolean = false) {
+        if (prefs != null && !reload) return
         val settings = context.getSharedPreferences("cn_download_limits", Context.MODE_PRIVATE)
         prefs = settings
         val saved = Values(

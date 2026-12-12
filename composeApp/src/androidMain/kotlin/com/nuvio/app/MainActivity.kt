@@ -204,7 +204,14 @@ open class MainActivity : AppCompatActivity() {
         EpisodeReleaseNotificationPlatform.bindActivity(this)
         com.nuvio.app.features.localaccount.CinemanaAccountStorage.initialize(applicationContext, reload = restoredAccount)
         com.nuvio.app.features.localaccount.CinemanaAccountStorage.startForegroundChecks(applicationContext, restoredAccount)
-        if (restoredAccount) LocalProfileFolder.accountApplied()
+        if (restoredAccount) {
+            val profiles = com.nuvio.app.features.profiles.ProfileRepository
+            if (profiles.loadCachedProfiles()) {
+                profiles.state.value.activeProfile?.let { profiles.selectProfile(it.profileIndex) }
+            }
+            com.nuvio.app.features.downloads.CinemanaDownloadLimits.initialize(applicationContext, reload = true)
+            LocalProfileFolder.accountApplied()
+        }
         handleIncomingAppIntent(intent)
 
         setContent {

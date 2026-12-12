@@ -89,6 +89,7 @@ import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudLibraryItemType
 import com.nuvio.app.features.cloud.CloudLibraryRepository
 import com.nuvio.app.features.cloud.CloudLibraryUiState
+import com.nuvio.app.features.cinemana.builtinCinemanaAvailable
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
@@ -177,8 +178,11 @@ fun LibraryScreen(
             sourceModeName = LibraryViewMode.Downloads.name
         }
     }
-    val tabs = displaySettings.tabOrder.filter { tab ->
-        (tab !in displaySettings.hiddenTabs || (tab == LibraryViewMode.Downloads && downloadsOverride)) &&
+    val tabOrder = if (builtinCinemanaAvailable) displaySettings.tabOrder else {
+        listOf(LibraryViewMode.Downloads, LibraryViewMode.Saved, LibraryViewMode.Cloud, LibraryViewMode.Servers)
+    }
+    val tabs = tabOrder.filter { tab ->
+        (!builtinCinemanaAvailable || tab !in displaySettings.hiddenTabs || (tab == LibraryViewMode.Downloads && downloadsOverride)) &&
             (tab != LibraryViewMode.Downloads || onDownloadPlay != null) &&
             (tab != LibraryViewMode.Servers || hasServers)
     }
@@ -188,9 +192,11 @@ fun LibraryScreen(
         sourceModeName = it.name
     }
     val librarySettingsAction: @Composable () -> Unit = {
-        IconButton(onClick = { settingsOpen = true }) {
-            Icon(Icons.Rounded.Tune, stringResource(Res.string.cn_library_settings),
-                tint = MaterialTheme.nuvio.colors.textPrimary)
+        if (builtinCinemanaAvailable) {
+            IconButton(onClick = { settingsOpen = true }) {
+                Icon(Icons.Rounded.Tune, stringResource(Res.string.cn_library_settings),
+                    tint = MaterialTheme.nuvio.colors.textPrimary)
+            }
         }
     }
     var serverShelves by remember { mutableStateOf<List<LibraryServerShelf>?>(null) }

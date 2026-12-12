@@ -59,6 +59,22 @@ class CinemanaAccountTest {
     }
 
     @Test
+    fun importedKnownEpisodesDeliverOnlyReleasesAfterTheSavedBaseline() {
+        val imported = parent.copy(needsBaseline = true, importedKnownEpisodes = setOf("known"))
+        CinemanaAccount.restore(CinemanaAccountState(lists = mapOf(AccountList.Subscriptions to listOf(imported))))
+        val meta = MetaDetails(parent.id, parent.type, parent.title, videos = listOf(
+            MetaVideo("older", "Older", season = 1, episode = 1),
+            MetaVideo("known", "Known", season = 1, episode = 2),
+            MetaVideo("new", "New", season = 1, episode = 3),
+        ))
+        CinemanaAccount.recordReleases(imported, meta)
+        val state = CinemanaAccount.changes.value
+        assertEquals("new", state.entries(AccountList.Notifications).single().videoId)
+        assertEquals("new", state.entries(AccountList.Subscriptions).single().videoId)
+        assertEquals(emptySet(), state.entries(AccountList.Subscriptions).single().importedKnownEpisodes)
+    }
+
+    @Test
     fun notificationRetentionDoesNotDependOnVisibleSort() {
         val rows = (1..103).map { parent.copy(videoId = "$it", added = it.toLong()) }
         val latest = CinemanaAccountState(settings = mapOf(AccountList.Notifications to AccountListSettings(sort = AccountSort.Oldest)))

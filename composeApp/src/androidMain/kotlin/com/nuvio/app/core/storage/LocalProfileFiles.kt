@@ -38,6 +38,8 @@ internal object LocalProfileFiles {
         "nuvio_theme_settings", "nuvio_watch_progress", "nuvio_watched",
         "nuvio_player_track_preferences", "nuvio_card_depth_style", "nuvio_continue_watching_preferences",
         "nuvio_autosync_settings", "nuvio_downloads", "cn_download_limits", "cn_hidden_legacy_media",
+        "nuvio_custom_poster_url", "nuvio_discover_selection", "nuvio_resume_prompt",
+        "nuvio_sentry_settings", "nuvio_stream_badge_settings", "cn_subtitle_folders",
         CinemanaAccountStorage.preferences,
     )
     internal const val CP_AVATAR_ID = "cn:cp-avatar"
@@ -146,6 +148,7 @@ internal object LocalProfileFiles {
             val selected = when (name) {
                 "nuvio_auth" -> prefs.filterKeys { it == "anonymous_user_id" }
                 "nuvio_downloads" -> prefs.filterKeys { it.startsWith("cn_download_presentation_") }
+                "nuvio_player_settings" -> prefs.filterKeys { it != "pending_external_playback" }
                 "nuvio_watch_progress" -> prefs.mapValues { (_, value) ->
                     if (value is String) withoutPlaybackLinks(value) else value
                 }

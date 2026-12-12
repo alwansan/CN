@@ -2,16 +2,19 @@ package com.nuvio.app.features.downloads
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import coil3.SingletonImageLoader
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.size.Scale
+import coil3.toBitmap
 import com.nuvio.app.core.storage.CinemanaDocuments
-import com.nuvio.app.core.storage.readBounded
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +25,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** Covers are keyed by work and episode, so qualities share a cover and restored receipts can find it. */
 internal object CinemanaDownloadArtwork {
     private val path = listOf("work", "data", "cn_artwork")
-    private const val maxImageBytes = 6 * 1024 * 1024
     private const val maxImageSide = 720
 
     suspend fun restore(
@@ -53,35 +55,39 @@ internal object CinemanaDownloadArtwork {
             val hydrated = withContext(Dispatchers.IO) {
                 ensureActive()
                 val item = entry.item
-                if (online && (entry.poster !in covers || (item.isEpisode && entry.episode !in covers))) {
-                    fun save(name: String, urls: List<String?>) {
-                        if (name in covers) return
-                        for (url in urls.filterNotNull().distinct()) {
-                            val uri = saveImage(storage, folder, name) { readImage(url) }
-                            if (uri != null) {
-                                covers[name] = uri
-                                return
-                            }
+                suspend fun save(name: String, urls: List<String?>) {
+                    if (name in covers) return
+                    for (url in urls.filterNotNull().distinct()) {
+                        val bitmap = readImage(context, url, online) ?: continue
+                        val uri = saveImage(storage, folder, name, bitmap)
+                        if (uri != null) {
+                            covers[name] = uri
+                            return
                         }
                     }
-                    save(entry.poster, listOf(item.poster, item.background))
-                    if (item.isEpisode) save(entry.episode, listOf(item.episodeThumbnail))
-                    if (entry.poster !in covers || (item.isEpisode && entry.episode !in covers)) {
-                        val work = item.parentMetaType to item.parentMetaId
-                        val meta = if (work in metadata) metadata[work] else withTimeoutOrNull(12_000L) {
-                            attempt {
-                                if (item.parentMetaType == "series") loadCinemanaEpisodeArtwork(item.parentMetaId)
-                                else MetaDetailsRepository.fetch(item.parentMetaType, item.parentMetaId)
-                            }
-                        }.also { metadata[work] = it }
-                        save(entry.poster, listOf(meta?.poster, meta?.background))
-                        if (item.isEpisode) save(entry.episode, item.copy(episodeThumbnail = null).downloadArtwork(meta)
-                            .filterNot { it == item.poster || it == item.background })
-                    }
+                }
+                save(entry.poster, listOf(item.poster, item.background))
+                if (item.isEpisode) save(entry.episode, listOf(item.episodeThumbnail))
+                if (online && (entry.poster !in covers || (item.isEpisode && entry.episode !in covers))) {
+                    val work = item.parentMetaType to item.parentMetaId
+                    val meta = if (work in metadata) metadata[work] else withTimeoutOrNull(12_000L) {
+                        attempt {
+                            if (item.parentMetaType == "series") loadCinemanaEpisodeArtwork(item.parentMetaId)
+                            else MetaDetailsRepository.fetch(item.parentMetaType, item.parentMetaId)
+                        }
+                    }.also { metadata[work] = it }
+                    save(entry.poster, listOf(meta?.poster, meta?.background))
+                    if (item.isEpisode) save(entry.episode, item.copy(episodeThumbnail = null).downloadArtwork(meta)
+                        .filterNot { it == item.poster || it == item.background })
                 }
                 if (entry.episode !in covers && entry.poster !in covers && entry.frame !in covers) {
-                    saveImage(storage, folder, entry.frame) { videoFrame(context, item.localFileUri) }
-                        ?.let { covers[entry.frame] = it }
+                    attempt { videoFrame(context, item.localFileUri) }?.let { bitmap ->
+                        try {
+                            saveImage(storage, folder, entry.frame, bitmap)?.let { covers[entry.frame] = it }
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    }
                 }
                 entry.resolve(covers)
             }
@@ -107,51 +113,42 @@ internal object CinemanaDownloadArtwork {
     private fun key(parent: String, id: String) = MessageDigest.getInstance("SHA-256")
         .digest("$parent/$id".encodeToByteArray()).joinToString("") { "%02x".format(it) }
 
-    private inline fun saveImage(
+    private fun saveImage(
         storage: CinemanaDocuments,
         folder: Uri,
         name: String,
-        load: () -> Bitmap?,
+        bitmap: Bitmap,
     ): Uri? = attempt {
         storage.find(folder, name)?.let { return it.uri }
-        val bitmap = load() ?: return null
+        val pending = ".$name.part"
+        storage.find(folder, pending)?.let { storage.delete(it.uri) }
+        val staging = storage.createFile(folder, "image/jpeg", pending)
         try {
-            val pending = ".$name.part"
-            storage.find(folder, pending)?.let { storage.delete(it.uri) }
-            val staging = storage.createFile(folder, "image/jpeg", pending)
-            try {
-                checkNotNull(storage.resolver.openOutputStream(staging, "wt")).use {
-                    check(bitmap.compress(Bitmap.CompressFormat.JPEG, 86, it))
-                }
-                storage.rename(staging, name)
-            } finally {
-                storage.find(folder, pending)?.let { storage.delete(it.uri) }
+            checkNotNull(storage.resolver.openOutputStream(staging, "wt")).use {
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 86, it))
             }
+            storage.rename(staging, name)
         } finally {
-            bitmap.recycle()
+            storage.find(folder, pending)?.let { storage.delete(it.uri) }
         }
     }
 
-    private fun readImage(value: String): Bitmap? {
-        val url = URL(value)
-        if (url.protocol != "https" && url.protocol != "http") return null
-        val connection = url.openConnection() as HttpURLConnection
-        return try {
-            connection.connectTimeout = 4_000
-            connection.readTimeout = 4_000
-            if (connection.responseCode !in 200..299 || connection.contentLength > maxImageBytes) return null
-            val bytes = connection.inputStream.use { it.readBounded(maxImageBytes) }
-            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-            if (options.outWidth <= 0 || options.outHeight <= 0) return null
-            options.inSampleSize = 1
-            while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > maxImageSide) {
-                options.inSampleSize *= 2
+    private suspend fun readImage(context: Context, url: String, online: Boolean): Bitmap? {
+        if (!url.startsWith("https://") && !url.startsWith("http://")) return null
+        return withTimeoutOrNull(5_000L) {
+            attempt {
+                val request = ImageRequest.Builder(context)
+                    .data(url)
+                    .size(maxImageSide)
+                    .scale(Scale.FIT)
+                    .allowHardware(false)
+                    .diskCachePolicy(CachePolicy.READ_ONLY)
+                    .memoryCachePolicy(CachePolicy.READ_ONLY)
+                    .apply { if (!online) networkCachePolicy(CachePolicy.DISABLED) }
+                    .build()
+                val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
+                result?.image?.toBitmap()
             }
-            options.inJustDecodeBounds = false
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-        } finally {
-            connection.disconnect()
         }
     }
 

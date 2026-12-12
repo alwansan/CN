@@ -1,13 +1,18 @@
 package com.nuvio.app.features.downloads
 
 import android.app.Application
+import android.net.Uri
 import android.util.Xml
 import com.nuvio.app.core.storage.CpLocalAccount
 import com.nuvio.app.core.storage.LocalProfileFiles
+import com.nuvio.app.features.localaccount.AccountList
+import com.nuvio.app.features.localaccount.CinemanaAccountStorage
 import com.nuvio.app.features.player.MaxSubtitleFontBytes
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -54,6 +59,34 @@ class CpLocalAccountTest {
             val restored = checkNotNull(payload["profiles"]).jsonArray.single().jsonObject
             assertEquals("حساب اختبار", restored.getValue("name").jsonPrimitive.content)
             assertEquals(restored.getValue("user_id").jsonPrimitive.content, preference("nuvio_auth"))
+        }
+    }
+
+    @Test
+    fun importsCpZipAndRawFilesEvenAfterAlreadyApplyingAnImport() {
+        val context = RuntimeEnvironment.getApplication()
+        val subscribed = CpLocalAccount.Row("12", "Series", 0, "{}")
+        val cp = CpLocalAccount(
+            name = "Imported",
+            lists = mapOf(CpLocalAccount.Section.SUBSCRIPTION to listOf(subscribed)),
+            known = mapOf("12" to listOf("123")),
+        )
+        val raw = File(context.cacheDir, "account.bin").apply { writeBytes(cp.encode()) }
+        val archive = File(context.cacheDir, "Cinemana-account-20261028-214611.zip").apply {
+            ZipOutputStream(outputStream()).use {
+                it.putNextEntry(ZipEntry("account.bin"))
+                it.write(raw.readBytes())
+                it.closeEntry()
+            }
+        }
+        for (file in listOf(archive, raw)) {
+            LocalProfileFiles.stageImport(context, Uri.fromFile(file))
+            LocalProfileFiles.applyPending(context)
+            val state = checkNotNull(CinemanaAccountStorage.stored(context))
+            val subscription = state.entries(AccountList.Subscriptions).single()
+            assertEquals("Imported", state.name)
+            assertEquals("alwan.cinemana:12", subscription.id)
+            assertEquals(setOf("alwan.cinemana:123"), subscription.importedKnownEpisodes)
         }
     }
 

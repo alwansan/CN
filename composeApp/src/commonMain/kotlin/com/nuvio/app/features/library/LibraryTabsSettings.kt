@@ -67,7 +67,11 @@ internal fun LibraryTabsSettings(settings: LibraryDisplaySettingsUiState, close:
                     it != LibraryViewMode.Servers && it !in settings.hiddenTabs
                 }
                 LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp)) {
-                    item { NuvioScreenHeader(title = stringResource(Res.string.cn_library_settings)) }
+                    item {
+                        NuvioScreenHeader(
+                            title = stringResource(Res.string.cn_library_settings), includeStatusBarPadding = false,
+                        )
+                    }
                     item {
                         SettingsSection(title = stringResource(Res.string.cn_library_tabs), isTablet = false) {
                             settings.tabOrder.forEach { tab ->
@@ -112,7 +116,9 @@ private fun LibraryTabOrder(order: List<LibraryViewMode>, onBack: () -> Unit) {
     val earlier = stringResource(Res.string.cn_control_move_earlier)
     val later = stringResource(Res.string.cn_control_move_later)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        NuvioScreenHeader(title = stringResource(Res.string.cn_library_tab_order), onBack = onBack)
+        NuvioScreenHeader(
+            title = stringResource(Res.string.cn_library_tab_order), onBack = onBack, includeStatusBarPadding = false,
+        )
         LazyColumn(state = listState) {
             items(order, key = { it.name }) { tab ->
                 ReorderableItem(reorderState, key = tab.name) { dragging ->

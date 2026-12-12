@@ -107,10 +107,10 @@ internal actual object CinemanaAccountStorage {
         if (foregroundStarted) return
         foregroundStarted = true
         val app = context.applicationContext
-        val lifecycle = ProcessLifecycleOwner.get().lifecycle
-        lifecycle.coroutineScope.launch {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                checkNow(app)
+        val process = ProcessLifecycleOwner.get()
+        process.lifecycleScope.launch {
+            process.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                checkNow(app, ExistingWorkPolicy.REPLACE)
                 CinemanaAccount.changes.map { account ->
                     account.options(AccountList.Notifications).checkIntervalMinutes.takeIf {
                         it in 1 until minimumPeriodicMinutes && account.entries(AccountList.Subscriptions).isNotEmpty()
