@@ -30,3 +30,19 @@ diff --git a/src/main/cpp/AssKt.c b/src/main/cpp/AssKt.c
 +  cn_ass_clean_new_events(ass_track, first);
    (*env)->ReleaseByteArrayElements(env, buffer, elements, 0);
  }
+@@ -339,3 +343,15 @@
++  if (changed == 0 && image != NULL) {
++    // The Kotlin atlas pipeline retries the same timestamp after growing its buffer.
++    // libass compares its image list, so that second render is "unchanged" even
++    // though the previous atlas was incomplete and was never sent to the surface.
++    // headerBuf belongs to this AssRender and retains the last packing result.
++    jint previousTruncation = 0;
++    (*env)->GetIntArrayRegion(env, headerBuf, 3, 1, &previousTruncation);
++    if (previousTruncation > 0) {
++      changed = 2;
++    }
++  }
++
+   if (changed == 0) {
+     const int hasOutput = imageListHasOutput(image) ? 1 : 0;
+     if (tAss - t0 > 40) {

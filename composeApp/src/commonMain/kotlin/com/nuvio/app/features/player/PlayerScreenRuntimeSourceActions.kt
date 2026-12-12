@@ -382,6 +382,13 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
     serverResumeMs: Long? = null,
     saveForReuse: Boolean = true,
 ) {
+    if (isNetworkOffline()) {
+        val download = DownloadsRepository.findPlayableDownload(parentMetaId, episode.season, episode.episode, episode.id)
+        if (download != null) {
+            switchToDownloadedEpisode(download, episode)
+            return
+        }
+    }
     if (prepareServerForPlayer(stream) { switchToEpisodeStream(it, episode, serverResumeMs = newerServerResumeMs(it, episode)) }) return
     if (
         resolveYouTubeForPlayer(stream) { resolved ->
@@ -453,8 +460,11 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(
     )
     val resolvedVideoId = activeVideoId?.takeIf { keepPlaybackPosition }
         ?: episode.id.takeIf { it.isNotBlank() } ?: fallbackVideoId
-    val resume = if (keepPlaybackPosition) EpisodeResume(playbackSnapshot.positionMs, null)
-        else resolveEpisodeResume(resolvedVideoId, episode)
+    val resume = when {
+        !keepPlaybackPosition -> resolveEpisodeResume(resolvedVideoId, episode)
+        initialLoadCompleted -> EpisodeResume(playbackSnapshot.positionMs, null)
+        else -> EpisodeResume(activeInitialPositionMs, activeInitialProgressFraction)
+    }
 
     externalSubtitles = DownloadSubtitles.localSubtitles(localFileUri)
     activeSourceUrl = localFileUri
@@ -480,7 +490,7 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(
     activeEpisodeNumber = episode.episode
     if (!keepPlaybackPosition) {
         activeEpisodeTitle = episode.title
-        activeEpisodeThumbnail = episode.thumbnail
+        activeEpisodeThumbnail = downloadItem.localEpisodeThumbnail ?: downloadItem.localFrame ?: episode.thumbnail
         activePauseDescription = episode.overview
     }
     activeVideoId = resolvedVideoId
@@ -488,6 +498,21 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(
     activeInitialProgressFraction = resume.fraction
     if (!keepPlaybackPosition) shouldPlay = true
     controlsVisible = true
+}
+
+internal fun PlayerScreenRuntime.tryOfflineDownloadAfterError(message: String): Boolean {
+    if (playingLocalFile || (!isNetworkOffline() && "ERROR_CODE_IO_NETWORK_CONNECTION" !in message)) return false
+    val downloaded = DownloadsRepository.findPlayableDownload(
+        parentMetaId, activeSeasonNumber, activeEpisodeNumber, activeVideoId,
+    ) ?: return false
+    val episode = MetaVideo(
+        id = downloaded.videoId,
+        title = downloaded.episodeTitle ?: downloaded.title,
+        season = downloaded.seasonNumber,
+        episode = downloaded.episodeNumber,
+    )
+    switchToDownloadedEpisode(downloaded, episode, keepPlaybackPosition = true)
+    return playingLocalFile
 }
 
 internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {

@@ -84,6 +84,22 @@ object DownloadsRepository {
         }
     }
 
+    internal fun updatePortableArtwork(items: List<DownloadItem>) {
+        val updatedById = items.associateBy(DownloadItem::id)
+        val currentItems = _uiState.value.items
+        val refreshed = currentItems.map { current ->
+            val item = updatedById[current.id]
+            if (item != null && current.isPlayable && current.localFileUri == item.localFileUri) {
+                current.copy(
+                    localPoster = item.localPoster,
+                    localEpisodeThumbnail = item.localEpisodeThumbnail,
+                    localFrame = item.localFrame,
+                )
+            } else current
+        }
+        if (refreshed != currentItems) publish(refreshed)
+    }
+
     fun markCompletedSeen() {
         _hasUnseenCompleted.value = false
     }

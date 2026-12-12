@@ -313,6 +313,10 @@ private fun ExoPlayerSurface(
     val isLocalFileSource = remember(resolvedMediaItem) {
         resolvedMediaItem.isLocalFileSource()
     }
+    val useSynchronousCodec = isLocalFileSource || when (resolvedMediaItem.localConfiguration?.mimeType) {
+        MimeTypes.VIDEO_MATROSKA, MimeTypes.VIDEO_WEBM -> true
+        else -> false
+    }
 
     val extractorsFactory = remember(sourceUrl) {
         DefaultExtractorsFactory()
@@ -423,6 +427,7 @@ private fun ExoPlayerSurface(
         playerSettings.backBufferDurationMs,
         playerSettings.targetBufferSizeMb,
         useLibass,
+        useSynchronousCodec,
     ) {
         applyExoPlayerNativeMemory(playerSettings.exoNativeMemoryEnabled)
         // Bluetooth headphones and speakers are stereo: decode audio with FFmpeg and mix surround
@@ -470,6 +475,9 @@ private fun ExoPlayerSurface(
             .setExtensionRendererMode(effectiveDecoderPriority)
             .setEnableDecoderFallback(true)
             .setMapDV7ToHevc(playerSettings.mapDV7ToHevc)
+        // Flush the codec and dequeue the post-seek frame on the playback thread for
+        // seekable Matroska and local files, including Android's software decoders.
+        if (useSynchronousCodec) renderersFactory.forceDisableMediaCodecAsynchronousQueueing()
 
         val trackSelector = DefaultTrackSelector(context).apply {
             var parameters = buildUponParameters()
@@ -519,6 +527,7 @@ private fun ExoPlayerSurface(
             .setAudioAttributes(playbackAudioAttributes, false)
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
+            .setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
 
         val player = if (useLibass) {
             // Set render scale before building the player
@@ -561,9 +570,9 @@ private fun ExoPlayerSurface(
                     exoPlayer.play()
                 },
                 pause = exoPlayer::pause,
-                seekTo = { positionMs -> exoPlayer.seekTo(positionMs.coerceAtLeast(0L)) },
+                seekTo = { positionMs -> exoPlayer.seekToFrame(positionMs) },
                 seekBy = { offsetMs ->
-                    exoPlayer.seekTo((exoPlayer.currentPosition + offsetMs).coerceAtLeast(0L))
+                    exoPlayer.seekToFrame(exoPlayer.currentPosition + offsetMs)
                 },
             ),
         )
@@ -716,7 +725,7 @@ private fun ExoPlayerSurface(
                 exoPlayer.pause()
             } else {
                 if (exoPlayer.playbackState == androidx.media3.common.Player.STATE_ENDED) {
-                    exoPlayer.seekTo(0L)
+                    exoPlayer.seekToFrame(0L)
                 }
                 exoPlayer.play()
             }
@@ -857,6 +866,19 @@ private fun ExoPlayerSurface(
                 )
             }
 
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK ||
+                    reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
+                ) {
+                    redrawPausedAss()
+                    dispatchExoPlayerSnapshot()
+                }
+            }
+
             override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
                 dispatchExoPlayerSnapshot()
             }
@@ -994,7 +1016,7 @@ private fun ExoPlayerSurface(
                 }
 
                 override fun seekTo(positionMs: Long) {
-                    exoPlayer.seekTo(positionMs.coerceAtLeast(0L))
+                    exoPlayer.seekToFrame(positionMs)
                 }
 
                 override fun seekNearKeyframe(positionMs: Long) {
@@ -1008,7 +1030,7 @@ private fun ExoPlayerSurface(
                 }
 
                 override fun seekBy(offsetMs: Long) {
-                    exoPlayer.seekTo((exoPlayer.currentPosition + offsetMs).coerceAtLeast(0L))
+                    exoPlayer.seekToFrame(exoPlayer.currentPosition + offsetMs)
                 }
 
                 override fun retry() {
@@ -2456,6 +2478,13 @@ private fun PlaybackException.isDecoderFailure(): Boolean =
         PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
         PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED,
     )
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun ExoPlayer.seekToFrame(positionMs: Long) {
+    setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
+    val target = positionMs.coerceAtLeast(0L)
+    seekTo(if (duration > 0L) target.coerceAtMost(duration) else target)
+}
 
 private fun PlayerResizeMode.toExoResizeMode(): Int =
     when (this) {

@@ -1842,7 +1842,11 @@ def test_player_fixture_playback(
             malformed_map = [
                 "-map", "3:s", "-metadata:s:s:2", "title=Malformed ASS", "-metadata:s:s:2", "language=spa",
             ] if malformed_ass else []
-            run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"color=s={size}:r=12",
+            video = (
+                f"nullsrc=s={size}:r=12,geq=lum='24+10*mod(floor(T),18)':cb=128:cr=128"
+                if verify_exact_seek else f"color=s={size}:r=12"
+            )
+            run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", video,
                 "-i", str(srt), "-i", str(ass), *malformed_input, *(audio if engine == "ExoPlayer" else []),
                  "-map", "0:v", "-map", "1:s", "-map", "2:s", *malformed_map,
                 "-t", "90", "-c:v", "libx264", "-preset", "ultrafast", "-threads", "2",
@@ -2304,19 +2308,40 @@ def verify_player_subtitle_refresh(
         print("Verified the imported font in a followed ASS folder and automatic attachment of its next file", flush=True)
 
     pause_playback()
-    if verify_exact_seek:
+    def verify_frame_seeks():
         def paused_position():
             match = re.search(r"state=PAUSED\(2\), position=(\d+)", shell("dumpsys media_session"))
             return int(match.group(1)) if match else None
 
+        def displayed_luma():
+            image, width, height = capture_player_screen()
+            crop = f"crop=32:32:{width//2-16}:{height//3-16},format=gray"
+            pixels = subprocess.run(
+                ["ffmpeg", "-v", "error", "-i", "pipe:0", "-vf", crop, "-f", "rawvideo", "pipe:1"],
+                input=image, capture_output=True, check=True, timeout=10,
+            ).stdout
+            return sorted(pixels)[len(pixels) // 2]
+
         for seconds, labels in [(-5, ("Back 5 seconds", "رجوع 5 ثانية")), (5, ("Forward 5 seconds", "تقديم 5 ثانية"))]:
             before = wait_for("paused media position", paused_position, seconds=5)
+            hide_transport()
+            previous_pixel = displayed_luma()
             open_control(*labels)
             after = wait_for("the paused seek lands at the requested frame", lambda: (
                 current if (current := paused_position()) is not None and abs(current - before - seconds * 1000) < 250 else None
             ), seconds=10)
-            print(f"Verified {seconds:+} s jump: {before} → {after} ms", flush=True)
-        return
+            hide_transport()
+            expected = [(8 + 10 * ((after // 1000 + offset) % 18)) * 255 / 219 for offset in (0, 1)]
+            def changed_frame():
+                pixel = displayed_luma()
+                return pixel if abs(pixel - previous_pixel) > 25 and min(abs(pixel - e) for e in expected) < 17 else None
+            pixel = wait_for("screen shows the new decoded frame", changed_frame, seconds=12)
+            print(f"Verified {seconds:+} s jump: {before} → {after} ms, screen luma {previous_pixel} → {pixel}", flush=True)
+
+    if verify_exact_seek:
+        verify_frame_seeks()
+        if not switch_to_online:
+            return
     if switch_to_online:
         open_control("Episodes", "الحلقات")
         episode_filter = ("Show downloaded episodes only", "إظهار الحلقات المحمّلة فقط")
@@ -2328,6 +2353,10 @@ def verify_player_subtitle_refresh(
             and "state=PLAYING(3)" in session
         ), seconds=30)
         pause_playback()
+        if verify_exact_seek:
+            verify_frame_seeks()
+            print(f"Verified {engine} decoded accurate local and HTTP seek frames", flush=True)
+            return
         open_control("Episodes", "الحلقات")
         # Re-enable it explicitly for streaming, then return to the ordinary list.
         tap_node(*episode_filter)

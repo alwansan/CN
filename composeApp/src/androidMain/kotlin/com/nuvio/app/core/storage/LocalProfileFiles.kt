@@ -37,7 +37,7 @@ internal object LocalProfileFiles {
         "nuvio_profile_pin_cache", "nuvio_search_history", "nuvio_season_view_mode",
         "nuvio_theme_settings", "nuvio_watch_progress", "nuvio_watched",
         "nuvio_player_track_preferences", "nuvio_card_depth_style", "nuvio_continue_watching_preferences",
-        "nuvio_autosync_settings",
+        "nuvio_autosync_settings", "nuvio_downloads", "cn_download_limits", "cn_hidden_legacy_media",
         CinemanaAccountStorage.preferences,
     )
     internal const val CP_AVATAR_ID = "cn:cp-avatar"
@@ -145,6 +145,7 @@ internal object LocalProfileFiles {
             val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE).all
             val selected = when (name) {
                 "nuvio_auth" -> prefs.filterKeys { it == "anonymous_user_id" }
+                "nuvio_downloads" -> prefs.filterKeys { it.startsWith("cn_download_presentation_") }
                 "nuvio_watch_progress" -> prefs.mapValues { (_, value) ->
                     if (value is String) withoutPlaybackLinks(value) else value
                 }
@@ -193,7 +194,7 @@ internal object LocalProfileFiles {
         if (local != null && (local.name.isNotBlank() || local.lists.values.any { it.isNotEmpty() } || local.settings.isNotEmpty() || cpAvatarFile(context).isFile)) return false
         val userStores = listOf(
             "nuvio_library", "nuvio_watch_progress", "nuvio_watched",
-            "nuvio_collections", "nuvio_search_history", "nuvio_downloads",
+            "nuvio_collections", "nuvio_search_history",
         )
         return userStores.all { context.getSharedPreferences(it, Context.MODE_PRIVATE).all.isEmpty() } &&
             listOf("download-transfers", "cn-batches").none { name ->

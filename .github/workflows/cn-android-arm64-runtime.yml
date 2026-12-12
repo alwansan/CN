@@ -29,7 +29,7 @@ on:
         type: boolean
         default: false
       download_player_engine:
-        description: Engine for the local playback check
+        description: Engine for the local and HTTP playback checks
         type: choice
         options: [ExoPlayer, Libmpv]
         default: ExoPlayer
@@ -258,7 +258,7 @@ jobs:
             args+=(--local-account)
           fi
           if [[ "$CHECK_PLAYER_EXACT_SEEK" == true ]]; then
-            args+=(--player-exact-seek --download-player-engine Libmpv)
+            args+=(--player-exact-seek --download-player-engine "${CHECK_DOWNLOAD_PLAYER_ENGINE:-ExoPlayer}")
           fi
           python3 .github/scripts/cn-android-resume.py "${args[@]}"
 

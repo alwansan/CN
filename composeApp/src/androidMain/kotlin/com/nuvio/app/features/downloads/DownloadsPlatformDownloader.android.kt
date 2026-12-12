@@ -8,11 +8,14 @@ import android.provider.DocumentsContract
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.activity.compose.LocalActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.core.storage.LocalProfileFolder
 import com.nuvio.app.core.storage.CinemanaStorage
 import com.nuvio.app.core.storage.CinemanaDocuments
+import com.nuvio.app.core.network.NetworkCondition
+import com.nuvio.app.core.network.NetworkStatusRepository
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +24,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.takeWhile
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
@@ -39,19 +43,37 @@ internal actual object DownloadsPlatformDownloader {
     @Composable
     internal fun RestoreCinemanaDownloads(verifyBytes: Boolean) {
         val context = appContext ?: return
+        val activity = LocalActivity.current
         val profiles by ProfileRepository.state.collectAsStateWithLifecycle()
         val profile = profiles.activeProfile?.profileIndex ?: return
         LaunchedEffect(profile, verifyBytes) {
             val location = CinemanaMediaLibrary.location(context) ?: return@LaunchedEffect
-            withContext(Dispatchers.IO) {
-                runCatching {
+            val imported = withContext(Dispatchers.IO) {
+                val restored = runCatching {
                     if (location == CinemanaStorage.location) CinemanaMediaLibrary.select(context, location)
                     LocalProfileFolder.enableForDownloads(context, location)
                 }
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                 CinemanaDownloadDiagnostics.record(context, "storage_available")
+                restored.getOrDefault(false)
+            }
+            if (imported && activity != null) {
+                activity.recreate()
+                return@LaunchedEffect
             }
             refreshCinemanaLibrary(context, verifyBytes = verifyBytes, importCp = verifyBytes || location == CinemanaStorage.location)
+        }
+        LaunchedEffect(profile, verifyBytes) {
+            val downloads = DownloadsRepository.uiState.map { state ->
+                state.completedItems.filter { it.isPlayable && it.isCinemanaTransfer && it.cinemanaProfile == profile }
+                    .map { it.copy(localPoster = null, localEpisodeThumbnail = null, localFrame = null) }
+            }.distinctUntilChanged()
+            val network = NetworkStatusRepository.uiState.map { it.condition != NetworkCondition.NoInternet }.distinctUntilChanged()
+            combine(downloads, network) { items, online -> items to online }.collect { (items, online) ->
+                CinemanaDownloadArtwork.restore(context, items, online) { covers ->
+                    if (profile == ProfileRepository.activeProfileId) DownloadsRepository.updatePortableArtwork(covers)
+                }
+            }
         }
     }
 

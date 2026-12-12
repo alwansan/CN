@@ -30,7 +30,8 @@ internal suspend fun loadCinemanaEpisodeArtwork(workId: String): MetaDetails? =
 internal fun DownloadItem.downloadArtwork(meta: MetaDetails?): List<String> {
     val recovered = meta?.takeIf { it.id == parentMetaId }
         ?.let { work -> downloadEpisode(work)?.let(work::cinemanaDownloadArtwork) }
-    return listOfNotNull(episodeThumbnail, recovered, poster, background).filter(String::isNotBlank).distinct()
+    return listOfNotNull(localEpisodeThumbnail, localPoster, localFrame, episodeThumbnail, recovered, poster, background)
+        .filter(String::isNotBlank).distinct()
 }
 
 internal fun DownloadItem.downloadEpisode(meta: MetaDetails?): MetaVideo? =

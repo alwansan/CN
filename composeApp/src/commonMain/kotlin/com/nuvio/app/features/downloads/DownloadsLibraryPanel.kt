@@ -252,7 +252,7 @@ internal fun DownloadsLibraryPanel(
                         val showRating = episodeNumber != null && settings.episodeRating != DownloadEpisodeRating.Disabled
                         val cinemana = builtinCinemanaAvailable && isCinemanaVideoId(work.second)
                         val recoverArtwork = cinemana && settings.showArtwork && episodeNumber != null &&
-                            item.episodeThumbnail.isNullOrBlank()
+                            item.episodeThumbnail.isNullOrBlank() && item.localEpisodeThumbnail == null
                         if (showRating || recoverArtwork) {
                             LaunchedEffect(profile, work) {
                                 if (work !in metadataByWork && loadingMetadata.add(work)) {
@@ -607,8 +607,12 @@ private fun DownloadGroupTile(
             Column {
                 Box(Modifier.align(Alignment.CenterHorizontally).size(size).clip(RoundedCornerShape(6.dp)),
                     contentAlignment = Alignment.Center) {
-                    if (settings.showGroupArtwork && group.artwork.isNotBlank()) {
-                        AsyncImage(group.artwork, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    val artwork = group.artwork
+                    var artworkIndex by remember(artwork) { mutableIntStateOf(0) }
+                    val cover = artwork.getOrNull(artworkIndex)
+                    if (settings.showGroupArtwork && cover != null) {
+                        AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                            onError = { if (artwork.getOrNull(artworkIndex) == cover) artworkIndex++ })
                     } else Icon(Icons.Rounded.Folder, null, Modifier.size(36.dp), tint = tokens.colors.textMuted)
                     if (selecting && compact) {
                         Checkbox(checked, onCheckedChange = { onOpen() },

@@ -127,7 +127,12 @@ internal data class DownloadsPresentation(
 internal data class DownloadGroup(val id: String, val info: DownloadGroupInfo, val items: List<DownloadItem>) {
     val isPersonal get() = id.startsWith("personal:")
     val title get() = info.name.ifBlank { items.firstOrNull()?.title.orEmpty() }
-    val artwork get() = info.artwork.ifBlank { items.firstNotNullOfOrNull { it.poster ?: it.background }.orEmpty() }
+    val artwork get() = buildList {
+        add(info.artwork)
+        items.firstNotNullOfOrNull { it.localPoster }?.let(::add)
+        items.firstNotNullOfOrNull { it.localEpisodeThumbnail ?: it.localFrame }?.let(::add)
+        items.firstNotNullOfOrNull { it.poster ?: it.background }?.let(::add)
+    }.filter(String::isNotBlank).distinct()
     val bytes get() = items.sumOf { it.totalBytes ?: it.downloadedBytes }
     val completedCount get() = items.count { it.status == DownloadStatus.Completed }
 }
