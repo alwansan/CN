@@ -2309,7 +2309,7 @@ def verify_player_subtitle_refresh(
             match = re.search(r"state=PAUSED\(2\), position=(\d+)", shell("dumpsys media_session"))
             return int(match.group(1)) if match else None
 
-        for seconds, labels in [(-5, ("Back 5 seconds", "رجوع 5 ثوانٍ")), (5, ("Forward 5 seconds", "تقديم 5 ثوانٍ"))]:
+        for seconds, labels in [(-5, ("Back 5 seconds", "رجوع 5 ثانية")), (5, ("Forward 5 seconds", "تقديم 5 ثانية"))]:
             before = wait_for("paused media position", paused_position, seconds=5)
             open_control(*labels)
             after = wait_for("the paused seek lands at the requested frame", lambda: (

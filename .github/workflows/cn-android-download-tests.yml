@@ -23,6 +23,8 @@ on:
       - 'composeApp/src/**/search/**'
       - 'composeApp/src/**/catalog/CatalogScreen.kt'
       - 'composeApp/src/**/settings/*DetailsSettings.kt'
+      - 'composeApp/src/**/localaccount/**'
+      - 'composeApp/src/**/settings/CinemanaAccountPages*.kt'
       - 'composeApp/src/androidHostTest/**'
       - androidApp/build.gradle.kts
       - settings.gradle.kts
@@ -78,6 +80,9 @@ jobs:
             --tests com.nuvio.app.RootTabHostTest \
             --tests com.nuvio.app.navigation.TabBackStackHistoryTest \
             --tests com.nuvio.app.features.search.VerticalSearchSettingsTest \
+            --tests com.nuvio.app.features.localaccount.CinemanaAccountTest \
+            --tests com.nuvio.app.core.deeplink.AppUrlBridgeTest \
+            --tests com.nuvio.app.features.settings.SettingsPagesTest \
             --tests com.nuvio.app.features.settings.ThemeSettingsStorageTest
 
       - name: Upload the Android host test results
