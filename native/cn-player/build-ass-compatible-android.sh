@@ -33,6 +33,14 @@ verify_exports() {
     fi
 }
 
+# Verify the original JNI archive before spending time rebuilding its native library.
+mpv_aar="$output/mpv-android-lib-cn.aar"
+mpv_artifact=io/github/abdallahmehiz/mpv-android-lib/0.1.12/mpv-android-lib-0.1.12.aar
+if ! curl -fsSL --retry 2 "https://repo.maven.apache.org/maven2/$mpv_artifact" -o "$mpv_aar"; then
+    curl -fsSL --retry 2 "https://maven-central.storage-download.googleapis.com/maven2/$mpv_artifact" -o "$mpv_aar"
+fi
+printf '%s  %s\n' bb1a007c545cc7ac3304293ae79866b5361a48449ee7648c4030d5355869effc "$mpv_aar" | sha256sum -c
+
 # Sources and dependency versions matching mpv-android-lib 0.1.12 (Maven Central).
 fetch "$work/mpv-android" https://github.com/abdallahmehiz/mpv-android.git 96c3507c5fc8eedbf5fff458101cad794392eca7
 cd "$work/mpv-android/buildscripts"
@@ -53,10 +61,6 @@ cp "$sources/ass_markup.h" deps/mpv/sub/cn_ass_markup.h
 
 # Keep the existing JNI bindings and dependency binaries. The replacement links
 # against the same FFmpeg revision (and shared-library version) as the original.
-mpv_aar="$output/mpv-android-lib-cn.aar"
-curl -fsSL --retry 3 \
-    https://repo.maven.apache.org/maven2/io/github/abdallahmehiz/mpv-android-lib/0.1.12/mpv-android-lib-0.1.12.aar \
-    -o "$mpv_aar"
 mkdir -p "$work/mpv-archive/jni/arm64-v8a"
 cp -L prefix/arm64/lib/libmpv.so "$work/mpv-archive/jni/arm64-v8a/libmpv.so"
 patchelf --set-soname libmpv.so "$work/mpv-archive/jni/arm64-v8a/libmpv.so"

@@ -3,6 +3,8 @@ package com.nuvio.app.features.downloads
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import java.io.File
+import java.util.zip.ZipFile
 import com.nuvio.app.core.storage.LocalProfileFiles
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
@@ -32,10 +34,14 @@ class LocalProfileArchiveTest {
         assertTrue(progress.edit().putString("watch_progress_payload_2", progressPayload).commit())
         assertTrue(auth.edit().putString("anonymous_user_id", "ci-local-user").putString("session", "not-portable").commit())
 
-        val backup = Uri.fromFile(temporary.newFile("account.bin"))
+        val backup = Uri.fromFile(temporary.newFile("Cinemana-account-20261028-214611.zip"))
         LocalProfileFiles.export(context, backup)
         LocalProfileFiles.verify(context, backup)
-        assertEquals("CNML", java.io.File(checkNotNull(backup.path)).inputStream().use { it.readNBytes(4).decodeToString() })
+        ZipFile(File(checkNotNull(backup.path))).use { zip ->
+            val binary = zip.entries().toList().single()
+            assertEquals("account.bin", binary.name)
+            assertEquals("CNML", zip.getInputStream(binary).use { it.readNBytes(4).decodeToString() })
+        }
 
         for (preferences in listOf(profile, progress, auth)) assertTrue(preferences.edit().clear().commit())
         LocalProfileFiles.stageImport(context, backup)
