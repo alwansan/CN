@@ -15,6 +15,9 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -32,6 +35,8 @@ internal object CinemanaMediaLibrary {
     private val lock = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
     private val paths = ConcurrentHashMap<String, IndexedMedia>()
+    private val storageRevision = MutableStateFlow(0L)
+    val storageChanges = storageRevision.asStateFlow()
 
     @Serializable
     private data class Record(
@@ -75,6 +80,7 @@ internal object CinemanaMediaLibrary {
                     .putString(ROOT, location.toString()).putBoolean(FOLDER_SELECTED, true).commit())
             }
             paths.clear()
+            storageRevision.update { it + 1 }
         }
     }
 

@@ -2809,6 +2809,8 @@ def verify_local_account(directory, port):
         "accountId": "8b7aa193-f6ec-4eab-8960-07dc02d60716",
         "name": "Fixture",
         "lists": {"Subscriptions": [old]},
+        # Only the independent check on opening CN should populate the inbox.
+        "settings": {"Notifications": {"checkIntervalMinutes": 0}},
     }
     prefs = ET.Element("map")
     ET.SubElement(prefs, "string", {"name": "state"}).text = json.dumps(state)

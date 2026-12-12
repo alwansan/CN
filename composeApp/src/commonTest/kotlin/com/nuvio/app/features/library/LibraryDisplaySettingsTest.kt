@@ -4,6 +4,22 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class LibraryDisplaySettingsTest {
+    @Test
+    fun cinemanaLibraryTabsKeepTheirOrderAndVisibilityInTheSettingsPayload() {
+        val state = decodeLibraryDisplaySettings("""{
+            "tab_order":["Notifications","Downloads","Notifications","Unknown"],
+            "hidden_tabs":["Saved","Cloud","Favorites"]
+        }""")
+        assertEquals(listOf(LibraryViewMode.Notifications, LibraryViewMode.Downloads), state.tabOrder.take(2))
+        assertEquals(LibraryViewMode.entries.toSet(), state.tabOrder.toSet())
+        assertEquals(
+            setOf(LibraryViewMode.Saved, LibraryViewMode.Cloud, LibraryViewMode.Favorites),
+            state.hiddenTabs,
+        )
+        assertEquals(state, decodeLibraryDisplaySettings(encodeLibraryDisplaySettings(state)))
+        assertEquals(setOf(LibraryViewMode.Saved, LibraryViewMode.Cloud), decodeLibraryDisplaySettings("{}").hiddenTabs)
+    }
+
 
     @Test
     fun `local default resolves to recently added while remote trackers preserve provider order`() {

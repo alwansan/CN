@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.takeWhile
@@ -69,11 +70,12 @@ internal actual object DownloadsPlatformDownloader {
                     .map { it.copy(localPoster = null, localEpisodeThumbnail = null, localFrame = null) }
             }.distinctUntilChanged()
             val network = NetworkStatusRepository.uiState.map { it.condition != NetworkCondition.NoInternet }.distinctUntilChanged()
-            combine(downloads, network) { items, online -> items to online }.collect { (items, online) ->
-                CinemanaDownloadArtwork.restore(context, items, online) { covers ->
-                    if (profile == ProfileRepository.activeProfileId) DownloadsRepository.updatePortableArtwork(covers)
+            combine(downloads, network, CinemanaMediaLibrary.storageChanges) { items, online, _ -> items to online }
+                .collectLatest { (items, online) ->
+                    CinemanaDownloadArtwork.restore(context, items, online) { covers ->
+                        if (profile == ProfileRepository.activeProfileId) DownloadsRepository.updatePortableArtwork(covers)
+                    }
                 }
-            }
         }
     }
 

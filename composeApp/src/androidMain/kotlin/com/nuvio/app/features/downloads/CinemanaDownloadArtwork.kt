@@ -38,7 +38,7 @@ internal object CinemanaDownloadArtwork {
             val storage = CinemanaMediaLibrary.storage(context) ?: return@withContext null
             val folder = attempt { storage.folder(path, create = true) } ?: return@withContext null
             val covers = attempt {
-                storage.children(folder).filter { it.name.endsWith(".jpg") }
+                storage.children(folder).filter { it.name.endsWith(".jpg") && !it.name.startsWith(".") }
                     .associate { it.name to it.uri }.toMutableMap()
             } ?: return@withContext null
             val entries = items.map { item ->
@@ -120,7 +120,7 @@ internal object CinemanaDownloadArtwork {
         bitmap: Bitmap,
     ): Uri? = attempt {
         storage.find(folder, name)?.let { return it.uri }
-        val pending = ".$name.part"
+        val pending = ".part-$name"
         storage.find(folder, pending)?.let { storage.delete(it.uri) }
         val staging = storage.createFile(folder, "image/jpeg", pending)
         try {
