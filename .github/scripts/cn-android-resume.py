@@ -416,7 +416,7 @@ def test_resume(server, directory, notifications_only=False):
     assert not server.offsets, server.offsets
     assert shared_part_size() == 0
     tap_download_notification("Background downloads need access", "يلزم السماح بالتنزيل في الخلفية")
-    tap_node("Saved", "محفوظ")
+    tap_node("Notifications", "الإشعارات")
     print("Battery optimization blocked the transfer; tapping its reminder opened Library Downloads", flush=True)
     shell(f"cmd deviceidle whitelist +{PACKAGE}")
 
@@ -1131,10 +1131,10 @@ def verify_download_deep_link_navigation(directory):
         tap_node("Home", "الرئيسية")
         tap_node("Library", "المكتبة")
         wait_for("Downloads remembered after returning to Library", library_download_items)
-        tap_node("Saved", "محفوظ")
+        tap_node("Notifications", "الإشعارات")
         open_downloads()
-        wait_for("reopening the link from Saved selected Library Downloads", library_download_items)
-        print("The Downloads link opened the Library root and switched from Saved to Downloads", flush=True)
+        wait_for("reopening the link from Notifications selected Library Downloads", library_download_items)
+        print("The Downloads link opened the Library root and switched from Notifications to Downloads", flush=True)
     finally:
         force_stop()
         write_private_text(directory, path, original or "<map />")
@@ -1449,12 +1449,7 @@ def verify_shared_storage_restore(directory, output, apk, server):
     open_downloads()
     assert "android-arm64-resume-fixture" not in shell(f"cat {downloads} 2>/dev/null || true")
     grant_storage()
-    wait_for("profile staged from account.bin.bak", lambda: shell(
-        f"test -s {DATA}/files/cn-profile-import.bin && echo yes || true",
-    ))
-    shell(f"am force-stop {PACKAGE}")
-    open_downloads()
-    wait_for("restored local profile from account.bin", lambda: shell(
+    wait_for("restored local profile from account.bin.bak immediately after the storage grant", lambda: shell(
         f"grep -l 'CI profile' {DATA}/shared_prefs/nuvio_profile_cache.xml 2>/dev/null || true",
     ))
 

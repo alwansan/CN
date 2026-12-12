@@ -4,7 +4,7 @@
   "branch": "integration/nuvio-stable-1.0.1",
   "updated_on": "2026-12-12",
   "timezone": "Asia/Baghdad",
-  "phase": "cinemana_local_account_and_seek_delivered",
+  "phase": "cinemana_offline_library_and_exo_trial",
   "upstream": {
     "repository": "NuvioMedia/NuvioMobile",
     "tag": "1.0.1",
@@ -78,7 +78,25 @@
     "account"
   ],
   "restore_path": "prompt/RESTORE_SESSION_AR.md",
-  "latest_session": "memory/sessions/2026-12-12_cinemana_local_account_and_seek.md",
+  "latest_session": "memory/sessions/2026-12-12_cinemana_offline_library_and_exo.md",
+  "cinemana_offline_library_and_exo": {
+    "source_sha": "81f7e3a74c8d7a05a07643970acd2841019f9ca9",
+    "android_arm64_trial_run": 48962495784,
+    "apk_artifact_id": 16611539330,
+    "apk_bytes": 75816128,
+    "apk_sha256": "1e440bdf314f07c61ce32c2a88969a5883fb61a6106067e8f2d2d6dc84604e79",
+    "apk_signer_sha256": "26e167b129113f5ecbcb9bcd01616541165f23c49d2841334173f96eb19fafef",
+    "apk_path": "Download/ADM/c/cn/CN_ARM64_Cinemana_Library_Offline_1.0.1_Trial_81f7e3a.apk",
+    "android_host_run": 48962499087,
+    "android_host_test_count": 204,
+    "android_account_and_library_inbox_run": 48961575779,
+    "android_libmpv_ass_run": 48961301697,
+    "android_libmpv_seek_and_shared_cover_run": 48963640916,
+    "android_shared_storage_reinstall_run": 48963644347,
+    "android_exo_avc_probe_run": 48961305248,
+    "android_exo_vp8_probe_run": 48962046929,
+    "native_exo_atlas_retry_verified_from_apk": true
+  },
   "cinemana_local_account_and_seek": {
     "branch": "cn/player-settings",
     "source_sha": "1f3afd43d34fffbbe4458ab767e671a807a653a3",
@@ -302,7 +320,7 @@
     },
     "consumer_network_probe": "build_workspace_connect_timeout_no_response"
   },
-  "next_step": "نسخة الحساب المحلي 1f3afd4 متاحة دون R8؛ بقي اختبار تسجيل الدخول والمزامنة بخدمة حساب Nuvio مهيّأة وبيانات اختبار.",
+  "next_step": "نسخة المكتبة والحساب 81f7e3a متاحة دون R8. استكمل فحص ExoPlayer للقفز وعرض لوحة ASS الفعلية على جهاز ينجح في تشغيل العينة.",
   "cn_main_at_branch_creation": "2988e4bd4757ee7c7a1b40d760773f3a492d86ef",
   "cinemana_provider": {
     "repository": "alwansan/C2",

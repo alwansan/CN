@@ -2,7 +2,9 @@
 
 > تابع العمل الحالي على `cn/player-settings` في `alwansan/CN` من آخر حالة مثبتة. فرع الدمج المستقر هو `integration/nuvio-stable-1.0.1`. CN مشروع Android مبني على NuvioMobile ومخصّص لسينمانا. اقرأ [AGENTS.md](../AGENTS.md) ثم [متطلبات المالك](../docs/OWNER_REQUIREMENTS_AR.md) و[الحالة](../memory/STATE.json) و[الذاكرة](../memory/MEMORY.md) و[الخطة](../memory/PLAN_AR.md) و[القضايا المفتوحة](../memory/ISSUES_AR.md). افتح أحدث سجل جلسة تشير إليه الحالة وتحقّق من رأس الفرع الحي وتوجيه المالك الأخير.
 
-**الدفعة الحالية على `cn/player-settings`:** [الحساب المحلي وإصلاح القفز](../memory/sessions/2026-12-12_cinemana_local_account_and_seek.md) · [APK ARM64 موقّع دون R8، `1f3afd4`](https://github.com/alwansan/CN/actions/runs/48943023441/artifacts/16604061520) · [192 اختبار مضيف ناجح](https://github.com/alwansan/CN/actions/runs/48943026941).
+**الدفعة الحالية على `cn/player-settings`:** [المكتبة دون اتصال واستيراد الحساب وتجربة ExoPlayer](../memory/sessions/2026-12-12_cinemana_offline_library_and_exo.md) · [APK ARM64 موقّع دون R8، `81f7e3a`](https://github.com/alwansan/CN/actions/runs/48962495784/artifacts/16611539330) · [204 اختبار مضيف ناجح](https://github.com/alwansan/CN/actions/runs/48962499087).
+
+**الدفعة السابقة:** [الحساب المحلي وإصلاح قفز Libmpv](../memory/sessions/2026-12-12_cinemana_local_account_and_seek.md) · [APK `1f3afd4` دون R8](https://github.com/alwansan/CN/actions/runs/48943023441/artifacts/16604061520).
 
 **الدفعة السابقة:** [وسوم HTML داخل حوار ASS](../memory/sessions/2026-12-11_cinemana_ass_html_markup.md) · [APK ARM64 مع R8 وموقّع `ffd68d3`](https://github.com/alwansan/CN/actions/runs/48758599164/artifacts/16509657949) · [175 اختبار Android ناجح](https://github.com/alwansan/CN/actions/runs/48758609866).
 
