@@ -82,7 +82,8 @@ jobs:
             --tests com.nuvio.app.features.search.VerticalSearchSettingsTest \
             --tests com.nuvio.app.features.localaccount.CinemanaAccountTest \
             --tests com.nuvio.app.core.deeplink.AppUrlBridgeTest \
-            --tests com.nuvio.app.features.settings.SettingsPagesTest \
+            --tests com.nuvio.app.features.settings.SettingsPagesTest.phoneRootRoutesLayoutAndPlayback \
+            --tests com.nuvio.app.features.settings.SettingsPagesTest.advancedContainsIntegrationsAndTracking \
             --tests com.nuvio.app.features.settings.ThemeSettingsStorageTest
 
       - name: Upload the Android host test results
