@@ -5,6 +5,7 @@
     <string name="cn_account_change_photo">Change photo</string>
     <string name="cn_account_remove_photo">Use default photo</string>
     <string name="cn_account_photo_error">Could not open this image</string>
+    <string name="cn_account_backend_unavailable">The Nuvio account service is not configured in this build.</string>
     <string name="cn_account_notifications">Notifications</string>
     <string name="cn_account_subscriptions">Subscriptions</string>
     <string name="cn_account_favorites">Favorites</string>
@@ -21,6 +22,8 @@
     <string name="cn_account_show_image">Show images</string>
     <string name="cn_account_show_date">Show dates</string>
     <string name="cn_account_show_elapsed">Show time since release</string>
+    <string name="cn_account_show_received">Show time received</string>
+    <string name="cn_account_viewed">Last opened</string>
     <string name="cn_account_show_episode">Show episode information</string>
     <string name="cn_account_delete_without_asking">Delete without asking</string>
     <string name="cn_account_delete">Delete</string>

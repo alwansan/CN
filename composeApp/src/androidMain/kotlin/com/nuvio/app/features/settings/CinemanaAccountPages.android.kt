@@ -106,3 +106,6 @@ internal actual fun cinemanaReleaseElapsed(date: String): String? = runCatching 
     }
     DateUtils.getRelativeTimeSpanString(instant, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
 }.getOrNull()
+
+internal actual fun cinemanaAccountDate(epochMs: Long): String? = epochMs.takeIf { it >= 946684800000L }
+    ?.let { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(it)) }

@@ -27,22 +27,26 @@ internal object CpAccountProjection {
             val meta = Metadata(row)
             return AccountEntry(
                 id = parent ?: meta.parentId, type = if (parent != null) "series" else meta.type,
-                title = meta.title, artwork = meta.poster,
+                title = meta.title, artwork = meta.episodeArtwork ?: meta.poster,
                 videoId = (prefix + row.id).takeIf { it != (parent ?: meta.parentId) },
                 season = meta.season, episode = meta.episode,
-                added = row.positionMs,
+                released = meta.data.optString("publishDate").takeIf(String::isNotBlank),
             )
         }
-        fun rows(section: Section) = account.lists[section].orEmpty().mapNotNull { entry(it) }
+        fun rows(section: Section) = account.lists[section].orEmpty().mapIndexedNotNull { index, row ->
+            entry(row)?.copy(added = index.toLong())
+        }
         return CinemanaAccountState(
             name = account.name,
             lists = mapOf(
                 AccountList.Favorites to rows(Section.FAVORITE).map { it.copy(videoId = null, season = null, episode = null) }.distinctBy(AccountEntry::key).asReversed(),
                 AccountList.Later to rows(Section.WATCH_LATER).asReversed(),
                 AccountList.Watched to rows(Section.WATCHED).asReversed(),
-                AccountList.Subscriptions to rows(Section.SUBSCRIPTION).distinctBy { it.id }.asReversed(),
-                AccountList.Notifications to account.inbox.mapNotNull { (key, row) ->
-                    entry(row, prefix + key.substringBefore(':'))
+                AccountList.Subscriptions to account.lists[Section.SUBSCRIPTION].orEmpty().mapIndexedNotNull { index, row ->
+                    entry(row, prefix + row.id)?.copy(videoId = null, added = index.toLong(), needsBaseline = true)
+                }.asReversed(),
+                AccountList.Notifications to account.inbox.entries.mapIndexedNotNull { index, (key, row) ->
+                    entry(row, prefix + key.substringBefore(':'))?.copy(added = index.toLong())
                 }.asReversed(),
             ),
         )
@@ -91,6 +95,35 @@ internal object CpAccountProjection {
                 json.encodeToString(StoredWatchProgressPayload.serializer(), StoredWatchProgressPayload(progress)),
             ))
         }
+    }
+
+    fun snapshotLocalLists(account: CpLocalAccount, local: CinemanaAccountState): CpLocalAccount {
+        fun records(list: AccountList): List<CpLocalAccount.Row> = local.entries(list).asReversed().mapNotNull { item ->
+            val root = list == AccountList.Favorites || list == AccountList.Subscriptions
+            row(
+                if (root) item.id else item.videoId ?: item.id,
+                item.id, item.title, item.type, item.artwork,
+                item.season.takeUnless { root }, item.episode.takeUnless { root },
+            )
+        }.distinctBy { it.id }
+        val inbox = local.entries(AccountList.Notifications).asReversed().mapNotNull { item ->
+            val root = item.id.removePrefix(prefix).takeIf { it.matches(numeric) } ?: return@mapNotNull null
+            val video = item.videoId ?: return@mapNotNull null
+            val notification = row(video, item.id, item.title, item.type, item.artwork, item.season, item.episode)
+                ?: return@mapNotNull null
+            val data = JSONObject(notification.payload)
+            item.released?.let { data.put("publishDate", it.take(64)) }
+            "$root:${notification.id}" to notification.copy(payload = data.toString())
+        }.toMap()
+        return account.copy(
+            lists = account.lists + mapOf(
+                Section.FAVORITE to records(AccountList.Favorites),
+                Section.WATCH_LATER to records(AccountList.Later),
+                Section.WATCHED to records(AccountList.Watched),
+                Section.SUBSCRIPTION to records(AccountList.Subscriptions),
+            ),
+            inbox = inbox,
+        )
     }
 
     /** Mirror the active CN profile into CP's native sections. Other CN profiles remain in STATE. */
@@ -157,6 +190,8 @@ internal object CpAccountProjection {
         val type = if (series != null || data.optString("kind") == "2") "series" else "movie"
         val title = row.title.ifBlank { data.optString("ar_title", row.id) }
         val poster = data.optString("imgObjUrl").takeIf { it.startsWith("https://") || it.startsWith("http://") }
+        val episodeArtwork = sequenceOf("imgMediumThumbObjUrl", "imgThumbObjUrl").map { data.optString(it) }
+            .firstOrNull { it.startsWith("https://") || it.startsWith("http://") }
         val season = if (series != null) data.optInt("season", -1).takeIf { it >= 0 } else null
         val episode = if (series != null) data.optInt("episodeNummer", -1).takeIf { it >= 0 } else null
     }

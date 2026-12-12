@@ -6,8 +6,6 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
-import com.nuvio.app.core.auth.AuthRepository
-import com.nuvio.app.core.auth.isAnonymous
 import java.io.FileOutputStream
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -51,7 +49,7 @@ internal object LocalProfileFolder {
                 delay(2_000)
                 changes.tryReceive()
                 lock.withLock {
-                    if (waitingForRestart || !AuthRepository.state.value.isAnonymous) return@withLock
+                    if (waitingForRestart) return@withLock
                     val location = activeLocation(app) ?: return@withLock
                     try {
                         sync(app, CinemanaDocuments(app.contentResolver, location), replaceAccount = false)
@@ -77,7 +75,6 @@ internal object LocalProfileFolder {
 
     suspend fun attach(context: Context, location: Uri, restore: Boolean): Unit = lock.withLock {
         check(!waitingForRestart) { "Restart before changing the local account" }
-        check(AuthRepository.state.value.isAnonymous) { "The profile is not local" }
         val resolver = context.contentResolver
         if (location == CinemanaStorage.location) {
             check(CinemanaStorage.allowed(context))

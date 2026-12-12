@@ -212,6 +212,8 @@ internal actual object EpisodeReleaseNotificationPlatform {
     internal suspend fun buildNotification(
         context: Context,
         request: EpisodeReleaseNotificationRequest,
+        notificationChannel: String = channelId,
+        onlyAlertOnce: Boolean = false,
     ): android.app.Notification {
         val pendingIntent = buildPendingIntent(context, request)
         val backdropBitmap = loadBackdropBitmap(request.backdropUrl)
@@ -220,7 +222,7 @@ internal actual object EpisodeReleaseNotificationPlatform {
             AppIconPlatform.currentLauncherIconResource(context),
         )?.toBitmap()
 
-        return NotificationCompat.Builder(context, channelId)
+        return NotificationCompat.Builder(context, notificationChannel)
             .setSmallIcon(com.nuvio.app.R.drawable.ic_notification_small)
             .setContentTitle(request.notificationTitle)
             .setContentText(request.notificationBody)
@@ -234,6 +236,7 @@ internal actual object EpisodeReleaseNotificationPlatform {
             )
             .setLargeIcon(appIconBitmap)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(onlyAlertOnce)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(pendingIntent)
             .build()

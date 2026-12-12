@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
 internal enum class AccountList { Notifications, Subscriptions, Favorites, Later, Watched }
 
 @Serializable
-internal enum class AccountSort { Newest, Oldest, Title, Release, Subscription }
+internal enum class AccountSort { Newest, Oldest, Title, Release, Subscription, Viewed }
 
 @Serializable
 internal data class AccountListSettings(
@@ -22,6 +22,7 @@ internal data class AccountListSettings(
     val showImage: Boolean = true,
     val showDate: Boolean = true,
     val showElapsed: Boolean = true,
+    val showReceived: Boolean = false,
     val showEpisode: Boolean = true,
     val confirmDeletion: Boolean = true,
     val notificationLimit: Int = 100,
@@ -41,6 +42,8 @@ internal data class AccountEntry(
     val released: String? = null,
     val added: Long = 0L,
     val subscribed: Long = 0L,
+    val needsBaseline: Boolean = false,
+    val viewed: Long = 0L,
 ) {
     val key get() = "$type/$id/${videoId.orEmpty()}"
     val episodeOrder get() = (season ?: 0).toLong() * 1_000_000 + (episode ?: 0)
@@ -48,6 +51,7 @@ internal data class AccountEntry(
 
 @Serializable
 internal data class CinemanaAccountState(
+    val accountId: String = "",
     val name: String = "",
     val avatarVersion: Long = 0L,
     val lists: Map<AccountList, List<AccountEntry>> = emptyMap(),
@@ -64,6 +68,7 @@ internal data class CinemanaAccountState(
             AccountSort.Title -> compareBy { it.title.lowercase() }
             AccountSort.Release -> compareByDescending { releaseDateIso(it.released) }
             AccountSort.Subscription -> compareByDescending { it.subscribed }
+            AccountSort.Viewed -> compareByDescending { it.viewed }
         }
         return entries(list).sortedWith(order.thenByDescending { it.added })
     }
@@ -112,7 +117,11 @@ internal object CinemanaAccount {
                 else it.key == entry.key
             }
             if (match == null) current.withEntries(list, listOf(entry) + previous)
-            else current.withEntries(list, previous - match)
+            else current.withEntries(list, previous - match).let { updated ->
+                if (list == AccountList.Subscriptions) updated.copy(
+                    pendingAlerts = updated.pendingAlerts.filterNot { it.id == entry.id && it.type == entry.type },
+                ) else updated
+            }
         }
         if (list == AccountList.Subscriptions) {
             CinemanaAccountStorage.subscriptionsChanged(state.value.entries(list).isNotEmpty())
@@ -120,19 +129,28 @@ internal object CinemanaAccount {
     }
 
     fun remove(list: AccountList, entry: AccountEntry) {
-        change { it.withEntries(list, it.entries(list).filterNot { row -> row.key == entry.key }) }
+        change {
+            val updated = it.withEntries(list, it.entries(list).filterNot { row -> row.key == entry.key })
+            if (list == AccountList.Notifications) updated.copy(pendingAlerts = updated.pendingAlerts.filterNot { row -> row.key == entry.key })
+            else if (list == AccountList.Subscriptions) updated.copy(pendingAlerts = updated.pendingAlerts.filterNot { row -> row.id == entry.id && row.type == entry.type })
+            else updated
+        }
         if (list == AccountList.Subscriptions) {
             CinemanaAccountStorage.subscriptionsChanged(state.value.entries(list).isNotEmpty())
         }
     }
 
     fun settings(list: AccountList, transform: (AccountListSettings) -> AccountListSettings) = change {
-        it.copy(settings = it.settings + (list to transform(it.options(list)))).withEntries(list, it.entries(list))
+        val options = transform(it.options(list))
+        val updated = it.copy(settings = it.settings + (list to options)).withEntries(list, it.entries(list))
+        if (list == AccountList.Notifications && !options.sendAlerts) updated.copy(pendingAlerts = emptyList()) else updated
     }
 
     fun completed(item: WatchedItem) {
-        val row = AccountEntry(item.id, item.type, item.name, item.poster, item.videoId, item.season, item.episode,
-            added = EpisodeReleaseDatePlatform.nowEpochMs())
+        val row = AccountEntry(
+            item.id, item.type, item.name, item.poster, item.videoId.takeIf { item.season != null && item.episode != null },
+            item.season, item.episode, added = item.markedAtEpochMs,
+        )
         change { it.withEntries(AccountList.Watched, listOf(row) + it.entries(AccountList.Watched).filterNot { old -> old.key == row.key }) }
     }
 
@@ -142,12 +160,17 @@ internal object CinemanaAccount {
         if (subscription !in subscriptions) return@change current
         val episodes = meta.releasedAccountEpisodes()
         val newest = episodes.lastOrNull() ?: return@change current
+        if (subscription.needsBaseline) {
+            return@change current.withEntries(AccountList.Subscriptions, subscriptions.map {
+                if (it == subscription) newest.copy(added = it.added) else it
+            })
+        }
         if (newest.episodeOrder <= subscription.episodeOrder) return@change current
         val discovered = episodes.filter { it.episodeOrder > subscription.episodeOrder }
             .map { it.copy(subscribed = subscription.added) }.asReversed()
         current.withEntries(AccountList.Subscriptions, subscriptions.map {
             if (it == subscription) newest.copy(added = it.added) else it
-        }).withEntries(AccountList.Notifications, discovered + current.entries(AccountList.Notifications))
+        }).withEntries(AccountList.Notifications, (discovered + current.entries(AccountList.Notifications)).distinctBy(AccountEntry::key))
             .let { updated ->
                 if (current.options(AccountList.Notifications).sendAlerts) {
                     updated.copy(pendingAlerts = (updated.pendingAlerts + discovered).distinctBy(AccountEntry::key))
@@ -156,6 +179,12 @@ internal object CinemanaAccount {
     }
 
     fun alertDelivered(key: String) = change { it.copy(pendingAlerts = it.pendingAlerts.filterNot { row -> row.key == key }) }
+
+    fun viewed(entry: AccountEntry) = change {
+        it.withEntries(AccountList.Notifications, it.entries(AccountList.Notifications).map { row ->
+            if (row.key == entry.key) row.copy(viewed = EpisodeReleaseDatePlatform.nowEpochMs()) else row
+        })
+    }
 }
 
 internal fun MetaDetails.accountEntry(video: MetaVideo? = null) = AccountEntry(

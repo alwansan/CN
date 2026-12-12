@@ -773,7 +773,7 @@ internal fun MainAppContent(
             AppDeepLinkRepository.pendingDeepLink.collectLatest { deepLink ->
                 when (deepLink) {
                     is AppDeepLink.Meta -> {
-                        activateTab(AppScreenTab.Home)
+                        if (!deepLink.keepCurrentTab) activateTab(AppScreenTab.Home)
                         val routeTitle = runCatching {
                             MetaDetailsRepository.fetch(deepLink.type, deepLink.id)?.name
                         }.getOrNull().orEmpty().ifBlank { detailsFallbackTitle }

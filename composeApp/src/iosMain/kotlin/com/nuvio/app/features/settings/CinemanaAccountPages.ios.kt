@@ -18,3 +18,4 @@ internal actual fun CinemanaAvatarSettings(isTablet: Boolean) = Unit
 internal actual fun rememberCinemanaReleaseAlertsPermission(): () -> Unit = {}
 
 internal actual fun cinemanaReleaseElapsed(date: String): String? = null
+internal actual fun cinemanaAccountDate(epochMs: Long): String? = null

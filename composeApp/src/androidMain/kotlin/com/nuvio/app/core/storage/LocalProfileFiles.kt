@@ -38,6 +38,7 @@ internal object LocalProfileFiles {
     )
     internal const val CP_AVATAR_ID = "cn:cp-avatar"
     private const val CP_AVATAR_ENTRY = "files/cn-cp-avatar.jpg"
+    private const val LOCAL_ACCOUNT_ID = "cnAccountId"
 
     fun cpAvatarFile(context: Context): File = File(context.filesDir, CP_AVATAR_ENTRY.substringAfter('/'))
 
@@ -55,6 +56,20 @@ internal object LocalProfileFiles {
     private const val maxEntryBytes = 8 * 1024 * 1024
     private const val maxArchiveBytes = 64 * 1024 * 1024
     private var startupChecked = false
+    private const val fontPrefix = "cn_subfont_"
+    private val fontId = Regex("custom-[a-f0-9-]{36}")
+
+    private fun fontArchiveKey(name: String): String? = when {
+        name == "fonts.json" -> "${fontPrefix}index"
+        name.matches(fontId) -> fontPrefix + name
+        else -> null
+    }
+
+    private fun fontFileName(key: String): String? = when {
+        key == "${fontPrefix}index" -> "fonts.json"
+        key.startsWith(fontPrefix) && key.removePrefix(fontPrefix).matches(fontId) -> key.removePrefix(fontPrefix)
+        else -> null
+    }
 
     @Synchronized
     fun needsStartupImport(context: Context): Boolean {
@@ -85,7 +100,16 @@ internal object LocalProfileFiles {
                 throw error
             }
         }
-        entries.filterKeys { it != CP_AVATAR_ENTRY }.forEach { (name, bytes) ->
+        val fontDir = File(context.filesDir, "subtitle-fonts")
+        entries.forEach { (name, bytes) ->
+            val fontName = fontFileName(name)
+            if (fontName != null) {
+                check(fontDir.isDirectory || fontDir.mkdirs())
+                writeAtomic(AtomicFile(fontDir.resolve(fontName)), bytes)
+                if (fontName != "fonts.json") fontDir.resolve(".mpv-$fontName").resolve("font.ttf").delete()
+                return@forEach
+            }
+            if (name == CP_AVATAR_ENTRY) return@forEach
             val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
             readPreferences(name, bytes).forEach { (key, value) ->
                 when (value) {
@@ -128,13 +152,17 @@ internal object LocalProfileFiles {
             }
             if (selected.isNotEmpty()) entries[name] = preferencesXml(selected)
         }
+        File(context.filesDir, "subtitle-fonts").listFiles().orEmpty().forEach { file ->
+            val archiveKey = fontArchiveKey(file.name)
+            if (archiveKey != null && file.isFile && file.length() in 1..maxEntryBytes.toLong()) {
+                entries[archiveKey] = file.inputStream().use { it.readBounded(maxEntryBytes) }
+            }
+        }
         require(entries.containsKey("nuvio_profile_cache")) { "Local profile is not initialized" }
         require(entries.values.all { it.size <= maxEntryBytes })
         val profile = activeProfile(context)
-        val localName = context.getSharedPreferences(CinemanaAccountStorage.preferences, Context.MODE_PRIVATE)
-            .getString(CinemanaAccountStorage.payload, null)?.let { raw ->
-                runCatching { Json.parseToJsonElement(raw).jsonObject["name"]?.jsonPrimitive?.content }.getOrNull()
-            }
+        val local = CinemanaAccountStorage.stored(context)
+        val localName = local?.name
         val name = localName?.trim()?.ifBlank { "حسابي" }
             ?: profile?.name?.trim()?.filterNot(Char::isISOControl)?.take(80)?.ifBlank { base.name } ?: base.name
         val avatar = cpAvatarFile(context).takeIf { it.isFile && it.length() in 1..CpLocalAccount.MAX_AVATAR_BYTES.toLong() }
@@ -143,12 +171,14 @@ internal object LocalProfileFiles {
         fun payload(store: String, key: String): String? =
             context.getSharedPreferences(store, Context.MODE_PRIVATE).getString("${key}_$profileIndex", null)
         val account = CpAccountProjection.snapshot(
-            base.copy(name = name, avatar = avatar),
+            base.copy(name = name, avatar = avatar, configuration = if (!local?.accountId.isNullOrBlank()) {
+                base.configuration + (LOCAL_ACCOUNT_ID to checkNotNull(local).accountId)
+            } else base.configuration),
             library = payload("nuvio_library", "library_payload"),
             watched = payload("nuvio_watched", "watched_payload"),
             progress = payload("nuvio_watch_progress", "watch_progress_payload"),
         )
-        return account.withPreferences(entries)
+        return (local?.let { CpAccountProjection.snapshotLocalLists(account, it) } ?: account).withPreferences(entries)
     }
 
     /** A newly provisioned Guest must not block restoring an existing portable account. */
@@ -159,6 +189,8 @@ internal object LocalProfileFiles {
         val automaticGuest = (profiles.singleOrNull() as? JsonObject)
             ?.get("cn_automatic_guest")?.jsonPrimitive?.content == "true"
         if (!automaticGuest || cpData(context).baseFile.exists()) return false
+        val local = CinemanaAccountStorage.stored(context)
+        if (local != null && (local.name.isNotBlank() || local.lists.values.any { it.isNotEmpty() } || local.settings.isNotEmpty() || cpAvatarFile(context).isFile)) return false
         val userStores = listOf(
             "nuvio_library", "nuvio_watch_progress", "nuvio_watched",
             "nuvio_collections", "nuvio_search_history", "nuvio_downloads",
@@ -170,6 +202,7 @@ internal object LocalProfileFiles {
     }
 
     fun ownsAccount(context: Context, account: CpLocalAccount): Boolean {
+        account.configuration[LOCAL_ACCOUNT_ID]?.let { return it == CinemanaAccountStorage.stored(context)?.accountId }
         val entries = account.preferences()
         val userId = entries["nuvio_auth"]?.let { readPreferences("nuvio_auth", it)["anonymous_user_id"] }
         val currentId = context.getSharedPreferences("nuvio_auth", Context.MODE_PRIVATE).getString("anonymous_user_id", null)
@@ -219,16 +252,18 @@ internal object LocalProfileFiles {
         }
         if (CinemanaAccountStorage.preferences !in entries) {
             entries = entries + (CinemanaAccountStorage.preferences to preference(
-                CinemanaAccountStorage.payload, CinemanaAccountStorage.encode(CpAccountProjection.localAccount(account)),
+                CinemanaAccountStorage.payload, CinemanaAccountStorage.encode(
+                    CpAccountProjection.localAccount(account).copy(accountId = UUID.randomUUID().toString()),
+                ),
             ))
         }
         writeAtomic(pending(context), account.withPreferences(entries).encode())
     }
 
     internal fun preferenceEntries(account: CpLocalAccount): Map<String, ByteArray> =
-        account.preferences().filterKeys { it in preferenceNames }.onEach { (name, bytes) ->
+        account.preferences().filterKeys { it in preferenceNames || fontFileName(it) != null }.onEach { (name, bytes) ->
             require(bytes.size <= maxEntryBytes)
-            readPreferences(name, bytes)
+            if (name in preferenceNames) readPreferences(name, bytes)
         }
 
     private fun preference(key: String, value: String): ByteArray = preferencesXml(mapOf(key to value))

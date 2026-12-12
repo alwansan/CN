@@ -5,6 +5,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class AppUrlBridgeTest {
+    @Test
+    fun localEpisodeNotificationPreservesExactCinemanaEpisodeId() {
+        val url = buildMetaDeepLinkUrl("series", "alwan.cinemana:21", "alwan.cinemana:55")
+        assertEquals(AppDeepLink.Meta("series", "alwan.cinemana:21", "alwan.cinemana:55"), parseAppDeepLink(url))
+    }
+
 
     @Test
     fun `parses party invites from the app and the website`() {

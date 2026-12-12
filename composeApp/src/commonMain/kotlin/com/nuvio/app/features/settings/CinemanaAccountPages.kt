@@ -18,7 +18,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.deeplink.AppDeepLinkRepository
-import com.nuvio.app.core.deeplink.buildMetaDeepLinkUrl
 import com.nuvio.app.features.localaccount.*
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -42,6 +41,7 @@ internal expect fun CinemanaAvatarSettings(isTablet: Boolean)
 internal expect fun rememberCinemanaReleaseAlertsPermission(): () -> Unit
 
 internal expect fun cinemanaReleaseElapsed(date: String): String?
+internal expect fun cinemanaAccountDate(epochMs: Long): String?
 
 internal fun LazyListScope.cinemanaAccountContent(isTablet: Boolean) {
     item {
@@ -101,6 +101,7 @@ private fun CinemanaAccountListSettings(list: AccountList, close: () -> Unit) {
         if (isNotifications) {
             add(AccountSort.Release to Res.string.cn_account_release)
             add(AccountSort.Subscription to Res.string.cn_account_subscription_date)
+            add(AccountSort.Viewed to Res.string.cn_account_viewed)
         }
     }
     AlertDialog(
@@ -132,6 +133,9 @@ private fun CinemanaAccountListSettings(list: AccountList, close: () -> Unit) {
                 if (isNotifications) {
                     AccountToggle(stringResource(Res.string.cn_account_show_elapsed), settings.showElapsed) { show ->
                         CinemanaAccount.settings(list) { it.copy(showElapsed = show) }
+                    }
+                    AccountToggle(stringResource(Res.string.cn_account_show_received), settings.showReceived) { show ->
+                        CinemanaAccount.settings(list) { it.copy(showReceived = show) }
                     }
                     AccountToggle(stringResource(Res.string.cn_account_send_alerts), settings.sendAlerts) { enabled ->
                         CinemanaAccount.settings(list) { it.copy(sendAlerts = enabled) }
@@ -195,7 +199,8 @@ private fun CinemanaAccountListRow(list: AccountList, entry: AccountEntry, setti
                 Modifier.fillMaxWidth().combinedClickable(
                     onClick = {
                         val episodeId = entry.videoId.takeUnless { list == AccountList.Favorites || list == AccountList.Subscriptions }
-                        AppDeepLinkRepository.handleUrl(buildMetaDeepLinkUrl(entry.type, entry.id, episodeId))
+                        if (list == AccountList.Notifications) CinemanaAccount.viewed(entry)
+                        AppDeepLinkRepository.openDetails(entry.type, entry.id, episodeId)
                     },
                     onLongClick = { menu = true },
                 ).padding(12.dp),
@@ -218,10 +223,11 @@ private fun CinemanaAccountListRow(list: AccountList, entry: AccountEntry, setti
                         val info = listOfNotNull(code, entry.episodeTitle?.takeUnless { it == entry.title }).joinToString(" · ")
                         if (info.isNotBlank()) Text(info, style = MaterialTheme.typography.bodyMedium)
                     }
-                    val date = entry.released?.take(10)
+                    val date = if (list == AccountList.Notifications) entry.released?.take(10) else cinemanaAccountDate(entry.added)
                     val dateLabel = listOfNotNull(
                         date?.takeIf { settings.showDate },
                         entry.released?.takeIf { settings.showElapsed && list == AccountList.Notifications }?.let(::cinemanaReleaseElapsed),
+                        cinemanaAccountDate(entry.added)?.takeIf { list == AccountList.Notifications && settings.showReceived },
                     ).joinToString(" · ")
                     if (dateLabel.isNotBlank()) Text(dateLabel, style = MaterialTheme.typography.bodySmall)
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
