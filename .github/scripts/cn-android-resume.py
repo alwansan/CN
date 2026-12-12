@@ -1838,6 +1838,11 @@ def test_player_fixture_playback(
             # Give Media3 an audio clock in the headless Android container.
             audio = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
                      "-map", f"{4 if malformed_ass else 3}:a", "-c:a", "aac"]
+            video_codec = (
+                ["-c:v", "libvpx", "-deadline", "realtime", "-cpu-used", "8", "-lag-in-frames", "0"]
+                if engine == "ExoPlayer" and verify_exact_seek
+                else ["-c:v", "libx264", "-preset", "ultrafast"]
+            )
             malformed_input = ["-i", str(malformed_ass)] if malformed_ass else []
             malformed_map = [
                 "-map", "3:s", "-metadata:s:s:2", "title=Malformed ASS", "-metadata:s:s:2", "language=spa",
@@ -1849,7 +1854,7 @@ def test_player_fixture_playback(
             run("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", video,
                 "-i", str(srt), "-i", str(ass), *malformed_input, *(audio if engine == "ExoPlayer" else []),
                  "-map", "0:v", "-map", "1:s", "-map", "2:s", *malformed_map,
-                "-t", "90", "-c:v", "libx264", "-preset", "ultrafast", "-threads", "2",
+                 "-t", "90", *video_codec, "-threads", "2",
                  "-g", "240" if verify_exact_seek else "12", "-pix_fmt", "yuv420p", "-c:s", "copy",
                  "-metadata:s:s:0", "title=Sample SRT", "-metadata:s:s:0", "language=eng",
                  "-metadata:s:s:1", "title=Sample ASS", "-metadata:s:s:1", "language=ara",
@@ -1937,6 +1942,12 @@ def test_player_fixture_playback(
         tap_node("Library", "المكتبة")
         tap_node("Groups", "المجموعات")
         tap_node("CP fixture")
+        if verify_exact_seek and engine == "Libmpv":
+            artwork = f"{SHARED}/work/data/cn_artwork"
+            cover = wait_for("an existing download gains a portable cover", lambda: shell(
+                f"find {artwork} -maxdepth 1 -name 'frame-*.jpg' -size +0c 2>/dev/null | head -n 1",
+            ).strip(), seconds=35)
+            print(f"Verified the existing download has a shared JPEG cover ({pathlib.PurePosixPath(cover).name})", flush=True)
         tap_node("Download actions", "خيارات العنصر")
         tap_node("Play", "تشغيل")
 
