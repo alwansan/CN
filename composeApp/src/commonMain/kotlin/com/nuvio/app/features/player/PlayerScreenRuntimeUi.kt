@@ -241,7 +241,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         }
         val resolvedAutoEngine = resolvedAutoEngineState.value
 
-        if (playerSurfaceSourceUrl != null) {
+        val subtitlesForEpisode = remember(playbackSession.videoId) { EpisodeSubtitleCache() }
+        if (playerSurfaceSourceUrl != null) androidx.compose.runtime.CompositionLocalProvider(
+            LocalEpisodeSubtitles provides subtitlesForEpisode,
+        ) {
             key(playbackKey) {
                 val active = remember { mutableStateOf(true) }
                 DisposableEffect(Unit) {

@@ -23,6 +23,8 @@ import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.localaccount.AccountList
 import com.nuvio.app.features.settings.SettingsNavigationRow
+import com.nuvio.app.features.settings.SettingsGroup
+import com.nuvio.app.features.settings.SettingsGroupDivider
 import com.nuvio.app.features.settings.SettingsSection
 import com.nuvio.app.features.settings.SettingsSwitchRow
 import nuvio.composeapp.generated.resources.*
@@ -63,10 +65,12 @@ internal fun LibraryTabsSettings(settings: LibraryDisplaySettingsUiState, close:
             if (editing) {
                 LibraryTabOrder(settings.tabOrder, onBack = { reorder = false })
             } else {
-                val lastRequiredTab = settings.tabOrder.singleOrNull {
-                    it != LibraryViewMode.Servers && it !in settings.hiddenTabs
-                }
-                LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                val optionalTabs = settings.tabOrder.filterNot { it == LibraryViewMode.Downloads }
+                LazyColumn(
+                    Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     item {
                         NuvioScreenHeader(
                             title = stringResource(Res.string.cn_library_settings), includeStatusBarPadding = false,
@@ -74,24 +78,28 @@ internal fun LibraryTabsSettings(settings: LibraryDisplaySettingsUiState, close:
                     }
                     item {
                         SettingsSection(title = stringResource(Res.string.cn_library_tabs), isTablet = false) {
-                            settings.tabOrder.forEach { tab ->
-                                SettingsSwitchRow(
-                                    title = stringResource(tab.titleRes),
-                                    checked = tab !in settings.hiddenTabs,
-                                    enabled = tab != lastRequiredTab,
+                            SettingsGroup(isTablet = false) {
+                                SettingsNavigationRow(
+                                    title = stringResource(Res.string.cn_library_tab_order),
+                                    description = stringResource(Res.string.cn_library_tab_order_hint),
                                     isTablet = false,
-                                    onCheckedChange = { LibraryDisplaySettingsRepository.setTabVisible(tab, it) },
+                                    onClick = { reorder = true },
                                 )
                             }
                         }
                     }
                     item {
-                        SettingsNavigationRow(
-                            title = stringResource(Res.string.cn_library_tab_order),
-                            description = stringResource(Res.string.cn_library_tab_order_hint),
-                            isTablet = false,
-                            onClick = { reorder = true },
-                        )
+                        SettingsGroup(isTablet = false) {
+                            optionalTabs.forEachIndexed { index, tab ->
+                                if (index > 0) SettingsGroupDivider(isTablet = false)
+                                SettingsSwitchRow(
+                                    title = stringResource(tab.titleRes),
+                                    checked = tab !in settings.hiddenTabs,
+                                    isTablet = false,
+                                    onCheckedChange = { LibraryDisplaySettingsRepository.setTabVisible(tab, it) },
+                                )
+                            }
+                        }
                     }
                 }
             }

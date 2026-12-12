@@ -54,6 +54,8 @@ internal fun PlayerScreenRuntime.selectCinemanaSubtitle(choice: CinemanaSubtitle
     val track = choice?.internal
     val external = choice?.external
     if (manual) {
+        // A delayed carry-over must never replace a newer tap on the new engine.
+        pendingEngineSwitchTrackPreference = pendingEngineSwitchTrackPreference?.copy(subtitleApplied = true)
         requestedCinemanaSubtitle = playbackSession.videoId to choice
         restoreCinemanaSubtitleOnNextController = controller == null
         isUserExplicitSubtitleSelection = true
@@ -108,7 +110,7 @@ internal fun PlayerScreenRuntime.restoreCinemanaSubtitleOnSourceIfNeeded(): Bool
     val previous = request.second
     val choice = previous?.let { findCinemanaSubtitleAfterSourceChange(it, cinemanaSubtitleChoices()) }
     if (previous != null && choice == null) {
-        if (previous.isUserFile || isLoadingAddonSubtitles ||
+        if (previous.isUserFile || (previous.internal != null && subtitleTracks.isEmpty()) || isLoadingAddonSubtitles ||
             (!playingLocalFile && addonSubtitleFetchKey != null && autoFetchedAddonSubtitlesForKey == null)
         ) return true
         restoreCinemanaSubtitleOnNextController = false

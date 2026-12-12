@@ -17,7 +17,8 @@ class LibraryDisplaySettingsTest {
             state.hiddenTabs,
         )
         assertEquals(state, decodeLibraryDisplaySettings(encodeLibraryDisplaySettings(state)))
-        assertEquals(setOf(LibraryViewMode.Saved, LibraryViewMode.Cloud), decodeLibraryDisplaySettings("{}").hiddenTabs)
+        assertEquals(listOf(LibraryViewMode.Downloads), LibraryViewMode.entries - decodeLibraryDisplaySettings("{}").hiddenTabs)
+        assertEquals(emptySet(), decodeLibraryDisplaySettings("""{"hidden_tabs":["Downloads"]}""").hiddenTabs)
     }
 
 

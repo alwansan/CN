@@ -9,7 +9,7 @@ JNIEXPORT jboolean JNICALL
 Java_com_nuvio_app_features_player_CinemanaAssStyle_applyNative(
     JNIEnv *env, jobject self, jobject renderer, jstring family, jboolean override,
     jint text, jint outline, jint background, jboolean bold, jdouble border,
-    jdouble shadow, jdouble line_position, jboolean box)
+    jdouble shadow, jdouble line_position, jdouble line_spacing, jboolean box)
 {
     (void) self;
     // The Kotlin caller holds Ass's renderer lock. nativeRender is a pinned
@@ -60,6 +60,8 @@ Java_com_nuvio_app_features_player_CinemanaAssStyle_applyNative(
     // libass applies line position to unpositioned bottom dialogue, keeping
     // author-defined screen coordinates, motion, and drawing commands intact.
     set_position(ass, line_position);
+    void (*set_spacing)(ASS_Renderer *, double) = dlsym(lib, "ass_set_line_spacing");
+    if (set_spacing) set_spacing(ass, line_spacing);
     set_bits(ass, flags);
     dlclose(lib);
     return JNI_TRUE;

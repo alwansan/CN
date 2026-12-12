@@ -68,6 +68,8 @@ internal fun StyledSubtitleText(
             style = TextStyle(
                 fontFamily = fontFamily,
                 fontSize = (style.fontSizeSp.coerceAtMost(2_000) * scale).sp,
+                lineHeight = if (style.appearance.lineSpacing == 0) androidx.compose.ui.unit.TextUnit.Unspecified
+                    else (style.fontSizeSp.coerceAtMost(2_000) * scale * (1.3f + style.appearance.lineSpacing / 100f)).sp,
                 fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Normal,
                 textAlign = TextAlign.Center,
                 textDirection = TextDirection.ContentOrLtr,

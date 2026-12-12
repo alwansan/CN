@@ -28,7 +28,7 @@ enum class LibraryViewMode {
     Downloads, Notifications, Subscriptions, Favorites, Later, Watched, Saved, Cloud, Servers,
 }
 
-private val DefaultHiddenLibraryTabs = setOf(LibraryViewMode.Saved, LibraryViewMode.Cloud)
+private val DefaultHiddenLibraryTabs = LibraryViewMode.entries.toSet() - LibraryViewMode.Downloads
 
 data class LibraryDisplaySettingsUiState(
     val layoutMode: LibraryLayoutMode = LibraryLayoutMode.HORIZONTAL,
@@ -74,6 +74,7 @@ object LibraryDisplaySettingsRepository {
     fun setTabVisible(tab: LibraryViewMode, visible: Boolean) {
         ensureLoaded()
         val current = _uiState.value
+        if (tab == LibraryViewMode.Downloads) return
         val hidden = if (visible) current.hiddenTabs - tab else current.hiddenTabs + tab
         if (hidden == current.hiddenTabs || LibraryViewMode.entries.none { it != LibraryViewMode.Servers && it !in hidden }) return
         _uiState.value = current.copy(hiddenTabs = hidden)
@@ -262,8 +263,7 @@ internal fun decodeLibraryDisplaySettings(payload: String?): LibraryDisplaySetti
             }.getOrNull()
         }
     val tabs = LibraryViewMode.entries.associateBy { it.name }
-    val hidden = stored?.hiddenTabs?.mapNotNull(tabs::get)?.toSet()
-        ?.takeIf { LibraryViewMode.entries.any { tab -> tab != LibraryViewMode.Servers && tab !in it } }
+    val hidden = stored?.hiddenTabs?.mapNotNull(tabs::get)?.toSet()?.minus(LibraryViewMode.Downloads)
         ?: DefaultHiddenLibraryTabs
     return LibraryDisplaySettingsUiState(
         layoutMode = stored?.layoutMode

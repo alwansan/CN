@@ -27,6 +27,7 @@ import androidx.core.util.Consumer
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.nuvio.app.restoreFullWindowLayout
 import kotlin.math.roundToInt
 
 @Composable
@@ -65,13 +66,21 @@ actual fun HidePlayerSystemBars() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         val previousBehavior = controller.systemBarsBehavior
 
-        controller.hide(WindowInsetsCompat.Type.systemBars())
-        controller.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        fun immersive() {
+            window.restoreFullWindowLayout()
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        val focus = android.view.ViewTreeObserver.OnWindowFocusChangeListener { if (it) immersive() }
+        window.decorView.viewTreeObserver.addOnWindowFocusChangeListener(focus)
+        immersive()
 
         onDispose {
+            window.decorView.viewTreeObserver.removeOnWindowFocusChangeListener(focus)
             controller.show(WindowInsetsCompat.Type.systemBars())
             controller.systemBarsBehavior = previousBehavior
+            window.restoreFullWindowLayout()
         }
     }
 }

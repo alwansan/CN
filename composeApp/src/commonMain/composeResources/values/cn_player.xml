@@ -58,6 +58,7 @@
     <string name="cn_subtitle_matched">Episode subtitle found</string>
     <string name="cn_subtitle_forget">Clear settings for this series</string>
     <string name="cn_subtitle_offset">Vertical subtitle offset</string>
+    <string name="cn_subtitle_line_spacing">Subtitle line spacing</string>
     <string name="cn_subtitle_special">Special subtitles</string>
     <string name="cn_subtitle_preview">Subtitle preview</string>
     <string name="cn_subtitle_preview_settings">Subtitle preview settings</string>

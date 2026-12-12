@@ -110,6 +110,10 @@ internal fun SubtitleAppearanceControls(
             SubtitleValueControl(stringResource(Res.string.compose_player_bottom_offset), style.bottomOffset, -100..200, 5) {
                 onStyleChanged(style.copy(bottomOffset = it))
             }
+            SubtitleValueControl(
+                stringResource(Res.string.cn_subtitle_line_spacing), style.appearance.lineSpacing,
+                -40..100, 1, "${style.appearance.lineSpacing}%",
+            ) { onStyleChanged(style.copy(appearance = style.appearance.copy(lineSpacing = it))) }
         }
     }
     if (showFonts) {

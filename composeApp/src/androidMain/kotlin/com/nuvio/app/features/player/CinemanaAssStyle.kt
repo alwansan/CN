@@ -42,6 +42,7 @@ internal object CinemanaAssStyle {
                 if (style.outlineEnabled) style.outlineWidth.toDouble() else 0.0,
                 if (shadow) style.appearance.shadowSize.toDouble() else 0.0,
                 (style.bottomOffset.toDouble() - SubtitleStyleState.DEFAULT.bottomOffset) / 10.0,
+                style.appearance.lineSpacing * style.fontSizeSp.coerceAtMost(2_000) / 50.0,
                 box,
             )
             // Also invalidates any speculative atlas frame for the previous style.
@@ -72,6 +73,6 @@ internal object CinemanaAssStyle {
     private external fun applyNative(
         render: AssRender, fontFamily: String, override: Boolean, text: Int, outline: Int,
         background: Int, bold: Boolean, borderWidth: Double, shadowSize: Double,
-        linePosition: Double, box: Boolean,
+        linePosition: Double, lineSpacing: Double, box: Boolean,
     ): Boolean
 }

@@ -158,6 +158,14 @@ internal fun PlayerScreenRuntime.RenderCinemanaSubtitleTools(
                     subtitleStyle.bottomOffset.toString(), unrestricted = settings.unrestrictedSubtitleValues,
                 ) { PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(bottomOffset = it)) }
                 SubtitleQuickDelay(subtitleDelayMs, settings.unrestrictedSubtitleValues, ::setSubtitleDelay)
+                SubtitleQuickValue(
+                    stringResource(Res.string.cn_subtitle_line_spacing), subtitleStyle.appearance.lineSpacing,
+                    -40..100, 1, "${subtitleStyle.appearance.lineSpacing}%",
+                ) { value ->
+                    PlayerSettingsRepository.setSubtitleStyle(
+                        subtitleStyle.copy(appearance = subtitleStyle.appearance.copy(lineSpacing = value)),
+                    )
+                }
                 SettingsGroup(isTablet = false) {
                     CinemanaSwitch(
                         Res.string.cn_subtitle_unrestricted, settings.unrestrictedSubtitleValues, false, divider = false,

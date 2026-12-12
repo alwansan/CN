@@ -457,7 +457,7 @@ fun LibraryScreen(
                             onModeSelected = selectMode,
                             modifier = Modifier.padding(horizontal = 16.dp),
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        if (tabs.size > 1) Spacer(modifier = Modifier.height(6.dp))
                     }
                 }
             }
@@ -823,6 +823,7 @@ private fun LibrarySourceSwitch(
     onModeSelected: (LibraryViewMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (tabs.size < 2) return
     Row(
         modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

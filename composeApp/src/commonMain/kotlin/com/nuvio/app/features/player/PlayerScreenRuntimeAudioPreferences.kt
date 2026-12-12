@@ -54,7 +54,9 @@ internal fun PlayerScreenRuntime.restorePersistedAudioPreference(preference: Per
 internal fun PlayerScreenRuntime.refreshAudioTracksIfChanged() {
     if (playbackSnapshot.isLoading) return
     val controller = playerController ?: return
-    if (!preferredAudioSelectionApplied) {
+    if (!preferredAudioSelectionApplied || pendingEngineSwitchTrackPreference != null ||
+        restoreCinemanaSubtitleOnNextController
+    ) {
         refreshTracks()
         return
     }

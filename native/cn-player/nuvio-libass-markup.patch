@@ -1,3 +1,34 @@
+diff --git a/src/main/cpp/AssPack.c b/src/main/cpp/AssPack.c
+--- a/src/main/cpp/AssPack.c
++++ b/src/main/cpp/AssPack.c
+@@ -143,6 +143,26 @@
+   }
+   out->totalTiles = total;
+   if (total == 0) return 1;
++
++  // Flatten dense, compact vector signs in libass painter order. Keep the
++  // ordinary atlas for dialogue and widely separated layers; never grow the
++  // buffer or exceed a texture dimension just to take this fast path.
++  if (total >= 64 && vertexCap >= 192) {
++    int left = INT_MAX, top = INT_MAX, right = INT_MIN, bottom = INT_MIN;
++    for (ASS_Image* img = image; img; img = img->next) {
++      if (img->w <= 0 || img->h <= 0) continue;
++      if (img->dst_x < left) left = img->dst_x;
++      if (img->dst_y < top) top = img->dst_y;
++      if (img->dst_x + img->w > right) right = img->dst_x + img->w;
++      if (img->dst_y + img->h > bottom) bottom = img->dst_y + img->h;
++    }
++    const int w = right - left, h = bottom - top;
++    if (w > 0 && h > 0 && w <= atlasMaxW && h <= atlasMaxH &&
++        (size_t)w * h * 4 <= pageBytes) {
++      compositeFrame(image, atlasPixels, atlasCap, pageBytes, vertices, vertexCap, out);
++      return 1;
++    }
++  }
+-
++
+   PackTile* tiles = (PackTile*)malloc(sizeof(PackTile) * (size_t)total);
+   TileSortKey* keys = (TileSortKey*)malloc(sizeof(TileSortKey) * (size_t)total);
 diff --git a/src/main/cpp/AssKt.c b/src/main/cpp/AssKt.c
 --- a/src/main/cpp/AssKt.c
 +++ b/src/main/cpp/AssKt.c

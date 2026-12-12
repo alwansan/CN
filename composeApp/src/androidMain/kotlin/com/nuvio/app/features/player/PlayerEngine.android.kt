@@ -274,6 +274,8 @@ private fun ExoPlayerSurface(
     var subtitleDelayMs by remember(playerSourceKey) { mutableStateOf(0) }
     var selectedExternalSubtitleMimeType by remember(playerSourceKey) { mutableStateOf<String?>(null) }
     val latestSubtitleDelayMs = rememberUpdatedState(subtitleDelayMs)
+    val episodeSubtitles = LocalEpisodeSubtitles.current
+    val latestExternalTracks = rememberUpdatedState(externalSubtitles)
     // Read by the loading and playback threads; outlives player rebuilds of the same surface.
     val audioDelayUs = remember { AtomicLong(0L) }
     // Read by the playback thread's audio sink; every rebuilt player picks up the current gain.
@@ -393,7 +395,7 @@ private fun ExoPlayerSurface(
         if (!sourceAudioUrl.isNullOrBlank()) {
             // Keep libass parsing for addon ASS subtitles, like sources the player builds itself.
             val mediaSourceFactory = getAssMediaSourceFactoryCompat()
-                ?: DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
+                ?: DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory.withVideoCues())
             val videoSource = mediaSourceFactory.createMediaSource(videoMediaItem)
             val audioSource = mediaSourceFactory.createMediaSource(playbackMediaItemFromUrl(sourceAudioUrl))
             val mergedSource = AudioDelayMediaSource(MergingMediaSource(videoSource, audioSource), audioDelayUs::get)
@@ -542,7 +544,7 @@ private fun ExoPlayerSurface(
         } else {
             val mediaSourceFactory = DefaultMediaSourceFactory(
                 dataSourceFactory,
-                extractorsFactory,
+                extractorsFactory.withVideoCues(),
             )
 
             playerBuilder
@@ -1118,6 +1120,15 @@ private fun ExoPlayerSurface(
                         return
                     }
                     if (exoPlayer.selectTrackByIndex(C.TRACK_TYPE_TEXT, index)) {
+                        // A rapid embedded → sidecar → embedded switch can be coalesced
+                        // by Media3. In that case no onTracksChanged rebinds the renderer.
+                        val current = exoPlayer.extractSubtitleTracks(context).firstOrNull { it.index == index }
+                        if (current?.isSelected == true && assHandler != null &&
+                            assHandler.render?.hasTrack == false && assHandler.track != null
+                        ) {
+                            assHandler.render?.setTrack(assHandler.track)
+                            refreshAssStyle()
+                        }
                         playerViewRef?.invalidateAssSubtitles()
                     }
                     Log.d(TAG, "selectSubtitleTrack: after selection, textDisabled=${exoPlayer.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)}")
@@ -1131,6 +1142,7 @@ private fun ExoPlayerSurface(
                     assHandler?.render?.setTrack(null)
                     playerViewRef?.invalidateAssSubtitles()
                     val mime = PlayerSubtitleUtils.mimeTypeFromUrl(url)
+                    val headers = latestExternalTracks.value.firstOrNull { it.url == url }?.headers.orEmpty()
                     selectedExternalSubtitleMimeType = mime
                     exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
@@ -1138,7 +1150,7 @@ private fun ExoPlayerSurface(
                         .build()
                     sidecarController.startSidecarAddonSubtitle(
                         url = url,
-                        headers = externalSubtitles.firstOrNull { it.url == url }?.headers.orEmpty(),
+                        headers = headers,
                         useLibass = useLibass,
                         rawBodyLoader = if (url.isLocalSubtitleUri()) {
                             {
@@ -1147,7 +1159,9 @@ private fun ExoPlayerSurface(
                                         ?: error("Subtitle file is unavailable")
                                 }
                             }
-                        } else null,
+                        } else {
+                            { episodeSubtitles.remoteText(url, headers) }
+                        },
                     )
                 }
 
@@ -1588,6 +1602,7 @@ private fun LibmpvPlayerSurface(
         playerViewRef?.applyResizeMode(resizeMode)
     }
 
+    val episodeSubtitles = LocalEpisodeSubtitles.current
     LaunchedEffect(playerViewRef, sourceUrl, sourceAudioUrl, sanitizedSourceHeaders, externalSubtitles) {
         val view = playerViewRef ?: return@LaunchedEffect
         onControllerReady(
@@ -1619,6 +1634,7 @@ private fun LibmpvPlayerSurface(
                     hardwareDecodingEnabled = hardwareDecodingEnabled,
                     yuv420pEnabled = yuv420pEnabled,
                     subtitleScope = coroutineScope,
+                    episodeSubtitles = episodeSubtitles,
                 ).apply {
                     layoutParams = android.view.ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
                     keepScreenOn = false
@@ -1653,12 +1669,18 @@ private tailrec fun Context.findActivity(): Activity? =
         else -> null
     }
 
+private suspend fun EpisodeSubtitleCache.remoteText(url: String, headers: Map<String, String>) =
+    withContext(Dispatchers.IO) {
+        load(url, headers) { httpGetTextWithHeaders(url, mapOf("Accept" to "*/*") + headers) }
+    }
+
 private class NuvioLibmpvView(
     context: Context,
     videoOutput: AndroidLibmpvVideoOutput,
     private val hardwareDecodingEnabled: Boolean,
     private val yuv420pEnabled: Boolean,
     private val subtitleScope: CoroutineScope,
+    private val episodeSubtitles: EpisodeSubtitleCache,
 ) : MpvSurfaceView(context, videoOutput.mpvValue) {
     private var currentSourceUrl: String? = null
     private var currentSourceAudioUrl: String? = null
@@ -2120,6 +2142,7 @@ private class NuvioLibmpvView(
                         androidx.compose.ui.graphics.Color.Black.copy(alpha = style.appearance.shadowOpacity / 100f).toMpvColor(),
                     )
                     mpv.setPropertyInt("sub-pos", (100 - style.bottomOffset / 10).coerceIn(0, 100))
+                    mpv.setPropertyDouble("sub-line-spacing", style.appearance.lineSpacing * style.fontSizeSp.coerceAtMost(2_000) / 50.0)
                     mpv.setPropertyBoolean("sub-filter-sdh", style.stripSdh)
                     mpv.setPropertyBoolean("sub-filter-sdh-harder", style.stripSdh)
                     updateStyledSubtitle()
@@ -2190,7 +2213,7 @@ private class NuvioLibmpvView(
                     val body = if (url.isLocalSubtitleUri()) {
                         context.contentResolver.openInputStream(Uri.parse(url))?.readSubtitleText()
                             ?: return@withContext null
-                    } else httpGetTextWithHeaders(url, headers)
+                    } else episodeSubtitles.remoteText(url, headers)
                     File.createTempFile("cn-mpv-sub-", ".${PlayerSubtitleCueParser.fileExtension(body, url)}", context.cacheDir)
                         .also { temporary = it; it.writeText(body) }
                 } ?: return@launch

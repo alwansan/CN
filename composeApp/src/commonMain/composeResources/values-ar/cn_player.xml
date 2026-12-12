@@ -58,6 +58,7 @@
     <string name="cn_subtitle_matched">تم العثور على ترجمة الحلقة</string>
     <string name="cn_subtitle_forget">مسح إعدادات هذا العمل</string>
     <string name="cn_subtitle_offset">الإزاحة العمودية للترجمة</string>
+    <string name="cn_subtitle_line_spacing">المسافة بين أسطر الترجمة</string>
     <string name="cn_subtitle_special">الترجمة المميزة</string>
     <string name="cn_subtitle_preview">معاينة الترجمة</string>
     <string name="cn_subtitle_preview_settings">إعدادات معاينة الترجمة</string>

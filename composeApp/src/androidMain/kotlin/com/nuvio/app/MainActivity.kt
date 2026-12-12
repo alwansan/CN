@@ -85,17 +85,41 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@Suppress("DEPRECATION")
+internal fun android.view.Window.restoreFullWindowLayout() {
+    androidx.core.view.WindowCompat.setDecorFitsSystemWindows(this, false)
+    statusBarColor = android.graphics.Color.TRANSPARENT
+    navigationBarColor = android.graphics.Color.TRANSPARENT
+    if (android.os.Build.VERSION.SDK_INT >= 29) {
+        isStatusBarContrastEnforced = false
+        isNavigationBarContrastEnforced = false
+    }
+    if (android.os.Build.VERSION.SDK_INT >= 28) {
+        val mode = if (android.os.Build.VERSION.SDK_INT >= 30)
+            android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        if (attributes.layoutInDisplayCutoutMode != mode) {
+            attributes = attributes.apply { layoutInDisplayCutoutMode = mode }
+        }
+    }
+}
+
 open class MainActivity : AppCompatActivity() {
     private var pipRemoteActionReceiver: PipRemoteActionReceiver? = null
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) window.restoreFullWindowLayout()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
-        enableEdgeToEdge(
-            navigationBarStyle = SystemBarStyle.dark(
-                scrim = 0xFF020404.toInt(),
-            ),
-        )
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        window.restoreFullWindowLayout()
         val pendingImport = LocalProfileFiles.needsStartupImport(applicationContext)
         if (pendingImport || LocalProfileFolder.shouldRestoreAtStartup(applicationContext)) {
             var restoring = true

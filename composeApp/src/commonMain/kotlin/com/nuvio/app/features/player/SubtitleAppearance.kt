@@ -11,12 +11,14 @@ data class SubtitleAppearance(
     val shadowEnabled: Boolean = false,
     val shadowOpacity: Int = 75,
     val shadowSize: Int = 2,
+    val lineSpacing: Int = 0,
 ) {
     fun normalized(): SubtitleAppearance = copy(
         fontId = fontId.takeIf { it in BuiltInSubtitleFonts || it.matches(Regex("custom-[a-f0-9-]{36}")) } ?: "default",
         backgroundRadius = backgroundRadius.coerceIn(0, 24),
         shadowOpacity = shadowOpacity.coerceIn(0, 100),
         shadowSize = shadowSize.coerceIn(1, 8),
+        lineSpacing = lineSpacing.coerceIn(-40, 100),
     )
 }
 
@@ -30,7 +32,7 @@ internal fun decodeSubtitleAppearance(value: String?): SubtitleAppearance =
 internal fun SubtitleAppearance.encode(): String = subtitleAppearanceJson.encodeToString(normalized())
 
 internal val SubtitleStyleState.usesStyledOverlay: Boolean
-    get() = appearance.fontId != "default" || backgroundColor.alpha > 0f || appearance.shadowEnabled
+    get() = appearance.lineSpacing != 0 || appearance.fontId != "default" || backgroundColor.alpha > 0f || appearance.shadowEnabled
 
 object SubtitleRendering {
     fun supportsTextOverlay(codec: String): Boolean = codec.lowercase() in setOf(
